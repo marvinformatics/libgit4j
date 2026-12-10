@@ -82,11 +82,22 @@ platform's own runner before anything is released.
 
 The tests also run on Linux x86_64 inside AlmaLinux 8, pinned by digest, a
 RHEL-family host whose certificate authorities are not where OpenSSL looks by
-default. On Linux, `HttpsCloneIT` clones over HTTPS from a local server whose
-certificate a throwaway ECDSA P-256 test CA signed. The test trusts that CA
-through `SSL_CERT_FILE`, except on the AlmaLinux 8 row, where it appends the
-CA to the distribution's bundle so the trust comes from the bundle libgit4j
-finds by itself.
+default.
+
+`HttpsCloneIT` clones over HTTPS from a local server whose certificate a
+throwaway ECDSA P-256 test CA signed. How the test trusts that CA depends on
+the platform:
+
+- Linux: through `SSL_CERT_FILE`. On the AlmaLinux 8 row it instead appends
+  the CA to the distribution's bundle and restores the bundle afterwards, so
+  the trust comes from the bundle libgit4j finds by itself.
+- macOS and Windows: CI only. `.github/scripts/trust-test-ca.sh` creates the
+  CA and adds it to the System keychain or the LocalMachine Root store, then
+  removes it again at the end of the job. Locally the trusted-CA test runs
+  only when `LIBGIT4J_IT_TRUSTED_CA_DIR` names a CA that machine trusts.
+
+Every platform also checks that a certificate from an untrusted CA fails with
+`CERTIFICATE`.
 
 ## Packaging and loading
 

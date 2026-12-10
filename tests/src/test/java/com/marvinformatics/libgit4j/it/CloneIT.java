@@ -38,7 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class CloneIT {
 
-  private static final String WIN_HTTP_REDIRECT_LOOP = "too many redirects or authentication replays";
+  private static final String WINDOWS_REDIRECT_REPLAY_LOOP = "too many redirects or authentication replays";
 
   @TempDir static Path root;
   @TempDir Path target;
@@ -280,7 +280,7 @@ class CloneIT {
   }
 
   @Test
-  @DisabledOnOs(value = OS.WINDOWS, disabledReason = "libgit2's WinHTTP transport follows only http-to-https redirects")
+  @DisabledOnOs(value = OS.WINDOWS, disabledReason = "libgit2's Windows transport follows only redirects to https://")
   void credentialsFollowARedirectOnTheSameOrigin() {
     FetchOptions options = new FetchOptions().credentials(Fixture.USERNAME, Fixture.PASSWORD);
 
@@ -295,7 +295,7 @@ class CloneIT {
 
   @Test
   @EnabledOnOs(OS.WINDOWS)
-  void winHttpNeverFollowsAPlainHttpRedirect() {
+  void libgit2sWindowsTransportNeverFollowsARedirectToPlainHttp() {
     FetchOptions options = new FetchOptions().credentials(Fixture.USERNAME, Fixture.PASSWORD);
 
     assertThatThrownBy(
@@ -304,7 +304,7 @@ class CloneIT {
                     .fetchOptions(options)
                     .clone(fixture.server().redirectUrl(Fixture.privateRepositoryName(ObjectFormat.SHA1)), target))
         .isInstanceOf(GitException.class)
-        .hasMessageContaining(WIN_HTTP_REDIRECT_LOOP);
+        .hasMessageContaining(WINDOWS_REDIRECT_REPLAY_LOOP);
   }
 
   @ParameterizedTest
@@ -328,7 +328,7 @@ class CloneIT {
                         fixture.server().offSiteRedirectUrl(Fixture.privateRepositoryName(ObjectFormat.SHA1)),
                         target))
         .isInstanceOf(GitException.class)
-        .hasMessageContaining(OS.WINDOWS.isCurrentOs() ? WIN_HTTP_REDIRECT_LOOP : "cannot redirect");
+        .hasMessageContaining(OS.WINDOWS.isCurrentOs() ? WINDOWS_REDIRECT_REPLAY_LOOP : "cannot redirect");
     assertThat(fixture.server().authorizedRequests()).noneMatch(request -> request.startsWith(otherOrigin));
   }
 

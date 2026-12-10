@@ -10,6 +10,7 @@ Rules for building, binding, code style and git live in
 for people and coding agents alike. In short:
 
 - Work on a branch and open a pull request; nothing is pushed to `main`.
+- PRs merge by squash, with the PR title as the one-line message.
 - Sign off and sign commits: `git commit -s -S`.
 - Every API or build change updates `docs/` in the same pull request.
 

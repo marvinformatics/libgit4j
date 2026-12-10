@@ -49,7 +49,8 @@ public final class FetchOptions {
    * <p>They go only to the origin (scheme, host and port) of the clone URL, the fetched remote's URL,
    * or the parent's {@code origin} remote for a submodule update; a challenge from any other origin
    * fails with {@link ErrorCode#AUTH}. Redirects to another host are not followed. Those on the same
-   * host are, except on Windows, where WinHTTP follows only {@code http://} to {@code https://}.
+   * host are, except on Windows, where libgit2's transport follows only redirects to {@code https://}
+   * and fails any other with "too many redirects or authentication replays".
    */
   public FetchOptions credentials(String username, String password) {
     this.username = Objects.requireNonNull(username, "username");

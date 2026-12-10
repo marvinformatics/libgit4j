@@ -34,8 +34,10 @@ FFM needs native access. On the class path, run with
 `--enable-native-access=com.marvinformatics.libgit4j.libgit2,com.marvinformatics.libgit4j`.
 
 ```java
-try (Repository repo = Repository.clone(url, path)) {
-    System.out.println(repo.head().peelToCommit().summary());
+try (Repository repo = Repository.clone(url, path);
+     Reference head = repo.head();
+     Commit commit = head.peelToCommit()) {
+    System.out.println(commit.summary());
 }
 ```
 
@@ -100,7 +102,12 @@ default.
 ## Handle ownership
 
 - Every native handle is owned by exactly one Java object, which frees it in
-  `close()`. Use try-with-resources.
+  `close()`. Every handle type (`Repository`, `Remote`, `GitObject`, `Commit`,
+  `Reference`, `Config`) is `AutoCloseable` and is meant for
+  try-with-resources: `close()` throws no checked exception, and calling it
+  again does nothing. Every method that returns a handle hands it straight to
+  the caller to scope, and the repository holds each child strongly until the
+  caller or `Repository.close()` closes it.
 - A `Cleaner` exists only as a safety net that logs leaked handles; it is not
   how resources are meant to be released.
 - No libgit2 type or `MemorySegment` appears in the public API.

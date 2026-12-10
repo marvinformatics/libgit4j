@@ -69,3 +69,4 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 
 - Commit with `git commit -s -S` and a single-line message, no co-author or attribution lines.
 - Never push to `main`; work on a branch and open a PR.
+- PRs merge by squash, with the PR title as the one-line message.

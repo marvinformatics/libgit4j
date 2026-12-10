@@ -44,6 +44,8 @@ final class RemoteCallbacks {
         git2().git_indexer_progress_cb$allocate(this::reportTransferProgressOrCancel, arena));
     git2().git_remote_callbacks$sideband_progress(
         callbacks, git2().git_transport_message_cb$allocate(this::reportSidebandLines, arena));
+    // TODO: libgit2's Windows transport follows only redirects to https://; libgit4j may follow
+    // plain-http redirects there in a future version.
     if (options.username() != null) {
       git2().git_fetch_options$follow_redirects(fetchOptions, git2().GIT_REMOTE_REDIRECT_NONE());
       git2().git_remote_callbacks$credentials(

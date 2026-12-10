@@ -132,10 +132,15 @@ operation's URL:
 
 A request for credentials from any other origin fails the operation with `AUTH`,
 naming the redacted URL. While credentials are set, redirects to another host
-are not followed; redirects on the same host are, except on Windows, where
-libgit2's WinHTTP transport follows only redirects from `http://` to
-`https://` and fails any other with "too many redirects or authentication
-replays".
+are not followed; redirects on the same host are, except on Windows. There
+libgit2's own transport (`transports/winhttp.c`) turns off WinHTTP's
+redirects and follows a redirect only when its `Location` starts with
+`https://`. Any other `Location` replays the original URL until libgit2 gives
+up with "too many redirects or authentication replays". libgit4j does the
+same as libgit2 here.
+
+**Future:** libgit4j may follow plain-`http://` redirects on Windows in a
+later version.
 
 ### Retryer
 
