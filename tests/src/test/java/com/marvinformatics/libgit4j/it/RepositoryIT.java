@@ -208,6 +208,27 @@ class RepositoryIT {
     assertThat(git(target, "status", "--porcelain")).isEmpty();
   }
 
+  @ParameterizedTest
+  @EnumSource(ObjectFormat.class)
+  void aShallowSubmoduleUpdateGetsARecordedTipFromTheBranchesLikeGit(ObjectFormat format) {
+    String tip = fixture.history(format).tip();
+
+    try (Repository superproject =
+        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(format)), target)) {
+      Submodule lib = superproject.submodules().getFirst();
+      assertThat(lib.headId()).contains(Oid.fromString(tip));
+
+      lib.update(new FetchOptions().depth(1));
+
+      assertThat(lib.workTreeId()).contains(Oid.fromString(tip));
+      try (Repository submodule = Repository.open(target.resolve("lib"))) {
+        assertThat(submodule.isShallow()).isTrue();
+      }
+    }
+    assertThat(git(target.resolve("lib"), "rev-parse", "HEAD", "refs/remotes/origin/main"))
+        .isEqualTo(tip + "\n" + tip);
+  }
+
   @Test
   void aFailedSubmoduleUpdateLeavesNothingThatBlocksTheNextOne() {
     try (Repository superproject =

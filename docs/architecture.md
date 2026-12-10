@@ -119,7 +119,10 @@ pinned jextract download differs by OS and architecture. The warm-up runs the
 go-offline plugin and `-Plibgit2,release install -Dlibgit2.native.skip` with
 `NativeLibraryTest` only, which needs no native library, then drops the
 project's own artifacts. The native jobs and the assemble job restore those
-caches and run Maven with `-o`.
+caches and run Maven with `-o`. The api warm-up also downloads the host's
+jextract (`-Plibgit2 -pl libgit2 initialize`). That lets the test rows of a
+new libgit4j-libgit2 version run the binding tests against the assembled jar
+offline.
 
 ## Packaging and loading
 

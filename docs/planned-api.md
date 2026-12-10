@@ -260,10 +260,12 @@ fails for good, it removes what it created in the submodule's path and in
 `.git/modules/<path>`, so the next update starts clean. A submodule without a
 URL fails with `NOT_FOUND`.
 
-With a depth, like `git submodule update --depth`, the update fetches the
-recorded commit by id at that depth, so a commit behind the default branch's
-tip is still checked out. libgit2's own submodule update would fetch only the
-default branch at that depth and miss it.
+With a depth, like `git submodule update --depth`, the update first fetches
+the remote's branches at that depth. If the recorded commit is still missing,
+because it is behind a branch tip, it then fetches that commit by id at the
+same depth. A recorded tip therefore works even on servers that refuse ids
+they do not advertise. libgit2's own submodule update fetches only the
+branches and would miss a commit behind a tip.
 
 Like git since 2.38.1 (`protocol.file.allow=user`), an update from a local
 path or a `file://` URL, or from a relative URL under a local parent, fails
