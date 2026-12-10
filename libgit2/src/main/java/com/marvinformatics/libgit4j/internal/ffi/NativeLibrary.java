@@ -3,7 +3,9 @@ package com.marvinformatics.libgit4j.internal.ffi;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.System.Logger.Level;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -15,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+/** Loads libgit2 from {@code LIBGIT4J_LIBRARY_PATH}, else the user cache, else a private temporary directory. */
 final class NativeLibrary {
 
   static final String LIBRARY_PATH_ENV = "LIBGIT4J_LIBRARY_PATH";
@@ -105,6 +108,8 @@ final class NativeLibrary {
       try {
         return extract(library, cacheDirectory.get().resolve(versionDirectory), fileName);
       } catch (UncheckedIOException unwritableCache) {
+        System.getLogger("com.marvinformatics.libgit4j")
+            .log(Level.WARNING, "Cannot use the libgit2 cache; extracting to a private temporary directory", unwritableCache);
         return extractToPrivateTemporaryDirectory(library, fileName, unwritableCache);
       }
     }
@@ -163,13 +168,17 @@ final class NativeLibrary {
   }
 
   static Optional<Path> cacheDirectory() {
-    String home = System.getProperty("user.home");
-    boolean homeKnown = home != null && !home.isBlank() && !home.equals(JDK_UNKNOWN_HOME);
-    return cacheDirectory(os(), System.getenv(), homeKnown ? Path.of(home) : null);
+    return cacheDirectory(os(), System.getenv(), knownHome(System.getProperty("user.home")));
   }
 
-  static Optional<Path> cacheDirectory(String os, Map<String, String> env, Path home) {
-    Optional<Path> homeCache = Optional.ofNullable(home).map(h -> h.resolve(cacheDirectoryUnderHome(os)));
+  static Optional<Path> knownHome(String userHome) {
+    return Optional.ofNullable(userHome)
+        .filter(home -> !home.isBlank() && !home.equals(JDK_UNKNOWN_HOME))
+        .flatMap(NativeLibrary::pathOf);
+  }
+
+  static Optional<Path> cacheDirectory(String os, Map<String, String> env, Optional<Path> home) {
+    Optional<Path> homeCache = home.map(h -> h.resolve(cacheDirectoryUnderHome(os)));
     Optional<Path> root =
         switch (os) {
           case "windows" -> environmentPath(env, "LOCALAPPDATA").or(() -> homeCache);
@@ -188,7 +197,18 @@ final class NativeLibrary {
   }
 
   private static Optional<Path> environmentPath(Map<String, String> env, String name) {
-    return Optional.ofNullable(env.get(name)).filter(value -> !value.isBlank()).map(Path::of);
+    return Optional.ofNullable(env.get(name))
+        .filter(value -> !value.isBlank())
+        .flatMap(NativeLibrary::pathOf)
+        .filter(Path::isAbsolute);
+  }
+
+  private static Optional<Path> pathOf(String path) {
+    try {
+      return Optional.of(Path.of(path));
+    } catch (InvalidPathException e) {
+      return Optional.empty();
+    }
   }
 
   static String sha256(byte[] bytes) {

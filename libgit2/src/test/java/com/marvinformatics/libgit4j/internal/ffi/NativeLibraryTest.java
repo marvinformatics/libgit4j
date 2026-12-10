@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class NativeLibraryTest {
 
@@ -100,22 +102,49 @@ class NativeLibraryTest {
   @CsvSource({
     "linux, '', /home/u/.cache/libgit4j",
     "linux, /xdg, /xdg/libgit4j",
+    "linux, relative/dir, /home/u/.cache/libgit4j",
     "macos, '', /home/u/Library/Caches/libgit4j",
-    "windows, /appdata, /appdata/libgit4j"
+    "windows, /appdata, /appdata/libgit4j",
+    "windows, relative/dir, /home/u/AppData/Local/libgit4j"
   })
-  void cachesInTheUserCacheDirectory(String os, String override, String expected) {
+  void cachesInTheUserCacheDirectoryIgnoringARelativeOverride(String os, String override, String expected) {
+    String overridePath = override.startsWith("/") ? absolute(override).toString() : override;
     Map<String, String> env =
-        override.isEmpty() ? Map.of() : Map.of(os.equals("windows") ? "LOCALAPPDATA" : "XDG_CACHE_HOME", override);
+        override.isEmpty() ? Map.of() : Map.of(os.equals("windows") ? "LOCALAPPDATA" : "XDG_CACHE_HOME", overridePath);
 
-    assertThat(NativeLibrary.cacheDirectory(os, env, Path.of("/home/u"))).contains(Path.of(expected));
+    assertThat(NativeLibrary.cacheDirectory(os, env, Optional.of(absolute("/home/u")))).contains(absolute(expected));
+  }
+
+  @Test
+  void ignoresAnOverrideThatIsNotAPath() {
+    Map<String, String> env = Map.of("XDG_CACHE_HOME", "bad\u0000path");
+
+    assertThat(NativeLibrary.cacheDirectory("linux", env, Optional.of(absolute("/home/u"))))
+        .contains(absolute("/home/u/.cache/libgit4j"));
   }
 
   @ParameterizedTest
-  @CsvSource({"linux, ''", "linux, '  '", "macos, ''", "windows, ''"})
-  void hasNoCacheDirectoryWithoutAHomeOrAnOverride(String os, String override) {
+  @CsvSource({"linux, ''", "linux, '  '", "linux, relative/dir", "macos, ''", "windows, ''"})
+  void hasNoCacheDirectoryWithoutAHomeOrAnAbsoluteOverride(String os, String override) {
     Map<String, String> env = Map.of("XDG_CACHE_HOME", override, "LOCALAPPDATA", override);
 
-    assertThat(NativeLibrary.cacheDirectory(os, env, null)).isEmpty();
+    assertThat(NativeLibrary.cacheDirectory(os, env, Optional.empty())).isEmpty();
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"?", "", "  "})
+  void knowsNoHomeWhenTheJdkCannotFindIt(String userHome) {
+    assertThat(NativeLibrary.knownHome(userHome)).isEmpty();
+  }
+
+  @Test
+  void knowsAnAbsoluteHome() {
+    assertThat(NativeLibrary.knownHome(absolute("/home/u").toString())).contains(absolute("/home/u"));
+  }
+
+  private static Path absolute(String rootedPath) {
+    return Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().resolve(rootedPath.substring(1));
   }
 
   @Test
