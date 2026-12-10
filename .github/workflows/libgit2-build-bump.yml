@@ -68,6 +68,8 @@ jobs:
             #${{ github.event.pull_request.number }} changes `libgit2/` but keeps the libgit4j-libgit2 version of its base, so CI rejects it.
             Merge this into `${{ github.head_ref }}` to increment `<libgit2.build>`; merging #${{ github.event.pull_request.number }} then publishes libgit4j-libgit2 ${{ steps.bump.outputs.next }}.
           add-paths: pom.xml
+          author: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
+          committer: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
           signoff: true
           sign-commits: true
           delete-branch: true

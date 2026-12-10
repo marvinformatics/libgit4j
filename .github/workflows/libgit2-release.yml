@@ -80,6 +80,8 @@ jobs:
           title: Bump libgit2 from ${{ steps.release.outputs.current }} to ${{ steps.release.outputs.latest }}
           body-path: ${{ runner.temp }}/body.md
           labels: dependencies
+          author: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
+          committer: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
           signoff: true
           sign-commits: true
           delete-branch: true

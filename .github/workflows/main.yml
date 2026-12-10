@@ -178,6 +178,8 @@ jobs:
 
             After merging, publish the GitHub release `v${{ steps.bump.outputs.next }}` to release libgit4j.
           add-paths: pom.xml
+          author: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
+          committer: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
           signoff: true
           sign-commits: true
           delete-branch: true

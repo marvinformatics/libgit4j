@@ -12,7 +12,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
   - `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol deliberately left out with a reason. `BindingsCoverageTest` fails until each header symbol is in one of them.
   - `src/build/Git2Generator.java` generates `Git2`, `Git2Callbacks` and each OS family's `Git2Impl` from the jextract output.
 - `api/` (`libgit4j-api`, JPMS `com.marvinformatics.libgit4j`): the public API; exports only `com.marvinformatics.libgit4j`.
-- Release cycles: merging a new libgit4j-libgit2 version into `main` publishes it from `main.yml` (GitHub release `libgit2-v<version>`) and opens a PR moving the api to it and to the next libgit4j patch; libgit4j releases on its own `v*` GitHub releases. Bump PRs are opened as the marvinformatics bot GitHub App (`BOT_APP_ID`, `BOT_PRIVATE_KEY`) so their checks run.
+- Release cycles: merging a new libgit4j-libgit2 version into `main` publishes it from `main.yml` (GitHub release `libgit2-v<version>`) and opens a PR moving the api to it and to the next libgit4j patch; libgit4j releases on its own `v*` GitHub releases. Bump PRs are opened by the `marvinformatics` GitHub App as `marvinformatics[bot]` (`BOT_APP_ID`, `BOT_PRIVATE_KEY`) so their checks run.
 
 ## Build and test
 
