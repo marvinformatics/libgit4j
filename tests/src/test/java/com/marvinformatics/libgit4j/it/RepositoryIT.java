@@ -235,7 +235,7 @@ class RepositoryIT {
         assertThat(submodule.isShallow()).isTrue();
       }
     }
-    assertThat(git(target, "status", "--porcelain")).isEmpty();
+    assertThat(git(target.resolve("lib"), "rev-parse", "HEAD")).isEqualTo(middle);
   }
 
   @Test
