@@ -27,6 +27,13 @@ env:
     fbd230a75142e397bfb6582a4fd225372fc5235d286bae70a4d8fc9ce58e8593  git-man_${version}_all.deb
     EOF
     apt-get install -y -qq ./*.deb
+  INSTALL_PINNED_ALMALINUX_GIT: |
+    set -euo pipefail
+    rpm=git-core-2.43.7-2.el8_10.x86_64.rpm
+    cd "$(mktemp -d)"
+    curl -fsSL --retry 3 -O "https://repo.almalinux.org/almalinux/8.10/AppStream/x86_64/os/Packages/${rpm}"
+    echo "354f41a774fa27dfe98d67273300815f6d8ef28fe36bc49259fa1bf80a177d9f  ${rpm}" | sha256sum -c
+    dnf install -y -q "./${rpm}"
 
 jobs:
   libgit2:
@@ -103,7 +110,7 @@ jobs:
           - classifier: linux-x86_64-almalinux8
             runner: ubuntu-24.04
             container: almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
-            packages: dnf install -y -q git-2.43.7-2.el8_10 unzip zstd
+            packages: dnf install -y -q unzip zstd && bash -c "${INSTALL_PINNED_ALMALINUX_GIT}"
             cache-platform: linux
             setup-java: true
             system-ca-bundle: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem

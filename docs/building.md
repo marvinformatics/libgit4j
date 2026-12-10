@@ -168,8 +168,11 @@ The failure lists each new symbol as a ready-to-paste line with its header:
   and checks what libgit4j wrote, so it must be git 2.29 or newer.
 - A class annotated `@BothFormats` runs every test once on SHA-1 and once on
   SHA-256; its `@Parameter ObjectFormat format` field says which.
-- The `tests` module runs with `HOME`, `XDG_CONFIG_HOME` and `USERPROFILE`
-  under `tests/target/home`, so libgit2 never reads your own git config.
+- The `tests` module reads no system config and takes its global and XDG config
+  from `tests/target/home`, so libgit2 never reads your own git config.
+  `IsolatedGitConfig`, a JUnit `LauncherSessionListener`, sets this up through
+  `Libgit4j`'s config search paths before any test runs, the same way in
+  surefire and failsafe.
 
 ## Pinned downloads
 
@@ -185,8 +188,8 @@ version, and its sha256 in the pom is verified before it is unpacked.
 The Linux test rows pin the git CLI the tests check against. In the Ubuntu
 container, `build.yml` downloads the git and git-man packages of one version
 from Launchpad, whose file URLs never change, and checks their sha256. The
-AlmaLinux 8 row installs one exact package version, which its repositories
-keep.
+AlmaLinux 8 row does the same with the git-core package from
+repo.almalinux.org, which keeps every build of the release.
 
 ## libgit2 updates
 

@@ -124,6 +124,7 @@ class HttpsCloneIT {
   /** Clones the URL into the directory given as arguments and prints the id of its HEAD commit. */
   public static final class CloneAndPrintHead {
     public static void main(String[] arguments) {
+      IsolatedGitConfig.isolate();
       try (Repository repository = Repository.clone(arguments[0], Path.of(arguments[1]));
           GitObject head = repository.revParse("HEAD^{commit}")) {
         System.out.println("HEAD " + head.id());
