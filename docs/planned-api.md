@@ -28,13 +28,16 @@ needs them; see [Conveniences](#conveniences) and the
 Every call works without options. See
 [convention over configuration]({{ site.baseurl }}{% link introduction.md %}#convention-over-configuration).
 
-## Libgit2
+## Libgit4j
 
-Initialises libgit2 lazily, once per JVM. Exposes `version()`, `features()`,
-and the process-wide `setServerConnectTimeout(Duration)` and
-`setServerTimeout(Duration)` (through `git_libgit2_opts`; there is no
-per-operation timeout). libgit2 waits forever by default; libgit4j sets 30
-seconds to connect and 60 seconds per read or write.
+libgit2 starts the first time the library needs it, once per JVM; there is no
+init call. `Libgit4j` gives the `version()` and `features()` of the loaded
+libgit2. It also has two process-wide settings, `setServerConnectTimeout(Duration)`
+and `setServerTimeout(Duration)`, set through `git_libgit2_opts`; you cannot set
+a timeout for a single operation. libgit2 alone waits forever; libgit4j sets 30
+seconds to connect (`DEFAULT_SERVER_CONNECT_TIMEOUT`) and 60 seconds per read or
+write (`DEFAULT_SERVER_TIMEOUT`). These apply to libgit2's own socket transport
+on Linux and macOS; on Windows, WinHTTP uses the system's timeouts.
 
 ## Repository
 
@@ -51,6 +54,8 @@ returned.
 | `head()` | `git symbolic-ref HEAD` | The `HEAD` reference |
 | `checkoutTree(obj)`, `checkoutTree(obj, CheckoutOptions)` | `git checkout <rev> -- .` | Update the work tree without moving `HEAD` |
 | `setHeadDetached(oid)` | `git checkout --detach` | Detach `HEAD` at a commit |
+| `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
+| `workTree()` | `git rev-parse --show-toplevel` | The work tree; empty when bare |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
 ```java
@@ -62,19 +67,27 @@ try (Repository repo = Repository.init(path, new InitOptions().objectFormat(Obje
 
 ## CloneBuilder
 
-`bare`, `branch`, `revision`, `depth`, `fetchOptions`, then
-`clone(url, path)`. SHA-1 and SHA-256 remotes need no option.
+`bare`, `branch`, `revision`, `fetchOptions`, then `clone(url, path)`. SHA-1
+and SHA-256 remotes need no option. Depth, credentials, tags, retries and
+logging go through [`FetchOptions`](#fetchoptions).
 
 - A full commit id as the revision initialises a repository in that id's
   format, fetches only that commit, and checks it out detached, like
   `git clone --revision <id> --depth 1`.
 - Any other revision does a normal clone, resolves it (also as
   `origin/<rev>`), and checks it out detached.
+- Setting both `branch` and `revision` throws `IllegalStateException`, as
+  `git clone` rejects `--branch` with `--revision`.
+- The target path must not exist or must be an empty directory. Otherwise the
+  clone fails with `ErrorCode.EXISTS` before anything is written.
 - Clone never recurses into submodules and never runs gc. On failure the
   repository is closed; a retry empties the target directory first.
 
 ```java
-try (Repository repo = new CloneBuilder().revision(commitId).depth(1).clone(url, path)) {
+try (Repository repo = new CloneBuilder()
+        .revision(commitId)
+        .fetchOptions(new FetchOptions().depth(1))
+        .clone(url, path)) {
 }
 ```
 
@@ -91,29 +104,96 @@ Applies to clone, fetch and submodule update.
 |:-------|:--------|
 | `depth(n)` | full history |
 | `tags(Tags)` | `AUTO`, git's tag following |
-| `credentials(username, password)` | none; answered once, then the operation fails with `AUTH` |
-| `retryer(Retryer)` | `Retryer.NEVER`; `new Retryer.Default()` retries network failures with backoff |
+| `credentials(username, password)` | none; see [Credentials](#credentials) |
+| `retryer(Retryer)` | `Retryer.NEVER`; see [Retryer](#retryer) |
 | `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |
 
 Interrupting the calling thread cancels the transfer at the next progress
 report and throws a `GitException` with `isCancelled()`.
 
+### Credentials
+
+The username and password answer the server's first request for credentials
+over HTTP basic authentication. If the server rejects them, the operation fails
+with `AUTH` instead of asking again.
+
+Credentials go only to the origin (scheme, host and port, not path) of the
+operation's URL:
+
+- the clone URL for a clone;
+- the remote's URL for a fetch;
+- the parent repository's `origin` remote for a submodule update, so never to a
+  submodule hosted elsewhere, and nowhere if the parent has no `origin` remote.
+
+A request for credentials from any other origin fails the operation with `AUTH`,
+naming the redacted URL. While credentials are set, redirects to another host
+are not followed; redirects on the same host are.
+
+### Retryer
+
+`Retryer.NEVER`, the default, never retries, like git's default
+`http.maxRetries=0`. `new Retryer.Default(maxRetries, retryAfter, maxRetryTime)`
+retries [transient network failures](#gitexception) with git's meaning of
+`http.maxRetries`, `http.retryAfter` and `http.maxRetryTime`: up to `maxRetries`
+retries after the first attempt, waiting `retryAfter` before the first retry and
+doubling each time, never longer than `maxRetryTime`. `new Retryer.Default()` is
+2 retries, waiting 1 second and then 2 seconds, capped at 10 seconds.
+
+`Retryer.Default` gives up at once on any other failure, and when the thread is
+interrupted, before or while waiting; the interrupt status is kept.
+
 ## Logger
 
-Modelled on Feign's `Logger`. The default text follows the git CLI: the
-equivalent command with the URL redacted, `remote:` lines, throttled
-"Receiving objects" and "Updating files" progress, and
-`Submodule path '<name>': checked out '<id>'`. Each event is also a
-structured, overridable method (`logStart`, `logEnd`, `logError`, `logRetry`,
-`logCredentials`, `logRemoteMessage`, `logTransferProgress`,
-`logCheckoutProgress`), so an SLF4J or metrics adapter can take more detail.
-Passwords are never reported.
+Logger is based on Feign's `Logger`. Subclasses implement `log`, through a
+protected constructor. The default text looks like what the git CLI prints for
+the same operation:
+
+- the equivalent command, with the URL redacted;
+- the server's `remote:` lines;
+- "Receiving objects" and "Updating files" progress, at most once per second;
+- `Submodule path '<name>': checked out '<id>'`.
+
+Each event is also a method you can override, so an SLF4J or metrics adapter
+can take more detail:
+
+- `logStart`
+- `logSuccess`
+- `logFatalError`
+- `logRetry`
+- `logCredentialRequest(operation, url, username, credentialAttempt)`
+- `logRemoteMessage`
+- `logTransferProgress`
+- `logCheckoutProgress(operation, checkedOutFilePath, completedFiles, totalFiles)`
+
+Passwords are never shown; credentials are reported by username only. Text from
+the server or the repository goes through `Logger.printable(String)` before it
+reaches `log`. `printable` escapes control characters and line and paragraph
+separators, so a server cannot forge log lines or send terminal escape
+sequences.
+
+URLs are redacted so they fail closed: the userinfo is masked as `user:***@` or
+`***@`, and everything up to the last `@` counts as userinfo, so a URL with `@`
+in its path is masked too much rather than a password too little. A URL whose
+host cannot be told for sure has no origin, so it never gets credentials.
+
+An exception thrown by a `Logger` or another callback while libgit2 runs the
+operation fails it with a `GitException` with code `USER` and class `CALLBACK`,
+whose cause is that exception.
+
+### Operation
+
+Every event names its `Operation`, a sealed interface with three records:
+`Operation.Clone(url, revision, depth)`, `Operation.Fetch(url, refspecs, depth)`
+and `Operation.SubmoduleUpdate(name, url, commit, depth)`. `toString()` is the
+equivalent git command with the URL redacted, for example
+`git clone --revision <id> --depth 1 https://***@host/repo`.
 
 ## Oid
 
-Holds its `ObjectFormat`. `fromString` accepts 40 (SHA-1) or 64 (SHA-256) hex
-characters and `isHex` checks a string first; `toString()` and `abbrev(n)`
-format it.
+Holds its `ObjectFormat`, returned by `objectFormat()`. `fromString` accepts 40
+(SHA-1) or 64 (SHA-256) hex characters and `isFullObjectId` checks a string
+first; `toString()` and `abbrev(n)` format it. `ObjectFormat.idByteLength()` is
+the size of an id in bytes, 20 or 32.
 
 ## Config
 
@@ -123,7 +203,7 @@ format it.
 ## Submodule
 
 `name`, `path`, `url` (the configured URL, else `.gitmodules`), `headId`,
-`workdirId`, `init(overwrite)`, `update()` and `update(FetchOptions)`, like
+`workTreeId`, `init(overwrite)`, `update()` and `update(FetchOptions)`, like
 `git submodule update --init`. A URL changed with `config().set` takes effect
 on the next update.
 
@@ -135,10 +215,22 @@ only when a real caller needs them.
 
 ## GitException
 
-Unchecked. Thrown for every negative libgit2 return, built from
-`git_error_last()` read immediately after the failing call (see
-[Errors]({{ site.baseurl }}{% link introduction.md %}#errors)). Carries
-`ErrorCode`, `ErrorClass`, `isCancelled()` and `isNetwork()`, which is true for
-`NET`, `HTTP` and `SSL` failures, timeouts, unexpected EOF and refused
-connections, and false for rejected credentials, certificates and
-cancellation.
+`GitException` is an unchecked exception (a `RuntimeException`), so callers do
+not have to catch or declare it. It is thrown for every negative libgit2
+return. It is built from `git_error_last()`, read right after the failed call
+on the same thread (see
+[Errors]({{ site.baseurl }}{% link introduction.md %}#errors)).
+
+It has:
+
+- `code()`, an `ErrorCode`; `ErrorCode.libgit2Value()` is libgit2's number for it
+- `errorClass()`, an `ErrorClass`
+- `isCancelled()`
+- `isTransientNetworkFailure()`
+
+`isTransientNetworkFailure()` tells whether a retry may help. It is true for
+`NET`, `HTTP` and `SSL` errors, for `TIMEOUT`, for an unexpected `EOF`, and for
+an `OS` error only when connecting had started and the server never answered,
+which is how libgit2 reports a refused or unreachable server. It is never true
+for `AUTH`, `CERTIFICATE`, `USER` (including failed callbacks),
+`NOT_SUPPORTED`, or cancellation.

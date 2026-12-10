@@ -28,6 +28,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/**
+ * Clones SHA-1 and SHA-256 repositories over HTTP through the public API: revisions, depth,
+ * credentials and their origin binding, redirects, retries, cancellation and reporting.
+ */
 class CloneIT {
 
   @TempDir static Path root;
@@ -36,12 +40,12 @@ class CloneIT {
   private static Fixture fixture;
 
   @BeforeAll
-  static void serve() throws IOException {
+  static void createFixtureRepositoriesAndStartGitHttpBackend() throws IOException {
     fixture = new Fixture(root);
   }
 
   @AfterAll
-  static void stop() {
+  static void stopGitHttpBackend() {
     fixture.close();
   }
 
@@ -53,13 +57,15 @@ class CloneIT {
   @ParameterizedTest
   @EnumSource(ObjectFormat.class)
   void detectsObjectFormatOverProtocolV0(ObjectFormat format) throws IOException {
-    try (Repository repository = Repository.clone(fixture.url(Fixture.repository(format)), target)) {
+    try (Repository repository =
+        Repository.clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)) {
       assertThat(repository.objectFormat()).isEqualTo(format);
-      assertThat(headCommit(repository)).isEqualTo(fixture.history(format).tip());
+      assertThat(readHeadCommitId(repository)).isEqualTo(fixture.history(format).tip());
       assertThat(repository.isShallow()).isFalse();
     }
     assertThat(Files.readString(target.resolve("three"))).isEqualToNormalizingNewlines("three\n");
-    assertThat(fixture.server().gitProtocolHeaders(Fixture.repository(format))).isEmpty();
+    assertThat(fixture.server().requestsWithGitProtocolHeader(Fixture.permissiveRepositoryName(format)))
+        .isEmpty();
   }
 
   @ParameterizedTest
@@ -68,12 +74,12 @@ class CloneIT {
     String middle = fixture.history(format).middle();
 
     try (Repository repository =
-        new CloneBuilder().revision(middle).fetchOptions(new FetchOptions().depth(1)).clone(fixture.url(Fixture.repository(format)), target)) {
+        new CloneBuilder().revision(middle).fetchOptions(new FetchOptions().depth(1)).clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)) {
       assertThat(repository.objectFormat()).isEqualTo(format);
       try (Reference head = repository.head()) {
         assertThat(head.name()).isEqualTo("HEAD");
       }
-      assertThat(headCommit(repository)).isEqualTo(middle);
+      assertThat(readHeadCommitId(repository)).isEqualTo(middle);
       assertThat(repository.isShallow()).isTrue();
       assertThatThrownBy(() -> repository.revParse(middle + "^")).isInstanceOf(GitException.class);
       assertThatThrownBy(() -> repository.revParse(fixture.history(format).tip()))
@@ -89,8 +95,8 @@ class CloneIT {
     String middle = fixture.history(format).middle();
 
     try (Repository repository =
-        new CloneBuilder().revision(middle).fetchOptions(new FetchOptions().depth(1)).clone(fixture.url(Fixture.strictRepository(format)), target)) {
-      assertThat(headCommit(repository)).isEqualTo(middle);
+        new CloneBuilder().revision(middle).fetchOptions(new FetchOptions().depth(1)).clone(fixture.url(Fixture.strictRepositoryName(format)), target)) {
+      assertThat(readHeadCommitId(repository)).isEqualTo(middle);
     }
   }
 
@@ -100,8 +106,8 @@ class CloneIT {
     String unreachable = fixture.history(format).unreachable();
 
     try (Repository repository =
-        new CloneBuilder().revision(unreachable).fetchOptions(new FetchOptions().depth(1)).clone(fixture.url(Fixture.repository(format)), target)) {
-      assertThat(headCommit(repository)).isEqualTo(unreachable);
+        new CloneBuilder().revision(unreachable).fetchOptions(new FetchOptions().depth(1)).clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)) {
+      assertThat(readHeadCommitId(repository)).isEqualTo(unreachable);
     }
   }
 
@@ -115,7 +121,7 @@ class CloneIT {
                 new CloneBuilder()
                     .revision(unreachable)
                     .fetchOptions(new FetchOptions().depth(1))
-                    .clone(fixture.url(Fixture.strictRepository(format)), target))
+                    .clone(fixture.url(Fixture.strictRepositoryName(format)), target))
         .isInstanceOf(GitException.class)
         .hasMessageContaining("unexpected packet type");
   }
@@ -124,8 +130,8 @@ class CloneIT {
   @EnumSource(ObjectFormat.class)
   void resolvesNonDefaultBranchThroughOrigin(ObjectFormat format) {
     try (Repository repository =
-        new CloneBuilder().revision("feature").fetchOptions(new FetchOptions().depth(1)).clone(fixture.url(Fixture.repository(format)), target)) {
-      assertThat(headCommit(repository)).isEqualTo(fixture.history(format).feature());
+        new CloneBuilder().revision("feature").fetchOptions(new FetchOptions().depth(1)).clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)) {
+      assertThat(readHeadCommitId(repository)).isEqualTo(fixture.history(format).feature());
     }
     assertThat(target.resolve("feature")).exists();
   }
@@ -136,8 +142,8 @@ class CloneIT {
     String middle = fixture.history(format).middle();
 
     try (Repository repository =
-        new CloneBuilder().revision(middle.substring(0, 10)).clone(fixture.url(Fixture.repository(format)), target)) {
-      assertThat(headCommit(repository)).isEqualTo(middle);
+        new CloneBuilder().revision(middle.substring(0, 10)).clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)) {
+      assertThat(readHeadCommitId(repository)).isEqualTo(middle);
     }
   }
 
@@ -151,7 +157,7 @@ class CloneIT {
                 new CloneBuilder()
                     .revision(middle.substring(0, 10))
                     .fetchOptions(new FetchOptions().depth(1))
-                    .clone(fixture.url(Fixture.repository(format)), target))
+                    .clone(fixture.url(Fixture.permissiveRepositoryName(format)), target))
         .isInstanceOfSatisfying(
             GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
   }
@@ -163,50 +169,53 @@ class CloneIT {
     try (Repository repository =
         new CloneBuilder()
             .fetchOptions(options)
-            .clone(fixture.url(Fixture.privateRepository(ObjectFormat.SHA256)), target)) {
-      assertThat(headCommit(repository)).isEqualTo(fixture.history(ObjectFormat.SHA256).tip());
+            .clone(fixture.url(Fixture.privateRepositoryName(ObjectFormat.SHA256)), target)) {
+      assertThat(readHeadCommitId(repository)).isEqualTo(fixture.history(ObjectFormat.SHA256).tip());
     }
   }
 
   @Test
-  void failsOnceWithAuthWhenCredentialsAreRejected() {
-    int before = fixture.server().unauthorizedResponses();
+  void failsWithAuthErrorWithoutResubmittingRejectedCredentials() {
+    int unauthorizedResponsesBeforeClone = fixture.server().unauthorizedResponseCount();
     FetchOptions options = new FetchOptions().credentials(Fixture.USERNAME, "wrong");
 
     assertThatThrownBy(
             () ->
                 new CloneBuilder()
                     .fetchOptions(options)
-                    .clone(fixture.url(Fixture.privateRepository(ObjectFormat.SHA256)), target))
+                    .clone(fixture.url(Fixture.privateRepositoryName(ObjectFormat.SHA256)), target))
         .isInstanceOfSatisfying(
             GitException.class,
             e -> {
               assertThat(e.code()).isEqualTo(ErrorCode.AUTH);
-              assertThat(e.isNetwork()).isFalse();
+              assertThat(e.isTransientNetworkFailure()).isFalse();
             });
-    assertThat(fixture.server().unauthorizedResponses() - before).isEqualTo(2);
+    assertThat(fixture.server().unauthorizedResponseCount() - unauthorizedResponsesBeforeClone)
+        .isEqualTo(2);
   }
 
   @Test
-  void interruptCancelsTheTransfer() {
+  void threadInterruptCancelsCloneAndKeepsInterruptFlag() {
     Thread.currentThread().interrupt();
 
-    assertThatThrownBy(() -> Repository.clone(fixture.url(Fixture.repository(ObjectFormat.SHA256)), target))
+    assertThatThrownBy(
+            () -> Repository.clone(fixture.url(Fixture.permissiveRepositoryName(ObjectFormat.SHA256)), target))
         .isInstanceOfSatisfying(
             GitException.class,
             e -> {
               assertThat(e.isCancelled()).isTrue();
-              assertThat(e.isNetwork()).isFalse();
+              assertThat(e.isTransientNetworkFailure()).isFalse();
             });
     assertThat(Thread.interrupted()).isTrue();
   }
 
   @Test
-  void connectionFailureIsNetwork() throws IOException {
+  void refusedConnectionFailsWithNetworkError() throws IOException {
     String refused = refusedUrl();
 
     assertThatThrownBy(() -> Repository.clone(refused, target))
-        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.isNetwork()).isTrue());
+        .isInstanceOfSatisfying(
+            GitException.class, e -> assertThat(e.isTransientNetworkFailure()).isTrue());
   }
 
   @Test
@@ -216,7 +225,7 @@ class CloneIT {
     Files.writeString(target.resolve("sub").resolve("nested.txt"), "mine");
     FetchOptions options =
         new FetchOptions()
-            .retryer(new Retryer.Default(2, Duration.ZERO, Duration.ZERO))
+            .retryer(new Retryer.Default(1, Duration.ZERO, Duration.ZERO))
             .logLevel(Logger.Level.NONE);
     String refused = refusedUrl();
 
@@ -242,7 +251,7 @@ class CloneIT {
             () ->
                 new CloneBuilder()
                     .revision(fixture.history(ObjectFormat.SHA256).middle())
-                    .clone(fixture.url(Fixture.repository(ObjectFormat.SHA256)), target))
+                    .clone(fixture.url(Fixture.permissiveRepositoryName(ObjectFormat.SHA256)), target))
         .isInstanceOfSatisfying(
             GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.EXISTS));
     assertThat(target.resolve(".git").resolve("config")).hasBinaryContent(config);
@@ -256,8 +265,8 @@ class CloneIT {
         new CloneBuilder()
             .fetchOptions(options)
             .clone(
-                fixture.server().redirectUrl(Fixture.privateRepository(ObjectFormat.SHA1)), target)) {
-      assertThat(headCommit(repository)).isEqualTo(fixture.history(ObjectFormat.SHA1).tip());
+                fixture.server().redirectUrl(Fixture.privateRepositoryName(ObjectFormat.SHA1)), target)) {
+      assertThat(readHeadCommitId(repository)).isEqualTo(fixture.history(ObjectFormat.SHA1).tip());
     }
   }
 
@@ -278,7 +287,7 @@ class CloneIT {
             () ->
                 builder
                     .clone(
-                        fixture.server().offSiteRedirectUrl(Fixture.privateRepository(ObjectFormat.SHA1)),
+                        fixture.server().offSiteRedirectUrl(Fixture.privateRepositoryName(ObjectFormat.SHA1)),
                         target))
         .isInstanceOf(GitException.class)
         .hasMessageContaining("cannot redirect");
@@ -296,7 +305,7 @@ class CloneIT {
             .logLevel(Logger.Level.FULL);
     String url =
         fixture
-            .url(Fixture.privateRepository(ObjectFormat.SHA1))
+            .url(Fixture.privateRepositoryName(ObjectFormat.SHA1))
             .replace("http://", "http://" + userInfo + "@");
 
     assertThatThrownBy(() -> new CloneBuilder().fetchOptions(options).clone(url, target))
@@ -318,22 +327,23 @@ class CloneIT {
           protected void log(Operation operation, String format, Object... args) {}
 
           @Override
-          protected void logCheckoutProgress(Operation operation, String path, long completed, long total) {
+          protected void logCheckoutProgress(
+              Operation operation, String checkedOutFilePath, long completedFiles, long totalFiles) {
             throw broken;
           }
         };
     FetchOptions options =
         new FetchOptions()
             .logger(logger)
-            .retryer(new Retryer.Default(3, Duration.ZERO, Duration.ZERO));
+            .retryer(new Retryer.Default(2, Duration.ZERO, Duration.ZERO));
 
     assertThatThrownBy(
-            () -> new CloneBuilder().fetchOptions(options).clone(fixture.url(Fixture.repository(ObjectFormat.SHA1)), target))
+            () -> new CloneBuilder().fetchOptions(options).clone(fixture.url(Fixture.permissiveRepositoryName(ObjectFormat.SHA1)), target))
         .isInstanceOfSatisfying(
             GitException.class,
             e -> {
               assertThat(e.code()).isEqualTo(ErrorCode.USER);
-              assertThat(e.isNetwork()).isFalse();
+              assertThat(e.isTransientNetworkFailure()).isFalse();
             })
         .hasCause(broken);
   }
@@ -349,24 +359,26 @@ class CloneIT {
     RecordingLogger logger = new RecordingLogger();
     FetchOptions options =
         new FetchOptions()
-            .retryer(new Retryer.Default(3, Duration.ZERO, Duration.ZERO))
+            .retryer(new Retryer.Default(2, Duration.ZERO, Duration.ZERO))
             .logger(logger)
             .logLevel(Logger.Level.BASIC);
-    fixture.server().failNextRequests(1);
+    fixture.server().respondServiceUnavailableToNextRequests(1);
 
     try (Repository repository =
         new CloneBuilder()
             .revision(fixture.history(ObjectFormat.SHA256).middle())
             .fetchOptions(options)
-            .clone(fixture.url(Fixture.repository(ObjectFormat.SHA256)), target)) {
-      assertThat(headCommit(repository)).isEqualTo(fixture.history(ObjectFormat.SHA256).middle());
+            .clone(fixture.url(Fixture.permissiveRepositoryName(ObjectFormat.SHA256)), target)) {
+      assertThat(readHeadCommitId(repository)).isEqualTo(fixture.history(ObjectFormat.SHA256).middle());
     }
-    assertThat(logger.retries).hasSize(1).allSatisfy(e -> assertThat(e.isNetwork()).isTrue());
+    assertThat(logger.retriedErrors)
+        .hasSize(1)
+        .allSatisfy(e -> assertThat(e.isTransientNetworkFailure()).isTrue());
     assertThat(logger.errors).isEmpty();
   }
 
   @Test
-  void reportsTheOperation() {
+  void logsTheCloneAtFullLevelWithoutLeakingThePassword() {
     RecordingLogger logger = new RecordingLogger();
     FetchOptions options =
         new FetchOptions()
@@ -374,21 +386,21 @@ class CloneIT {
             .credentials(Fixture.USERNAME, Fixture.PASSWORD)
             .logger(logger)
             .logLevel(Logger.Level.FULL);
-    String url = fixture.url(Fixture.privateRepository(ObjectFormat.SHA256));
-    String middle = fixture.history(ObjectFormat.SHA256).middle();
+    String url = fixture.url(Fixture.privateRepositoryName(ObjectFormat.SHA256));
+    String middleRevisionId = fixture.history(ObjectFormat.SHA256).middle();
 
-    new CloneBuilder().revision(middle).fetchOptions(options).clone(url, target).close();
+    new CloneBuilder().revision(middleRevisionId).fetchOptions(options).clone(url, target).close();
 
-    Operation expected = new Operation.Clone(url, middle, 1);
-    assertThat(logger.started).containsExactly(expected);
-    assertThat(logger.ended).containsExactly(expected);
-    assertThat(logger.credentialUsers).containsExactly(Fixture.USERNAME);
-    assertThat(logger.transfers).isNotEmpty();
+    Operation expectedCloneOperation = new Operation.Clone(url, middleRevisionId, 1);
+    assertThat(logger.startedOperations).containsExactly(expectedCloneOperation);
+    assertThat(logger.endedOperations).containsExactly(expectedCloneOperation);
+    assertThat(logger.credentialUsernames).containsExactly(Fixture.USERNAME);
+    assertThat(logger.transferProgressReports).isNotEmpty();
     assertThat(logger.remoteMessages).isNotEmpty();
     assertThat(logger.lines).noneMatch(line -> line.contains(Fixture.PASSWORD));
   }
 
-  private static String headCommit(Repository repository) {
+  private static String readHeadCommitId(Repository repository) {
     try (Reference head = repository.head();
         Commit commit = head.peelToCommit()) {
       return commit.id().toString();

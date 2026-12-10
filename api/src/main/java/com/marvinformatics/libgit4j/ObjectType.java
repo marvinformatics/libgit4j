@@ -1,12 +1,19 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
+import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
 
-/** The kind of a git object, as printed by {@code git cat-file -t}. Corresponds to libgit2's {@code git_object_t}. */
+/**
+ * The kind of a git object, as printed by {@code git cat-file -t}. Corresponds to libgit2's {@code
+ * git_object_t}.
+ */
 public enum ObjectType {
+  /** A commit. */
   COMMIT,
+  /** A tree: a directory listing. */
   TREE,
+  /** A blob: file contents. */
   BLOB,
+  /** An annotated tag. */
   TAG;
 
   int libgit2Value() {
@@ -18,12 +25,12 @@ public enum ObjectType {
     };
   }
 
-  static ObjectType fromLibgit2(int value) {
+  static ObjectType fromLibgit2(int libgit2ObjectType) {
     for (ObjectType type : values()) {
-      if (type.libgit2Value() == value) {
+      if (type.libgit2Value() == libgit2ObjectType) {
         return type;
       }
     }
-    throw new IllegalArgumentException("Unknown libgit2 object type " + value);
+    throw new IllegalArgumentException("Unknown libgit2 object type " + libgit2ObjectType);
   }
 }

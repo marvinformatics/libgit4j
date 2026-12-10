@@ -9,7 +9,7 @@ import java.lang.foreign.Arena;
  * open for the whole native call.
  *
  * <p>One attempt of an operation may make several network calls (a clone probes the remote's object
- * format, then clones), so retries stay in {@link Reporting#run}.
+ * format, then clones), so retries stay in {@link NetworkOperationRunner#runWithRetriesAndLogging}.
  */
 final class NetworkCall {
 
@@ -25,9 +25,10 @@ final class NetworkCall {
    * @param credentialUrl the URL whose origin may receive the credentials, or {@code null} to send
    *     them nowhere
    */
-  static void run(FetchOptions options, Reporting reporting, String credentialUrl, Body body) {
+  static void run(
+      FetchOptions options, NetworkOperationRunner runner, String credentialUrl, Body body) {
     try (Arena arena = Arena.ofConfined()) {
-      RemoteCallbacks callbacks = new RemoteCallbacks(arena, reporting, options, credentialUrl);
+      RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, credentialUrl);
       callbacks.check(body.call(arena, callbacks));
     }
   }

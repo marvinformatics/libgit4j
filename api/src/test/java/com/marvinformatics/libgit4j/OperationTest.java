@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+/** Checks that an {@link Operation} prints as the equivalent git command with the URL redacted. */
 class OperationTest {
 
   @ParameterizedTest

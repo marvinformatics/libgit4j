@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
+import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
 import java.lang.foreign.Arena;
@@ -24,7 +24,7 @@ import java.nio.charset.StandardCharsets;
 final class RemoteCallbacks {
 
   private final Arena arena;
-  private final Reporting reporting;
+  private final NetworkOperationRunner runner;
   private final FetchOptions options;
   private final String credentialUrl;
   private final StringBuilder remoteLine = new StringBuilder();
@@ -36,44 +36,48 @@ final class RemoteCallbacks {
   private boolean cancelled;
   private Throwable failure;
 
-  RemoteCallbacks(Arena arena, Reporting reporting, FetchOptions options, String credentialUrl) {
+  RemoteCallbacks(
+      Arena arena, NetworkOperationRunner runner, FetchOptions options, String credentialUrl) {
     this.arena = arena;
-    this.reporting = reporting;
+    this.runner = runner;
     this.options = options;
     this.credentialUrl = credentialUrl;
   }
 
   /** Initializes a {@code git_fetch_options} struct from the options and installs the callbacks. */
   MemorySegment fetchOptions(MemorySegment fetchOptions) {
-    Native.check(git2().git_fetch_options_init(fetchOptions, git2().GIT_FETCH_OPTIONS_VERSION()));
+    Libgit2Calls.throwIfError(
+        git2().git_fetch_options_init(fetchOptions, git2().GIT_FETCH_OPTIONS_VERSION()));
     git2().git_fetch_options$depth(fetchOptions, options.depth());
     git2().git_fetch_options$download_tags(fetchOptions, options.tags().libgit2Value());
     MemorySegment callbacks = git2().git_fetch_options$callbacks(fetchOptions);
     git2().git_remote_callbacks$remote_ready(
         callbacks, git2().git_remote_ready_cb$allocate(this::remoteReady, arena));
     git2().git_remote_callbacks$transfer_progress(
-        callbacks, git2().git_indexer_progress_cb$allocate(this::transferProgress, arena));
+        callbacks,
+        git2().git_indexer_progress_cb$allocate(this::reportTransferProgressOrCancel, arena));
     git2().git_remote_callbacks$sideband_progress(
-        callbacks, git2().git_transport_message_cb$allocate(this::remoteMessage, arena));
+        callbacks, git2().git_transport_message_cb$allocate(this::reportSidebandLines, arena));
     if (options.username() != null) {
       git2().git_fetch_options$follow_redirects(fetchOptions, git2().GIT_REMOTE_REDIRECT_NONE());
       git2().git_remote_callbacks$credentials(
-          callbacks, git2().git_credential_acquire_cb$allocate(this::credentials, arena));
+          callbacks, git2().git_credential_acquire_cb$allocate(this::acquireCredentialOnce, arena));
     }
     return fetchOptions;
   }
 
   void installCheckoutProgress(MemorySegment checkoutOptions) {
-    if (reporting.full()) {
+    if (runner.isFullLogging()) {
       git2().git_checkout_options$progress_cb(
-          checkoutOptions, git2().git_checkout_progress_cb$allocate(this::checkoutProgress, arena));
+          checkoutOptions,
+          git2().git_checkout_progress_cb$allocate(this::reportCheckoutProgress, arena));
     }
   }
 
   void check(int result) {
     if (cancelled) {
       Thread.currentThread().interrupt();
-      throw Native.cancelled();
+      throw Libgit2Calls.newInterruptCancellationException();
     }
     if (failure != null) {
       throw new GitException(ErrorCode.USER, ErrorClass.CALLBACK, "a callback failed: " + failure, failure);
@@ -97,11 +101,11 @@ final class RemoteCallbacks {
           rejectedUrl + " rejected the credentials for user '" + options.username() + "'",
           false);
     }
-    GitException error = Native.lastError(result);
+    GitException error = Libgit2Calls.newGitExceptionFromLastError(result);
     throw connecting && !reachedServer && error.errorClass() == ErrorClass.OS ? error.unreachable() : error;
   }
 
-  private int interrupted() {
+  private int cancelIfInterrupted() {
     if (Thread.interrupted()) {
       cancelled = true;
       return git2().GIT_EUSER();
@@ -111,28 +115,28 @@ final class RemoteCallbacks {
 
   private int remoteReady(MemorySegment remote, int direction, MemorySegment payload) {
     connecting = true;
-    return interrupted();
+    return cancelIfInterrupted();
   }
 
-  private int transferProgress(MemorySegment stats, MemorySegment payload) {
+  private int reportTransferProgressOrCancel(MemorySegment stats, MemorySegment payload) {
     reachedServer = true;
     try {
-      MemorySegment progress = stats.reinterpret(git2().git_indexer_progress$sizeof());
-      reporting.transferProgress(
+      MemorySegment indexerProgress = stats.reinterpret(git2().git_indexer_progress$sizeof());
+      runner.logTransferProgressThrottled(
           new TransferProgress(
-              Integer.toUnsignedLong(git2().git_indexer_progress$total_objects(progress)),
-              Integer.toUnsignedLong(git2().git_indexer_progress$received_objects(progress)),
-              Integer.toUnsignedLong(git2().git_indexer_progress$indexed_objects(progress)),
-              Integer.toUnsignedLong(git2().git_indexer_progress$local_objects(progress)),
-              git2().git_indexer_progress$received_bytes(progress)));
-      return interrupted();
+              Integer.toUnsignedLong(git2().git_indexer_progress$total_objects(indexerProgress)),
+              Integer.toUnsignedLong(git2().git_indexer_progress$received_objects(indexerProgress)),
+              Integer.toUnsignedLong(git2().git_indexer_progress$indexed_objects(indexerProgress)),
+              Integer.toUnsignedLong(git2().git_indexer_progress$local_objects(indexerProgress)),
+              git2().git_indexer_progress$received_bytes(indexerProgress)));
+      return cancelIfInterrupted();
     } catch (Throwable e) {
       failure = e;
       return git2().GIT_EUSER();
     }
   }
 
-  private int remoteMessage(MemorySegment text, int length, MemorySegment payload) {
+  private int reportSidebandLines(MemorySegment text, int length, MemorySegment payload) {
     reachedServer = true;
     try {
       String chunk = new String(text.reinterpret(length).toArray(JAVA_BYTE), StandardCharsets.UTF_8);
@@ -141,50 +145,55 @@ final class RemoteCallbacks {
           String line = remoteLine.toString().strip();
           remoteLine.setLength(0);
           if (!line.isEmpty()) {
-            reporting.remoteMessage(line, c == '\r');
+            runner.logRemoteMessageThrottlingProgress(line, c == '\r');
           }
         } else {
           remoteLine.append(c);
         }
       }
-      return interrupted();
+      return cancelIfInterrupted();
     } catch (Throwable e) {
       failure = e;
       return git2().GIT_EUSER();
     }
   }
 
-  private void checkoutProgress(MemorySegment path, long completed, long total, MemorySegment payload) {
+  private void reportCheckoutProgress(
+      MemorySegment path, long completed, long total, MemorySegment payload) {
     try {
-      reporting.checkoutProgress(Native.string(path), completed, total);
+      runner.logThrottledCheckoutProgress(Libgit2Calls.readCStringOrNull(path), completed, total);
     } catch (Throwable e) {
       failure = e;
     }
   }
 
-  private int credentials(
-      MemorySegment out, MemorySegment url, MemorySegment usernameFromUrl, int allowed, MemorySegment payload) {
+  private int acquireCredentialOnce(
+      MemorySegment credentialOut,
+      MemorySegment url,
+      MemorySegment usernameFromUrl,
+      int allowedCredentialTypes,
+      MemorySegment payload) {
     reachedServer = true;
     try {
-      if (interrupted() != 0) {
+      if (cancelIfInterrupted() != 0) {
         return git2().GIT_EUSER();
       }
-      String challengeUrl = Native.string(url);
+      String challengeUrl = Libgit2Calls.readCStringOrNull(url);
       if (!Urls.sameOrigin(credentialUrl, challengeUrl)) {
         refusedUrl = Urls.redact(challengeUrl);
         return git2().GIT_PASSTHROUGH();
       }
-      if ((allowed & git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT()) == 0) {
+      if ((allowedCredentialTypes & git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT()) == 0) {
         return git2().GIT_PASSTHROUGH();
       }
       credentialAttempts++;
-      reporting.credentials(Urls.redact(challengeUrl), options.username(), credentialAttempts);
+      runner.logCredentialsSent(Urls.redact(challengeUrl), options.username(), credentialAttempts);
       if (credentialAttempts > 1) {
         rejectedUrl = Urls.redact(challengeUrl);
         return git2().GIT_EAUTH();
       }
       return git2().git_credential_userpass_plaintext_new(
-          out, arena.allocateFrom(options.username()), arena.allocateFrom(options.password()));
+          credentialOut, arena.allocateFrom(options.username()), arena.allocateFrom(options.password()));
     } catch (Throwable e) {
       failure = e;
       return git2().GIT_EUSER();

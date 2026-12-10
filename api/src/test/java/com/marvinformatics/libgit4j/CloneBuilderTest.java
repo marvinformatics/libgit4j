@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+/** Checks the {@link CloneBuilder} argument checks that run before any network access. */
 class CloneBuilderTest {
 
   @Test

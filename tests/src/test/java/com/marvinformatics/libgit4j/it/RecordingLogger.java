@@ -8,16 +8,17 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
+/** A {@link Logger} that keeps every line and structured event, so tests can assert on what was reported. */
 final class RecordingLogger extends Logger {
 
   final List<String> lines = new ArrayList<>();
-  final List<Operation> started = new ArrayList<>();
-  final List<Operation> ended = new ArrayList<>();
-  final List<GitException> retries = new ArrayList<>();
+  final List<Operation> startedOperations = new ArrayList<>();
+  final List<Operation> endedOperations = new ArrayList<>();
+  final List<GitException> retriedErrors = new ArrayList<>();
   final List<GitException> errors = new ArrayList<>();
   final List<String> remoteMessages = new ArrayList<>();
-  final List<TransferProgress> transfers = new ArrayList<>();
-  final List<String> credentialUsers = new ArrayList<>();
+  final List<TransferProgress> transferProgressReports = new ArrayList<>();
+  final List<String> credentialUsernames = new ArrayList<>();
 
   @Override
   protected void log(Operation operation, String format, Object... args) {
@@ -26,26 +27,26 @@ final class RecordingLogger extends Logger {
 
   @Override
   protected void logStart(Operation operation) {
-    started.add(operation);
+    startedOperations.add(operation);
     super.logStart(operation);
   }
 
   @Override
-  protected void logEnd(Operation operation, Duration elapsed) {
-    ended.add(operation);
-    super.logEnd(operation, elapsed);
+  protected void logSuccess(Operation operation, Duration elapsed) {
+    endedOperations.add(operation);
+    super.logSuccess(operation, elapsed);
   }
 
   @Override
   protected void logRetry(Operation operation, GitException error, int nextAttempt) {
-    retries.add(error);
+    retriedErrors.add(error);
     super.logRetry(operation, error, nextAttempt);
   }
 
   @Override
-  protected void logError(Operation operation, GitException error, Duration elapsed) {
+  protected void logFatalError(Operation operation, GitException error, Duration elapsed) {
     errors.add(error);
-    super.logError(operation, error, elapsed);
+    super.logFatalError(operation, error, elapsed);
   }
 
   @Override
@@ -56,13 +57,14 @@ final class RecordingLogger extends Logger {
 
   @Override
   protected void logTransferProgress(Operation operation, TransferProgress progress) {
-    transfers.add(progress);
+    transferProgressReports.add(progress);
     super.logTransferProgress(operation, progress);
   }
 
   @Override
-  protected void logCredentials(Operation operation, String url, String username, int attempt) {
-    credentialUsers.add(username);
-    super.logCredentials(operation, url, username, attempt);
+  protected void logCredentialRequest(
+      Operation operation, String url, String username, int credentialAttempt) {
+    credentialUsernames.add(username);
+    super.logCredentialRequest(operation, url, username, credentialAttempt);
   }
 }

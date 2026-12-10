@@ -9,6 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Runs the git CLI for the fixtures, isolated from the user's and the system's git configuration, so
+ * the integration tests compare libgit4j against real git repositories on any machine.
+ */
 final class GitCli {
 
   private static final Map<String, String> ISOLATED_ENV = createIsolatedEnv();

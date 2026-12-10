@@ -32,6 +32,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+/**
+ * Exercises {@link Repository}, {@link Remote}, {@link Config} and {@link Submodule} against SHA-1
+ * and SHA-256 repositories through the public API: fetching ids, remotes, config, handle lifetime,
+ * and submodule updates with origin-bound credentials and retries.
+ */
 class RepositoryIT {
 
   @TempDir static Path root;
@@ -40,26 +45,26 @@ class RepositoryIT {
   private static Fixture fixture;
 
   @BeforeAll
-  static void serve() throws IOException {
+  static void createFixtureRepositoriesAndStartGitHttpBackend() throws IOException {
     fixture = new Fixture(root);
   }
 
   @AfterAll
-  static void stop() {
+  static void stopGitHttpBackend() {
     fixture.close();
   }
 
   @ParameterizedTest
   @EnumSource(ObjectFormat.class)
-  void fetchesUnadvertisedIdIntoRefspecAtDepthOne(ObjectFormat format) {
-    String middle = fixture.history(format).middle();
+  void fetchesUnadvertisedRevisionIdIntoTrackingRefAtDepthOne(ObjectFormat format) {
+    String middleCommitId = fixture.history(format).middle();
 
     try (Repository repository = Repository.init(target, new InitOptions().objectFormat(format));
-        Remote origin = repository.addRemote("origin", fixture.url(Fixture.repository(format)))) {
-      origin.fetch(List.of(middle + ":refs/remotes/origin/pinned"), new FetchOptions().depth(1));
+        Remote origin = repository.addRemote("origin", fixture.url(Fixture.permissiveRepositoryName(format)))) {
+      origin.fetch(List.of(middleCommitId + ":refs/remotes/origin/pinned"), new FetchOptions().depth(1));
 
       try (GitObject pinned = repository.revParse("refs/remotes/origin/pinned")) {
-        assertThat(pinned.id()).isEqualTo(Oid.fromString(middle));
+        assertThat(pinned.id()).isEqualTo(Oid.fromString(middleCommitId));
         assertThat(pinned.type()).isEqualTo(ObjectType.COMMIT);
       }
       assertThat(repository.isShallow()).isTrue();
@@ -69,13 +74,13 @@ class RepositoryIT {
 
   @ParameterizedTest
   @EnumSource(ObjectFormat.class)
-  void localTransportFetchesIdOnlyWithFullHistory(ObjectFormat format) {
+  void localTransportRejectsShallowFetchOfUnadvertisedIdButFetchesItWithFullHistory(ObjectFormat format) {
     String middle = fixture.history(format).middle();
-    Path served = root.resolve("served").resolve(Fixture.strictRepository(format));
+    Path strictRepositoryPath = root.resolve("served").resolve(Fixture.strictRepositoryName(format));
     List<String> refspecs = List.of(middle + ":refs/remotes/origin/pinned");
 
     try (Repository repository = Repository.init(target, new InitOptions().objectFormat(format));
-        Remote origin = repository.addRemote("origin", served.toUri().toString())) {
+        Remote origin = repository.addRemote("origin", strictRepositoryPath.toUri().toString())) {
       assertThatThrownBy(() -> origin.fetch(refspecs, new FetchOptions().depth(1)))
           .isInstanceOfSatisfying(
               GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
@@ -90,7 +95,7 @@ class RepositoryIT {
   }
 
   @Test
-  void findsRemotes() {
+  void findsAddedRemoteByNameAndThrowsNotFoundForUnknownName() {
     try (Repository repository = Repository.init(target)) {
       repository.addRemote("origin", "https://example.invalid/repo.git");
 
@@ -102,21 +107,21 @@ class RepositoryIT {
   }
 
   @Test
-  void readsAndWritesConfigWithDottedKeys() {
+  void writesConfigValueToRepositoryConfigFile() {
     try (Repository repository = Repository.init(target)) {
-      Config config = repository.config();
-      config.set("libgit4j.answer", "42");
+      Config repositoryConfig = repository.config();
+      repositoryConfig.set("libgit4j.answer", "42");
 
-      assertThat(config.get("libgit4j.answer")).contains("42");
-      assertThat(config.get("libgit4j.missing")).isEmpty();
-      try (Config file = Config.open(repository.path().resolve("config"))) {
-        assertThat(file.get("libgit4j.answer")).contains("42");
+      assertThat(repositoryConfig.get("libgit4j.answer")).contains("42");
+      assertThat(repositoryConfig.get("libgit4j.missing")).isEmpty();
+      try (Config configFileReopened = Config.open(repository.gitDir().resolve("config"))) {
+        assertThat(configFileReopened.get("libgit4j.answer")).contains("42");
       }
     }
   }
 
   @Test
-  void closingTheRepositoryClosesItsHandles() {
+  void closingTheRepositoryInvalidatesItsRemoteAndConfig() {
     Repository repository = Repository.init(target);
     Remote remote = repository.addRemote("origin", "https://example.invalid/repo.git");
     Config config = repository.config();
@@ -130,34 +135,36 @@ class RepositoryIT {
   @ParameterizedTest
   @EnumSource(ObjectFormat.class)
   void updatesSubmodulesFromTheConfiguredUrl(ObjectFormat format) {
-    String mirror = fixture.url(Fixture.childMirrorRepository(format));
+    String mirrorUrl = fixture.url(Fixture.submoduleMirrorRepositoryName(format));
     RecordingLogger logger = new RecordingLogger();
 
-    try (Repository parent = Repository.clone(fixture.url(Fixture.parentRepository(format)), target)) {
-      assertThat(parent.objectFormat()).isEqualTo(format);
-      List<Submodule> submodules = parent.submodules();
+    try (Repository superproject =
+        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(format)), target)) {
+      assertThat(superproject.objectFormat()).isEqualTo(format);
+      List<Submodule> submodules = superproject.submodules();
       assertThat(submodules).extracting(Submodule::name).containsExactly("lib");
       Submodule lib = submodules.getFirst();
       assertThat(lib.path()).isEqualTo("lib");
-      assertThat(lib.url()).isEqualTo(fixture.url(Fixture.childRepository(format)));
+      assertThat(lib.url()).isEqualTo(fixture.url(Fixture.submoduleRepositoryName(format)));
       assertThat(lib.headId()).contains(Oid.fromString(fixture.history(format).tip()));
-      assertThat(lib.workdirId()).isEmpty();
+      assertThat(lib.workTreeId()).isEmpty();
 
-      parent.config().set("submodule.lib.url", mirror);
-      assertThat(lib.url()).isEqualTo(mirror);
+      superproject.config().set("submodule.lib.url", mirrorUrl);
+      assertThat(lib.url()).isEqualTo(mirrorUrl);
       lib.update(new FetchOptions().logger(logger).logLevel(Logger.Level.BASIC));
 
-      assertThat(lib.workdirId()).isEqualTo(lib.headId());
-      try (Repository child = Repository.open(target.resolve("lib"));
-          GitObject head = child.revParse("HEAD");
+      assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+      try (Repository submodule = Repository.open(target.resolve("lib"));
+          GitObject head = submodule.revParse("HEAD");
           Commit commit = head.peelToCommit()) {
-        assertThat(child.objectFormat()).isEqualTo(format);
+        assertThat(submodule.objectFormat()).isEqualTo(format);
         assertThat(commit.id().toString()).isEqualTo(fixture.history(format).tip());
         assertThat(commit.summary()).isEqualTo("three");
       }
     }
     assertThat(fixture.server().requests())
-        .contains("GET /" + Fixture.childMirrorRepository(format) + "/info/refs?service=git-upload-pack");
+        .contains(
+            "GET /" + Fixture.submoduleMirrorRepositoryName(format) + "/info/refs?service=git-upload-pack");
     assertThat(logger.lines)
         .contains("Submodule path 'lib': checked out '" + fixture.history(format).tip() + "'");
   }
@@ -170,12 +177,14 @@ class RepositoryIT {
             .credentials(Fixture.USERNAME, Fixture.PASSWORD)
             .logLevel(Logger.Level.NONE);
 
-    try (Repository parent =
-        Repository.clone(fixture.url(Fixture.parentRepository(ObjectFormat.SHA1)), target)) {
-      parent
+    try (Repository superproject =
+        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(ObjectFormat.SHA1)), target)) {
+      superproject
           .config()
-          .set("submodule.lib.url", fixture.server().otherOriginUrl(Fixture.privateRepository(ObjectFormat.SHA1)));
-      Submodule lib = parent.submodules().getFirst();
+          .set(
+              "submodule.lib.url",
+              fixture.server().otherOriginUrl(Fixture.privateRepositoryName(ObjectFormat.SHA1)));
+      Submodule lib = superproject.submodules().getFirst();
 
       assertThatThrownBy(() -> lib.update(options))
           .isInstanceOfSatisfying(
@@ -192,14 +201,16 @@ class RepositoryIT {
   void submoduleCredentialsGoToAnyPathOnTheParentOrigin() {
     FetchOptions options = new FetchOptions().credentials(Fixture.USERNAME, Fixture.PASSWORD);
 
-    try (Repository parent =
-        Repository.clone(fixture.url(Fixture.parentRepository(ObjectFormat.SHA1)), target)) {
-      parent.config().set("submodule.lib.url", fixture.url(Fixture.privateRepository(ObjectFormat.SHA1)));
-      Submodule lib = parent.submodules().getFirst();
+    try (Repository superproject =
+        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(ObjectFormat.SHA1)), target)) {
+      superproject
+          .config()
+          .set("submodule.lib.url", fixture.url(Fixture.privateRepositoryName(ObjectFormat.SHA1)));
+      Submodule lib = superproject.submodules().getFirst();
 
       lib.update(options);
 
-      assertThat(lib.workdirId()).isEqualTo(lib.headId());
+      assertThat(lib.workTreeId()).isEqualTo(lib.headId());
     }
   }
 
@@ -210,28 +221,29 @@ class RepositoryIT {
     try (ServerSocket socket = new ServerSocket(0)) {
       refused = "http://127.0.0.1:" + socket.getLocalPort() + "/missing.git";
     }
-    String child = fixture.url(Fixture.childRepository(ObjectFormat.SHA1));
-    Path work = scratch.resolve("work");
-    git(scratch, "init", "-q", "-b", "main", work.toString());
-    git(work, "submodule", "add", "-q", "--name", "lib", child, "a");
-    git(work, "submodule", "add", "-q", "--name", "a", child, "b");
-    git(work, "config", "-f", ".gitmodules", "submodule.a.url", refused);
-    git(work, "commit", "-q", "-am", "submodules lib at a, a at b");
+    String submoduleUrl = fixture.url(Fixture.submoduleRepositoryName(ObjectFormat.SHA1));
+    Path workTree = scratch.resolve("work");
+    git(scratch, "init", "-q", "-b", "main", workTree.toString());
+    git(workTree, "submodule", "add", "-q", "--name", "lib", submoduleUrl, "a");
+    git(workTree, "submodule", "add", "-q", "--name", "a", submoduleUrl, "b");
+    git(workTree, "config", "-f", ".gitmodules", "submodule.a.url", refused);
+    git(workTree, "commit", "-q", "-am", "submodules lib at a, a at b");
     String served = "sha1-renamed-submodules.git";
-    git(scratch, "clone", "-q", "--bare", "--no-local", work.toString(),
+    git(scratch, "clone", "-q", "--bare", "--no-local", workTree.toString(),
         root.resolve("served").resolve(served).toString());
     FetchOptions retrying =
         new FetchOptions()
-            .retryer(new Retryer.Default(2, Duration.ZERO, Duration.ZERO))
+            .retryer(new Retryer.Default(1, Duration.ZERO, Duration.ZERO))
             .logLevel(Logger.Level.NONE);
 
-    try (Repository parent = Repository.clone(fixture.url(served), target)) {
-      Submodule lib = submodule(parent, "lib");
+    try (Repository superproject = Repository.clone(fixture.url(served), target)) {
+      Submodule lib = submodule(superproject, "lib");
       lib.update();
       git(target.resolve("a"), "update-ref", "refs/heads/marker", "HEAD");
 
-      assertThatThrownBy(() -> submodule(parent, "a").update(retrying))
-          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.isNetwork()).isTrue());
+      assertThatThrownBy(() -> submodule(superproject, "a").update(retrying))
+          .isInstanceOfSatisfying(
+              GitException.class, e -> assertThat(e.isTransientNetworkFailure()).isTrue());
     }
     try (Repository sibling = Repository.open(target.resolve("a"));
         GitObject marker = sibling.revParse("refs/heads/marker")) {
@@ -241,17 +253,17 @@ class RepositoryIT {
 
   @Test
   void aBareRepositoryListsNoSubmodules() {
-    try (Repository parent =
+    try (Repository superproject =
         new CloneBuilder()
             .bare(true)
-            .clone(fixture.url(Fixture.parentRepository(ObjectFormat.SHA1)), target)) {
-      assertThatThrownBy(parent::submodules)
+            .clone(fixture.url(Fixture.superprojectRepositoryName(ObjectFormat.SHA1)), target)) {
+      assertThatThrownBy(superproject::submodules)
           .isInstanceOf(GitException.class)
           .hasMessageContaining("without a working tree");
     }
   }
 
-  private static Submodule submodule(Repository parent, String name) {
-    return parent.submodules().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow();
+  private static Submodule submodule(Repository superproject, String name) {
+    return superproject.submodules().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow();
   }
 }

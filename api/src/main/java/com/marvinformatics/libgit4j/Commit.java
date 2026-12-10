@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
+import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
 
 import java.lang.foreign.MemorySegment;
 
@@ -16,21 +16,38 @@ public final class Commit extends NativeHandle {
     super(pointer, owner, ptr -> git2().git_object_free(ptr));
   }
 
-  /** Returns the commit's id. */
+  /**
+   * Returns the commit's id.
+   *
+   * @return the id
+   */
   public Oid id() {
-    return Native.oid(git2().git_commit_id(pointer()));
+    return Libgit2Calls.toOidOrNull(git2().git_commit_id(requireOpenPointer()));
   }
 
-  /** Returns the full commit message, like {@code git log -1 --format=%B}. */
+  /**
+   * Returns the full commit message, like {@code git log -1 --format=%B}.
+   *
+   * @return the message
+   */
   public String message() {
-    return Native.string(git2().git_commit_message(pointer()));
+    return Libgit2Calls.readCStringOrNull(git2().git_commit_message(requireOpenPointer()));
   }
 
-  /** Returns the first paragraph of the message on one line, like {@code git log -1 --format=%s}. */
+  /**
+   * Returns the first paragraph of the message on one line, like {@code git log -1 --format=%s}.
+   *
+   * @return the summary
+   */
   public String summary() {
-    return Native.string(git2().git_commit_summary(pointer()));
+    return Libgit2Calls.readCStringOrNull(git2().git_commit_summary(requireOpenPointer()));
   }
 
+  /**
+   * Returns a short description for logs.
+   *
+   * @return {@code commit <id>}
+   */
   @Override
   public String toString() {
     return "commit " + id();

@@ -5,7 +5,7 @@ import java.time.Duration;
 /**
  * Decides whether a failed network operation runs again. Modelled on Feign's {@code Retryer}: each
  * operation works on its own {@link #clone()}, so implementations may keep per-operation state such as
- * the attempt count.
+ * the retry count.
  *
  * <p>Applies to {@link CloneBuilder#clone}, {@link Remote#fetch} and {@link Submodule#update}. The
  * library makes a retry safe: a retried clone first empties the target directory, and a retried
@@ -14,7 +14,7 @@ import java.time.Duration;
  */
 public interface Retryer extends Cloneable {
 
-  /** Never retries. */
+  /** Never retries, like git's default {@code http.maxRetries=0}. The default retryer. */
   Retryer NEVER =
       new Retryer() {
         @Override
@@ -31,60 +31,90 @@ public interface Retryer extends Cloneable {
   /**
    * Returns normally to run the operation again, after sleeping if it wants to back off, or throws
    * {@code error} (or another exception) to give up.
+   *
+   * @param error the failure of the attempt that just ran
+   * @throws RuntimeException {@code error} itself or another exception, to stop retrying; another
+   *     exception gets {@code error} added as suppressed
    */
   void continueOrPropagate(GitException error);
 
-  /** Returns a fresh instance for one operation. */
+  /**
+   * Returns a fresh instance for one operation.
+   *
+   * @return a retryer with no retries counted yet, or {@code this} if it keeps no state
+   */
   Retryer clone();
 
   /**
-   * Retries {@linkplain GitException#isNetwork() network failures} with exponential backoff, up to a
-   * number of attempts. Gives up at once on any other failure, and when the thread is interrupted,
-   * before or while waiting, in which case the interrupt status is kept.
+   * Retries {@linkplain GitException#isTransientNetworkFailure() transient network failures}, with
+   * git's {@code http.maxRetries}, {@code http.retryAfter} and {@code http.maxRetryTime} settings. The
+   * wait starts at {@code retryAfter} and doubles after each retry, but never goes above {@code
+   * maxRetryTime}. It stops after {@code maxRetries} retries. It stops at once on any other failure.
+   * It also stops if the thread is interrupted, before or while waiting; the interrupt status is
+   * kept.
    */
   final class Default implements Retryer {
-    private final int maxAttempts;
-    private final Duration period;
-    private final Duration maxPeriod;
-    private int attempt = 1;
+    private final int maxRetries;
+    private final Duration retryAfter;
+    private final Duration maxRetryTime;
+    private int retries;
 
-    /** Three attempts, waiting 1 second and then 2 seconds, at most 10 seconds between attempts. */
+    /** Retries twice, waiting 1 second and then 2 seconds; at most 10 seconds between attempts. */
     public Default() {
-      this(3, Duration.ofSeconds(1), Duration.ofSeconds(10));
+      this(2, Duration.ofSeconds(1), Duration.ofSeconds(10));
     }
 
     /**
-     * @param maxAttempts attempts in total, including the first
-     * @param period the wait before the second attempt; doubles for each later one
-     * @param maxPeriod the longest wait between attempts
+     * Creates a retryer with git's retry settings.
+     *
+     * @param maxRetries how many times to retry after the first attempt, like {@code
+     *     http.maxRetries}; {@code 0} never retries
+     * @param retryAfter the wait before the first retry, like {@code http.retryAfter}; doubles for
+     *     each later retry; {@link Duration#ZERO} retries at once
+     * @param maxRetryTime the longest wait before a single retry, like {@code http.maxRetryTime}
+     * @throws IllegalArgumentException if {@code maxRetries} is negative
      */
-    public Default(int maxAttempts, Duration period, Duration maxPeriod) {
-      if (maxAttempts < 1) {
-        throw new IllegalArgumentException("maxAttempts must be at least 1: " + maxAttempts);
+    public Default(int maxRetries, Duration retryAfter, Duration maxRetryTime) {
+      if (maxRetries < 0) {
+        throw new IllegalArgumentException("maxRetries must not be negative: " + maxRetries);
       }
-      this.maxAttempts = maxAttempts;
-      this.period = period;
-      this.maxPeriod = maxPeriod;
+      this.maxRetries = maxRetries;
+      this.retryAfter = retryAfter;
+      this.maxRetryTime = maxRetryTime;
     }
 
+    /**
+     * Sleeps and returns if {@code error} is a transient network failure, retries are left and the
+     * thread is not interrupted; otherwise throws {@code error}.
+     *
+     * @param error the failure of the attempt that just ran
+     * @throws GitException {@code error}, to stop retrying
+     */
     @Override
     public void continueOrPropagate(GitException error) {
-      if (!error.isNetwork() || attempt >= maxAttempts || Thread.currentThread().isInterrupted()) {
+      if (!error.isTransientNetworkFailure()
+          || retries >= maxRetries
+          || Thread.currentThread().isInterrupted()) {
         throw error;
       }
-      Duration wait = period.multipliedBy(1L << Math.min(attempt - 1, 30));
-      attempt++;
+      Duration uncappedBackoff = retryAfter.multipliedBy(1L << Math.min(retries, 30));
+      retries++;
       try {
-        Thread.sleep(wait.compareTo(maxPeriod) > 0 ? maxPeriod : wait);
+        Thread.sleep(uncappedBackoff.compareTo(maxRetryTime) > 0 ? maxRetryTime : uncappedBackoff);
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw error;
       }
     }
 
+    /**
+     * Returns a retryer with the same settings and no retries counted.
+     *
+     * @return a new {@code Default}
+     */
     @Override
     public Retryer clone() {
-      return new Default(maxAttempts, period, maxPeriod);
+      return new Default(maxRetries, retryAfter, maxRetryTime);
     }
   }
 }

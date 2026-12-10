@@ -1,8 +1,11 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
+import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
 
-/** An optional capability libgit2 was built with, as reported by {@link Libgit2#features()} ({@code git_feature_t}). */
+/**
+ * An optional capability libgit2 was built with, as reported by {@link Libgit4j#features()} ({@code
+ * git_feature_t}).
+ */
 public enum Feature {
   /** Thread-safe operation. */
   THREADS(git2().GIT_FEATURE_THREADS()),

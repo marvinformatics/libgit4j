@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
+import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
 
 /**
  * The hash algorithm a repository uses for object ids, as chosen by {@code git init
@@ -14,23 +14,31 @@ public enum ObjectFormat {
   /** SHA-256: 32-byte ids written as 64 hex characters. */
   SHA256(32);
 
-  private final int rawLength;
+  private final int idByteLength;
 
-  ObjectFormat(int rawLength) {
-    this.rawLength = rawLength;
+  ObjectFormat(int idByteLength) {
+    this.idByteLength = idByteLength;
   }
 
-  /** Returns the length of an id in bytes: 20 for SHA-1, 32 for SHA-256. */
-  public int rawLength() {
-    return rawLength;
+  /**
+   * Returns the length of an id in bytes.
+   *
+   * @return 20 for SHA-1, 32 for SHA-256
+   */
+  public int idByteLength() {
+    return idByteLength;
   }
 
-  /** Returns the length of an id in hex characters: 40 for SHA-1, 64 for SHA-256. */
+  /**
+   * Returns the length of an id in hex characters.
+   *
+   * @return 40 for SHA-1, 64 for SHA-256
+   */
   public int hexLength() {
-    return rawLength * 2;
+    return idByteLength * 2;
   }
 
-  int oidType() {
+  int toOidType() {
     return this == SHA1 ? git2().GIT_OID_SHA1() : git2().GIT_OID_SHA256();
   }
 

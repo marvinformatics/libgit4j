@@ -82,14 +82,18 @@ public enum ErrorCode {
     this.value = value;
   }
 
-  /** Returns libgit2's numeric value, always negative. */
-  public int value() {
+  /**
+   * Returns libgit2's numeric value.
+   *
+   * @return the {@code git_error_code} value, always negative
+   */
+  public int libgit2Value() {
     return value;
   }
 
-  static ErrorCode fromValue(int value) {
+  static ErrorCode fromReturnCodeOrGeneric(int returnCode) {
     for (ErrorCode code : values()) {
-      if (code.value == value) {
+      if (code.value == returnCode) {
         return code;
       }
     }

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+/** Checks that the default {@link Logger} text cannot be forged by the server or the repository. */
 class LoggerTest {
 
   private static final String FORGED = "line1\nINFO: forged\r\u001b[31m\u0007\u000b ";
@@ -28,10 +29,10 @@ class LoggerTest {
     GitException error = new GitException(ErrorCode.GENERIC, ErrorClass.NET, FORGED, false);
 
     logger.logStart(operation);
-    logger.logEnd(operation, Duration.ZERO);
-    logger.logError(operation, error, Duration.ZERO);
+    logger.logSuccess(operation, Duration.ZERO);
+    logger.logFatalError(operation, error, Duration.ZERO);
     logger.logRetry(operation, error, 2);
-    logger.logCredentials(operation, "https://host/" + FORGED, "user", 1);
+    logger.logCredentialRequest(operation, "https://host/" + FORGED, "user", 1);
     logger.logRemoteMessage(operation, FORGED);
     logger.logCheckoutProgress(operation, FORGED, 1, 2);
 

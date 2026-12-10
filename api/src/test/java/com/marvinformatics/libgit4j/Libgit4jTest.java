@@ -7,35 +7,36 @@ import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-class Libgit2Test {
+/** Checks that the bundled libgit2 loads with the features libgit4j needs, and the timeout settings. */
+class Libgit4jTest {
 
   @AfterEach
   void restoreDefaultTimeouts() {
-    Libgit2.setServerConnectTimeout(Libgit2.DEFAULT_SERVER_CONNECT_TIMEOUT);
-    Libgit2.setServerTimeout(Libgit2.DEFAULT_SERVER_TIMEOUT);
+    Libgit4j.setServerConnectTimeout(Libgit4j.DEFAULT_SERVER_CONNECT_TIMEOUT);
+    Libgit4j.setServerTimeout(Libgit4j.DEFAULT_SERVER_TIMEOUT);
   }
 
   @Test
   void loadsBundledLibgit2() {
-    assertThat(Libgit2.version().major()).isEqualTo(2);
+    assertThat(Libgit4j.version().major()).isEqualTo(2);
   }
 
   @Test
   void supportsSha256OverHttps() {
-    assertThat(Libgit2.features())
+    assertThat(Libgit4j.features())
         .contains(Feature.SHA1, Feature.SHA256, Feature.HTTP, Feature.HTTPS, Feature.THREADS)
         .doesNotContain(Feature.SSH);
   }
 
   @Test
-  void setsServerTimeouts() {
-    Libgit2.setServerConnectTimeout(Duration.ofSeconds(5));
-    Libgit2.setServerTimeout(Duration.ZERO);
+  void acceptsPositiveAndZeroTimeouts() {
+    Libgit4j.setServerConnectTimeout(Duration.ofSeconds(5));
+    Libgit4j.setServerTimeout(Duration.ZERO);
   }
 
   @Test
   void rejectsNegativeTimeouts() {
-    assertThatThrownBy(() -> Libgit2.setServerTimeout(Duration.ofSeconds(-1)))
+    assertThatThrownBy(() -> Libgit4j.setServerTimeout(Duration.ofSeconds(-1)))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

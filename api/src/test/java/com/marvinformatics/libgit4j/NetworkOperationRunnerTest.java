@@ -8,10 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class ReportingTest {
+/** Checks how the runner reports a failure when the retryer or the cleanup before a retry throws. */
+class NetworkOperationRunnerTest {
 
   private static final Operation OPERATION = new Operation.Fetch("https://host/repo.git", List.of(), 0);
-  private static final GitException NETWORK =
+  private static final GitException NETWORK_ERROR =
       new GitException(ErrorCode.GENERIC, ErrorClass.NET, "connection reset", false);
 
   private final List<GitException> errors = new ArrayList<>();
@@ -21,7 +22,7 @@ class ReportingTest {
         protected void log(Operation operation, String format, Object... args) {}
 
         @Override
-        protected void logError(Operation operation, GitException error, Duration elapsed) {
+        protected void logFatalError(Operation operation, GitException error, Duration elapsed) {
           errors.add(error);
         }
       };
@@ -43,10 +44,11 @@ class ReportingTest {
         };
     FetchOptions options = new FetchOptions().logger(logger).retryer(retryer);
 
-    assertThatThrownBy(() -> Reporting.run(OPERATION, options, reporting -> fail(), () -> {}))
+    assertThatThrownBy(
+            () -> NetworkOperationRunner.runWithRetriesAndLogging(OPERATION, options, runner -> fail(), () -> {}))
         .isSameAs(giveUp)
-        .hasSuppressedException(NETWORK);
-    assertThat(errors).containsExactly(NETWORK);
+        .hasSuppressedException(NETWORK_ERROR);
+    assertThat(errors).containsExactly(NETWORK_ERROR);
   }
 
   @Test
@@ -55,23 +57,23 @@ class ReportingTest {
     FetchOptions options =
         new FetchOptions()
             .logger(logger)
-            .retryer(new Retryer.Default(2, Duration.ZERO, Duration.ZERO));
+            .retryer(new Retryer.Default(1, Duration.ZERO, Duration.ZERO));
 
     assertThatThrownBy(
             () ->
-                Reporting.run(
+                NetworkOperationRunner.runWithRetriesAndLogging(
                     OPERATION,
                     options,
-                    reporting -> fail(),
+                    runner -> fail(),
                     () -> {
                       throw cleanup;
                     }))
         .isSameAs(cleanup)
-        .hasSuppressedException(NETWORK);
-    assertThat(errors).containsExactly(NETWORK);
+        .hasSuppressedException(NETWORK_ERROR);
+    assertThat(errors).containsExactly(NETWORK_ERROR);
   }
 
   private static Object fail() {
-    throw NETWORK;
+    throw NETWORK_ERROR;
   }
 }

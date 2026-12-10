@@ -8,44 +8,45 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/** Checks parsing, formatting and object format detection of {@link Oid}. */
 class OidTest {
 
-  private static final String SHA1 = "0123456789abcdef0123456789abcdef01234567";
-  private static final String SHA256 = SHA1 + "89abcdef0123456789abcdef";
+  private static final String SHA1_HEX = "0123456789abcdef0123456789abcdef01234567";
+  private static final String SHA256_HEX = SHA1_HEX + "89abcdef0123456789abcdef";
 
   @Test
   void detectsFormatFromLength() {
-    assertThat(Oid.fromString(SHA1).format()).isEqualTo(ObjectFormat.SHA1);
-    assertThat(Oid.fromString(SHA256).format()).isEqualTo(ObjectFormat.SHA256);
+    assertThat(Oid.fromString(SHA1_HEX).objectFormat()).isEqualTo(ObjectFormat.SHA1);
+    assertThat(Oid.fromString(SHA256_HEX).objectFormat()).isEqualTo(ObjectFormat.SHA256);
   }
 
   @Test
   void normalizesToLowercase() {
-    assertThat(Oid.fromString(SHA1.toUpperCase())).hasToString(SHA1).isEqualTo(Oid.fromString(SHA1));
+    assertThat(Oid.fromString(SHA1_HEX.toUpperCase())).hasToString(SHA1_HEX).isEqualTo(Oid.fromString(SHA1_HEX));
   }
 
   @Test
-  void abbreviates() {
-    assertThat(Oid.fromString(SHA256).abbrev(7)).isEqualTo("0123456");
-    assertThatThrownBy(() -> Oid.fromString(SHA1).abbrev(41)).isInstanceOf(IllegalArgumentException.class);
+  void abbreviatesToHexPrefixAndRejectsLengthBeyondId() {
+    assertThat(Oid.fromString(SHA256_HEX).abbrev(7)).isEqualTo("0123456");
+    assertThatThrownBy(() -> Oid.fromString(SHA1_HEX).abbrev(41)).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
-  void exposesRawBytes() {
-    assertThat(Oid.fromString(SHA1).toBytes()).hasSize(20);
-    assertThat(Oid.fromString(SHA256).toBytes()).hasSize(32);
+  void sizesRawBytesByFormat() {
+    assertThat(Oid.fromString(SHA1_HEX).toBytes()).hasSize(20);
+    assertThat(Oid.fromString(SHA256_HEX).toBytes()).hasSize(32);
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {SHA1, SHA256, "ABCDEF0123456789ABCDEF0123456789ABCDEF01"})
-  void acceptsFullHex(String value) {
-    assertThat(Oid.isHex(value)).isTrue();
+  @ValueSource(strings = {SHA1_HEX, SHA256_HEX, "ABCDEF0123456789ABCDEF0123456789ABCDEF01"})
+  void isFullObjectIdAcceptsSha1AndSha256IdsInEitherCase(String fullHexId) {
+    assertThat(Oid.isFullObjectId(fullHexId)).isTrue();
   }
 
   @ParameterizedTest
   @NullAndEmptySource
   @ValueSource(strings = {"0123456", "0123456789abcdef0123456789abcdef0123456", "g123456789abcdef0123456789abcdef01234567", "main"})
-  void rejectsEverythingElse(String value) {
-    assertThat(Oid.isHex(value)).isFalse();
+  void rejectsAnythingButFullHex(String value) {
+    assertThat(Oid.isFullObjectId(value)).isFalse();
   }
 }

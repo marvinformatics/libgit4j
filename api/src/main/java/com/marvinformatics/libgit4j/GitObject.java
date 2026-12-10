@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
+import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -18,30 +18,45 @@ public final class GitObject extends NativeHandle {
     super(pointer, owner, ptr -> git2().git_object_free(ptr));
   }
 
-  /** Returns the object's id. */
+  /**
+   * Returns the object's id.
+   *
+   * @return the id
+   */
   public Oid id() {
-    return Native.oid(git2().git_object_id(pointer()));
+    return Libgit2Calls.toOidOrNull(git2().git_object_id(requireOpenPointer()));
   }
 
-  /** Returns whether this is a commit, tree, blob or tag, like {@code git cat-file -t}. */
+  /**
+   * Returns the kind of object, like {@code git cat-file -t}.
+   *
+   * @return commit, tree, blob or tag
+   */
   public ObjectType type() {
-    return ObjectType.fromLibgit2(git2().git_object_type(pointer()));
+    return ObjectType.fromLibgit2(git2().git_object_type(requireOpenPointer()));
   }
 
   /**
    * Follows tags until it reaches a commit, like {@code git rev-parse <object>^{commit}}. The commit is
    * a new handle owned by the same repository.
    *
+   * @return the commit
    * @throws GitException {@link ErrorCode#PEEL} if this object is a tree or blob
    */
   public Commit peelToCommit() {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Native.out(arena);
-      Native.check(git2().git_object_peel(out, pointer(), ObjectType.COMMIT.libgit2Value()));
-      return new Commit(Native.pointer(out), owner());
+      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
+      Libgit2Calls.throwIfError(
+          git2().git_object_peel(out, requireOpenPointer(), ObjectType.COMMIT.libgit2Value()));
+      return new Commit(Libgit2Calls.readPointer(out), owner());
     }
   }
 
+  /**
+   * Returns a short description for logs.
+   *
+   * @return the type and id, such as {@code commit 0123abc...}
+   */
   @Override
   public String toString() {
     return type().name().toLowerCase(Locale.ROOT) + " " + id();

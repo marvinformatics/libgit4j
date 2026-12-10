@@ -12,7 +12,7 @@ nav_order: 3
 ---
 
 {: .planned }
-> This is the planned layout. Module names may change while the spike runs.
+> `libgit2/` and `api/` exist; `jgit/` is planned.
 
 ## Modules
 
@@ -22,15 +22,14 @@ libgit4j/
   libgit2/       libgit4j-libgit2: libgit2 for every platform and its bindings
     libgit2/     git submodule pinned at a libgit2 release tag
     src/jextract the bound and deliberately unbound libgit2 symbols
-  api/           the public git2-rs-shaped API
+  api/           libgit4j-api: the public git2-rs-shaped API
   jgit/          libgit4j-jgit, a JGit-compatible porcelain subset
   tests/         integration tests against real SHA-1 and SHA-256 repositories
 ```
 
 | Module | Package | Exported |
 |:-------|:--------|:---------|
-| `api` | `com.marvinformatics.libgit4j` | Yes |
-| `api` | `com.marvinformatics.libgit4j.build` (`RepoBuilder`, `CheckoutBuilder`, like git2-rs's `build` module) | Yes |
+| `api` | `com.marvinformatics.libgit4j` (git2-rs's `build::RepoBuilder` is `CloneBuilder`, `build::CheckoutBuilder` is `CheckoutOptions`) | Yes |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi` (`Git2`, `Git2Loader`) | Only to `api` |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi.<linux\|macos\|windows>` (jextract output) | No |
 | `jgit` | `org.eclipse.jgit.*` | Yes |

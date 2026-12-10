@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
+import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -28,31 +28,37 @@ public final class Config extends NativeHandle {
   /**
    * Opens a single config file, like {@code git config --file <path>}. The caller owns the result and
    * must close it.
+   *
+   * @param path the config file
+   * @return the config, which the caller must close
+   * @throws GitException if the file cannot be read or parsed
    */
   public static Config open(Path path) {
-    Libgit2.init();
+    Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Native.out(arena);
-      Native.check(git2().git_config_open_ondisk(out, arena.allocateFrom(path.toString())));
-      return new Config(Native.pointer(out), null);
+      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
+      Libgit2Calls.throwIfError(git2().git_config_open_ondisk(out, arena.allocateFrom(path.toString())));
+      return new Config(Libgit2Calls.readPointer(out), null);
     }
   }
 
   /**
-   * Returns the value of {@code key}, like {@code git config get <key>}; empty if it is not set.
+   * Returns the value of {@code key}, like {@code git config get <key>}.
    *
+   * @param key the dotted key, such as {@code remote.origin.url}
+   * @return the value; empty if the key is not set
    * @throws GitException {@link ErrorCode#INVALID_SPEC} if {@code key} is malformed
    */
   public Optional<String> get(String key) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buf = git2().git_buf$allocate(arena);
-      int result = git2().git_config_get_string_buf(buf, pointer(), arena.allocateFrom(key));
-      if (result == ErrorCode.NOT_FOUND.value()) {
+      int errorCode = git2().git_config_get_string_buf(buf, requireOpenPointer(), arena.allocateFrom(key));
+      if (errorCode == ErrorCode.NOT_FOUND.libgit2Value()) {
         return Optional.empty();
       }
-      Native.check(result);
+      Libgit2Calls.throwIfError(errorCode);
       try {
-        return Optional.of(Native.string(git2().git_buf$ptr(buf)));
+        return Optional.of(Libgit2Calls.readCStringOrNull(git2().git_buf$ptr(buf)));
       } finally {
         git2().git_buf_dispose(buf);
       }
@@ -62,12 +68,15 @@ public final class Config extends NativeHandle {
   /**
    * Sets {@code key} to {@code value}, like {@code git config set <key> <value>}.
    *
+   * @param key the dotted key, such as {@code submodule.lib.url}
+   * @param value the value
    * @throws GitException {@link ErrorCode#INVALID_SPEC} if {@code key} is malformed
    */
   public void set(String key, String value) {
     try (Arena arena = Arena.ofConfined()) {
-      Native.check(
-          git2().git_config_set_string(pointer(), arena.allocateFrom(key), arena.allocateFrom(value)));
+      Libgit2Calls.throwIfError(
+          git2().git_config_set_string(
+              requireOpenPointer(), arena.allocateFrom(key), arena.allocateFrom(value)));
     }
   }
 }

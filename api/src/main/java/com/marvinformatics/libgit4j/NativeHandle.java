@@ -17,23 +17,23 @@ abstract sealed class NativeHandle implements AutoCloseable
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
 
   private final Repository owner;
-  private final Consumer<MemorySegment> free;
+  private final Consumer<MemorySegment> freeFunction;
   private final LeakReport leakReport;
   private final Cleaner.Cleanable cleanable;
   private MemorySegment pointer;
 
-  NativeHandle(MemorySegment pointer, Repository owner, Consumer<MemorySegment> free) {
+  NativeHandle(MemorySegment pointer, Repository owner, Consumer<MemorySegment> freeFunction) {
     this.pointer = pointer;
     this.owner = owner;
-    this.free = free;
+    this.freeFunction = freeFunction;
     this.leakReport = new LeakReport(getClass().getSimpleName());
     this.cleanable = CLEANER.register(this, leakReport);
     if (owner != null) {
-      owner.adopt(this);
+      owner.trackOpenHandle(this);
     }
   }
 
-  MemorySegment pointer() {
+  MemorySegment requireOpenPointer() {
     if (pointer == null) {
       throw new IllegalStateException(getClass().getSimpleName() + " is closed");
     }
@@ -50,16 +50,17 @@ abstract sealed class NativeHandle implements AutoCloseable
     if (pointer == null) {
       return;
     }
-    MemorySegment released = pointer;
+    MemorySegment pointerToFree = pointer;
     pointer = null;
     leakReport.closed = true;
     cleanable.clean();
     if (owner != null) {
-      owner.release(this);
+      owner.disown(this);
     }
-    free.accept(released);
+    freeFunction.accept(pointerToFree);
   }
 
+  /** Logs a warning when a handle is garbage collected without {@link #close()}. */
   private static final class LeakReport implements Runnable {
     private final String type;
     private volatile boolean closed;

@@ -40,9 +40,9 @@ final class GitHttpBackend implements AutoCloseable {
   private final List<String> requests = new CopyOnWriteArrayList<>();
   private final List<String> authorizedRequests = new CopyOnWriteArrayList<>();
   private final List<String> gitProtocolHeaders = new CopyOnWriteArrayList<>();
-  private final Map<String, String> protectedRepositories = new ConcurrentHashMap<>();
-  private final AtomicInteger unauthorized = new AtomicInteger();
-  private final AtomicInteger failures = new AtomicInteger();
+  private final Map<String, String> expectedAuthorizationByPathPrefix = new ConcurrentHashMap<>();
+  private final AtomicInteger unauthorizedResponseCount = new AtomicInteger();
+  private final AtomicInteger remainingRequestsToFail = new AtomicInteger();
 
   GitHttpBackend(Path projectRoot, Path stderrLog) throws IOException {
     this.projectRoot = projectRoot;
@@ -92,7 +92,7 @@ final class GitHttpBackend implements AutoCloseable {
     return "http://127.0.0.1:" + server.getAddress().getPort();
   }
 
-  List<String> gitProtocolHeaders(String repository) {
+  List<String> requestsWithGitProtocolHeader(String repository) {
     return gitProtocolHeaders.stream().filter(header -> header.startsWith("/" + repository + "/")).toList();
   }
 
@@ -106,15 +106,15 @@ final class GitHttpBackend implements AutoCloseable {
     String token =
         Base64.getEncoder()
             .encodeToString((username + ":" + password).getBytes(StandardCharsets.UTF_8));
-    protectedRepositories.put("/" + repository + "/", "Basic " + token);
+    expectedAuthorizationByPathPrefix.put("/" + repository + "/", "Basic " + token);
   }
 
-  int unauthorizedResponses() {
-    return unauthorized.get();
+  int unauthorizedResponseCount() {
+    return unauthorizedResponseCount.get();
   }
 
-  void failNextRequests(int count) {
-    failures.set(count);
+  void respondServiceUnavailableToNextRequests(int count) {
+    remainingRequestsToFail.set(count);
   }
 
   private void handle(HttpExchange exchange) throws IOException {
@@ -126,7 +126,7 @@ final class GitHttpBackend implements AutoCloseable {
     if (exchange.getRequestHeaders().containsKey("Authorization")) {
       authorizedRequests.add(origin + path);
     }
-    if (failures.getAndUpdate(remaining -> Math.max(remaining - 1, 0)) > 0) {
+    if (remainingRequestsToFail.getAndUpdate(remaining -> Math.max(remaining - 1, 0)) > 0) {
       exchange.sendResponseHeaders(503, -1);
       exchange.close();
       return;
@@ -140,10 +140,10 @@ final class GitHttpBackend implements AutoCloseable {
       exchange.close();
       return;
     }
-    for (Map.Entry<String, String> entry : protectedRepositories.entrySet()) {
+    for (Map.Entry<String, String> entry : expectedAuthorizationByPathPrefix.entrySet()) {
       if (path.startsWith(entry.getKey())
           && !entry.getValue().equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
-        unauthorized.incrementAndGet();
+        unauthorizedResponseCount.incrementAndGet();
         exchange.getResponseHeaders().add("WWW-Authenticate", "Basic realm=\"libgit4j\"");
         exchange.sendResponseHeaders(401, -1);
         exchange.close();

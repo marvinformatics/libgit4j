@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
+import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -29,37 +29,58 @@ public final class Submodule {
     this.name = name;
   }
 
-  /** Returns the submodule's name, the key in {@code .gitmodules} ({@code submodule.<name>.*}). */
+  /**
+   * Returns the submodule's name.
+   *
+   * @return the key in {@code .gitmodules}, as in {@code submodule.<name>.*}
+   */
   public String name() {
     return name;
   }
 
-  /** Returns the path of the submodule's working directory, relative to the parent's working directory. */
+  /**
+   * Returns where the submodule is checked out.
+   *
+   * @return the submodule's working tree, relative to the parent's working tree
+   */
   public String path() {
-    return lookup(sm -> Native.string(git2().git_submodule_path(sm)));
+    return withLookedUpSubmodule(sm -> Libgit2Calls.readCStringOrNull(git2().git_submodule_path(sm)));
   }
 
   /**
-   * Returns the URL the next {@link #update} clones from: {@code submodule.<name>.url} from the
-   * repository config once the submodule is initialized or the key is set, otherwise the URL in
-   * {@code .gitmodules}.
+   * Returns the URL the next {@link #update} clones from. It is {@code submodule.<name>.url} from the
+   * repository config if that key is set, which {@link #init} or an update does. If it is not set,
+   * it is the URL in {@code .gitmodules}.
+   *
+   * @return the URL the submodule is cloned from
    */
   public String url() {
     try (Config config = repository.config()) {
       return config
           .get("submodule." + name + ".url")
-          .orElseGet(() -> lookup(sm -> Native.string(git2().git_submodule_url(sm))));
+          .orElseGet(
+              () -> withLookedUpSubmodule(sm -> Libgit2Calls.readCStringOrNull(git2().git_submodule_url(sm))));
     }
   }
 
-  /** Returns the commit the parent's HEAD records for this submodule; empty if HEAD has none. */
+  /**
+   * Returns the commit the parent's HEAD records for this submodule.
+   *
+   * @return the recorded commit; empty if HEAD has none
+   */
   public Optional<Oid> headId() {
-    return Optional.ofNullable(lookup(sm -> Native.oid(git2().git_submodule_head_id(sm))));
+    return Optional.ofNullable(
+        withLookedUpSubmodule(sm -> Libgit2Calls.toOidOrNull(git2().git_submodule_head_id(sm))));
   }
 
-  /** Returns the commit checked out in the submodule's working directory; empty if it is not cloned. */
-  public Optional<Oid> workdirId() {
-    return Optional.ofNullable(lookup(sm -> Native.oid(git2().git_submodule_wd_id(sm))));
+  /**
+   * Returns the commit checked out in the submodule's working tree.
+   *
+   * @return the checked-out commit; empty if the submodule is not cloned
+   */
+  public Optional<Oid> workTreeId() {
+    return Optional.ofNullable(
+        withLookedUpSubmodule(sm -> Libgit2Calls.toOidOrNull(git2().git_submodule_wd_id(sm))));
   }
 
   /**
@@ -69,12 +90,14 @@ public final class Submodule {
    * @param overwrite replace a URL that is already configured
    */
   public void init(boolean overwrite) {
-    lookup(sm -> Native.check(git2().git_submodule_init(sm, overwrite ? 1 : 0)));
+    withLookedUpSubmodule(sm -> Libgit2Calls.throwIfError(git2().git_submodule_init(sm, overwrite ? 1 : 0)));
   }
 
   /**
    * Clones the submodule if needed and checks out the commit the parent records, with default
    * options; see {@link #update(FetchOptions)}.
+   *
+   * @throws GitException see {@link #update(FetchOptions)}
    */
   public void update() {
     update(new FetchOptions());
@@ -88,14 +111,17 @@ public final class Submodule {
    * origin} remote, never to a submodule hosted elsewhere; without an {@code origin} remote they are
    * sent nowhere. Before a retry, whatever the failed attempt cloned is removed.
    *
+   * @param options the fetch options
+   * @throws IllegalStateException if the submodule's path would put its git directory outside the
+   *     parent's {@code modules} directory
    * @throws GitException {@link ErrorCode#AUTH} if credentials are rejected or refused; see {@link
-   *     GitException#isNetwork()} and {@link GitException#isCancelled()}
+   *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
    */
   public void update(FetchOptions options) {
-    boolean cloned = workdirId().isPresent();
+    boolean alreadyCloned = workTreeId().isPresent();
     String path = path();
-    Path workdir = repository.workdir().orElseThrow().resolve(path);
-    Path modules = repository.path().resolve("modules").normalize();
+    Path workTree = repository.workTree().orElseThrow().resolve(path);
+    Path modules = repository.gitDir().resolve("modules").normalize();
     Path gitdir = modules.resolve(path).normalize();
     if (!gitdir.startsWith(modules) || gitdir.equals(modules)) {
       throw new IllegalStateException("Submodule path escapes " + modules + ": " + path);
@@ -105,13 +131,13 @@ public final class Submodule {
     try (Config config = repository.config()) {
       credentialUrl = config.get("remote.origin.url").orElse(null);
     }
-    Reporting.run(
+    NetworkOperationRunner.runWithRetriesAndLogging(
         new Operation.SubmoduleUpdate(name, url(), headId().orElse(null), options.depth()),
         options,
-        reporting -> lookup(sm -> updateOnce(sm, options, reporting, credentialUrl)),
+        runner -> withLookedUpSubmodule(sm -> updateOnce(sm, options, runner, credentialUrl)),
         () -> {
-          if (!cloned) {
-            Directories.deleteContents(workdir);
+          if (!alreadyCloned) {
+            Directories.deleteContents(workTree);
             if (!gitdirExisted) {
               Directories.deleteContents(gitdir);
             }
@@ -120,14 +146,17 @@ public final class Submodule {
   }
 
   private Void updateOnce(
-      MemorySegment submodule, FetchOptions options, Reporting reporting, String credentialUrl) {
+      MemorySegment submodule,
+      FetchOptions options,
+      NetworkOperationRunner runner,
+      String credentialUrl) {
     NetworkCall.run(
         options,
-        reporting,
+        runner,
         credentialUrl,
         (arena, callbacks) -> {
           MemorySegment updateOptions = git2().git_submodule_update_options$allocate(arena);
-          Native.check(
+          Libgit2Calls.throwIfError(
               git2()
                   .git_submodule_update_options_init(
                       updateOptions, git2().GIT_SUBMODULE_UPDATE_OPTIONS_VERSION()));
@@ -139,17 +168,22 @@ public final class Submodule {
     return null;
   }
 
+  /**
+   * Returns a short description for logs.
+   *
+   * @return {@code submodule <name>}
+   */
   @Override
   public String toString() {
     return "submodule " + name;
   }
 
-  private <T> T lookup(Function<MemorySegment, T> action) {
+  private <T> T withLookedUpSubmodule(Function<MemorySegment, T> action) {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Native.out(arena);
-      Native.check(
-          git2().git_submodule_lookup(out, repository.pointer(), arena.allocateFrom(name)));
-      MemorySegment submodule = Native.pointer(out);
+      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
+      Libgit2Calls.throwIfError(
+          git2().git_submodule_lookup(out, repository.requireOpenPointer(), arena.allocateFrom(name)));
+      MemorySegment submodule = Libgit2Calls.readPointer(out);
       try {
         return action.apply(submodule);
       } finally {

@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
+import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -18,7 +18,12 @@ public final class CheckoutOptions {
   /** Creates options for a safe checkout. */
   public CheckoutOptions() {}
 
-  /** Overwrites local modifications and untracked files in the way, like {@code git checkout --force}. */
+  /**
+   * Overwrites local modifications and untracked files in the way, like {@code git checkout --force}.
+   *
+   * @param force whether to overwrite local changes
+   * @return these options
+   */
   public CheckoutOptions force(boolean force) {
     this.force = force;
     return this;
@@ -26,7 +31,8 @@ public final class CheckoutOptions {
 
   MemorySegment toNative(Arena arena) {
     MemorySegment options = git2().git_checkout_options$allocate(arena);
-    Native.check(git2().git_checkout_options_init(options, git2().GIT_CHECKOUT_OPTIONS_VERSION()));
+    Libgit2Calls.throwIfError(
+        git2().git_checkout_options_init(options, git2().GIT_CHECKOUT_OPTIONS_VERSION()));
     git2().git_checkout_options$checkout_strategy(
         options, force ? git2().GIT_CHECKOUT_FORCE() : git2().GIT_CHECKOUT_SAFE());
     return options;
