@@ -60,6 +60,12 @@ The result is one shared library per platform with no runtime dependency beyond
 the system C library. Linux builds run in an old-glibc (manylinux-style) image so
 the library loads on `eclipse-temurin:25`.
 
+The statically linked OpenSSL looks for trusted certificate authorities only
+in `/etc/ssl`. Where `/etc/ssl/cert.pem` is missing and `SSL_CERT_FILE` is not
+set, as on RHEL 8 and its rebuilds, libgit4j adds the first distribution
+bundle it finds, such as `/etc/pki/tls/certs/ca-bundle.crt`, through
+`GIT_OPT_SET_SSL_CERT_LOCATIONS` when libgit2 starts.
+
 ## Platforms
 
 The CI matrix builds libgit2 and runs the integration tests on each target
@@ -73,6 +79,10 @@ platform's own runner before anything is released.
 | macOS x86_64 | `macos-x86_64` |
 | Windows x86_64 | `windows-x86_64` |
 | Windows aarch64 | `windows-aarch64` |
+
+The tests also run on Linux x86_64 inside AlmaLinux 8, pinned by digest, a
+RHEL-family host whose certificate authorities are not where OpenSSL looks by
+default; `HttpsCloneIT` clones over HTTPS on every row.
 
 ## Packaging and loading
 

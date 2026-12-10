@@ -29,6 +29,16 @@ jobs:
           fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require the libgit4j-libgit2 the api depends on to be on Maven Central
+        run: |
+          dependency="$(.github/scripts/pom-property.sh libgit4j-libgit2.version)"
+          if ! curl -sfIL -o /dev/null "https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/${dependency}/libgit4j-libgit2-${dependency}.pom"; then
+            echo "::error::libgit4j depends on libgit4j-libgit2 ${dependency}, which is not on Maven Central yet; merge or wait for its publication, then release again"
+            exit 1
+          fi
+
   build:
     needs: version
     uses: ./.github/workflows/build.yml

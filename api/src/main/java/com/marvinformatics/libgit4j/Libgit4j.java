@@ -1,11 +1,13 @@
 package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Set;
@@ -21,6 +23,11 @@ import java.util.Set;
  * #DEFAULT_SERVER_TIMEOUT} for each read or write. Without them, libgit2 would wait forever. They
  * apply to libgit2's own socket transport on Linux and macOS. On Windows, the WinHTTP transport uses
  * the system's own timeouts.
+ *
+ * <p>On Linux, when {@code /etc/ssl/cert.pem} is missing and {@code SSL_CERT_FILE} is not set, the
+ * distribution's certificate bundle, such as {@code /etc/pki/tls/certs/ca-bundle.crt}, is added to
+ * the trusted certificate authorities, so HTTPS works on RHEL 8 and its rebuilds without
+ * configuration.
  */
 public final class Libgit4j {
 
@@ -42,8 +49,20 @@ public final class Libgit4j {
           initialized = true;
           setServerConnectTimeout(DEFAULT_SERVER_CONNECT_TIMEOUT);
           setServerTimeout(DEFAULT_SERVER_TIMEOUT);
+          CertificateAuthorities.bundleToAdd().ifPresent(Libgit4j::addCertificateAuthorities);
         }
       }
+    }
+  }
+
+  private static void addCertificateAuthorities(Path bundle) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_libgit2_opts(
+              git2().GIT_OPT_SET_SSL_CERT_LOCATIONS(),
+              new MemoryLayout[] {ADDRESS, ADDRESS},
+              arena.allocateFrom(bundle.toString()),
+              MemorySegment.NULL));
     }
   }
 

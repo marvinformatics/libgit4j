@@ -30,30 +30,42 @@ jobs:
           - classifier: linux-x86_64
             runner: ubuntu-24.04
             container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
+            packages: apt-get update -qq && apt-get install -y -qq git unzip libc6-dev
             mvnw: ./mvnw
+            bindings: true
           - classifier: linux-aarch64
             runner: ubuntu-24.04-arm
             container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
+            packages: apt-get update -qq && apt-get install -y -qq git unzip libc6-dev
             mvnw: ./mvnw
-          - { classifier: macos-aarch64, runner: macos-15, container: '', mvnw: ./mvnw }
-          - { classifier: macos-x86_64, runner: macos-15-intel, container: '', mvnw: ./mvnw }
-          - { classifier: windows-x86_64, runner: windows-2025, container: '', mvnw: ./mvnw.cmd }
-          - { classifier: windows-aarch64, runner: windows-11-arm, container: '', mvnw: ./mvnw.cmd, jdk: microsoft }
+            bindings: true
+          - classifier: linux-x86_64-almalinux8
+            runner: ubuntu-24.04
+            container: almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+            packages: dnf install -y -q git unzip
+            setup-java: true
+            mvnw: ./mvnw
+          - { classifier: macos-aarch64, runner: macos-15, container: '', mvnw: ./mvnw, bindings: true }
+          - { classifier: macos-x86_64, runner: macos-15-intel, container: '', mvnw: ./mvnw, bindings: true }
+          - { classifier: windows-x86_64, runner: windows-2025, container: '', mvnw: ./mvnw.cmd, bindings: true }
+          - { classifier: windows-aarch64, runner: windows-11-arm, container: '', mvnw: ./mvnw.cmd, jdk: microsoft, bindings: true }
     defaults:
       run:
         shell: bash
     steps:
-      - name: Install git and unzip in the temurin container, and share the runner's Maven repository
+      - name: Install the container's packages, and share the runner's Maven repository
         if: matrix.container != ''
         run: |
-          apt-get update -qq && apt-get install -y -qq git unzip
+          ${{ matrix.packages }}
           mkdir -p "${HOME}/.m2"
           ln -sfn "${HOME}/.m2" /root/.m2
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: ${{ matrix.bindings && needs.libgit2.outputs.published == 'false' }}
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: matrix.container == ''
+        if: matrix.container == '' || matrix.setup-java
         with:
           distribution: ${{ matrix.jdk || 'temurin' }}
           java-version: 25
@@ -79,6 +91,18 @@ jobs:
 
       - name: Build and run all tests
         run: ${{ matrix.mvnw }} -B -ntp clean install -Pdev
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.bindings && needs.libgit2.outputs.published == 'false'
+        with:
+          name: libgit4j-libgit2
+          path: ${{ runner.temp }}/libgit4j-libgit2
+
+      - name: Run the binding tests against the bindings and libraries in the assembled jar
+        if: matrix.bindings && needs.libgit2.outputs.published == 'false'
+        env:
+          VERSION: ${{ needs.libgit2.outputs.version }}
+        run: .github/scripts/test-libgit2-jar.sh "${RUNNER_TEMP}/libgit4j-libgit2/libgit4j-libgit2-${VERSION}.jar" "${{ matrix.mvnw }}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

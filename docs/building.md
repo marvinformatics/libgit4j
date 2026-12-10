@@ -57,13 +57,15 @@ run; see [Secrets](#secrets):
    on Central: one archive per platform, the jar and `SHA256SUMS`.
 3. It then opens a pull request that sets `<libgit4j-libgit2.version>` to the
    new version and `<revision>` to the next libgit4j patch version.
+4. After that merges, publishing the GitHub release `v<version>` releases
+   libgit4j; see [Releasing]({{ site.baseurl }}{% link releasing.md %}).
+   The release fails at once if `<libgit4j-libgit2.version>` is not on Maven
+   Central yet.
 
-Each of these steps is skipped when already done: the upload when Central has
+Steps 2 and 3 are skipped when already done: the upload when Central has
 the version, the release when it exists, the pull request when one is open or
 the api already depends on the version. A failed run is therefore fixed by
 re-running it.
-4. After that merges, publishing the GitHub release `v<version>` releases
-   libgit4j; see [Releasing]({{ site.baseurl }}{% link releasing.md %}).
 
 ## libgit4j-libgit2
 
@@ -127,6 +129,11 @@ from the `native-*` and `bindings-*` artifacts of a CI run, for example after
   cannot silently drop bindings.
 - `BindingsLoadTest`: the host's bindings load against the bundled libgit2
   and every bound function resolves to a symbol and a downcall handle.
+
+The runners first run these tests on the bindings they generate. Once the jar
+is assembled, each of the six runners runs them again against the classes and
+libraries inside the jar, the ones that ship, with
+`.github/scripts/test-libgit2-jar.sh <jar> <mvnw>`.
 
 ### When the coverage test fails after a libgit2 bump
 
