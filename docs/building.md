@@ -109,8 +109,11 @@ uses SecureTransport and Windows uses WinHTTP, with the host toolchain.
 A local build holds only the host's platform and OS family; CI assembles the
 jar with all six platforms and all three OS families.
 
-CI builds libgit4j-libgit2 from source whenever its version is not on Maven
-Central. `.github/scripts/assemble-libgit2.sh <dir>` assembles the full jar
+CI builds libgit4j-libgit2 from source whenever its version has no
+`libgit2-v<version>` GitHub release. `main` creates that release only after
+fetching the published jar back from Maven Central, so the release proves
+publication without asking Maven Central, which rate-limits CI runners.
+`.github/scripts/assemble-libgit2.sh <dir>` assembles the full jar
 from the `native-*` and `bindings-*` artifacts of a CI run, for example after
 `gh run download <run> -p 'native-*' -p 'bindings-*' -D <dir>`.
 
