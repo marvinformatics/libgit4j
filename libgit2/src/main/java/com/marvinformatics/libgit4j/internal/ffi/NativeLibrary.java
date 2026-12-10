@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/** Loads libgit2 from {@code LIBGIT4J_LIBRARY_PATH}, else the user cache, else a private temporary directory. */
+/** Loads libgit2 from {@code LIBGIT4J_LIBRARY_PATH}, else the user cache, else a temporary directory. */
 final class NativeLibrary {
 
   static final String LIBRARY_PATH_ENV = "LIBGIT4J_LIBRARY_PATH";
@@ -26,6 +26,7 @@ final class NativeLibrary {
   private static final String JDK_UNKNOWN_HOME = "?";
 
   private static volatile Path loaded;
+  private static boolean warnedThatTheCacheIsNotWritable;
 
   private NativeLibrary() {}
 
@@ -39,12 +40,25 @@ final class NativeLibrary {
           if (path == null) {
             path = extract(platform());
           }
-          System.load(path.toAbsolutePath().toString());
+          systemLoad(path);
           loaded = path;
         }
       }
     }
     return path;
+  }
+
+  static void systemLoad(Path library) {
+    try {
+      System.load(library.toAbsolutePath().toString());
+    } catch (UnsatisfiedLinkError e) {
+      UnsatisfiedLinkError explained =
+          new UnsatisfiedLinkError(
+              "Cannot load libgit2 from " + library.toAbsolutePath() + "; set " + LIBRARY_PATH_ENV
+                  + " to a libgit2 built for this platform");
+      explained.initCause(e);
+      throw explained;
+    }
   }
 
   static String platform() {
@@ -98,22 +112,54 @@ final class NativeLibrary {
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot read " + resource, e);
     }
-    return extractToCacheOrPrivateTemporaryDirectory(
-        library, cacheDirectory(), platform + "-" + sha256(library), fileName);
+    return extractToCacheOrTemporaryDirectory(
+        library, cacheDirectory(), platform + "-" + sha256(library), fileName, os().equals("windows"));
   }
 
-  static Path extractToCacheOrPrivateTemporaryDirectory(
-      byte[] library, Optional<Path> cacheDirectory, String versionDirectory, String fileName) {
+  static Path extractToCacheOrTemporaryDirectory(
+      byte[] library,
+      Optional<Path> cacheDirectory,
+      String versionDirectory,
+      String fileName,
+      boolean temporaryDirectoryIsPerUser) {
+    UncheckedIOException cacheFailure = null;
     if (cacheDirectory.isPresent()) {
       try {
         return extract(library, cacheDirectory.get().resolve(versionDirectory), fileName);
       } catch (UncheckedIOException unwritableCache) {
-        System.getLogger("com.marvinformatics.libgit4j")
-            .log(Level.WARNING, "Cannot use the libgit2 cache; extracting to a private temporary directory", unwritableCache);
-        return extractToPrivateTemporaryDirectory(library, fileName, unwritableCache);
+        warnOnceThatTheCacheIsNotWritable(unwritableCache);
+        cacheFailure = unwritableCache;
       }
     }
-    return extractToPrivateTemporaryDirectory(library, fileName, null);
+    return temporaryDirectoryIsPerUser
+        ? extractToPerUserTemporaryDirectory(library, versionDirectory, fileName, cacheFailure)
+        : extractToPrivateTemporaryDirectory(library, fileName, cacheFailure);
+  }
+
+  static synchronized boolean warnOnceThatTheCacheIsNotWritable(UncheckedIOException failure) {
+    if (warnedThatTheCacheIsNotWritable) {
+      return false;
+    }
+    warnedThatTheCacheIsNotWritable = true;
+    System.getLogger("com.marvinformatics.libgit4j")
+        .log(Level.WARNING, "Cannot use the libgit2 cache; extracting to a temporary directory", failure);
+    return true;
+  }
+
+  private static Path extractToPerUserTemporaryDirectory(
+      byte[] library, String versionDirectory, String fileName, UncheckedIOException cacheFailure) {
+    try {
+      return extract(library, temporaryDirectory().resolve("libgit4j").resolve(versionDirectory), fileName);
+    } catch (UncheckedIOException failure) {
+      if (cacheFailure != null) {
+        failure.addSuppressed(cacheFailure);
+      }
+      throw failure;
+    }
+  }
+
+  static Path temporaryDirectory() {
+    return Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath();
   }
 
   private static Path extractToPrivateTemporaryDirectory(
@@ -174,7 +220,8 @@ final class NativeLibrary {
   static Optional<Path> knownHome(String userHome) {
     return Optional.ofNullable(userHome)
         .filter(home -> !home.isBlank() && !home.equals(JDK_UNKNOWN_HOME))
-        .flatMap(NativeLibrary::pathOf);
+        .flatMap(NativeLibrary::pathOf)
+        .filter(Path::isAbsolute);
   }
 
   static Optional<Path> cacheDirectory(String os, Map<String, String> env, Optional<Path> home) {

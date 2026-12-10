@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -12,6 +13,7 @@ import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -133,18 +135,14 @@ class NativeLibraryTest {
 
   @ParameterizedTest
   @NullSource
-  @ValueSource(strings = {"?", "", "  "})
-  void knowsNoHomeWhenTheJdkCannotFindIt(String userHome) {
+  @ValueSource(strings = {"?", "", "  ", "relative/home"})
+  void knowsNoHomeWhenTheJdkCannotFindItOrItIsRelative(String userHome) {
     assertThat(NativeLibrary.knownHome(userHome)).isEmpty();
   }
 
   @Test
   void knowsAnAbsoluteHome() {
     assertThat(NativeLibrary.knownHome(absolute("/home/u").toString())).contains(absolute("/home/u"));
-  }
-
-  private static Path absolute(String rootedPath) {
-    return Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().resolve(rootedPath.substring(1));
   }
 
   @Test
@@ -154,19 +152,63 @@ class NativeLibraryTest {
     byte[] library = {1, 2, 3};
 
     Path first =
-        NativeLibrary.extractToCacheOrPrivateTemporaryDirectory(
-            library, Optional.of(unwritableCache), "linux-x86_64-abc", "libgit2.so");
+        NativeLibrary.extractToCacheOrTemporaryDirectory(
+            library, Optional.of(unwritableCache), "linux-x86_64-abc", "libgit2.so", false);
     Path second =
-        NativeLibrary.extractToCacheOrPrivateTemporaryDirectory(
-            library, Optional.empty(), "linux-x86_64-abc", "libgit2.so");
+        NativeLibrary.extractToCacheOrTemporaryDirectory(
+            library, Optional.empty(), "linux-x86_64-abc", "libgit2.so", false);
 
     assertThat(first).hasBinaryContent(library).hasFileName("libgit2.so");
     assertThat(second).hasBinaryContent(library);
     assertThat(first.getParent()).isNotEqualTo(second.getParent());
-    assertThat(first.getParent().getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath());
+    assertThat(first.getParent().getParent()).isEqualTo(NativeLibrary.temporaryDirectory());
     if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
       assertThat(Files.getPosixFilePermissions(first.getParent()))
           .isEqualTo(PosixFilePermissions.fromString("rwx------"));
     }
+  }
+
+  @Test
+  void reusesOneContentKeyedDirectoryInAPerUserTemporaryDirectory() throws IOException {
+    byte[] library = {1, 2, 3};
+    String versionDirectory = "windows-x86_64-" + UUID.randomUUID();
+    Path keyed = NativeLibrary.temporaryDirectory().resolve("libgit4j").resolve(versionDirectory);
+    try {
+      Path first =
+          NativeLibrary.extractToCacheOrTemporaryDirectory(library, Optional.empty(), versionDirectory, "git2.dll", true);
+      Path second =
+          NativeLibrary.extractToCacheOrTemporaryDirectory(library, Optional.empty(), versionDirectory, "git2.dll", true);
+
+      assertThat(first).isEqualTo(keyed.resolve("git2.dll")).hasBinaryContent(library);
+      assertThat(second).isEqualTo(first);
+    } finally {
+      Files.deleteIfExists(keyed.resolve("git2.dll"));
+      Files.deleteIfExists(keyed);
+    }
+  }
+
+  @Test
+  void warnsOnlyOnceThatTheCacheIsNotWritable() {
+    UncheckedIOException failure = new UncheckedIOException(new IOException("read-only"));
+
+    NativeLibrary.warnOnceThatTheCacheIsNotWritable(failure);
+
+    assertThat(NativeLibrary.warnOnceThatTheCacheIsNotWritable(failure)).isFalse();
+  }
+
+  @Test
+  void namesTheLibraryAndTheOverrideWhenItCannotBeLoaded(@TempDir Path root) throws IOException {
+    Path notALibrary = Files.write(root.resolve(System.mapLibraryName("git2")), new byte[] {1, 2, 3});
+
+    assertThatThrownBy(() -> NativeLibrary.systemLoad(notALibrary))
+        .isInstanceOf(UnsatisfiedLinkError.class)
+        .hasMessageContaining(notALibrary.toAbsolutePath().toString())
+        .hasMessageContaining(NativeLibrary.LIBRARY_PATH_ENV)
+        .cause()
+        .isInstanceOf(UnsatisfiedLinkError.class);
+  }
+
+  private static Path absolute(String rootedPath) {
+    return NativeLibrary.temporaryDirectory().resolve(rootedPath.substring(1));
   }
 }
