@@ -52,12 +52,12 @@ class LoggerTest {
   void writesWarningsAndTheCheckedOutCommitLikeGit() {
     Operation operation = new Operation.Clone("/srv/repo.git", null, 1);
 
-    logger.logWarning(operation, "--depth is ignored in local clones; use file:// instead.");
+    logger.logWarning(operation, "--depth is ignored in local clones.");
     logger.logCheckedOut(operation, Oid.fromString("0123456789abcdef0123456789abcdef01234567"), "Add two");
 
     assertThat(lines)
         .containsExactly(
-            "warning: --depth is ignored in local clones; use file:// instead.",
+            "warning: --depth is ignored in local clones.",
             "HEAD is now at 0123456 Add two");
   }
 

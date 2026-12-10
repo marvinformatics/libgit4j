@@ -6,6 +6,9 @@ import com.marvinformatics.libgit4j.internal.ffi.Git2;
 import com.marvinformatics.libgit4j.internal.ffi.Git2Loader;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The helpers every class uses to call libgit2: the {@link Git2} bindings, the check that turns a
@@ -15,6 +18,8 @@ import java.lang.foreign.MemorySegment;
 final class Native {
 
   private static final int NO_ERROR_CLASS = 0;
+  private static final Pattern UNOWNED_REPOSITORY_PATH =
+      Pattern.compile("repository path '(.*)' is not owned by current user");
 
   private static volatile Git2 initialized;
 
@@ -50,11 +55,23 @@ final class Native {
       return new GitException(
           ErrorCode.fromReturnCodeOrGeneric(errorCode), ErrorClass.NONE, "libgit2 error " + errorCode, false);
     }
+    ErrorCode code = ErrorCode.fromReturnCodeOrGeneric(errorCode);
+    String message = readCStringOrNull(git2.git_error$message(lastErrorStruct));
     return new GitException(
-        ErrorCode.fromReturnCodeOrGeneric(errorCode),
+        code,
         ErrorClass.fromNativeCodeOrNone(errorClass),
-        readCStringOrNull(git2.git_error$message(lastErrorStruct)),
+        code == ErrorCode.OWNER ? withSafeDirectoryHint(message) : message,
         false);
+  }
+
+  static String withSafeDirectoryHint(String message) {
+    Matcher path = UNOWNED_REPOSITORY_PATH.matcher(Objects.toString(message, ""));
+    if (!path.find()) {
+      return message;
+    }
+    return message
+        + ". To add an exception for this directory, call: git config --global --add safe.directory "
+        + path.group(1);
   }
 
   static GitException newInterruptCancellationException() {

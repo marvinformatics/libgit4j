@@ -89,7 +89,7 @@ public final class CloneBuilder {
     boolean depthIgnored = fetchOptions.depth() > 0 && Urls.isLocalPath(url);
     if (depthIgnored) {
       NetworkOperationRunner.logWarning(
-          operation, fetchOptions, "--depth is ignored in local clones; use file:// instead.");
+          operation, fetchOptions, "--depth is ignored in local clones.");
     }
     FetchOptions effectiveOptions = depthIgnored ? fetchOptions.withoutDepth() : fetchOptions;
     Oid revisionId = revision != null && Oid.isFullObjectId(revision) ? Oid.fromString(revision) : null;

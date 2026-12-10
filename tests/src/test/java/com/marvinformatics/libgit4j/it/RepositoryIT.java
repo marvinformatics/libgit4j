@@ -210,6 +210,34 @@ class RepositoryIT {
     assertThat(commit).hasToString("Commit (closed)");
   }
 
+  @ParameterizedTest
+  @EnumSource(ObjectFormat.class)
+  void aShallowSubmoduleUpdateChecksOutARecordedCommitBehindTheDefaultBranch(
+      ObjectFormat format, @TempDir Path scratch) {
+    String middle = fixture.history(format).middle();
+    Path workTree = scratch.resolve("work");
+    git(scratch, "init", "-q", "--object-format=" + format, "-b", "main", workTree.toString());
+    git(workTree, "submodule", "add", "-q", fixture.url(Fixture.submoduleRepositoryName(format)), "lib");
+    git(workTree.resolve("lib"), "checkout", "-q", middle);
+    git(workTree, "commit", "-q", "-am", "lib at two, behind main");
+    String served = format + "-behind-superproject.git";
+    git(scratch, "clone", "-q", "--bare", "--no-local", workTree.toString(),
+        root.resolve("served").resolve(served).toString());
+
+    try (Repository superproject = Repository.clone(fixture.url(served), target)) {
+      Submodule lib = superproject.submodules().getFirst();
+      assertThat(lib.headId()).contains(Oid.fromString(middle));
+
+      lib.update(new FetchOptions().depth(1));
+
+      assertThat(lib.workTreeId()).contains(Oid.fromString(middle));
+      try (Repository submodule = Repository.open(target.resolve("lib"))) {
+        assertThat(submodule.isShallow()).isTrue();
+      }
+    }
+    assertThat(git(target, "status", "--porcelain")).isEmpty();
+  }
+
   @Test
   void aFailedSubmoduleUpdateLeavesNothingThatBlocksTheNextOne() {
     try (Repository superproject =
