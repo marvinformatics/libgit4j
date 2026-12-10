@@ -8,7 +8,7 @@ groupId and package root: `com.marvinformatics.libgit4j`; generated bindings liv
 - JDK 25 is required: `JAVA_HOME=~/.sdkman/candidates/java/25.0.4-tem mvn -f /path/to/pom.xml test`
 - Unit tests: `mvn test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvn clean install -Pdev`, never with `mvn test`.
-- libgit2 is built in containers (no local cmake). Every image and download is pinned by version and sha256 or digest; no `latest`, no `curl | sh`.
+- Linux libgit2 builds run in pinned containers (no local cmake); macOS and Windows builds run on pinned runner images and toolchains. Every image and download is pinned by version and sha256 or digest; no `latest`, no `curl | sh`.
 
 ## Binding rules
 

@@ -23,14 +23,21 @@ libgit4j/
   native/        builds libgit2 per platform into classifier jars
     libgit2/     git submodule pinned at a libgit2 release tag
   bindings/      jextract output, generated at build time
-  api/           the public git2-rs-shaped API, the only exported package
+  api/           the public git2-rs-shaped API
+  jgit/          libgit4j-jgit, a JGit-compatible porcelain subset
   tests/         integration tests against real SHA-1 and SHA-256 repositories
 ```
 
-| Module | Package | Public |
-|:-------|:--------|:-------|
+| Module | Package | Exported |
+|:-------|:--------|:---------|
 | `api` | `com.marvinformatics.libgit4j` | Yes |
+| `api` | `com.marvinformatics.libgit4j.build` (`RepoBuilder`, `CheckoutBuilder`, like git2-rs's `build` module) | Yes |
 | `bindings` | `com.marvinformatics.libgit4j.internal.ffi` | No |
+| `jgit` | `org.eclipse.jgit.*` | Yes |
+
+`libgit4j-jgit` is planned and being built on its own branch. It ships classes
+in the `org.eclipse.jgit` packages backed by libgit4j, so it replaces JGit: it
+must not be on the classpath together with JGit.
 
 ## Native library
 

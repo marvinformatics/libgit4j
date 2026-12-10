@@ -80,8 +80,11 @@ default.
 ## Errors
 
 Every libgit2 call that returns `int` is checked. A negative value becomes a
-`GitException` built from `git_error_last()`, read on the same thread as the
-failing call. The exception carries:
+`GitException` built from `git_error_last()`. libgit2 keeps its error state per
+OS thread, so the binding reads `git_error_last()` immediately after the failing
+downcall, with nothing that can block in between. A virtual thread therefore
+cannot move to another carrier thread before the error is read. The exception
+carries:
 
 - `ErrorCode`: `NOT_FOUND`, `AMBIGUOUS`, `AUTH`, `CERTIFICATE`, `EOF`,
   `TIMEOUT`, and others
@@ -90,6 +93,8 @@ failing call. The exception carries:
 
 ## Thread rules
 
-- One `Repository` per thread. libgit2 error state is per thread, and a
-  repository handle is not meant to be shared.
+- One `Repository` per thread, for thread safety: libgit2 does not support
+  using one repository handle from several threads at once. This rule is
+  unrelated to error state, which is handled as described under
+  [Errors](#errors).
 - libgit2 is initialised lazily, once per JVM, by `Libgit2`.

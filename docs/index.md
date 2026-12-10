@@ -34,15 +34,18 @@ installation is needed.
 
 ## Why
 
-GitHub now serves SHA-256 repositories, and JGit, the standard pure-Java git
+GitHub serves SHA-256 repositories, in
+[public preview since 2026-12-03](https://github.blog/changelog/2026-12-03-sha-256-git-repositories-are-now-in-public-preview/),
+and JGit, the standard pure-Java git
 library, cannot read them: as of JGit 8.0.0 its `ObjectId` is still fixed at 20
 bytes. SHA-256 support is a long-open request,
 [eclipse-jgit/jgit#73](https://github.com/eclipse-jgit/jgit/issues/73).
 
 libgit2 2.x supports SHA-256 (it was experimental in 1.9.x behind a CMake flag).
 libgit4j targets libgit2 2.x so Java code can clone and fetch both SHA-1 and
-SHA-256 repositories. A planned `libgit4j-jgit` module, in progress, offers a
-JGit-compatible porcelain subset in the `org.eclipse.jgit` packages.
+SHA-256 repositories. A planned `libgit4j-jgit` module, being built on its own
+branch, will offer a JGit-compatible porcelain subset in the `org.eclipse.jgit`
+packages; it replaces JGit and must not be on the classpath together with it.
 
 ## Status
 

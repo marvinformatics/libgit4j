@@ -17,7 +17,8 @@ for people and coding agents alike. In short:
 ## Docs
 
 The site is built with Jekyll and the just-the-docs theme from `docs/`, and
-published to GitHub Pages when `docs/` changes on `main` and on every release.
+published to GitHub Pages when `docs/` changes on `main`; pull requests build it
+as a check.
 To build it locally with the same image the workflow uses, into `_site/`:
 
 ```bash

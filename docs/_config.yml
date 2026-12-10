@@ -21,7 +21,7 @@ aux_links_new_tab: true
 
 nav_external_links:
   - title: "API reference (coming with v1)"
-    url: "https://marvinformatics.github.io/libgit4j/api/"
+    url: "/api/"
 
 gh_edit_link: true
 gh_edit_link_text: "Edit this page on GitHub"

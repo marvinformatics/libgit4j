@@ -6,8 +6,8 @@ libgit4j is pre-release: the API is under design and nothing is published yet. T
 
 ## Why
 
-- GitHub now serves SHA-256 repositories.
+- GitHub serves SHA-256 repositories, in [public preview since 2026-12-03](https://github.blog/changelog/2026-12-03-sha-256-git-repositories-are-now-in-public-preview/).
 - JGit, the standard pure-Java git library, can't read them. As of JGit 8.0.0 (2026-12-02), `ObjectId` is still fixed at 20 bytes and `ObjectId.isId()` accepts only 40 hex characters; only an unused `ObjectFormat` enum was added. SHA-256 support has been an open request for years ([eclipse-jgit/jgit#73](https://github.com/eclipse-jgit/jgit/issues/73)), and a community change proposed in October 2026 was not merged.
 - libgit2 2.x moves SHA-256 to supported, so libgit4j binds it from Java through FFM.
 
-A planned `libgit4j-jgit` module, in progress, offers a JGit-compatible porcelain subset in the `org.eclipse.jgit` packages as a drop-in for existing JGit callers.
+A planned `libgit4j-jgit` module, being built on its own branch, will offer a JGit-compatible porcelain subset in the `org.eclipse.jgit` packages; it replaces JGit and must not be on the classpath together with it.

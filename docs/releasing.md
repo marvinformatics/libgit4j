@@ -24,17 +24,18 @@ A GitHub release drives every publication:
    libgit2 on each platform's runner and runs the integration tests there.
 3. The release job collects every native classifier jar with the API and
    bindings, signs all of them, and publishes them to Maven Central.
-4. The documentation site is rebuilt from the release.
+4. The documentation site and the release's Javadoc are published.
 
 A release is not published unless every platform in the matrix passed.
 
 ## Documentation
 
 `.github/workflows/docs.yml` builds this site from `docs/` and deploys it to
-GitHub Pages on three triggers: a push to `main` that changes `docs/`, a
-published GitHub release, and a manual run. The aggregated Javadoc will be
-published at [`/libgit4j/api/`]({{ site.baseurl }}{% link api/index.md %}) once the Maven build
-exists.
+GitHub Pages on a push to `main` that changes `docs/` or the workflow, and on a
+manual run; pull requests only build it, as a check. Publishing on releases
+comes with the aggregated Javadoc, at
+[`/libgit4j/api/`]({{ site.baseurl }}{% link api/index.md %}), once the Maven
+build exists.
 
 ## Dependency updates
 

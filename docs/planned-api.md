@@ -54,15 +54,20 @@ try (Repository repo = Repository.open(path)) {
     ObjectFormat format = repo.objectFormat();
 }
 
-try (Repository repo = Repository.init(path, new InitOptions().objectFormat(ObjectFormat.SHA256))) {
-    Remote origin = repo.remote("origin", url);
+try (Repository repo = Repository.init(path, new InitOptions().objectFormat(ObjectFormat.SHA256));
+     Remote origin = repo.remote("origin", url)) {
 }
 ```
 
+Everything a `Repository` returns that wraps a native handle (`Remote`,
+`GitObject`, `Reference`, `Config`, `Submodule`) is `AutoCloseable` and is
+closed by the caller, in try-with-resources.
+
 ## RepoBuilder
 
-`build.RepoBuilder` clones a repository: `fetchOptions`, `bare`, `cloneTo(url, path)`.
-SHA-1 and SHA-256 remotes need no option.
+`RepoBuilder`, in the `com.marvinformatics.libgit4j.build` package like
+git2-rs's `build` module, clones a repository: `fetchOptions`, `bare`,
+`cloneTo(url, path)`. SHA-1 and SHA-256 remotes need no option.
 
 ```java
 // planned
@@ -71,8 +76,9 @@ try (Repository repo = new RepoBuilder().cloneTo(url, path)) {
 
 try (Repository repo = new RepoBuilder()
         .fetchOptions(new FetchOptions().depth(1))
-        .cloneTo(url, path)) {
-    repo.checkoutTree(repo.revparseSingle("origin/main"), new CheckoutBuilder());
+        .cloneTo(url, path);
+     GitObject main = repo.revparseSingle("origin/main")) {
+    repo.checkoutTree(main, new CheckoutBuilder());
 }
 ```
 
@@ -129,22 +135,32 @@ collections `repo.branches()` and `repo.remotes()`, and
 `repo.head().peelToCommit()`. Each one is added only when a real caller needs
 it; none is part of v1 until then.
 
+A chained convenience closes every intermediate handle it does not return:
+`repo.head().peelToCommit()` releases the `HEAD` reference internally, so only
+the returned `Commit` is the caller's to close.
+
 ```java
 // planned
-Commit head = repo.head().peelToCommit();
+try (Commit head = repo.head().peelToCommit()) {
+}
+
+try (Reference ref = repo.head();
+     Commit head = ref.peelToCommit()) {
+}
 ```
 
 ## GitException
 
-Thrown for every negative libgit2 return, built from `git_error_last()` on the
-same thread. Carries `ErrorCode` (`NOT_FOUND`, `AMBIGUOUS`, `AUTH`,
+Thrown for every negative libgit2 return, built from `git_error_last()` read
+immediately after the failing call (see
+[Errors]({{ site.baseurl }}{% link introduction.md %}#errors)). Carries `ErrorCode` (`NOT_FOUND`, `AMBIGUOUS`, `AUTH`,
 `CERTIFICATE`, `EOF`, `TIMEOUT`, ...), `ErrorClass` (`NET`, `HTTP`, `SSL`, ...)
 and `isNetwork()`.
 
 ```java
 // planned
-try {
-    repo.revparseSingle(commitId + "^{commit}");
+try (GitObject commit = repo.revparseSingle(commitId + "^{commit}")) {
+    repo.setHeadDetached(commit.id());
 } catch (GitException e) {
     if (e.code() == ErrorCode.NOT_FOUND) {
         // fetch it first

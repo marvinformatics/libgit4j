@@ -24,7 +24,10 @@ A multi-module Maven build: `native`, `bindings`, `api` and `tests`. See
 
 - JDK 25
 - Maven
-- Docker: libgit2 is built in containers, with no local CMake
+- Docker, for Linux: libgit2 is built in pinned containers, with no local CMake
+
+macOS and Windows libgit2 builds run on their own pinned CI runner images and
+toolchains, since they cannot run in Linux containers.
 
 ## libgit2 version
 
