@@ -1,0 +1,83 @@
+name: Set up the build
+description: Set up the JDK and restore the Maven wrapper and dependency caches, so test jobs never download from Maven Central
+
+inputs:
+  cache:
+    description: "warm-up: download and save whatever cache is missing; require: fail on a cache miss; restore: restore what exists"
+    default: require
+  platform:
+    description: The cache family, one per runner layout whose cached paths differ
+    required: true
+  mvnw:
+    description: The Maven wrapper to run
+    default: ./mvnw
+  setup-java:
+    description: Install a JDK; false when the container image already has one
+    default: "true"
+  jdk:
+    description: The setup-java distribution
+    default: temurin
+  unpublished-libgit2-version:
+    description: A libgit4j-libgit2 version assembled by this run, kept out of the saved cache because it is not on Maven Central
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      if: inputs.setup-java == 'true'
+      with:
+        distribution: ${{ inputs.jdk }}
+        java-version: 25
+
+    - name: Restore the Maven wrapper distribution
+      id: wrapper
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/wrapper
+        key: mvnw-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+        fail-on-cache-miss: ${{ inputs.cache == 'require' }}
+
+    - name: Restore the Maven dependencies
+      id: deps
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository
+        key: maven-deps-${{ inputs.platform }}-${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
+        lookup-only: ${{ inputs.cache == 'warm-up' }}
+        fail-on-cache-miss: ${{ inputs.cache == 'require' }}
+
+    - name: Download the Maven wrapper distribution
+      if: inputs.cache == 'warm-up' && steps.wrapper.outputs.cache-hit != 'true'
+      shell: bash
+      run: ${{ inputs.mvnw }} -B --version
+
+    - name: Save the Maven wrapper distribution
+      if: inputs.cache == 'warm-up' && steps.wrapper.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/wrapper
+        key: ${{ steps.wrapper.outputs.cache-primary-key }}
+
+    - name: Download every dependency and plugin the test jobs use
+      if: inputs.cache == 'warm-up' && steps.deps.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MVNW: ${{ inputs.mvnw }}
+        UNPUBLISHED_LIBGIT2_VERSION: ${{ inputs.unpublished-libgit2-version }}
+      run: |
+        "${MVNW}" -B -ntp -Pdev de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" -B -ntp -fn clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
+          -Dit.test=FirstLibgit2CallIT -Dfailsafe.failIfNoSpecifiedTests=false
+        project="${HOME}/.m2/repository/com/marvinformatics/libgit4j"
+        find "${project}" -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
+        if [[ -n "${UNPUBLISHED_LIBGIT2_VERSION}" ]]; then
+          rm -rf "${project}/libgit4j-libgit2/${UNPUBLISHED_LIBGIT2_VERSION}"
+        fi
+
+    - name: Save the Maven dependencies
+      if: inputs.cache == 'warm-up' && steps.deps.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository
+        key: ${{ steps.deps.outputs.cache-primary-key }}

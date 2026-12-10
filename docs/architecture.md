@@ -99,6 +99,20 @@ the platform:
 Every platform also checks that a certificate from an untrusted CA fails with
 `CERTIFICATE`.
 
+Test rows never download from Maven Central. A `warm-up` job runs once per
+cache family before them: Linux (in the same container image, shared by every
+Linux row), macOS, Windows x86_64 and Windows aarch64. It fills and saves two
+caches through `.github/actions/setup-build`: the Maven wrapper distribution,
+keyed by `maven-wrapper.properties`, and the Maven repository, keyed by every
+`pom.xml`, `.mvn/maven.config`, the wrapper properties and the action itself.
+The repository cache is filled by the go-offline plugin plus an `-fn install`
+that runs one unit test and one integration test, so the test plugins resolve
+too, and the project's own SNAPSHOTs are dropped before saving. Test rows
+restore both with `cache: require`, so a miss fails rather than downloading,
+and build with `-o`. A 429 from Maven Central can only hit the warm-up, once
+per change to those files. The `ci` job needs the warm-up and every test row,
+and is the one required check.
+
 ## Packaging and loading
 
 `{{ site.group_id }}:libgit4j-libgit2` is one jar with every platform's
