@@ -1,0 +1,12 @@
+target/
+native/build/
+*.class
+*.log
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.factorypath
+.vscode/
+.DS_Store
