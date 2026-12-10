@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -44,7 +44,7 @@ public final class Submodule {
    * @return the submodule's working tree, relative to the parent's working tree
    */
   public String path() {
-    return withLookedUpSubmodule(sm -> Libgit2Calls.readCStringOrNull(git2().git_submodule_path(sm)));
+    return withLookedUpSubmodule(sm -> Native.readCStringOrNull(git2().git_submodule_path(sm)));
   }
 
   /**
@@ -59,7 +59,7 @@ public final class Submodule {
       return config
           .get("submodule." + name + ".url")
           .orElseGet(
-              () -> withLookedUpSubmodule(sm -> Libgit2Calls.readCStringOrNull(git2().git_submodule_url(sm))));
+              () -> withLookedUpSubmodule(sm -> Native.readCStringOrNull(git2().git_submodule_url(sm))));
     }
   }
 
@@ -70,7 +70,7 @@ public final class Submodule {
    */
   public Optional<Oid> headId() {
     return Optional.ofNullable(
-        withLookedUpSubmodule(sm -> Libgit2Calls.toOidOrNull(git2().git_submodule_head_id(sm))));
+        withLookedUpSubmodule(sm -> Native.toOidOrNull(git2().git_submodule_head_id(sm))));
   }
 
   /**
@@ -80,7 +80,7 @@ public final class Submodule {
    */
   public Optional<Oid> workTreeId() {
     return Optional.ofNullable(
-        withLookedUpSubmodule(sm -> Libgit2Calls.toOidOrNull(git2().git_submodule_wd_id(sm))));
+        withLookedUpSubmodule(sm -> Native.toOidOrNull(git2().git_submodule_wd_id(sm))));
   }
 
   /**
@@ -90,7 +90,7 @@ public final class Submodule {
    * @param overwrite replace a URL that is already configured
    */
   public void init(boolean overwrite) {
-    withLookedUpSubmodule(sm -> Libgit2Calls.throwIfError(git2().git_submodule_init(sm, overwrite ? 1 : 0)));
+    withLookedUpSubmodule(sm -> Native.check(git2().git_submodule_init(sm, overwrite ? 1 : 0)));
   }
 
   /**
@@ -156,7 +156,7 @@ public final class Submodule {
         credentialUrl,
         (arena, callbacks) -> {
           MemorySegment updateOptions = git2().git_submodule_update_options$allocate(arena);
-          Libgit2Calls.throwIfError(
+          Native.check(
               git2()
                   .git_submodule_update_options_init(
                       updateOptions, git2().GIT_SUBMODULE_UPDATE_OPTIONS_VERSION()));
@@ -180,10 +180,10 @@ public final class Submodule {
 
   private <T> T withLookedUpSubmodule(Function<MemorySegment, T> action) {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
           git2().git_submodule_lookup(out, repository.requireOpenPointer(), arena.allocateFrom(name)));
-      MemorySegment submodule = Libgit2Calls.readPointer(out);
+      MemorySegment submodule = Native.readPointer(out);
       try {
         return action.apply(submodule);
       } finally {

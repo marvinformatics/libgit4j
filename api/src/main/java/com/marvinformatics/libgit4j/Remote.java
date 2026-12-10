@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 
 import java.lang.foreign.Arena;
@@ -26,7 +26,7 @@ public final class Remote extends NativeHandle {
    * @return the name, such as {@code origin}; {@code null} for a remote that is not configured
    */
   public String name() {
-    return Libgit2Calls.readCStringOrNull(git2().git_remote_name(requireOpenPointer()));
+    return Native.readCStringOrNull(git2().git_remote_name(requireOpenPointer()));
   }
 
   /**
@@ -35,7 +35,7 @@ public final class Remote extends NativeHandle {
    * @return the URL as configured, credentials included if the URL has any
    */
   public String url() {
-    return Libgit2Calls.readCStringOrNull(git2().git_remote_url(requireOpenPointer()));
+    return Native.readCStringOrNull(git2().git_remote_url(requireOpenPointer()));
   }
 
   /**

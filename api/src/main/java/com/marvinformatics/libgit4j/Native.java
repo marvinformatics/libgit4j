@@ -12,31 +12,33 @@ import java.lang.foreign.MemorySegment;
  * negative return value into a {@link GitException}, and conversions between C values and Java
  * values.
  */
-final class Libgit2Calls {
+final class Native {
 
-  private Libgit2Calls() {}
+  private static final int NO_ERROR_CLASS = 0;
+
+  private Native() {}
 
   static Git2 git2() {
     return Git2Loader.git2();
   }
 
-  static int throwIfError(int returnCode) {
+  static int check(int returnCode) {
     if (returnCode < 0) {
-      throw newGitExceptionFromLastError(returnCode);
+      throw lastError(returnCode);
     }
     return returnCode;
   }
 
-  static GitException newGitExceptionFromLastError(int errorCode) {
-    MemorySegment lastErrorStruct = git2().git_error_last();
-    if (lastErrorStruct.equals(MemorySegment.NULL)) {
+  static GitException lastError(int errorCode) {
+    MemorySegment lastErrorStruct = git2().git_error_last().reinterpret(git2().git_error$sizeof());
+    int errorClass = git2().git_error$klass(lastErrorStruct);
+    if (errorClass == NO_ERROR_CLASS) {
       return new GitException(
           ErrorCode.fromReturnCodeOrGeneric(errorCode), ErrorClass.NONE, "libgit2 error " + errorCode, false);
     }
-    lastErrorStruct = lastErrorStruct.reinterpret(git2().git_error$sizeof());
     return new GitException(
         ErrorCode.fromReturnCodeOrGeneric(errorCode),
-        ErrorClass.fromNativeCodeOrNone(git2().git_error$klass(lastErrorStruct)),
+        ErrorClass.fromNativeCodeOrNone(errorClass),
         readCStringOrNull(git2().git_error$message(lastErrorStruct)),
         false);
   }
@@ -66,7 +68,7 @@ final class Libgit2Calls {
 
   static MemorySegment allocateNativeOid(Arena arena, Oid oid) {
     MemorySegment nativeOid = git2().git_oid$allocate(arena);
-    throwIfError(
+    check(
         git2().git_oid_from_string(
             nativeOid, arena.allocateFrom(oid.toString()), oid.objectFormat().toOidType()));
     return nativeOid;

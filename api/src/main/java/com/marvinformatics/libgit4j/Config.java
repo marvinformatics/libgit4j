@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -36,9 +36,9 @@ public final class Config extends NativeHandle {
   public static Config open(Path path) {
     Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(git2().git_config_open_ondisk(out, arena.allocateFrom(path.toString())));
-      return new Config(Libgit2Calls.readPointer(out), null);
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_config_open_ondisk(out, arena.allocateFrom(path.toString())));
+      return new Config(Native.readPointer(out), null);
     }
   }
 
@@ -56,9 +56,9 @@ public final class Config extends NativeHandle {
       if (errorCode == ErrorCode.NOT_FOUND.libgit2Value()) {
         return Optional.empty();
       }
-      Libgit2Calls.throwIfError(errorCode);
+      Native.check(errorCode);
       try {
-        return Optional.of(Libgit2Calls.readCStringOrNull(git2().git_buf$ptr(buf)));
+        return Optional.of(Native.readCStringOrNull(git2().git_buf$ptr(buf)));
       } finally {
         git2().git_buf_dispose(buf);
       }
@@ -74,7 +74,7 @@ public final class Config extends NativeHandle {
    */
   public void set(String key, String value) {
     try (Arena arena = Arena.ofConfined()) {
-      Libgit2Calls.throwIfError(
+      Native.check(
           git2().git_config_set_string(
               requireOpenPointer(), arena.allocateFrom(key), arena.allocateFrom(value)));
     }

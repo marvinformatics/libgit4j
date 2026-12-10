@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.Config;
+import com.marvinformatics.libgit4j.ErrorClass;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.GitException;
@@ -22,6 +23,7 @@ import com.marvinformatics.libgit4j.Retryer;
 import com.marvinformatics.libgit4j.Submodule;
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -92,6 +94,21 @@ class RepositoryIT {
       }
       assertThat(repository.isShallow()).isFalse();
     }
+  }
+
+  @Test
+  void reportsLibgit2sErrorWhenOpeningADirectoryWithoutRepository() throws IOException {
+    Path notARepository = Files.createDirectory(target.resolve("missing"));
+
+    assertThatThrownBy(() -> Repository.open(notARepository))
+        .isInstanceOfSatisfying(
+            GitException.class,
+            e -> {
+              assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND);
+              assertThat(e.errorClass()).isEqualTo(ErrorClass.REPOSITORY);
+            })
+        .hasMessageStartingWith("could not find repository at '")
+        .hasMessageEndingWith("missing' [NOT_FOUND/REPOSITORY]");
   }
 
   @Test

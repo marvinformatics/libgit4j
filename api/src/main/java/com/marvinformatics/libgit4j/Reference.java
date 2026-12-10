@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -24,7 +24,7 @@ public final class Reference extends NativeHandle {
    * @return the name, such as {@code refs/heads/main}, or {@code HEAD} when HEAD is detached
    */
   public String name() {
-    return Libgit2Calls.readCStringOrNull(git2().git_reference_name(requireOpenPointer()));
+    return Native.readCStringOrNull(git2().git_reference_name(requireOpenPointer()));
   }
 
   /**
@@ -33,7 +33,7 @@ public final class Reference extends NativeHandle {
    * @return the id; empty for a symbolic reference
    */
   public Optional<Oid> target() {
-    return Optional.ofNullable(Libgit2Calls.toOidOrNull(git2().git_reference_target(requireOpenPointer())));
+    return Optional.ofNullable(Native.toOidOrNull(git2().git_reference_target(requireOpenPointer())));
   }
 
   /**
@@ -45,10 +45,10 @@ public final class Reference extends NativeHandle {
    */
   public Commit peelToCommit() {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
           git2().git_reference_peel(out, requireOpenPointer(), ObjectType.COMMIT.libgit2Value()));
-      return new Commit(Libgit2Calls.readPointer(out), owner());
+      return new Commit(Native.readPointer(out), owner());
     }
   }
 

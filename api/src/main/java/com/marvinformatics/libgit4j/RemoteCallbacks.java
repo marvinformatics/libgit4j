@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
 import java.lang.foreign.Arena;
@@ -46,7 +46,7 @@ final class RemoteCallbacks {
 
   /** Initializes a {@code git_fetch_options} struct from the options and installs the callbacks. */
   MemorySegment fetchOptions(MemorySegment fetchOptions) {
-    Libgit2Calls.throwIfError(
+    Native.check(
         git2().git_fetch_options_init(fetchOptions, git2().GIT_FETCH_OPTIONS_VERSION()));
     git2().git_fetch_options$depth(fetchOptions, options.depth());
     git2().git_fetch_options$download_tags(fetchOptions, options.tags().libgit2Value());
@@ -77,7 +77,7 @@ final class RemoteCallbacks {
   void check(int result) {
     if (cancelled) {
       Thread.currentThread().interrupt();
-      throw Libgit2Calls.newInterruptCancellationException();
+      throw Native.newInterruptCancellationException();
     }
     if (failure != null) {
       throw new GitException(ErrorCode.USER, ErrorClass.CALLBACK, "a callback failed: " + failure, failure);
@@ -101,7 +101,7 @@ final class RemoteCallbacks {
           rejectedUrl + " rejected the credentials for user '" + options.username() + "'",
           false);
     }
-    GitException error = Libgit2Calls.newGitExceptionFromLastError(result);
+    GitException error = Native.lastError(result);
     throw connecting && !reachedServer && error.errorClass() == ErrorClass.OS ? error.unreachable() : error;
   }
 
@@ -161,7 +161,7 @@ final class RemoteCallbacks {
   private void reportCheckoutProgress(
       MemorySegment path, long completed, long total, MemorySegment payload) {
     try {
-      runner.logThrottledCheckoutProgress(Libgit2Calls.readCStringOrNull(path), completed, total);
+      runner.logThrottledCheckoutProgress(Native.readCStringOrNull(path), completed, total);
     } catch (Throwable e) {
       failure = e;
     }
@@ -178,7 +178,7 @@ final class RemoteCallbacks {
       if (cancelIfInterrupted() != 0) {
         return git2().GIT_EUSER();
       }
-      String challengeUrl = Libgit2Calls.readCStringOrNull(url);
+      String challengeUrl = Native.readCStringOrNull(url);
       if (!Urls.sameOrigin(credentialUrl, challengeUrl)) {
         refusedUrl = Urls.redact(challengeUrl);
         return git2().GIT_PASSTHROUGH();

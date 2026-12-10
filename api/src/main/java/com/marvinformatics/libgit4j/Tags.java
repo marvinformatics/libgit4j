@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 
 /**
  * Which tags a fetch downloads, like {@code git fetch}'s default tag following, {@code --no-tags}

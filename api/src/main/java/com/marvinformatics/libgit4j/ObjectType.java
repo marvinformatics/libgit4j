@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 
 /**
  * The kind of a git object, as printed by {@code git cat-file -t}. Corresponds to libgit2's {@code

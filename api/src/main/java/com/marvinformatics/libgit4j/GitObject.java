@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -24,7 +24,7 @@ public final class GitObject extends NativeHandle {
    * @return the id
    */
   public Oid id() {
-    return Libgit2Calls.toOidOrNull(git2().git_object_id(requireOpenPointer()));
+    return Native.toOidOrNull(git2().git_object_id(requireOpenPointer()));
   }
 
   /**
@@ -45,10 +45,10 @@ public final class GitObject extends NativeHandle {
    */
   public Commit peelToCommit() {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
           git2().git_object_peel(out, requireOpenPointer(), ObjectType.COMMIT.libgit2Value()));
-      return new Commit(Libgit2Calls.readPointer(out), owner());
+      return new Commit(Native.readPointer(out), owner());
     }
   }
 

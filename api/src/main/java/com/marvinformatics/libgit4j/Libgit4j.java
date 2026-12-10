@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.Arena;
@@ -38,7 +38,7 @@ public final class Libgit4j {
     if (!initialized) {
       synchronized (Libgit4j.class) {
         if (!initialized) {
-          Libgit2Calls.throwIfError(git2().git_libgit2_init());
+          Native.check(git2().git_libgit2_init());
           initialized = true;
           setServerConnectTimeout(DEFAULT_SERVER_CONNECT_TIMEOUT);
           setServerTimeout(DEFAULT_SERVER_TIMEOUT);
@@ -58,8 +58,8 @@ public final class Libgit4j {
       MemorySegment major = arena.allocate(JAVA_INT);
       MemorySegment minor = arena.allocate(JAVA_INT);
       MemorySegment revision = arena.allocate(JAVA_INT);
-      Libgit2Calls.throwIfError(git2().git_libgit2_version(major, minor, revision));
-      String prerelease = Libgit2Calls.readCStringOrNull(git2().git_libgit2_prerelease());
+      Native.check(git2().git_libgit2_version(major, minor, revision));
+      String prerelease = Native.readCStringOrNull(git2().git_libgit2_prerelease());
       return new Version(
           major.get(JAVA_INT, 0),
           minor.get(JAVA_INT, 0),
@@ -118,7 +118,7 @@ public final class Libgit4j {
       throw new IllegalArgumentException("Timeout out of range: " + timeout);
     }
     init();
-    Libgit2Calls.throwIfError(
+    Native.check(
         git2().git_libgit2_opts(option, new MemoryLayout[] {JAVA_INT}, (int) timeout.toMillis()));
   }
 

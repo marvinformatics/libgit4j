@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import com.marvinformatics.libgit4j.internal.ffi.Git2Callbacks;
@@ -163,7 +163,7 @@ public final class CloneBuilder {
     Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment cloneOptions = git2().git_clone_options$allocate(arena);
-      Libgit2Calls.throwIfError(
+      Native.check(
           git2().git_clone_options_init(cloneOptions, git2().GIT_CLONE_OPTIONS_VERSION()));
       git2().git_clone_options$bare(cloneOptions, bare ? 1 : 0);
       if (branch != null) {
@@ -173,7 +173,7 @@ public final class CloneBuilder {
         installRepositoryInitCallback(
             cloneOptions, queryRemoteObjectFormat(url, effectiveFetchOptions, runner), arena);
       }
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
+      MemorySegment out = Native.allocateOutPointer(arena);
       try {
         NetworkCall.run(
             effectiveFetchOptions,
@@ -186,13 +186,13 @@ public final class CloneBuilder {
                   out, arena.allocateFrom(url), arena.allocateFrom(path.toString()), cloneOptions);
             });
       } catch (RuntimeException e) {
-        MemorySegment cloned = Libgit2Calls.readPointer(out);
+        MemorySegment cloned = Native.readPointer(out);
         if (!cloned.equals(MemorySegment.NULL)) {
           new Repository(cloned).close();
         }
         throw e;
       }
-      return new Repository(Libgit2Calls.readPointer(out));
+      return new Repository(Native.readPointer(out));
     }
   }
 
@@ -213,9 +213,9 @@ public final class CloneBuilder {
   private static ObjectFormat queryRemoteObjectFormat(
       String url, FetchOptions fetchOptions, NetworkOperationRunner runner) {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment remoteOut = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(git2().git_remote_create_detached(remoteOut, arena.allocateFrom(url)));
-      try (Remote remote = new Remote(Libgit2Calls.readPointer(remoteOut), null)) {
+      MemorySegment remoteOut = Native.allocateOutPointer(arena);
+      Native.check(git2().git_remote_create_detached(remoteOut, arena.allocateFrom(url)));
+      try (Remote remote = new Remote(Native.readPointer(remoteOut), null)) {
         MemorySegment oidType = arena.allocate(JAVA_INT);
         NetworkCall.run(
             fetchOptions,

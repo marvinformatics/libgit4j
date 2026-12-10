@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -58,10 +58,10 @@ public final class Repository extends NativeHandle {
   public static Repository init(Path path, InitOptions options) {
     Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
           git2().git_repository_init_ext(out, arena.allocateFrom(path.toString()), options.toNative(arena)));
-      return new Repository(Libgit2Calls.readPointer(out));
+      return new Repository(Native.readPointer(out));
     }
   }
 
@@ -76,9 +76,9 @@ public final class Repository extends NativeHandle {
   public static Repository open(Path path) {
     Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(git2().git_repository_open(out, arena.allocateFrom(path.toString())));
-      return new Repository(Libgit2Calls.readPointer(out));
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_repository_open(out, arena.allocateFrom(path.toString())));
+      return new Repository(Native.readPointer(out));
     }
   }
 
@@ -121,7 +121,7 @@ public final class Repository extends NativeHandle {
    * @return {@code true} for a shallow repository
    */
   public boolean isShallow() {
-    return Libgit2Calls.throwIfError(git2().git_repository_is_shallow(requireOpenPointer())) == 1;
+    return Native.check(git2().git_repository_is_shallow(requireOpenPointer())) == 1;
   }
 
   /**
@@ -130,7 +130,7 @@ public final class Repository extends NativeHandle {
    * @return the {@code .git} directory, or the repository directory if bare
    */
   public Path gitDir() {
-    return Path.of(Libgit2Calls.readCStringOrNull(git2().git_repository_path(requireOpenPointer())));
+    return Path.of(Native.readCStringOrNull(git2().git_repository_path(requireOpenPointer())));
   }
 
   /**
@@ -140,7 +140,7 @@ public final class Repository extends NativeHandle {
    */
   public Optional<Path> workTree() {
     return Optional.ofNullable(
-            Libgit2Calls.readCStringOrNull(git2().git_repository_workdir(requireOpenPointer())))
+            Native.readCStringOrNull(git2().git_repository_workdir(requireOpenPointer())))
         .map(Path::of);
   }
 
@@ -153,9 +153,9 @@ public final class Repository extends NativeHandle {
    */
   public Reference head() {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(git2().git_repository_head(out, requireOpenPointer()));
-      return new Reference(Libgit2Calls.readPointer(out), this);
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_repository_head(out, requireOpenPointer()));
+      return new Reference(Native.readPointer(out), this);
     }
   }
 
@@ -173,10 +173,10 @@ public final class Repository extends NativeHandle {
    */
   public GitObject revParse(String spec) {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
           git2().git_revparse_single(out, requireOpenPointer(), arena.allocateFrom(spec)));
-      return new GitObject(Libgit2Calls.readPointer(out), this);
+      return new GitObject(Native.readPointer(out), this);
     }
   }
 
@@ -192,11 +192,11 @@ public final class Repository extends NativeHandle {
    */
   public Remote addRemote(String name, String url) {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
           git2().git_remote_create(
               out, requireOpenPointer(), arena.allocateFrom(name), arena.allocateFrom(url)));
-      return new Remote(Libgit2Calls.readPointer(out), this);
+      return new Remote(Native.readPointer(out), this);
     }
   }
 
@@ -209,10 +209,10 @@ public final class Repository extends NativeHandle {
    */
   public Remote findRemote(String name) {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
           git2().git_remote_lookup(out, requireOpenPointer(), arena.allocateFrom(name)));
-      return new Remote(Libgit2Calls.readPointer(out), this);
+      return new Remote(Native.readPointer(out), this);
     }
   }
 
@@ -240,7 +240,7 @@ public final class Repository extends NativeHandle {
    */
   public void checkoutTree(GitObject treeish, CheckoutOptions options) {
     try (Arena arena = Arena.ofConfined()) {
-      Libgit2Calls.throwIfError(
+      Native.check(
           git2().git_checkout_tree(
               requireOpenPointer(), treeish.requireOpenPointer(), options.toNative(arena)));
     }
@@ -255,9 +255,9 @@ public final class Repository extends NativeHandle {
    */
   public void setHeadDetached(Oid commit) {
     try (Arena arena = Arena.ofConfined()) {
-      Libgit2Calls.throwIfError(
+      Native.check(
           git2().git_repository_set_head_detached(
-              requireOpenPointer(), Libgit2Calls.allocateNativeOid(arena, commit)));
+              requireOpenPointer(), Native.allocateNativeOid(arena, commit)));
     }
   }
 
@@ -270,9 +270,9 @@ public final class Repository extends NativeHandle {
    */
   public Config config() {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Libgit2Calls.allocateOutPointer(arena);
-      Libgit2Calls.throwIfError(git2().git_repository_config(out, requireOpenPointer()));
-      return new Config(Libgit2Calls.readPointer(out), this);
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_repository_config(out, requireOpenPointer()));
+      return new Config(Native.readPointer(out), this);
     }
   }
 
@@ -289,11 +289,11 @@ public final class Repository extends NativeHandle {
       MemorySegment callback =
           git2().git_submodule_cb$allocate(
               (submodule, name, payload) -> {
-                names.add(Libgit2Calls.readCStringOrNull(name));
+                names.add(Native.readCStringOrNull(name));
                 return 0;
               },
               arena);
-      Libgit2Calls.throwIfError(
+      Native.check(
           git2().git_submodule_foreach(requireOpenPointer(), callback, MemorySegment.NULL));
     }
     return names.stream().map(name -> new Submodule(this, name)).toList();

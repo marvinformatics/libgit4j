@@ -1,6 +1,6 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Libgit2Calls.git2;
+import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.MemorySegment;
 
@@ -22,7 +22,7 @@ public final class Commit extends NativeHandle {
    * @return the id
    */
   public Oid id() {
-    return Libgit2Calls.toOidOrNull(git2().git_commit_id(requireOpenPointer()));
+    return Native.toOidOrNull(git2().git_commit_id(requireOpenPointer()));
   }
 
   /**
@@ -31,7 +31,7 @@ public final class Commit extends NativeHandle {
    * @return the message
    */
   public String message() {
-    return Libgit2Calls.readCStringOrNull(git2().git_commit_message(requireOpenPointer()));
+    return Native.readCStringOrNull(git2().git_commit_message(requireOpenPointer()));
   }
 
   /**
@@ -40,7 +40,7 @@ public final class Commit extends NativeHandle {
    * @return the summary
    */
   public String summary() {
-    return Libgit2Calls.readCStringOrNull(git2().git_commit_summary(requireOpenPointer()));
+    return Native.readCStringOrNull(git2().git_commit_summary(requireOpenPointer()));
   }
 
   /**
