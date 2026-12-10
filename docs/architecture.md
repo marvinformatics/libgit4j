@@ -148,10 +148,13 @@ At first use `Git2Loader.git2()`:
    - On Linux and macOS, a fresh owner-only directory from
      `Files.createTempDirectory`, never a predictable path in a shared
      `/tmp`. It is deleted at exit, loaded library included.
-   - On Windows, where `%TEMP%` is per user, the same content-keyed
-     `libgit4j/<os>-<arch>-<sha256>/` under it, reused across runs like the
-     cache, because a loaded DLL cannot be deleted and fresh directories
-     would pile up.
+   - On Windows, the same content-keyed `libgit4j/<os>-<arch>-<sha256>/` under
+     `%TEMP%`, reused across runs like the cache, because a loaded DLL cannot
+     be deleted and fresh directories would pile up. It is reused only when the
+     process's user owns that directory, its `libgit4j` parent and any
+     `git2.dll` in it. A temporary directory shared between users, such as
+     `C:\Windows\Temp` for a service without `TEMP`, gets a fresh directory
+     instead.
 
    The `LIBGIT4J_LIBRARY_PATH` environment variable, the only override, points
    to a library to use instead.

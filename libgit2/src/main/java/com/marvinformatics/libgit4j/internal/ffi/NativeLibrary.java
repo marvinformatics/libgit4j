@@ -3,16 +3,20 @@ package com.marvinformatics.libgit4j.internal.ffi;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.UserPrincipal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -25,8 +29,12 @@ final class NativeLibrary {
   private static final String RESOURCE_ROOT = "/com/marvinformatics/libgit4j/native/";
   private static final String JDK_UNKNOWN_HOME = "?";
 
+  private static final OnceWarning CACHE_NOT_WRITABLE =
+      new OnceWarning(
+          System.getLogger("com.marvinformatics.libgit4j"),
+          "Cannot use the libgit2 cache; extracting to a temporary directory");
+
   private static volatile Path loaded;
-  private static boolean warnedThatTheCacheIsNotWritable;
 
   private NativeLibrary() {}
 
@@ -121,40 +129,55 @@ final class NativeLibrary {
       Optional<Path> cacheDirectory,
       String versionDirectory,
       String fileName,
-      boolean temporaryDirectoryIsPerUser) {
+      boolean reuseKeyedTemporaryDirectory) {
     UncheckedIOException cacheFailure = null;
     if (cacheDirectory.isPresent()) {
       try {
         return extract(library, cacheDirectory.get().resolve(versionDirectory), fileName);
       } catch (UncheckedIOException unwritableCache) {
-        warnOnceThatTheCacheIsNotWritable(unwritableCache);
+        CACHE_NOT_WRITABLE.warn(unwritableCache);
         cacheFailure = unwritableCache;
       }
     }
-    return temporaryDirectoryIsPerUser
-        ? extractToPerUserTemporaryDirectory(library, versionDirectory, fileName, cacheFailure)
-        : extractToPrivateTemporaryDirectory(library, fileName, cacheFailure);
-  }
-
-  static synchronized boolean warnOnceThatTheCacheIsNotWritable(UncheckedIOException failure) {
-    if (warnedThatTheCacheIsNotWritable) {
-      return false;
-    }
-    warnedThatTheCacheIsNotWritable = true;
-    System.getLogger("com.marvinformatics.libgit4j")
-        .log(Level.WARNING, "Cannot use the libgit2 cache; extracting to a temporary directory", failure);
-    return true;
-  }
-
-  private static Path extractToPerUserTemporaryDirectory(
-      byte[] library, String versionDirectory, String fileName, UncheckedIOException cacheFailure) {
-    try {
-      return extract(library, temporaryDirectory().resolve("libgit4j").resolve(versionDirectory), fileName);
-    } catch (UncheckedIOException failure) {
-      if (cacheFailure != null) {
-        failure.addSuppressed(cacheFailure);
+    if (reuseKeyedTemporaryDirectory) {
+      Optional<Path> reused = extractToKeyedTemporaryDirectoryWeOwn(library, versionDirectory, fileName);
+      if (reused.isPresent()) {
+        return reused.get();
       }
-      throw failure;
+    }
+    return extractToPrivateTemporaryDirectory(library, fileName, cacheFailure);
+  }
+
+  private static Optional<Path> extractToKeyedTemporaryDirectoryWeOwn(
+      byte[] library, String versionDirectory, String fileName) {
+    Path directory = temporaryDirectory().resolve("libgit4j").resolve(versionDirectory);
+    try {
+      Files.createDirectories(directory);
+      return ownedBy(processOwner(), List.of(directory.getParent(), directory), directory.resolve(fileName))
+          ? Optional.of(extract(library, directory, fileName))
+          : Optional.empty();
+    } catch (IOException | UncheckedIOException keyedDirectoryUnusable) {
+      return Optional.empty();
+    }
+  }
+
+  static boolean ownedBy(UserPrincipal user, List<Path> directories, Path library) throws IOException {
+    for (Path directory : directories) {
+      if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
+          || !Files.getOwner(directory, LinkOption.NOFOLLOW_LINKS).equals(user)) {
+        return false;
+      }
+    }
+    return !Files.exists(library, LinkOption.NOFOLLOW_LINKS)
+        || Files.getOwner(library, LinkOption.NOFOLLOW_LINKS).equals(user);
+  }
+
+  private static UserPrincipal processOwner() throws IOException {
+    Path probe = Files.createTempFile("libgit4j-owner", null);
+    try {
+      return Files.getOwner(probe);
+    } finally {
+      Files.delete(probe);
     }
   }
 
@@ -255,6 +278,26 @@ final class NativeLibrary {
       return Optional.of(Path.of(path));
     } catch (InvalidPathException e) {
       return Optional.empty();
+    }
+  }
+
+  /** Logs its warning the first time only, so a retried load does not repeat it. */
+  static final class OnceWarning {
+
+    private final Logger logger;
+    private final String message;
+    private boolean warned;
+
+    OnceWarning(Logger logger, String message) {
+      this.logger = logger;
+      this.message = message;
+    }
+
+    synchronized void warn(Throwable cause) {
+      if (!warned) {
+        warned = true;
+        logger.log(Level.WARNING, message, cause);
+      }
     }
   }
 

@@ -5,14 +5,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.ResourceBundle;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -189,11 +195,28 @@ class NativeLibraryTest {
 
   @Test
   void warnsOnlyOnceThatTheCacheIsNotWritable() {
+    RecordingLogger logger = new RecordingLogger();
+    NativeLibrary.OnceWarning warning = new NativeLibrary.OnceWarning(logger, "cache not writable");
     UncheckedIOException failure = new UncheckedIOException(new IOException("read-only"));
 
-    NativeLibrary.warnOnceThatTheCacheIsNotWritable(failure);
+    warning.warn(failure);
+    assertThat(logger.records).containsExactly(Level.WARNING + " cache not writable");
 
-    assertThat(NativeLibrary.warnOnceThatTheCacheIsNotWritable(failure)).isFalse();
+    warning.warn(failure);
+    assertThat(logger.records).hasSize(1);
+  }
+
+  @Test
+  void reusesOnlyDirectoriesAndALibraryTheUserOwns(@TempDir Path root) throws IOException {
+    Path directory = Files.createDirectories(root.resolve("libgit4j").resolve("windows-x86_64-abc"));
+    Path library = Files.write(directory.resolve("git2.dll"), new byte[] {1});
+    UserPrincipal us = Files.getOwner(library);
+    UserPrincipal stranger = () -> "stranger";
+
+    assertThat(NativeLibrary.ownedBy(us, List.of(directory.getParent(), directory), library)).isTrue();
+    assertThat(NativeLibrary.ownedBy(us, List.of(directory), directory.resolve("missing.dll"))).isTrue();
+    assertThat(NativeLibrary.ownedBy(stranger, List.of(directory), library)).isFalse();
+    assertThat(NativeLibrary.ownedBy(us, List.of(directory.resolve("absent")), library)).isFalse();
   }
 
   @Test
@@ -210,5 +233,30 @@ class NativeLibraryTest {
 
   private static Path absolute(String rootedPath) {
     return NativeLibrary.temporaryDirectory().resolve(rootedPath.substring(1));
+  }
+
+  private static final class RecordingLogger implements Logger {
+
+    final List<String> records = new ArrayList<>();
+
+    @Override
+    public String getName() {
+      return "recording";
+    }
+
+    @Override
+    public boolean isLoggable(Level level) {
+      return true;
+    }
+
+    @Override
+    public void log(Level level, ResourceBundle bundle, String message, Throwable thrown) {
+      records.add(level + " " + message);
+    }
+
+    @Override
+    public void log(Level level, ResourceBundle bundle, String format, Object... params) {
+      records.add(level + " " + format);
+    }
   }
 }
