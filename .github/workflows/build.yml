@@ -38,9 +38,11 @@ jobs:
       - name: Check the submodule matches libgit2.version
         run: |
           expected="$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
-          actual="$(git -C native/libgit2 describe --tags --exact-match)"
-          echo "pom: ${expected}, submodule: ${actual}"
-          test "${expected}" = "${actual}"
+          git -C native/libgit2 fetch -q --depth 1 origin tag "${expected}"
+          tagged="$(git -C native/libgit2 rev-parse "${expected}^{commit}")"
+          actual="$(git -C native/libgit2 rev-parse HEAD)"
+          echo "pom: ${expected} (${tagged}), submodule: ${actual}"
+          test "${tagged}" = "${actual}"
 
       - name: Build libgit2
         run: native/build.sh
