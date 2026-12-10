@@ -57,8 +57,11 @@ jobs:
         run: |
           git fetch -q --depth 1 origin "${BASE_REF}"
           changed="$(git diff --name-only FETCH_HEAD HEAD -- libgit2)"
-          git show FETCH_HEAD:pom.xml > "${RUNNER_TEMP}/base-pom.xml"
-          base_version="$(.github/scripts/pom-property.sh libgit2.version "${RUNNER_TEMP}/base-pom.xml")-$(.github/scripts/pom-property.sh libgit2.build "${RUNNER_TEMP}/base-pom.xml" 2> /dev/null || true)"
+          git show FETCH_HEAD:pom.xml > "${RUNNER_TEMP}/base-pom.xml" 2> /dev/null || : > "${RUNNER_TEMP}/base-pom.xml"
+          base_property() {
+            .github/scripts/pom-property.sh "$1" "${RUNNER_TEMP}/base-pom.xml" 2> /dev/null || true
+          }
+          base_version="$(base_property libgit2.version)-$(base_property libgit2.build)"
           if [[ -n "${changed}" && "${base_version}" == "${VERSION}" ]]; then
             echo "::error::The libgit2 module changed, but libgit4j-libgit2 ${VERSION} is already the version on ${BASE_REF}: ${changed//$'\n'/, }. Increment <libgit2.build> in pom.xml; the libgit2 build bump workflow opens a PR that does it."
             exit 1
