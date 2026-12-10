@@ -1,0 +1,139 @@
+package com.marvinformatics.libgit4j;
+
+import java.util.Objects;
+
+/**
+ * Options for {@link Remote#fetch}, {@link CloneBuilder#clone} and {@link Submodule#update}
+ * ({@code git_fetch_options} plus git2-rs {@code RemoteCallbacks}). By default: full history, git's
+ * tag following, no credentials, no retries, and git-CLI-style reports to {@link System.Logger}.
+ *
+ * <p>Interrupting the calling thread stops the transfer at libgit2's next progress report with a
+ * {@link GitException} whose {@link GitException#isCancelled()} is true. A silent connection is ended
+ * by {@link Libgit4j#setServerTimeout} instead.
+ */
+public final class FetchOptions {
+
+  static final Retryer DEFAULT_RETRYER = Retryer.NEVER;
+  static final Logger DEFAULT_LOGGER = new Logger.SystemLogger();
+  static final Logger.Level DEFAULT_LOG_LEVEL = Logger.Level.FULL;
+
+  private int depth;
+  private Tags tags = Tags.AUTO;
+  private String username;
+  private String password;
+  private Retryer retryer = DEFAULT_RETRYER;
+  private Logger logger = DEFAULT_LOGGER;
+  private Logger.Level logLevel = DEFAULT_LOG_LEVEL;
+  private boolean allowFileProtocol;
+
+  /**
+   * {@code git fetch --depth <depth>}; {@code 0}, the default, fetches full history.
+   *
+   * <p>libgit2's local transport cannot fetch shallow, so from a {@code file://} URL a depth fails
+   * with {@link ErrorCode#NOT_SUPPORTED}, where git would make a shallow clone. Like {@code git clone},
+   * {@link CloneBuilder#clone} from a plain local path ignores the depth and logs "--depth is ignored
+   * in local clones; use file:// instead".
+   */
+  public FetchOptions depth(int depth) {
+    if (depth < 0) {
+      throw new IllegalArgumentException("depth must not be negative: " + depth);
+    }
+    this.depth = depth;
+    return this;
+  }
+
+  /** {@code git fetch --tags} or {@code --no-tags}; {@link Tags#AUTO} by default. */
+  public FetchOptions tags(Tags tags) {
+    this.tags = Objects.requireNonNull(tags, "tags");
+    return this;
+  }
+
+  /**
+   * Sends this username and password once with HTTP basic authentication; if the server rejects them,
+   * the operation fails with {@link ErrorCode#AUTH}. For a GitHub token, the username is {@code
+   * "x-access-token"}.
+   *
+   * <p>They go only to the origin (scheme, host and port) of the clone URL, the fetched remote's URL,
+   * or the parent's {@code origin} remote for a submodule update; a challenge from any other origin
+   * fails with {@link ErrorCode#AUTH}. Redirects to another host are not followed. Those on the same
+   * host are, except on Windows, where libgit2's transport follows only redirects to {@code https://}
+   * and fails any other with "too many redirects or authentication replays".
+   */
+  public FetchOptions credentials(String username, String password) {
+    this.username = Objects.requireNonNull(username, "username");
+    this.password = Objects.requireNonNull(password, "password");
+    return this;
+  }
+
+  /**
+   * Lets {@link Submodule#update} clone from local paths and {@code file://} URLs, like {@code git -c
+   * protocol.file.allow=always}. Refused by default, as git does since 2.38.1, so a repository cannot
+   * make the update read any repository on this machine.
+   */
+  public FetchOptions allowFileProtocol(boolean allow) {
+    this.allowFileProtocol = allow;
+    return this;
+  }
+
+  /** Whether failed attempts run again; {@link Retryer#NEVER} by default. */
+  public FetchOptions retryer(Retryer retryer) {
+    this.retryer = Objects.requireNonNull(retryer, "retryer");
+    return this;
+  }
+
+  /** Where operations are reported; {@link Logger.SystemLogger} by default. */
+  public FetchOptions logger(Logger logger) {
+    this.logger = Objects.requireNonNull(logger, "logger");
+    return this;
+  }
+
+  /** How much is reported; {@link Logger.Level#FULL} by default. */
+  public FetchOptions logLevel(Logger.Level logLevel) {
+    this.logLevel = Objects.requireNonNull(logLevel, "logLevel");
+    return this;
+  }
+
+  int depth() {
+    return depth;
+  }
+
+  FetchOptions withoutDepth() {
+    FetchOptions copy = new FetchOptions();
+    copy.tags = tags;
+    copy.username = username;
+    copy.password = password;
+    copy.retryer = retryer;
+    copy.logger = logger;
+    copy.logLevel = logLevel;
+    copy.allowFileProtocol = allowFileProtocol;
+    return copy;
+  }
+
+  Tags tags() {
+    return tags;
+  }
+
+  String username() {
+    return username;
+  }
+
+  String password() {
+    return password;
+  }
+
+  boolean allowFileProtocol() {
+    return allowFileProtocol;
+  }
+
+  Retryer retryer() {
+    return retryer;
+  }
+
+  Logger logger() {
+    return logger;
+  }
+
+  Logger.Level logLevel() {
+    return logLevel;
+  }
+}

@@ -47,6 +47,7 @@
 
   <subprojects>
     <subproject>api</subproject>
+    <subproject>tests</subproject>
   </subprojects>
 
   <properties>
@@ -289,6 +290,9 @@
               <publishingServerId>central</publishingServerId>
               <autoPublish>true</autoPublish>
               <waitUntil>published</waitUntil>
+              <excludeArtifacts>
+                <artifact>libgit4j-tests</artifact>
+              </excludeArtifacts>
             </configuration>
           </plugin>
         </plugins>

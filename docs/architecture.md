@@ -12,7 +12,7 @@ nav_order: 3
 ---
 
 {: .planned }
-> This is the planned layout. Module names may change while the spike runs.
+> `libgit2/` and `api/` exist; `jgit/` is planned.
 
 ## Modules
 
@@ -22,15 +22,14 @@ libgit4j/
   libgit2/       libgit4j-libgit2: libgit2 for every platform and its bindings
     libgit2/     git submodule pinned at a libgit2 release tag
     src/jextract the bound and deliberately unbound libgit2 symbols
-  api/           the public git2-rs-shaped API
+  api/           libgit4j-api: the public git2-rs-shaped API
   jgit/          libgit4j-jgit, a JGit-compatible porcelain subset
   tests/         integration tests against real SHA-1 and SHA-256 repositories
 ```
 
 | Module | Package | Exported |
 |:-------|:--------|:---------|
-| `api` | `com.marvinformatics.libgit4j` | Yes |
-| `api` | `com.marvinformatics.libgit4j.build` (`RepoBuilder`, `CheckoutBuilder`, like git2-rs's `build` module) | Yes |
+| `api` | `com.marvinformatics.libgit4j` (git2-rs's `build::RepoBuilder` is `CloneBuilder`, `build::CheckoutBuilder` is `CheckoutOptions`) | Yes |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi` (`Git2`, `Git2Loader`) | Only to `api` |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi.<linux\|macos\|windows>` (jextract output) | No |
 | `jgit` | `org.eclipse.jgit.*` | Yes |
@@ -61,6 +60,12 @@ The result is one shared library per platform with no runtime dependency beyond
 the system C library. Linux builds run in an old-glibc (manylinux-style) image so
 the library loads on `eclipse-temurin:25`.
 
+The statically linked OpenSSL looks for trusted certificate authorities only
+in `/etc/ssl`. Where `/etc/ssl/cert.pem` is missing and `SSL_CERT_FILE` is not
+set, as on RHEL 8 and its rebuilds, libgit4j adds the first distribution
+bundle it finds, such as `/etc/pki/tls/certs/ca-bundle.crt`, through
+`GIT_OPT_SET_SSL_CERT_LOCATIONS` when libgit2 starts.
+
 ## Platforms
 
 The CI matrix builds libgit2 and runs the integration tests on each target
@@ -74,6 +79,39 @@ platform's own runner before anything is released.
 | macOS x86_64 | `macos-x86_64` |
 | Windows x86_64 | `windows-x86_64` |
 | Windows aarch64 | `windows-aarch64` |
+
+The tests also run on Linux x86_64 inside AlmaLinux 8, pinned by digest, a
+RHEL-family host whose certificate authorities are not where OpenSSL looks by
+default.
+
+`HttpsCloneIT` clones over HTTPS from a local server whose certificate a
+throwaway ECDSA P-256 test CA signed. How the test trusts that CA depends on
+the platform:
+
+- Linux: through `SSL_CERT_FILE`. On the AlmaLinux 8 row it instead appends
+  the CA to the distribution's bundle and restores the bundle afterwards, so
+  the trust comes from the bundle libgit4j finds by itself.
+- macOS and Windows: CI only. `.github/scripts/trust-test-ca.sh` creates the
+  CA and adds it to the System keychain or the LocalMachine Root store, then
+  removes it again at the end of the job. Locally the trusted-CA test runs
+  only when `LIBGIT4J_IT_TRUSTED_CA_DIR` names a CA that machine trusts.
+
+Every platform also checks that a certificate from an untrusted CA fails with
+`CERTIFICATE`.
+
+Test rows never download from Maven Central. A `warm-up` job runs once per
+cache family before them: Linux (in the same container image, shared by every
+Linux row), macOS, Windows x86_64 and Windows aarch64. It fills and saves two
+caches through `.github/actions/setup-build`: the Maven wrapper distribution,
+keyed by `maven-wrapper.properties`, and the Maven repository, keyed by every
+`pom.xml`, `.mvn/maven.config`, the wrapper properties and the action itself.
+The repository cache is filled by the go-offline plugin plus an `-fn install`
+that runs one unit test and one integration test, so the test plugins resolve
+too, and the project's own SNAPSHOTs are dropped before saving. Test rows
+restore both with `cache: require`, so a miss fails rather than downloading,
+and build with `-o`. A 429 from Maven Central can only hit the warm-up, once
+per change to those files. The `ci` job needs the warm-up and every test row,
+and is the one required check.
 
 ## Packaging and loading
 

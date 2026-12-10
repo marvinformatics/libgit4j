@@ -1,0 +1,98 @@
+package com.marvinformatics.libgit4j;
+
+import static com.marvinformatics.libgit4j.Native.git2;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.util.List;
+
+/** A remote such as {@code origin}, owned by its repository ({@code git_remote}, git2-rs {@code Remote}). */
+public final class Remote extends NativeHandle {
+
+  Remote(MemorySegment pointer, Repository owner) {
+    super(pointer, owner, ptr -> git2().git_remote_free(ptr));
+  }
+
+  /** The name, such as {@code origin}; {@code null} for a remote that is not configured. */
+  public String name() {
+    return Native.readCStringOrNull(git2().git_remote_name(requireOpenPointer()));
+  }
+
+  /** {@code git remote get-url <name>}, credentials included if the URL has any. */
+  public String url() {
+    return Native.readCStringOrNull(git2().git_remote_url(requireOpenPointer()));
+  }
+
+  /** {@code git fetch <name>}; see {@link #fetch(List, FetchOptions)}. */
+  public void fetch() {
+    fetch(List.of(), new FetchOptions());
+  }
+
+  /** {@code git fetch <name> <refspec>...}; see {@link #fetch(List, FetchOptions)}. */
+  public void fetch(List<String> refspecs) {
+    fetch(refspecs, new FetchOptions());
+  }
+
+  /** {@code git fetch <name>}; see {@link #fetch(List, FetchOptions)}. */
+  public void fetch(FetchOptions options) {
+    fetch(List.of(), options);
+  }
+
+  /**
+   * {@code git fetch <name> <refspec>...}, or the configured refspecs when {@code refspecs} is empty.
+   * A refspec's source may be a full commit id, such as {@code fetch(List.of(id +
+   * ":refs/remotes/origin/pinned"), new FetchOptions().depth(1))}. Over HTTP any commit reachable
+   * from a ref is allowed; others need {@code uploadpack.allowAnySHA1InWant} on the server.
+   * Abbreviated ids cannot be fetched. Failed attempts run again as {@link FetchOptions#retryer}
+   * decides, and credentials go only to the origin of this remote's URL.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} or {@link ErrorCode#GENERIC} if the server does
+   *     not have or refuses a requested id, {@link ErrorCode#AUTH} if credentials are rejected; see
+   *     {@link GitException#isTransientNetworkFailure()} for transient failures and {@link
+   *     GitException#isCancelled()} for thread interrupts
+   */
+  public void fetch(List<String> refspecs, FetchOptions options) {
+    NetworkOperationRunner.runWithRetriesAndLogging(
+        new Operation.Fetch(url(), refspecs, options.depth()),
+        options,
+        runner -> {
+          fetchOnce(refspecs, options, runner);
+          return null;
+        },
+        () -> {});
+  }
+
+  void fetchOnce(List<String> refspecs, FetchOptions options, NetworkOperationRunner runner) {
+    String url = url();
+    NetworkCall.run(
+        options,
+        runner,
+        url,
+        (arena, callbacks) ->
+            git2().git_remote_fetch(
+                requireOpenPointer(),
+                allocateGitStrarrayOrNull(arena, refspecs),
+                callbacks.fetchOptions(git2().git_fetch_options$allocate(arena)),
+                MemorySegment.NULL));
+  }
+
+  private static MemorySegment allocateGitStrarrayOrNull(Arena arena, List<String> elements) {
+    if (elements.isEmpty()) {
+      return MemorySegment.NULL;
+    }
+    MemorySegment gitStrarray = git2().git_strarray$allocate(arena);
+    MemorySegment stringPointers = arena.allocate(ADDRESS, elements.size());
+    for (int i = 0; i < elements.size(); i++) {
+      stringPointers.setAtIndex(ADDRESS, i, arena.allocateFrom(elements.get(i)));
+    }
+    git2().git_strarray$strings(gitStrarray, stringPointers);
+    git2().git_strarray$count(gitStrarray, elements.size());
+    return gitStrarray;
+  }
+
+  @Override
+  public String toString() {
+    return name() + " " + Urls.redact(url());
+  }
+}

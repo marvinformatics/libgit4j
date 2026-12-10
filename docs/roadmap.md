@@ -26,21 +26,23 @@ questions before the library is built:
    stops here.
 2. **Fetch an unadvertised id at depth 1.** Does libgit2 fetch a commit id that
    no ref advertises, like `git fetch --depth 1 origin <sha>`? If not, the
-   fallback is a full clone followed by `revparseSingle`.
+   fallback is a full clone followed by `revParse`.
 3. **Loading on amd64 and arm64.** Does the `libgit2.so` built on each platform
    load on `eclipse-temurin:25` on both architectures?
 
 ## v1
 
-The [planned API]({{ site.baseurl }}{% link planned-api.md %}), built and tested by the CI
+The [API]({{ site.baseurl }}{% link planned-api.md %}), whose first pass is in review, built and tested by the CI
 [platform matrix]({{ site.baseurl }}{% link architecture.md %}#platforms) and released to
 Maven Central. Acceptance tests:
 
 - clone and shallow fetch of SHA-1 and SHA-256 repositories
 - abbreviated ids and `origin/<branch>`
 - a submodule, with a SHA-256 parent and a SHA-256 child
-- token credentials against an authenticated HTTP endpoint
-- error codes for a missing commit and for bad credentials
+- token credentials against an authenticated HTTP endpoint, sent only to the
+  operation's origin
+- error codes for a missing commit, bad credentials and an occupied clone path
+- retries of transient network failures with `Retryer.Default`
 
 Every download in the build is pinned by version and sha256.
 

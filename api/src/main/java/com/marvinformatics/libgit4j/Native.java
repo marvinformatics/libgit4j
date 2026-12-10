@@ -1,38 +1,90 @@
 package com.marvinformatics.libgit4j;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+
 import com.marvinformatics.libgit4j.internal.ffi.Git2;
 import com.marvinformatics.libgit4j.internal.ffi.Git2Loader;
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
-/** Checks libgit2 return codes and turns failures into {@link GitException}s. */
+/**
+ * The helpers every class uses to call libgit2: the {@link Git2} bindings, the check that turns a
+ * negative return value into a {@link GitException}, and conversions between C values and Java
+ * values.
+ */
 final class Native {
+
+  private static final int NO_ERROR_CLASS = 0;
+
+  private static volatile Git2 initialized;
 
   private Native() {}
 
+  /** The bindings, after libgit2 has started in this process, so no entry point can skip it. */
   static Git2 git2() {
-    return Git2Loader.git2();
+    Git2 git2 = initialized;
+    return git2 != null ? git2 : initialize();
   }
 
-  static int check(int result) {
-    if (result < 0) {
-      throw lastError(result);
+  private static synchronized Git2 initialize() {
+    if (initialized == null) {
+      Git2 git2 = Git2Loader.git2();
+      Libgit4j.start(git2);
+      initialized = git2;
     }
-    return result;
+    return initialized;
   }
 
-  static GitException lastError(int result) {
-    Git2 git2 = git2();
-    MemorySegment error = git2.git_error_last();
-    if (error.equals(MemorySegment.NULL)) {
-      return new GitException(result, 0, "libgit2 error " + result);
+  static int check(int returnCode) {
+    if (returnCode < 0) {
+      throw lastError(returnCode);
     }
-    error = error.reinterpret(git2.git_error$sizeof());
-    MemorySegment message = git2.git_error$message(error);
+    return returnCode;
+  }
+
+  static GitException lastError(int errorCode) {
+    Git2 git2 = Git2Loader.git2();
+    MemorySegment lastErrorStruct = git2.git_error_last().reinterpret(git2.git_error$sizeof());
+    int errorClass = git2.git_error$klass(lastErrorStruct);
+    if (errorClass == NO_ERROR_CLASS) {
+      return new GitException(
+          ErrorCode.fromReturnCodeOrGeneric(errorCode), ErrorClass.NONE, "libgit2 error " + errorCode, false);
+    }
     return new GitException(
-        result,
-        git2.git_error$klass(error),
-        message.equals(MemorySegment.NULL)
-            ? "libgit2 error " + result
-            : message.reinterpret(Long.MAX_VALUE).getString(0));
+        ErrorCode.fromReturnCodeOrGeneric(errorCode),
+        ErrorClass.fromNativeCodeOrNone(errorClass),
+        readCStringOrNull(git2.git_error$message(lastErrorStruct)),
+        false);
+  }
+
+  static GitException newInterruptCancellationException() {
+    return new GitException(
+        ErrorCode.USER, ErrorClass.CALLBACK, "cancelled because the thread was interrupted", true);
+  }
+
+  static String readCStringOrNull(MemorySegment cString) {
+    return cString.equals(MemorySegment.NULL) ? null : cString.reinterpret(Long.MAX_VALUE).getString(0);
+  }
+
+  static MemorySegment allocateOutPointer(Arena arena) {
+    return arena.allocate(ADDRESS);
+  }
+
+  static MemorySegment readPointer(MemorySegment pointerSlot) {
+    return pointerSlot.get(ADDRESS, 0);
+  }
+
+  static Oid toOidOrNull(MemorySegment nativeOid) {
+    return nativeOid.equals(MemorySegment.NULL)
+        ? null
+        : Oid.fromString(readCStringOrNull(git2().git_oid_tostr_s(nativeOid)));
+  }
+
+  static MemorySegment allocateNativeOid(Arena arena, Oid oid) {
+    MemorySegment nativeOid = git2().git_oid$allocate(arena);
+    check(
+        git2().git_oid_from_string(
+            nativeOid, arena.allocateFrom(oid.toString()), oid.objectFormat().toOidType()));
+    return nativeOid;
   }
 }

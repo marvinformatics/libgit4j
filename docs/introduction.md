@@ -12,7 +12,34 @@ nav_order: 2
 ---
 
 {: .planned }
-> This page describes the planned model. Nothing here is implemented yet.
+> The first-pass API is under review and not published yet; names may still
+> change before a release.
+
+## Getting started
+
+Add the api artifact, `{{ site.group_id }}:libgit4j-api`. It depends on a
+pinned `libgit4j-libgit2`, which holds libgit2 for every
+[platform]({{ site.baseurl }}{% link architecture.md %}#platforms), so you add
+no other dependency and need no system git or libgit2.
+
+On first use the library for the current OS and architecture is extracted to
+the user's cache directory, under `libgit4j/<os>-<arch>-<sha256>/`:
+`$XDG_CACHE_HOME` or `~/.cache` on Linux, `~/Library/Caches` on macOS, and
+`%LOCALAPPDATA%` (else `~/AppData/Local`) on Windows. Later runs reuse it once
+its content matches. To use another libgit2 file, set the
+`LIBGIT4J_LIBRARY_PATH` environment variable to its path.
+
+FFM needs native access. On the class path, run with
+`--enable-native-access=ALL-UNNAMED`; on the module path, with
+`--enable-native-access=com.marvinformatics.libgit4j.libgit2,com.marvinformatics.libgit4j`.
+
+```java
+try (Repository repo = Repository.clone(url, path);
+     Reference head = repo.head();
+     Commit commit = head.peelToCommit()) {
+    System.out.println(commit.summary());
+}
+```
 
 ## The git2-rs model
 
@@ -27,18 +54,21 @@ mapping:
 |:--------|:---------|
 | Owned handles freed on `Drop` | `AutoCloseable` handles backed by an FFM `Arena` |
 | `Error` with `ErrorCode` and `ErrorClass` | `GitException` with `ErrorCode` and `ErrorClass` |
-| `FetchOptions`, `RemoteCallbacks`, `build::RepoBuilder`, `build::CheckoutBuilder` | Fluent builders with the same names |
+| `FetchOptions`, `RemoteCallbacks`, `build::RepoBuilder`, `build::CheckoutBuilder` | Fluent `FetchOptions`, `CloneBuilder` and `CheckoutOptions`; credentials and progress folded into `FetchOptions` |
 | Objects borrowed from a `Repository` | Objects that hold their `Repository` |
 
 ## Why git2-rs
 
-git2-rs is a mature, widely used binding of the same C library. Following it
-gives libgit4j a tested shape for ownership, errors and options instead of a new
-design, and lets git2-rs documentation and examples carry over to Java.
-Exposing raw libgit2 calls would leak native memory and C types into user code;
-a JGit-style API would hide which libgit2 call does the work. git2-rs sits
-between the two: its names and semantics map 1:1 to libgit2, and its owned
-handles map to `AutoCloseable`.
+git2-rs is a stable and widely used binding of the same C library. By following
+it, libgit4j uses a proven design for ownership, errors and options instead of
+making a new one. Its structure and ideas work well in Java. The names lean to
+the git command line (`revParse`, `addRemote`, `CloneBuilder`), so a git2-rs
+example needs translating, not copying.
+
+Exposing raw libgit2 calls would leave users dealing with C types and native
+memory. A JGit-style API would hide which libgit2 call is doing the work.
+git2-rs sits in between: its names and behaviour match libgit2 one to one, and
+its owned handles map to `AutoCloseable`.
 
 ## Conveniences inspired by LibGit2Sharp
 
@@ -60,8 +90,12 @@ default.
 
 - The native library is picked automatically from the OS and architecture.
   `LIBGIT4J_LIBRARY_PATH` is only an override.
-- `Libgit2` initialises lazily on first use; there is no init call.
-- Builders have working defaults, so `new RepoBuilder().cloneTo(url, path)`
+- libgit2 starts lazily on first use; there is no init call. Every binding
+  call goes through one accessor that starts libgit2 first, so no entry point
+  can skip it.
+- Network operations are not retried unless you set a `Retryer`, like git's
+  default `http.maxRetries=0`.
+- Builders have working defaults, so `new CloneBuilder().clone(url, path)`
   needs no options.
 - The object format is detected when a repository is cloned or opened, never
   declared. `InitOptions.objectFormat` exists only to create a SHA-256
@@ -70,7 +104,12 @@ default.
 ## Handle ownership
 
 - Every native handle is owned by exactly one Java object, which frees it in
-  `close()`. Use try-with-resources.
+  `close()`. Every handle type (`Repository`, `Remote`, `GitObject`, `Commit`,
+  `Reference`, `Config`) is `AutoCloseable` and is meant for
+  try-with-resources: `close()` throws no checked exception, and calling it
+  again does nothing. Every method that returns a handle hands it straight to
+  the caller to scope, and the repository holds each child strongly until the
+  caller or `Repository.close()` closes it.
 - A `Cleaner` exists only as a safety net that logs leaked handles; it is not
   how resources are meant to be released.
 - No libgit2 type or `MemorySegment` appears in the public API.
@@ -89,7 +128,8 @@ carries:
 - `ErrorCode`: `NOT_FOUND`, `AMBIGUOUS`, `AUTH`, `CERTIFICATE`, `EOF`,
   `TIMEOUT`, and others
 - `ErrorClass`: `NET`, `HTTP`, `SSL`, and others
-- `isNetwork()` to tell transport failures from repository errors
+- `isTransientNetworkFailure()` to tell failures a retry may fix from the
+  rest; see [GitException]({{ site.baseurl }}{% link planned-api.md %}#gitexception)
 
 ## Thread rules
 
@@ -97,4 +137,4 @@ carries:
   using one repository handle from several threads at once. This rule is
   unrelated to error state, which is handled as described under
   [Errors](#errors).
-- libgit2 is initialised lazily, once per JVM, by `Libgit2`.
+- libgit2 is initialised lazily, once per JVM, on the first call that needs it.

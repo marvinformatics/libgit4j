@@ -36,8 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          on_central=false
-          curl -sfIL -o /dev/null "https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/${VERSION}/libgit4j-libgit2-${VERSION}.pom" && on_central=true
+          on_central="$(.github/scripts/libgit2-on-central.sh "${VERSION}")"
           released=false
           gh release view "libgit2-v${VERSION}" > /dev/null 2>&1 && released=true
           bumped=false
@@ -53,7 +52,7 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
   publish-libgit2:
-    name: publish libgit4j-libgit2 ${{ needs.build.outputs.version }}
+    name: publish libgit4j-libgit2
     needs: [build, state]
     if: needs.state.outputs.on-central == 'false' || needs.state.outputs.released == 'false'
     runs-on: ubuntu-24.04
@@ -123,7 +122,7 @@ jobs:
             --title "libgit4j-libgit2 ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md" --latest=false
 
   bump-libgit4j:
-    name: open the PR moving libgit4j to libgit4j-libgit2 ${{ needs.build.outputs.version }}
+    name: open the PR moving libgit4j to the new libgit4j-libgit2
     needs: [build, state, publish-libgit2]
     if: >-
       always() && needs.state.result == 'success' && needs.state.outputs.bumped == 'false'

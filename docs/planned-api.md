@@ -1,9 +1,9 @@
 ---
-title: Planned API (v1)
+title: API (v1 draft)
 nav_order: 4
 ---
 
-# Planned API (v1)
+# API (v1 draft)
 {: .no_toc }
 
 1. TOC
@@ -12,159 +12,265 @@ nav_order: 4
 ---
 
 {: .planned }
-> Nothing on this page exists yet. Names lean to the git CLI, with git2-rs and
-> LibGit2Sharp as the alternatives, and avoid clashes with Java (no
-> `clone` method, which would collide with `Object.clone`). The snippets show
-> intended usage; the first API pull request settles the actual names.
+> This is the first-pass API under review; names may still change before a
+> release. Names lean to the git CLI, with git2-rs and LibGit2Sharp as the
+> alternatives.
 
 v1 covers what a clone-and-checkout consumer needs: clone and shallow fetch of
 SHA-1 and SHA-256 repositories, revision parsing, checkout, config and
-submodules.
+submodules, with retries, reporting and cancellation on thread interrupt.
 
 The API has two layers. The core follows git2-rs, 1:1 with libgit2. A few
 conveniences inspired by LibGit2Sharp sit on top, added only when a real caller
 needs them; see [Conveniences](#conveniences) and the
 [introduction]({{ site.baseurl }}{% link introduction.md %}#conveniences-inspired-by-libgit2sharp).
 
-Every call works without options; each snippet shows the zero-config call
-first. See
+Every call works without options. See
 [convention over configuration]({{ site.baseurl }}{% link introduction.md %}#convention-over-configuration).
 
-## Libgit2
+## Libgit4j
 
-Initialises libgit2 lazily, once per JVM. Exposes `features()`, `version()`,
-`setServerTimeout` and `setServerConnectTimeout` (through `git_libgit2_opts`).
+libgit2 starts the first time the library needs it, once per JVM; there is no
+init call. `Libgit4j` gives the `version()` and `features()` of the loaded
+libgit2. It also has two process-wide settings, `setServerConnectTimeout(Duration)`
+and `setServerTimeout(Duration)`, set through `git_libgit2_opts`; you cannot set
+a timeout for a single operation. libgit2 alone waits forever; libgit4j sets 30
+seconds to connect (`DEFAULT_SERVER_CONNECT_TIMEOUT`) and 60 seconds per read or
+write (`DEFAULT_SERVER_TIMEOUT`). These apply to libgit2's own socket transport
+on Linux and macOS; on Windows, WinHTTP uses the system's timeouts.
 
 ## Repository
 
-`AutoCloseable`. One `Repository` per thread.
+`AutoCloseable`. One `Repository` per thread. Closing it closes every handle it
+returned.
 
-| Method | Purpose |
-|:-------|:--------|
-| `init(path)`, `init(path, InitOptions)` | Create a repository; `InitOptions.objectFormat(SHA256)` to deviate from the default |
-| `open(path)` | Open an existing repository; the object format is detected |
-| `remote(name, url)`, `findRemote(name)` | Create or look up a remote |
-| `revparseSingle(spec)` | Resolve `<id>^{commit}`, abbreviated ids, `origin/<branch>` |
-| `checkoutTree(obj, CheckoutBuilder)` | Check out a tree |
-| `setHeadDetached(oid)` | Detach `HEAD` at a commit |
-| `config()`, `submodules()`, `objectFormat()` | Config, submodules, SHA-1 or SHA-256 |
+| Method | git | Purpose |
+|:-------|:----|:--------|
+| `init(path)`, `init(path, InitOptions)` | `git init` | `InitOptions.objectFormat(SHA256)` to deviate from SHA-1 |
+| `open(path)` | | Open an existing repository; the object format is detected |
+| `clone(url, path)` | `git clone` | Zero-config clone; see `CloneBuilder` |
+| `addRemote(name, url)`, `findRemote(name)` | `git remote add` | Create or look up a remote |
+| `revParse(spec)` | `git rev-parse` | Resolve ids, abbreviated ids, `origin/<branch>`, `<rev>^{commit}` |
+| `head()` | `git symbolic-ref HEAD` | The `HEAD` reference |
+| `checkoutTree(obj)`, `checkoutTree(obj, CheckoutOptions)` | `git checkout <rev> -- .` | Update the work tree without moving `HEAD` |
+| `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
+| `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
+| `workTree()` | `git rev-parse --show-toplevel` | The work tree; empty when bare |
+| `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
 ```java
-// planned
-try (Repository repo = Repository.open(path)) {
-    ObjectFormat format = repo.objectFormat();
-}
-
 try (Repository repo = Repository.init(path, new InitOptions().objectFormat(ObjectFormat.SHA256));
-     Remote origin = repo.remote("origin", url)) {
+     Remote origin = repo.addRemote("origin", url)) {
+    origin.fetch(List.of(commitId), new FetchOptions().depth(1));
 }
 ```
 
-Everything a `Repository` returns that wraps a native handle (`Remote`,
-`GitObject`, `Reference`, `Config`, `Submodule`) is `AutoCloseable` and is
-closed by the caller, in try-with-resources.
+## CloneBuilder
 
-## RepoBuilder
+`bare`, `branch`, `revision`, `fetchOptions`, then `clone(url, path)`. SHA-1
+and SHA-256 remotes need no option. Depth, credentials, tags, retries and
+logging go through [`FetchOptions`](#fetchoptions).
 
-`RepoBuilder`, in the `com.marvinformatics.libgit4j.build` package like
-git2-rs's `build` module, clones a repository: `fetchOptions`, `bare`,
-`cloneTo(url, path)`. SHA-1 and SHA-256 remotes need no option.
+- A full commit id as the revision initialises a repository in that id's
+  format, fetches only that commit, and checks it out detached, like
+  `git clone --revision <id> --depth 1`. 40 hex characters are a full id only
+  when the remote advertises SHA-1; on a SHA-256 remote they are an
+  abbreviation.
+- Any other revision does a normal clone, resolves it (also as
+  `origin/<rev>`), and checks it out detached.
+- Setting both `branch` and `revision` throws `IllegalStateException`, as
+  `git clone` rejects `--branch` with `--revision`.
+- The target path must not exist or must be an empty directory. Otherwise the
+  clone fails with `ErrorCode.EXISTS` before anything is written.
+- On success the clone logs `HEAD is now at <abbreviated id> <subject>`, as
+  git does; `objectFormat()` and `isShallow()` on the result tell what was
+  cloned.
+- Clone never recurses into submodules and never runs gc. A retry empties the
+  target directory first. When the clone fails for good, like `git clone`, the
+  repository is closed and the target is emptied, or removed if the clone
+  created it.
 
 ```java
-// planned
-try (Repository repo = new RepoBuilder().cloneTo(url, path)) {
-}
-
-try (Repository repo = new RepoBuilder()
+try (Repository repo = new CloneBuilder()
+        .revision(commitId)
         .fetchOptions(new FetchOptions().depth(1))
-        .cloneTo(url, path);
-     GitObject main = repo.revparseSingle("origin/main")) {
-    repo.checkoutTree(main, new CheckoutBuilder());
+        .clone(url, path)) {
 }
 ```
 
 ## Remote
 
-`fetch(String[] refspecs)` and `fetch(String[] refspecs, FetchOptions, reflogMsg)`.
-
-```java
-// planned
-try (Repository repo = Repository.open(path);
-     Remote origin = repo.findRemote("origin")) {
-    origin.fetch(new String[] {"main"});
-    origin.fetch(new String[] {commitId}, new FetchOptions().depth(1), null);
-    repo.setHeadDetached(Oid.fromStr(commitId));
-}
-```
+`fetch()`, `fetch(refspecs)`, `fetch(FetchOptions)`,
+`fetch(refspecs, FetchOptions)`, like `git fetch <remote> [<refspec>...]`.
 
 ## FetchOptions
 
-Optional. `depth(1)`, `downloadTags(NONE)`, `remoteCallbacks(RemoteCallbacks)`,
-each only to deviate from libgit2's default.
+Applies to clone, fetch and submodule update.
 
-## RemoteCallbacks
+| Option | Default |
+|:-------|:--------|
+| `depth(n)` | full history; see the local-transport note below |
+| `tags(Tags)` | `AUTO`, git's tag following |
+| `credentials(username, password)` | none; see [Credentials](#credentials) |
+| `retryer(Retryer)` | `Retryer.NEVER`; see [Retryer](#retryer) |
+| `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |
+| `allowFileProtocol(boolean)` | `false`; see [Submodule](#submodule) |
 
-`credentials((url, username, allowed) -> Cred)`, backed by an FFM upcall stub
-whose `Arena` stays alive for the whole fetch.
+libgit2's local transport cannot fetch shallow. A depth on a `file://` URL
+fails with `NOT_SUPPORTED` ("shallow fetch is not supported by the local
+transport"), where git would make a shallow clone; libgit4j keeps libgit2's
+refusal. From a plain local path, `git clone` itself ignores `--depth`, and so
+does `CloneBuilder.clone`, logging git's "warning: --depth is ignored in local
+clones; use file:// instead."
 
-```java
-// planned
-FetchOptions options = new FetchOptions().remoteCallbacks(new RemoteCallbacks()
-        .credentials((url, username, allowed) -> Cred.userpassPlaintext("x-access-token", token)));
-```
+Interrupting the calling thread cancels the transfer at the next progress
+report and throws a `GitException` with `isCancelled()`.
+
+### Credentials
+
+The username and password answer the server's first request for credentials
+over HTTP basic authentication. If the server rejects them, the operation fails
+with `AUTH` instead of asking again.
+
+Credentials go only to the origin (scheme, host and port, not path) of the
+operation's URL:
+
+- the clone URL for a clone;
+- the remote's URL for a fetch;
+- the parent repository's `origin` remote for a submodule update, so never to a
+  submodule hosted elsewhere, and nowhere if the parent has no `origin` remote.
+
+A request for credentials from any other origin fails the operation with `AUTH`,
+naming the redacted URL. While credentials are set, redirects to another host
+are not followed; redirects on the same host are, except on Windows. There
+libgit2's own transport (`transports/winhttp.c`) turns off WinHTTP's
+redirects and follows a redirect only when its `Location` starts with
+`https://`. Any other `Location` replays the original URL until libgit2 gives
+up with "too many redirects or authentication replays". libgit4j does the
+same as libgit2 here.
+
+**Future:** libgit4j may follow plain-`http://` redirects on Windows in a
+later version.
+
+### Retryer
+
+`Retryer.NEVER`, the default, never retries, like git's default
+`http.maxRetries=0`. `new Retryer.Default(maxRetries, retryAfter, maxRetryTime)`
+retries [transient network failures](#gitexception) with git's meaning of
+`http.maxRetries`, `http.retryAfter` and `http.maxRetryTime`: up to `maxRetries`
+retries after the first attempt, waiting `retryAfter` before the first retry and
+doubling each time, never longer than `maxRetryTime`. `new Retryer.Default()` is
+2 retries, waiting 1 second and then 2 seconds, capped at 10 seconds.
+
+`Retryer.Default` gives up at once on any other failure, and when the thread is
+interrupted, before or while waiting; the interrupt status is kept.
+
+## Logger
+
+Logger is based on Feign's `Logger`. Subclasses implement `log`, through a
+protected constructor. The default text looks like what the git CLI prints for
+the same operation:
+
+- the equivalent command, with the URL redacted;
+- the server's `remote:` lines;
+- "Receiving objects" and "Updating files" progress, at most once per second;
+- `HEAD is now at <abbreviated id> <subject>` after a clone;
+- `warning: ...`, such as a depth ignored for a local clone;
+- `Submodule path '<name>': checked out '<id>'`.
+
+Each event is also a method you can override, so an SLF4J or metrics adapter
+can take more detail:
+
+- `logStart`
+- `logWarning`
+- `logCheckedOut(operation, commit, subject)`
+- `logSuccess`
+- `logFatalError`
+- `logRetry`
+- `logCredentialRequest(operation, url, username, credentialAttempt)`
+- `logRemoteMessage`
+- `logTransferProgress`
+- `logCheckoutProgress(operation, checkedOutFilePath, completedFiles, totalFiles)`
+
+Passwords are never shown; credentials are reported by username only. Text from
+the server or the repository goes through `Logger.printable(String)` before it
+reaches `log`. `printable` escapes control characters and line and paragraph
+separators, so a server cannot forge log lines or send terminal escape
+sequences.
+
+URLs are redacted so they fail closed: the userinfo is masked as `user:***@` or
+`***@`, and everything up to the last `@` counts as userinfo, so a URL with `@`
+in its path is masked too much rather than a password too little. A URL whose
+host cannot be told for sure has no origin, so it never gets credentials.
+
+An exception thrown by a `Logger` or another callback while libgit2 runs the
+operation fails it with a `GitException` with code `USER` and class `CALLBACK`,
+whose cause is that exception.
+
+### Operation
+
+Every event names its `Operation`, a sealed interface with three records:
+`Operation.Clone(url, revision, depth)`, `Operation.Fetch(url, refspecs, depth)`
+and `Operation.SubmoduleUpdate(name, url, commit, depth)`. `toString()` is the
+equivalent git command with the URL redacted, for example
+`git clone --revision <id> --depth 1 https://***@host/repo`.
 
 ## Oid
 
-Holds its `ObjectFormat`. `fromStr` accepts 40 (SHA-1) or 64 (SHA-256) hex
-characters; `toString()` and `abbrev(n)` format it.
+Holds its `ObjectFormat`, returned by `objectFormat()`. `fromString` accepts 40
+(SHA-1) or 64 (SHA-256) hex characters and `isFullObjectId` checks a string
+first; `toString()` and `abbrev(n)` format it. `ObjectFormat.idByteLength()` is
+the size of an id in bytes, 20 or 32, and `ObjectFormat.toString()` is git's
+name, `sha1` or `sha256`.
 
 ## Config
 
-Read and set string entries, iterate by subsection, and open a file directly
-with `Config.openOndisk(path)`.
+`get(key)` returns an `Optional`; `set(key, value)` takes dotted keys like
+`submodule.lib.url`. `Config.open(path)` reads a file directly.
 
 ## Submodule
 
-`name`, `path`, `url`, `headId`, `init(overwrite)`,
-`update(init, SubmoduleUpdateOptions)`, and `status()` returning
-`SubmoduleStatus` flags.
+`name`, `path`, `url` (the configured URL, else `.gitmodules`), `headId`,
+`workTreeId`, `init(overwrite)`, `update()` and `update(FetchOptions)`, like
+`git submodule update --init`. A URL changed with `config().set` takes effect
+on the next update. Like `git submodule update`, it fails with `EXISTS` when
+the submodule is not cloned yet and its path holds files, so a retry never
+removes files that were there before. Before a retry, and when the update
+fails for good, it removes what it created in the submodule's path and in
+`.git/modules/<path>`, so the next update starts clean. A submodule without a
+URL fails with `NOT_FOUND`.
+
+Like git since 2.38.1 (`protocol.file.allow=user`), an update from a local
+path or a `file://` URL, or from a relative URL under a local parent, fails
+with `NOT_SUPPORTED` unless `FetchOptions.allowFileProtocol(true)` is set, the
+equivalent of `git -c protocol.file.allow=always`.
 
 ## Conveniences
 
-LibGit2Sharp-inspired helpers built on the git2-rs layer, such as typed
-collections `repo.branches()` and `repo.remotes()`, and
-`repo.head().peelToCommit()`. Each one is added only when a real caller needs
-it; none is part of v1 until then.
-
-A chained convenience closes every intermediate handle it does not return:
-`repo.head().peelToCommit()` releases the `HEAD` reference internally, so only
-the returned `Commit` is the caller's to close.
-
-```java
-// planned
-try (Commit head = repo.head().peelToCommit()) {
-}
-
-try (Reference ref = repo.head();
-     Commit head = ref.peelToCommit()) {
-}
-```
+LibGit2Sharp-inspired helpers on the git2-rs layer. v1 has
+`repo.submodules()` as a list and `reference.peelToCommit()`; more are added
+only when a real caller needs them.
 
 ## GitException
 
-Thrown for every negative libgit2 return, built from `git_error_last()` read
-immediately after the failing call (see
-[Errors]({{ site.baseurl }}{% link introduction.md %}#errors)). Carries `ErrorCode` (`NOT_FOUND`, `AMBIGUOUS`, `AUTH`,
-`CERTIFICATE`, `EOF`, `TIMEOUT`, ...), `ErrorClass` (`NET`, `HTTP`, `SSL`, ...)
-and `isNetwork()`.
+`GitException` is an unchecked exception (a `RuntimeException`), so callers do
+not have to catch or declare it. It is thrown for every negative libgit2
+return. It is built from `git_error_last()`, read right after the failed call
+on the same thread (see
+[Errors]({{ site.baseurl }}{% link introduction.md %}#errors)).
 
-```java
-// planned
-try (GitObject commit = repo.revparseSingle(commitId + "^{commit}")) {
-    repo.setHeadDetached(commit.id());
-} catch (GitException e) {
-    if (e.code() == ErrorCode.NOT_FOUND) {
-        // fetch it first
-    }
-}
-```
+It has:
+
+- `code()`, an `ErrorCode`; `ErrorCode.libgit2Value()` is libgit2's number for it
+- `errorClass()`, an `ErrorClass`
+- `isCancelled()`
+- `isTransientNetworkFailure()`
+
+`isTransientNetworkFailure()` tells whether a retry may help. It is true for
+`TIMEOUT`, for an unexpected `EOF`, for an `OS` error only when connecting had
+started and the server never answered (how libgit2 reports a refused or
+unreachable server), and for `NET`, `HTTP` and `SSL` errors that report an HTTP
+5xx or 429 status, an early EOF or a dropped connection. A 404, a 403, a
+server refusing an unadvertised commit id and every other `NET`, `HTTP` or
+`SSL` error are permanent. It is never true for `AUTH`, `CERTIFICATE`, `USER`
+(including failed callbacks), `NOT_SUPPORTED`, or cancellation.

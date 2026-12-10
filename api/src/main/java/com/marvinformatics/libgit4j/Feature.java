@@ -1,31 +1,44 @@
 package com.marvinformatics.libgit4j;
 
-import com.marvinformatics.libgit4j.internal.ffi.Git2;
-import com.marvinformatics.libgit4j.internal.ffi.Git2Loader;
-import java.util.function.ToIntFunction;
+import static com.marvinformatics.libgit4j.Native.git2;
 
+/**
+ * An optional capability libgit2 was built with, as {@link Libgit4j#features()} reports it ({@code
+ * git_feature_t}, each constant {@code GIT_FEATURE_<NAME>}).
+ */
 public enum Feature {
-  THREADS(Git2::GIT_FEATURE_THREADS),
-  HTTPS(Git2::GIT_FEATURE_HTTPS),
-  SSH(Git2::GIT_FEATURE_SSH),
-  NSEC(Git2::GIT_FEATURE_NSEC),
-  HTTP_PARSER(Git2::GIT_FEATURE_HTTP_PARSER),
-  REGEX(Git2::GIT_FEATURE_REGEX),
-  I18N(Git2::GIT_FEATURE_I18N),
-  AUTH_NTLM(Git2::GIT_FEATURE_AUTH_NTLM),
-  AUTH_NEGOTIATE(Git2::GIT_FEATURE_AUTH_NEGOTIATE),
-  COMPRESSION(Git2::GIT_FEATURE_COMPRESSION),
-  SHA1(Git2::GIT_FEATURE_SHA1),
-  SHA256(Git2::GIT_FEATURE_SHA256),
-  HTTP(Git2::GIT_FEATURE_HTTP);
-
-  private final ToIntFunction<Git2> mask;
-
-  Feature(ToIntFunction<Git2> mask) {
-    this.mask = mask;
-  }
+  THREADS,
+  HTTPS,
+  /** Not included in the bundled builds. */
+  SSH,
+  /** Nanosecond file timestamps in the index. */
+  NSEC,
+  HTTP_PARSER,
+  REGEX,
+  /** Unicode path normalization. */
+  I18N,
+  AUTH_NTLM,
+  AUTH_NEGOTIATE,
+  COMPRESSION,
+  SHA1,
+  SHA256,
+  HTTP;
 
   int mask() {
-    return mask.applyAsInt(Git2Loader.git2());
+    return switch (this) {
+      case THREADS -> git2().GIT_FEATURE_THREADS();
+      case HTTPS -> git2().GIT_FEATURE_HTTPS();
+      case SSH -> git2().GIT_FEATURE_SSH();
+      case NSEC -> git2().GIT_FEATURE_NSEC();
+      case HTTP_PARSER -> git2().GIT_FEATURE_HTTP_PARSER();
+      case REGEX -> git2().GIT_FEATURE_REGEX();
+      case I18N -> git2().GIT_FEATURE_I18N();
+      case AUTH_NTLM -> git2().GIT_FEATURE_AUTH_NTLM();
+      case AUTH_NEGOTIATE -> git2().GIT_FEATURE_AUTH_NEGOTIATE();
+      case COMPRESSION -> git2().GIT_FEATURE_COMPRESSION();
+      case SHA1 -> git2().GIT_FEATURE_SHA1();
+      case SHA256 -> git2().GIT_FEATURE_SHA256();
+      case HTTP -> git2().GIT_FEATURE_HTTP();
+    };
   }
 }

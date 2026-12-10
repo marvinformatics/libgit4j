@@ -9,18 +9,21 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 
 - `libgit2/` (`libgit4j-libgit2`, JPMS `com.marvinformatics.libgit4j.libgit2`): one jar with libgit2 for all six platforms and the jextract bindings of each OS family, behind the generated OS-neutral `Git2` interface that `Git2Loader.git2()` returns. Built only with `-Plibgit2`; otherwise the api uses the published jar.
   - Version `<libgit2.version>-<libgit2.build>` from the parent pom, e.g. `2.0.0-rc.1-1`, independent of the libgit4j version; the api depends on `<libgit4j-libgit2.version>`. Any change under `libgit2/` must increment `<libgit2.build>` (a libgit2 bump resets it to 1); CI enforces it and `libgit2-build-bump.yml` opens the PR that does it.
+  - Changes under `libgit2/` go in their own PR, never mixed with api changes: such a PR rebuilds libgit2 on every platform, and merging it publishes a new libgit4j-libgit2 to Central.
   - `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol deliberately left out with a reason. `BindingsCoverageTest` fails until each header symbol is in one of them.
   - `src/build/Git2Generator.java` generates `Git2`, `Git2Callbacks` and each OS family's `Git2Impl` from the jextract output.
 - `api/` (`libgit4j-api`, JPMS `com.marvinformatics.libgit4j`): the public API; exports only `com.marvinformatics.libgit4j`.
+- `tests/` (`libgit4j-tests`): integration tests against real SHA-1 and SHA-256 repositories served by `git http-backend`; never published; public API only.
 - Release cycles: merging a new libgit4j-libgit2 version into `main` publishes it from `main.yml` (GitHub release `libgit2-v<version>`) and opens a PR moving the api to it and to the next libgit4j patch; libgit4j releases on its own `v*` GitHub releases. Bump PRs are opened by the `marvinformatics` GitHub App as `marvinformatics[bot]` (`BOT_APP_ID`, `BOT_PRIVATE_KEY`) so their checks run.
 
 ## Build and test
 
 - Maven 4 through the wrapper, JDK 25: `JAVA_HOME=~/.sdkman/candidates/java/25.0.4-tem /home/velo/libgit4j/mvnw -f /home/velo/libgit4j/pom.xml test`
-- Normal builds need neither cmake, docker nor jextract. Until `<libgit4j-libgit2.version>` is on Maven Central, add `-Plibgit2`; it builds the host's libgit2 with `libgit2/build.sh` (Linux in a pinned manylinux container, macOS and Windows with the host toolchain), or reuses `libgit2/build/` with `-Dlibgit2.native.skip`.
+- Normal builds need neither cmake, docker nor jextract: the api uses the libgit4j-libgit2 in `<libgit4j-libgit2.version>` from Maven Central. Only to change or test the `libgit2/` module, add `-Plibgit2`; it builds the host's libgit2 with `libgit2/build.sh` (Linux in a pinned manylinux container, macOS and Windows with the host toolchain), or reuses `libgit2/build/` with `-Dlibgit2.native.skip`.
 - Unit tests: `mvnw test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvnw clean install -Pdev`, never with `mvnw test`.
 - Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`.
+- CI test rows build offline (`-o`) from the Maven wrapper and repository caches that the `warm-up` job fills through `.github/actions/setup-build`; only the warm-up talks to Maven Central.
 
 ## API rules
 
@@ -38,6 +41,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 
 - Convention over configuration in the API (zero-config defaults, options only to deviate), the build (Maven defaults, standard layouts, no plugin config that restates a default) and CI.
 - Minimal comments; explain in code. Use imports, never fully qualified class names.
+- Javadoc on the public API and one class-level Javadoc per class are required; they don't count toward the comment-ratio rule, which covers implementation comments.
 - Never use `containsAnyOf` or `satisfiesAnyOf` in assertions.
 - No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism.
 - Files end with a newline; no trailing spaces.
@@ -55,7 +59,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
   - mergeable state and CI checks, naming any that fail;
   - correctness and failure modes, including handle lifetime: every libgit2 handle freed exactly once, errors read on the same thread, upcall arenas kept alive;
   - tests prove the motivating case and would fail without the change;
-  - the rules in this file: convention over configuration, pinned downloads and actions, no FQCNs, no rise in comment ratio, files end with a newline;
+  - the rules in this file: convention over configuration, pinned downloads and actions, no FQCNs, no rise in the ratio of implementation comments (public API Javadoc and one class Javadoc per class are required and not counted), files end with a newline;
   - names that say what the code does;
   - security basics: no secrets, untrusted input (URLs, refspecs, paths) handled, third-party code pinned;
   - `docs/` updated when the API or build changes;
@@ -67,3 +71,5 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 
 - Commit with `git commit -s -S` and a single-line message, no co-author or attribution lines.
 - Never push to `main`; work on a branch and open a PR.
+- PRs merge by squash, with the PR title as the one-line message.
+- The "Protect main" ruleset enforces this: `main` only changes through squash-merged PRs with green CI, keeps a linear history, and cannot be deleted or force-pushed. The required check is the `ci` job in `build.yml`, which fails unless every test row passed, so a new row needs no ruleset change.

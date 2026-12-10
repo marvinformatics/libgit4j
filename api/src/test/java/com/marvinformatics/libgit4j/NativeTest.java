@@ -1,16 +1,14 @@
 package com.marvinformatics.libgit4j;
 
-import static com.marvinformatics.libgit4j.Native.git2;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.lang.foreign.Arena;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
+/** Checks that {@link Native#check} passes non-negative results and turns negative ones into a {@link GitException}. */
 class NativeTest {
 
   private static final int GIT_ERROR = -1;
-  private static final int GIT_ERROR_REPOSITORY = 6;
 
   @Test
   void returnsNonNegativeResults() {
@@ -19,20 +17,25 @@ class NativeTest {
   }
 
   @Test
-  void buildsTheExceptionFromTheLastLibgit2ErrorOfThisThread() {
-    Libgit2.init();
-    try (Arena arena = Arena.ofConfined()) {
-      assertThat(git2().git_error_set_str(GIT_ERROR_REPOSITORY, arena.allocateFrom("could not find repository at 'x'")))
-          .isZero();
-    }
+  void namesTheReturnCodeWhenLibgit2HasNoErrorOnThisThread() throws InterruptedException {
+    Native.git2();
+    AtomicReference<Throwable> thrown = new AtomicReference<>();
+    Thread freshThread = Thread.ofPlatform().start(() -> {
+      try {
+        Native.check(GIT_ERROR);
+      } catch (Throwable e) {
+        thrown.set(e);
+      }
+    });
+    freshThread.join();
 
-    assertThatThrownBy(() -> Native.check(GIT_ERROR))
+    assertThat(thrown.get())
         .isInstanceOfSatisfying(
             GitException.class,
             e -> {
-              assertThat(e.code()).isEqualTo(GIT_ERROR);
-              assertThat(e.errorClass()).isEqualTo(GIT_ERROR_REPOSITORY);
+              assertThat(e.code()).isEqualTo(ErrorCode.GENERIC);
+              assertThat(e.errorClass()).isEqualTo(ErrorClass.NONE);
             })
-        .hasMessage("could not find repository at 'x'");
+        .hasMessage("libgit2 error -1 [GENERIC/NONE]");
   }
 }

@@ -15,9 +15,8 @@ Git for Java 25 on libgit2, with SHA-1 and SHA-256 repositories.
 ---
 
 {: .warning }
-> libgit4j is pre-release. The API is under design and nothing is published to
-> Maven yet. These pages describe the plan; every API shown is planned, not
-> available.
+> libgit4j is pre-release. The first-pass API is under review and nothing is
+> published to Maven Central yet; names may still change before a release.
 
 ## What it is
 
@@ -40,27 +39,30 @@ library, cannot read them: as of JGit 8.0.0 its `ObjectId` is still fixed at 20
 bytes. SHA-256 support is a long-open request,
 [eclipse-jgit/jgit#73](https://github.com/eclipse-jgit/jgit/issues/73).
 
-libgit2 added experimental SHA-256 support behind the `EXPERIMENTAL_SHA256`
-CMake flag in 1.6.1 (bare repositories only), completed it in 1.7, and moves it
-to supported in 2.0 ([libgit2 changelog](https://github.com/libgit2/libgit2/blob/main/docs/changelog.md)).
-libgit4j targets libgit2 2.x so Java code can clone and fetch both SHA-1 and
+libgit2 added experimental SHA-256 support in version 1.6.1. It had to be
+turned on with the `EXPERIMENTAL_SHA256` CMake flag and worked only for bare
+repositories. Version 1.7 completed it, and version 2.0 makes it supported
+([libgit2 changelog](https://github.com/libgit2/libgit2/blob/main/docs/changelog.md)).
+
+libgit4j uses libgit2 2.x, so Java code can clone and fetch both SHA-1 and
 SHA-256 repositories. A planned `libgit4j-jgit` module, being built on its own
-branch, will offer a JGit-compatible porcelain subset in the `org.eclipse.jgit`
-packages; it replaces JGit and must not be on the classpath together with it.
+branch, will offer some JGit-compatible features in the `org.eclipse.jgit`
+packages. It replaces JGit, so JGit and this module must never be on the
+classpath at the same time.
 
 ## Status
 
 | Stage | State |
 |:------|:------|
 | [Spike]({{ site.baseurl }}{% link roadmap.md %}#spike) | In progress |
-| [v1 API]({{ site.baseurl }}{% link planned-api.md %}) | Planned |
+| [v1 API]({{ site.baseurl }}{% link planned-api.md %}) | First pass in review |
 | [Maven Central releases]({{ site.baseurl }}{% link releasing.md %}) | Planned |
 
 ## Planned coordinates
 
 - groupId and Java package root: `{{ site.group_id }}`
-- the API: `{{ site.group_id }}:libgit4j-api`, the only artifact consumers
-  declare
+- the API: `{{ site.group_id }}:libgit4j-api`, the only dependency to add; see
+  [Getting started]({{ site.baseurl }}{% link introduction.md %}#getting-started)
 - libgit2 and its bindings for every
   [platform]({{ site.baseurl }}{% link architecture.md %}#platforms), one jar:
   `{{ site.group_id }}:libgit4j-libgit2:<libgit2 version>-<build>`, a

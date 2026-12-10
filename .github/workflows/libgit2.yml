@@ -24,20 +24,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Find whether the built and the depended-on libgit4j-libgit2 versions are on Maven Central
+      - name: Find whether the built and the depended-on libgit4j-libgit2 versions are published, by their GitHub releases
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          on_central() {
-            curl -sfIL -o /dev/null "https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/$1/libgit4j-libgit2-$1.pom"
-          }
           version="$(.github/scripts/pom-property.sh libgit2.version)-$(.github/scripts/pom-property.sh libgit2.build)"
           dependency="$(.github/scripts/pom-property.sh libgit4j-libgit2.version)"
-          published=false
-          on_central "${version}" && published=true
+          published="$(.github/scripts/libgit2-released.sh "${version}")"
+          dependency_published="$(.github/scripts/libgit2-released.sh "${dependency}")"
           dependency_assembled=false
-          if ! on_central "${dependency}"; then
+          if [[ "${dependency_published}" == false ]]; then
             if [[ "${dependency}" != "${version}" ]]; then
-              echo "::error::The api depends on libgit4j-libgit2 ${dependency}, which is not on Maven Central and is not the ${version} this build assembles."
+              echo "::error::The api depends on libgit4j-libgit2 ${dependency}, which has no libgit2-v${dependency} release (made only once it is on Maven Central) and is not the ${version} this build assembles."
               exit 1
             fi
             dependency_assembled=true
