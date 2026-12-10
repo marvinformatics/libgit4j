@@ -8,6 +8,9 @@ inputs:
   platform:
     description: The cache family, one per runner layout whose cached paths differ
     required: true
+  module:
+    description: "api: the api and tests build; libgit2: the libgit2 module's -Plibgit2 build"
+    default: api
   mvnw:
     description: The Maven wrapper to run
     default: ./mvnw
@@ -43,7 +46,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository
-        key: maven-deps-${{ inputs.platform }}-${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
+        key: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
         lookup-only: ${{ inputs.cache == 'warm-up' }}
         fail-on-cache-miss: ${{ inputs.cache == 'require' }}
 
@@ -59,21 +62,33 @@ runs:
         path: ~/.m2/wrapper
         key: ${{ steps.wrapper.outputs.cache-primary-key }}
 
-    - name: Download every dependency and plugin the test jobs use
-      if: inputs.cache == 'warm-up' && steps.deps.outputs.cache-hit != 'true'
+    - name: Download every dependency and plugin the api test jobs use
+      if: inputs.cache == 'warm-up' && inputs.module == 'api' && steps.deps.outputs.cache-hit != 'true'
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
         UNPUBLISHED_LIBGIT2_VERSION: ${{ inputs.unpublished-libgit2-version }}
       run: |
         "${MVNW}" -B -ntp -Pdev de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -B -ntp -fn clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
+        "${MVNW}" -B -ntp -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" -B -ntp clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
           -Dit.test=FirstLibgit2CallIT -Dfailsafe.failIfNoSpecifiedTests=false
         project="${HOME}/.m2/repository/com/marvinformatics/libgit4j"
         find "${project}" -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
         if [[ -n "${UNPUBLISHED_LIBGIT2_VERSION}" ]]; then
           rm -rf "${project}/libgit4j-libgit2/${UNPUBLISHED_LIBGIT2_VERSION}"
         fi
+
+    - name: Download every dependency, plugin and the jextract the libgit2 jobs use
+      if: inputs.cache == 'warm-up' && inputs.module == 'libgit2' && steps.deps.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MVNW: ${{ inputs.mvnw }}
+      run: |
+        "${MVNW}" -B -ntp -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" -B -ntp -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip -Dgpg.skip \
+          -Dtest=NativeLibraryTest -Dsurefire.failIfNoSpecifiedTests=false
+        rm -rf "${HOME}/.m2/repository/com/marvinformatics/libgit4j"
 
     - name: Save the Maven dependencies
       if: inputs.cache == 'warm-up' && steps.deps.outputs.cache-hit != 'true'

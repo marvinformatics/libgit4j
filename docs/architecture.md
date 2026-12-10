@@ -105,13 +105,21 @@ Linux row), macOS, Windows x86_64 and Windows aarch64. It fills and saves two
 caches through `.github/actions/setup-build`: the Maven wrapper distribution,
 keyed by `maven-wrapper.properties`, and the Maven repository, keyed by every
 `pom.xml`, `.mvn/maven.config`, the wrapper properties and the action itself.
-The repository cache is filled by the go-offline plugin plus an `-fn install`
+The repository cache is filled by the go-offline plugin plus an `install`
 that runs one unit test and one integration test, so the test plugins resolve
-too, and the project's own SNAPSHOTs are dropped before saving. Test rows
-restore both with `cache: require`, so a miss fails rather than downloading,
-and build with `-o`. A 429 from Maven Central can only hit the warm-up, once
-per change to those files. The `ci` job needs the warm-up and every test row,
-and is the one required check.
+too, and the project's own SNAPSHOTs are dropped before saving. A failed
+warm-up saves nothing. Test rows restore both with `cache: require`, so a miss
+fails rather than downloading, and build with `-o`. A 429 from Maven Central
+can only hit the warm-up, once per change to those files. The `ci` job needs
+the warm-up and every test row, and is the one required check.
+
+Builds of libgit4j-libgit2 get the same treatment with the action's
+`module: libgit2`. `libgit2.yml` warms one cache per native runner, since the
+pinned jextract download differs by OS and architecture. The warm-up runs the
+go-offline plugin and `-Plibgit2,release install -Dlibgit2.native.skip` with
+`NativeLibraryTest` only, which needs no native library, then drops the
+project's own artifacts. The native jobs and the assemble job restore those
+caches and run Maven with `-o`.
 
 ## Packaging and loading
 

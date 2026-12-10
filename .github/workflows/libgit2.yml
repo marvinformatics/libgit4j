@@ -66,9 +66,40 @@ jobs:
             exit 1
           fi
 
+  warm-up:
+    name: warm-up libgit2 ${{ matrix.classifier }}
+    needs: version
+    if: needs.version.outputs.published == 'false'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { classifier: linux-x86_64, runner: ubuntu-24.04, mvnw: ./mvnw }
+          - { classifier: linux-aarch64, runner: ubuntu-24.04-arm, mvnw: ./mvnw }
+          - { classifier: macos-aarch64, runner: macos-15, mvnw: ./mvnw }
+          - { classifier: macos-x86_64, runner: macos-15-intel, mvnw: ./mvnw }
+          - { classifier: windows-x86_64, runner: windows-2025, mvnw: ./mvnw.cmd }
+          - { classifier: windows-aarch64, runner: windows-11-arm, mvnw: ./mvnw.cmd, jdk: microsoft }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+
+      - uses: ./.github/actions/setup-build
+        with:
+          cache: warm-up
+          module: libgit2
+          platform: host-${{ matrix.classifier }}
+          mvnw: ${{ matrix.mvnw }}
+          jdk: ${{ matrix.jdk || 'temurin' }}
+
   native:
     name: native ${{ matrix.classifier }}
-    needs: version
+    needs: [version, warm-up]
     if: needs.version.outputs.published == 'false'
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -120,19 +151,15 @@ jobs:
               ;;
           esac
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/setup-build
         with:
-          distribution: ${{ matrix.jdk || 'temurin' }}
-          java-version: 25
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.m2/repository
-          key: maven-${{ matrix.classifier }}-${{ hashFiles('**/pom.xml') }}
-          restore-keys: maven-${{ matrix.classifier }}-
+          module: libgit2
+          platform: host-${{ matrix.classifier }}
+          mvnw: ${{ matrix.mvnw }}
+          jdk: ${{ matrix.jdk || 'temurin' }}
 
       - name: Generate the ${{ matrix.os }} bindings and test them against this libgit2
-        run: ${{ matrix.mvnw }} -B -ntp -Plibgit2 -pl libgit2 verify -Dlibgit2.native.skip
+        run: ${{ matrix.mvnw }} -B -ntp -o -Plibgit2 -pl libgit2 verify -Dlibgit2.native.skip
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -155,7 +182,7 @@ jobs:
 
   assemble:
     name: libgit4j-libgit2 with every platform
-    needs: [version, native]
+    needs: [version, warm-up, native]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -172,18 +199,14 @@ jobs:
           pattern: bindings-*
           path: ${{ runner.temp }}/native-artifacts
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/setup-build
         with:
-          distribution: temurin
-          java-version: 25
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.m2/repository
-          key: maven-assemble-${{ hashFiles('**/pom.xml') }}
-          restore-keys: maven-assemble-
+          module: libgit2
+          platform: host-linux-x86_64
 
       - name: Compile the bindings of every OS family and all six libraries into one jar, check their parity and contents
+        env:
+          MAVEN_ARGS: -o
         run: .github/scripts/assemble-libgit2.sh "${RUNNER_TEMP}/native-artifacts"
 
       - name: Keep only the release files of this version

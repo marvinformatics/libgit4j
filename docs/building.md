@@ -50,7 +50,10 @@ run; see [Secrets](#secrets):
    `<libgit2.build>`; CI fails otherwise. When it does not, for example a
    Dependabot update of `libgit2/Dockerfile`,
    `.github/workflows/libgit2-build-bump.yml` opens a pull request into its
-   branch that increments `<libgit2.build>`.
+   branch that increments `<libgit2.build>`. It runs on `pull_request`, not
+   `pull_request_target`, which GitHub blocks on public repositories by
+   default. It acts only on branches of this repository, which get the bot
+   secrets; fork pull requests get no secrets and are skipped.
 2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
    which builds libgit2 and its bindings on all six platforms once, tests
    them and assembles one jar, and publishes exactly that jar to Maven
