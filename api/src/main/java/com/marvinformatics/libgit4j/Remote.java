@@ -2,13 +2,17 @@ package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.List;
+import java.util.Optional;
 
 /** A remote such as {@code origin}, owned by its repository ({@code git_remote}, git2-rs {@code Remote}). */
 public final class Remote extends NativeHandle {
+
+  private static final String BRANCH_PREFIX = "refs/heads/";
 
   Remote(MemorySegment pointer, Repository owner) {
     super(pointer, owner, ptr -> git2().git_remote_free(ptr));
@@ -81,40 +85,66 @@ public final class Remote extends NativeHandle {
                 MemorySegment.NULL));
   }
 
-  String defaultBranchOnce(FetchOptions options, NetworkOperationRunner runner, String credentialUrl) {
-    String[] defaultBranch = new String[1];
+  Optional<String> fetchDefaultBranchElseConfiguredOnce(
+      FetchOptions options, NetworkOperationRunner runner, String credentialUrl) {
+    String[] singleBranch = new String[1];
     NetworkCall.run(
         options,
         runner,
         credentialUrl,
         (arena, callbacks) -> {
           MemorySegment fetchOptions = callbacks.fetchOptions(git2().git_fetch_options$allocate(arena));
-          MemorySegment connectOptions = git2().git_remote_connect_options$allocate(arena);
-          Native.check(
-              git2().git_remote_connect_options_init(connectOptions, git2().GIT_REMOTE_CONNECT_OPTIONS_VERSION()));
-          git2().git_remote_connect_options$callbacks(connectOptions, git2().git_fetch_options$callbacks(fetchOptions));
-          git2().git_remote_connect_options$proxy_opts(connectOptions, git2().git_fetch_options$proxy_opts(fetchOptions));
-          git2().git_remote_connect_options$custom_headers(
-              connectOptions, git2().git_fetch_options$custom_headers(fetchOptions));
-          git2().git_remote_connect_options$follow_redirects(
-              connectOptions, git2().git_fetch_options$follow_redirects(fetchOptions));
-          int connected = git2().git_remote_connect_ext(requireOpenPointer(), git2().GIT_DIRECTION_FETCH(), connectOptions);
+          int connected =
+              git2().git_remote_connect_ext(
+                  requireOpenPointer(), git2().GIT_DIRECTION_FETCH(), connectOptions(arena, fetchOptions));
           if (connected < 0) {
             return connected;
           }
-          MemorySegment buffer = git2().git_buf$allocate(arena);
           try {
-            int found = git2().git_remote_default_branch(buffer, requireOpenPointer());
-            if (found == 0) {
-              defaultBranch[0] = Native.readCStringOrNull(git2().git_buf$ptr(buffer));
-            }
-            return found;
+            singleBranch[0] = singleBranchRefspecOrNull(arena);
+            List<String> refspecs = singleBranch[0] == null ? List.of() : List.of(singleBranch[0]);
+            return git2().git_remote_fetch(
+                requireOpenPointer(), allocateGitStrarrayOrNull(arena, refspecs), fetchOptions, MemorySegment.NULL);
           } finally {
-            git2().git_buf_dispose(buffer);
             git2().git_remote_disconnect(requireOpenPointer());
           }
         });
-    return defaultBranch[0];
+    return Optional.ofNullable(singleBranch[0]);
+  }
+
+  private static MemorySegment connectOptions(Arena arena, MemorySegment fetchOptions) {
+    MemorySegment connectOptions = git2().git_remote_connect_options$allocate(arena);
+    Native.check(git2().git_remote_connect_options_init(connectOptions, git2().GIT_REMOTE_CONNECT_OPTIONS_VERSION()));
+    git2().git_remote_connect_options$callbacks(connectOptions, git2().git_fetch_options$callbacks(fetchOptions));
+    git2().git_remote_connect_options$proxy_opts(connectOptions, git2().git_fetch_options$proxy_opts(fetchOptions));
+    git2().git_remote_connect_options$custom_headers(connectOptions, git2().git_fetch_options$custom_headers(fetchOptions));
+    git2().git_remote_connect_options$follow_redirects(
+        connectOptions, git2().git_fetch_options$follow_redirects(fetchOptions));
+    return connectOptions;
+  }
+
+  private String singleBranchRefspecOrNull(Arena arena) {
+    MemorySegment buffer = git2().git_buf$allocate(arena);
+    try {
+      if (git2().git_remote_default_branch(buffer, requireOpenPointer()) != 0) {
+        return null;
+      }
+      String defaultBranch = Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+      if (!isBranchName(arena, defaultBranch)) {
+        return null;
+      }
+      return "+" + defaultBranch + ":refs/remotes/" + name() + "/" + defaultBranch.substring(BRANCH_PREFIX.length());
+    } finally {
+      git2().git_buf_dispose(buffer);
+    }
+  }
+
+  private static boolean isBranchName(Arena arena, String name) {
+    if (name == null || !name.startsWith(BRANCH_PREFIX) || name.length() == BRANCH_PREFIX.length()) {
+      return false;
+    }
+    MemorySegment valid = arena.allocate(JAVA_INT);
+    return git2().git_reference_name_is_valid(valid, arena.allocateFrom(name)) == 0 && valid.get(JAVA_INT, 0) == 1;
   }
 
   private static MemorySegment allocateGitStrarrayOrNull(Arena arena, List<String> elements) {

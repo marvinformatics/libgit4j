@@ -264,13 +264,15 @@ URL fails with `NOT_FOUND`.
 
 With a depth, like `git submodule update --depth`, the update first fetches at
 that depth only the remote's default branch into a submodule it clones, as
-`git clone --single-branch` does, narrowing `remote.origin.fetch` to it. A
-submodule already cloned fetches its configured branches. If the recorded
-commit is still missing,
-because it is behind a branch tip, it then fetches that commit by id at the
-same depth. A recorded tip therefore works even on servers that refuse ids
-they do not advertise. libgit2's own submodule update fetches only the
-branches and would miss a commit behind a tip.
+`git clone --single-branch` does, and narrows `remote.origin.fetch` to it. One
+connection finds the branch and fetches it. When the remote's HEAD names no
+branch, such as a detached HEAD, it fetches the configured branches and leaves
+`remote.origin.fetch` as it is. A submodule already cloned fetches its
+configured branches. If the recorded commit is still missing, because it is
+behind a branch tip, it then fetches that commit by id at the same depth. A
+recorded tip therefore works even on servers that refuse ids they do not
+advertise. libgit2's own submodule update fetches only the branches and would
+miss a commit behind a tip.
 
 Like git since 2.38.1 (`protocol.file.allow=user`), an update from a local
 path or a `file://` URL, or from a relative URL under a local parent, fails

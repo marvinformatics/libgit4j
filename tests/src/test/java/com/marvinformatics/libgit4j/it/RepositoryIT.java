@@ -231,6 +231,67 @@ class RepositoryIT {
         .isEqualTo("+refs/heads/main:refs/remotes/origin/main");
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"detached", "tag"})
+  void aShallowSubmoduleUpdateFetchesTheConfiguredBranchesWhenTheRemoteHeadNamesNoBranch(
+      String head, @TempDir Path scratch) {
+    String tip = fixture.history(format).tip();
+    String submoduleName = format + "-" + head + "-head-submodule.git";
+    Path submodule = root.resolve("served").resolve(submoduleName);
+    git(scratch, "clone", "-q", "--bare", "--no-local",
+        fixture.localPath(Fixture.submoduleRepositoryName(format)).toString(), submodule.toString());
+    if (head.equals("detached")) {
+      git(submodule, "update-ref", "--no-deref", "HEAD", fixture.history(format).middle());
+    } else {
+      git(submodule, "tag", "v1", tip);
+      git(submodule, "symbolic-ref", "HEAD", "refs/tags/v1");
+    }
+    Path workTree = scratch.resolve("work");
+    git(scratch, "init", "-q", "--object-format=" + format, "-b", "main", workTree.toString());
+    git(workTree, "submodule", "add", "-q", fixture.url(submoduleName), "lib");
+    git(workTree.resolve("lib"), "checkout", "-q", tip);
+    git(workTree, "commit", "-q", "-am", "lib at the tip");
+    String served = format + "-" + head + "-head-superproject.git";
+    git(scratch, "clone", "-q", "--bare", "--no-local", workTree.toString(),
+        root.resolve("served").resolve(served).toString());
+
+    try (Repository superproject = Repository.clone(fixture.url(served), target)) {
+      Submodule lib = superproject.submodules().getFirst();
+
+      lib.update(new FetchOptions().depth(1));
+
+      assertThat(lib.workTreeId()).contains(Oid.fromString(tip));
+    }
+    Path lib = target.resolve("lib");
+    assertThat(git(lib, "for-each-ref", "--format=%(refname)", "refs/remotes"))
+        .isEqualTo("refs/remotes/origin/feature\nrefs/remotes/origin/main");
+    assertThat(git(lib, "config", "--get-all", "remote.origin.fetch")).isEqualTo("+refs/heads/*:refs/remotes/origin/*");
+  }
+
+  @Test
+  void aShallowSubmoduleUpdateOfAClonedSubmoduleFetchesItsConfiguredBranchesThenTheMissingCommit() {
+    String feature = fixture.history(format).feature();
+    try (Repository superproject =
+        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(format)), target)) {
+      superproject.submodules().getFirst().update(new FetchOptions().depth(1));
+    }
+    git(target, "update-index", "--cacheinfo", "160000," + feature + ",lib");
+    git(target, "commit", "-q", "-m", "lib at feature");
+
+    try (Repository superproject = Repository.open(target)) {
+      Submodule lib = superproject.submodules().getFirst();
+      assertThat(lib.headId()).contains(Oid.fromString(feature));
+
+      lib.update(new FetchOptions().depth(1));
+
+      assertThat(lib.workTreeId()).contains(Oid.fromString(feature));
+    }
+    Path lib = target.resolve("lib");
+    assertThat(git(lib, "config", "--get-all", "remote.origin.fetch"))
+        .isEqualTo("+refs/heads/main:refs/remotes/origin/main");
+    assertThat(git(lib, "for-each-ref", "--format=%(refname)", "refs/remotes")).isEqualTo("refs/remotes/origin/main");
+  }
+
   @Test
   void aShallowSubmoduleUpdateNeedsNoOriginWhenTheRecordedCommitIsAlreadyThere() {
     try (Repository superproject =
