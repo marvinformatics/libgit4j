@@ -59,15 +59,22 @@ public abstract class Logger {
     }
   }
 
-  /** The operation failed for good, after any retries. */
-  protected void logFatalError(Operation operation, GitException error, Duration elapsed) {
-    log(
-        operation,
-        "fatal: %s (network=%s cancelled=%s, after %d ms)",
-        printable(error.getMessage()),
-        error.isTransientNetworkFailure(),
-        error.isCancelled(),
-        elapsed.toMillis());
+  /**
+   * The operation failed for good, after any retries; {@code error} is what it throws, a {@link
+   * GitException} or any other exception, such as one from a {@link Retryer} or a cleanup.
+   */
+  protected void logFatalError(Operation operation, Throwable error, Duration elapsed) {
+    if (error instanceof GitException gitError) {
+      log(
+          operation,
+          "fatal: %s (network=%s cancelled=%s, after %d ms)",
+          printable(gitError.getMessage()),
+          gitError.isTransientNetworkFailure(),
+          gitError.isCancelled(),
+          elapsed.toMillis());
+    } else {
+      log(operation, "fatal: %s (after %d ms)", printable(error.toString()), elapsed.toMillis());
+    }
   }
 
   /** The {@link Retryer} chose to try again; {@code nextAttempt} is {@code 2} for the first retry. */

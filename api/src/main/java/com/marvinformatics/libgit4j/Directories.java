@@ -32,8 +32,27 @@ final class Directories {
         ErrorCode.EXISTS, ErrorClass.INVALID, "'" + path + "' exists and is not an empty directory", false);
   }
 
+  static void removeWhatWasCreated(Path directory, boolean existedBefore) {
+    deleteContents(directory);
+    if (!existedBefore) {
+      try {
+        Files.deleteIfExists(directory);
+      } catch (IOException e) {
+        throw new UncheckedIOException("Cannot remove " + directory, e);
+      }
+    }
+  }
+
+  static void cleanUpAfter(Throwable failure, Runnable cleanup) {
+    try {
+      cleanup.run();
+    } catch (RuntimeException cleanupFailure) {
+      failure.addSuppressed(cleanupFailure);
+    }
+  }
+
   static void deleteContents(Path directory) {
-    if (!Files.isDirectory(directory)) {
+    if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
       return;
     }
     try {
@@ -63,7 +82,7 @@ final class Directories {
             }
           });
     } catch (IOException e) {
-      throw new UncheckedIOException("Cannot clean " + directory + " before retrying", e);
+      throw new UncheckedIOException("Cannot clean " + directory, e);
     }
   }
 }

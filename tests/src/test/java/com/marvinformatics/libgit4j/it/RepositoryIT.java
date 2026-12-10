@@ -188,6 +188,23 @@ class RepositoryIT {
   }
 
   @Test
+  void aFailedSubmoduleUpdateLeavesNothingThatBlocksTheNextOne() {
+    try (Repository superproject =
+        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(ObjectFormat.SHA1)), target)) {
+      Submodule lib = superproject.submodules().getFirst();
+      fixture.server().respondServiceUnavailableToNextRequests(1);
+
+      assertThatThrownBy(lib::update)
+          .isInstanceOfSatisfying(
+              GitException.class, e -> assertThat(e.isTransientNetworkFailure()).isTrue());
+      assertThat(superproject.gitDir().resolve("modules").resolve("lib")).doesNotExist();
+
+      lib.update();
+      assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+    }
+  }
+
+  @Test
   void refusesToUpdateASubmoduleIntoANonEmptyPathAndKeepsItsFiles() throws IOException {
     try (Repository superproject =
         Repository.clone(fixture.url(Fixture.superprojectRepositoryName(ObjectFormat.SHA1)), target)) {

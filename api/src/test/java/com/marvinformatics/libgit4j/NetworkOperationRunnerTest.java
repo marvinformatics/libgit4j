@@ -15,14 +15,14 @@ class NetworkOperationRunnerTest {
   private static final GitException NETWORK_ERROR =
       new GitException(ErrorCode.GENERIC, ErrorClass.NET, "connection reset", false);
 
-  private final List<GitException> errors = new ArrayList<>();
+  private final List<Throwable> errors = new ArrayList<>();
   private final Logger logger =
       new Logger() {
         @Override
         protected void log(Operation operation, String format, Object... args) {}
 
         @Override
-        protected void logFatalError(Operation operation, GitException error, Duration elapsed) {
+        protected void logFatalError(Operation operation, Throwable error, Duration elapsed) {
           errors.add(error);
         }
       };
@@ -48,7 +48,7 @@ class NetworkOperationRunnerTest {
             () -> NetworkOperationRunner.runWithRetriesAndLogging(OPERATION, options, runner -> fail(), () -> {}))
         .isSameAs(giveUp)
         .hasSuppressedException(NETWORK_ERROR);
-    assertThat(errors).containsExactly(NETWORK_ERROR);
+    assertThat(errors).containsExactly(giveUp);
   }
 
   @Test
@@ -70,7 +70,52 @@ class NetworkOperationRunnerTest {
                     }))
         .isSameAs(cleanup)
         .hasSuppressedException(NETWORK_ERROR);
-    assertThat(errors).containsExactly(NETWORK_ERROR);
+    assertThat(errors).containsExactly(cleanup);
+  }
+
+  @Test
+  void anyExceptionEndingTheOperationIsLoggedAsFatal() {
+    IllegalStateException unexpected = new IllegalStateException("not a git failure");
+    FetchOptions options = new FetchOptions().logger(logger);
+
+    assertThatThrownBy(
+            () ->
+                NetworkOperationRunner.runWithRetriesAndLogging(
+                    OPERATION,
+                    options,
+                    runner -> {
+                      throw unexpected;
+                    },
+                    () -> {}))
+        .isSameAs(unexpected);
+    assertThat(errors).containsExactly(unexpected);
+  }
+
+  @Test
+  void aGitExceptionFromTheLoggerAfterSuccessIsNotRetried() {
+    GitException loggingFailure = NETWORK_ERROR;
+    List<String> attempts = new ArrayList<>();
+    Logger failingOnSuccess =
+        new Logger() {
+          @Override
+          protected void log(Operation operation, String format, Object... args) {}
+
+          @Override
+          protected void logSuccess(Operation operation, Duration elapsed) {
+            throw loggingFailure;
+          }
+        };
+    FetchOptions options =
+        new FetchOptions()
+            .logger(failingOnSuccess)
+            .retryer(new Retryer.Default(3, Duration.ZERO, Duration.ZERO));
+
+    assertThatThrownBy(
+            () ->
+                NetworkOperationRunner.runWithRetriesAndLogging(
+                    OPERATION, options, runner -> attempts.add("attempt"), () -> {}))
+        .isSameAs(loggingFailure);
+    assertThat(attempts).hasSize(1);
   }
 
   @Test

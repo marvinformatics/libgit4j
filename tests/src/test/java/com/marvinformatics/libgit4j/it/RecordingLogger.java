@@ -15,7 +15,7 @@ final class RecordingLogger extends Logger {
   final List<Operation> startedOperations = new ArrayList<>();
   final List<Operation> endedOperations = new ArrayList<>();
   final List<GitException> retriedErrors = new ArrayList<>();
-  final List<GitException> errors = new ArrayList<>();
+  final List<Throwable> errors = new ArrayList<>();
   final List<String> remoteMessages = new ArrayList<>();
   final List<TransferProgress> transferProgressReports = new ArrayList<>();
   final List<String> credentialUsernames = new ArrayList<>();
@@ -44,7 +44,7 @@ final class RecordingLogger extends Logger {
   }
 
   @Override
-  protected void logFatalError(Operation operation, GitException error, Duration elapsed) {
+  protected void logFatalError(Operation operation, Throwable error, Duration elapsed) {
     errors.add(error);
     super.logFatalError(operation, error, elapsed);
   }

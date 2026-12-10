@@ -32,7 +32,6 @@ public final class Repository extends NativeHandle {
     return init(path, new InitOptions());
   }
 
-  /** {@code git init [--bare] [--object-format=<format>] [--initial-branch=<name>] <path>}. */
   public static Repository init(Path path, InitOptions options) {
     Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
@@ -63,17 +62,14 @@ public final class Repository extends NativeHandle {
     return new CloneBuilder().clone(url, path);
   }
 
-  /** {@code git rev-parse --show-object-format}. */
   public ObjectFormat objectFormat() {
     return ObjectFormat.fromOidType(git2().git_repository_oid_type(requireOpenPointer()));
   }
 
-  /** {@code git rev-parse --is-bare-repository}. */
   public boolean isBare() {
     return git2().git_repository_is_bare(requireOpenPointer()) == 1;
   }
 
-  /** {@code git rev-parse --is-shallow-repository}. */
   public boolean isShallow() {
     return Native.check(git2().git_repository_is_shallow(requireOpenPointer())) == 1;
   }

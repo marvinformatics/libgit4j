@@ -6,6 +6,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import com.marvinformatics.libgit4j.internal.ffi.Git2Callbacks;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
@@ -31,7 +33,6 @@ public final class CloneBuilder {
   private String revision;
   private FetchOptions fetchOptions = new FetchOptions();
 
-  /** {@code git clone --bare}. */
   public CloneBuilder bare(boolean bare) {
     this.bare = bare;
     return this;
@@ -67,8 +68,9 @@ public final class CloneBuilder {
 
   /**
    * Clones {@code url} into {@code path}, which must be absent or an empty directory; the caller
-   * closes the result. On failure nothing is left open; failed attempts run again as {@link
-   * FetchOptions#retryer} decides, after emptying {@code path}.
+   * closes the result. Failed attempts run again as {@link FetchOptions#retryer} decides, after
+   * emptying {@code path}. When the clone fails for good, like {@code git clone}, nothing is left
+   * open and {@code path} is emptied, or removed if the clone created it.
    *
    * @throws IllegalStateException if both {@link #branch} and {@link #revision} are set
    * @throws GitException {@link ErrorCode#EXISTS} if {@code path} exists and is not an empty
@@ -85,18 +87,24 @@ public final class CloneBuilder {
     Oid revisionId = revision != null && Oid.isFullObjectId(revision) ? Oid.fromString(revision) : null;
     boolean sha1LengthRevision = revisionId != null && revisionId.objectFormat() == ObjectFormat.SHA1;
     boolean needsRemoteFormat = sha1LengthRevision || (revisionId == null && fetchOptions.depth() > 0);
-    return NetworkOperationRunner.runWithRetriesAndLogging(
-        new Operation.Clone(url, revision, fetchOptions.depth()),
-        fetchOptions,
-        runner -> {
-          ObjectFormat remoteFormat = needsRemoteFormat ? queryRemoteObjectFormat(url, runner) : null;
-          boolean revisionIsFullId =
-              revisionId != null && (!sha1LengthRevision || remoteFormat == ObjectFormat.SHA1);
-          return revisionIsFullId
-              ? cloneSingleCommit(url, path, revisionId, runner)
-              : cloneBranchThenDetachAtRevision(url, path, remoteFormat, runner);
-        },
-        () -> Directories.deleteContents(path));
+    boolean pathExisted = Files.exists(path, LinkOption.NOFOLLOW_LINKS);
+    try {
+      return NetworkOperationRunner.runWithRetriesAndLogging(
+          new Operation.Clone(url, revision, fetchOptions.depth()),
+          fetchOptions,
+          runner -> {
+            ObjectFormat remoteFormat = needsRemoteFormat ? queryRemoteObjectFormat(url, runner) : null;
+            boolean revisionIsFullId =
+                revisionId != null && (!sha1LengthRevision || remoteFormat == ObjectFormat.SHA1);
+            return revisionIsFullId
+                ? cloneSingleCommit(url, path, revisionId, runner)
+                : cloneBranchThenDetachAtRevision(url, path, remoteFormat, runner);
+          },
+          () -> Directories.deleteContents(path));
+    } catch (RuntimeException | Error failure) {
+      Directories.cleanUpAfter(failure, () -> Directories.removeWhatWasCreated(path, pathExisted));
+      throw failure;
+    }
   }
 
   private Repository cloneBranchThenDetachAtRevision(

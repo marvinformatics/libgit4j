@@ -7,7 +7,9 @@ import java.util.Objects;
  * Decides whether a failed {@link CloneBuilder#clone}, {@link Remote#fetch} or {@link
  * Submodule#update} runs again, like Feign's {@code Retryer}: each operation works on its own {@link
  * #clone()}, which may count retries. The library makes retries safe: a retried clone empties the
- * target first, and a retried submodule update removes what the failed attempt cloned.
+ * target first, and a retried submodule update removes what the failed attempt created in the
+ * submodule's path and in {@code .git/modules/<path>}. An operation that fails for good cleans up
+ * the same way.
  */
 public interface Retryer extends Cloneable {
 

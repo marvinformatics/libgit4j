@@ -20,7 +20,6 @@ public final class GitObject extends NativeHandle {
     return Native.toOidOrNull(git2().git_object_id(requireOpenPointer()));
   }
 
-  /** {@code git cat-file -t}. */
   public ObjectType type() {
     return ObjectType.fromLibgit2(git2().git_object_type(requireOpenPointer()));
   }

@@ -18,19 +18,16 @@ public final class InitOptions {
   private ObjectFormat objectFormat = ObjectFormat.SHA1;
   private String initialBranch;
 
-  /** {@code git init --bare}. */
   public InitOptions bare(boolean bare) {
     this.bare = bare;
     return this;
   }
 
-  /** {@code git init --object-format=<format>}. */
   public InitOptions objectFormat(ObjectFormat objectFormat) {
     this.objectFormat = Objects.requireNonNull(objectFormat, "objectFormat");
     return this;
   }
 
-  /** {@code git init --initial-branch=<name>}. */
   public InitOptions initialBranch(String initialBranch) {
     this.initialBranch = Objects.requireNonNull(initialBranch, "initialBranch");
     return this;

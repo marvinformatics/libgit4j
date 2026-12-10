@@ -82,8 +82,10 @@ logging go through [`FetchOptions`](#fetchoptions).
   `git clone` rejects `--branch` with `--revision`.
 - The target path must not exist or must be an empty directory. Otherwise the
   clone fails with `ErrorCode.EXISTS` before anything is written.
-- Clone never recurses into submodules and never runs gc. On failure the
-  repository is closed; a retry empties the target directory first.
+- Clone never recurses into submodules and never runs gc. A retry empties the
+  target directory first. When the clone fails for good, like `git clone`, the
+  repository is closed and the target is emptied, or removed if the clone
+  created it.
 
 ```java
 try (Repository repo = new CloneBuilder()
@@ -213,7 +215,10 @@ the size of an id in bytes, 20 or 32.
 `git submodule update --init`. A URL changed with `config().set` takes effect
 on the next update. Like `git submodule update`, it fails with `EXISTS` when
 the submodule is not cloned yet and its path holds files, so a retry never
-removes files that were there before.
+removes files that were there before. Before a retry, and when the update
+fails for good, it removes what it created in the submodule's path and in
+`.git/modules/<path>`, so the next update starts clean. A submodule without a
+URL fails with `NOT_FOUND`.
 
 Like git since 2.38.1 (`protocol.file.allow=user`), an update from a local
 path or a `file://` URL, or from a relative URL under a local parent, fails

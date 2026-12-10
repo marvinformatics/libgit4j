@@ -71,12 +71,14 @@ public final class Submodule {
 
   /**
    * {@code git submodule update --init}, without recursing. Credentials go only to the origin of the
-   * parent's {@code origin} remote, and nowhere without one. Before a retry, whatever the failed
-   * attempt cloned is removed.
+   * parent's {@code origin} remote, and nowhere without one. Before a retry, and when the update fails
+   * for good, whatever it created in the submodule's path and in {@code .git/modules/<path>} is
+   * removed.
    *
    * @throws IllegalStateException if the submodule's path would put its git directory outside the
    *     parent's {@code modules} directory
-   * @throws GitException {@link ErrorCode#EXISTS}, like {@code git submodule update}, if the
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if the submodule has no URL; {@link
+   *     ErrorCode#EXISTS}, like {@code git submodule update}, if the
    *     submodule is not cloned yet and its path is neither absent nor an empty directory; {@link
    *     ErrorCode#NOT_SUPPORTED} if the submodule URL is a local path or a
    *     {@code file://} URL and {@link FetchOptions#allowFileProtocol} is not set; {@link
@@ -95,12 +97,17 @@ public final class Submodule {
     if (!alreadyCloned) {
       Directories.requireAbsentOrEmpty(workTree);
     }
+    boolean workTreeExisted = Files.exists(workTree, LinkOption.NOFOLLOW_LINKS);
     boolean gitdirExisted = Files.exists(gitdir, LinkOption.NOFOLLOW_LINKS);
     String credentialUrl;
     try (Config config = repository.config()) {
       credentialUrl = config.get("remote.origin.url").orElse(null);
     }
     String submoduleUrl = url();
+    if (submoduleUrl == null) {
+      throw new GitException(
+          ErrorCode.NOT_FOUND, ErrorClass.SUBMODULE, "no URL found for " + this + " at path '" + path + "'", false);
+    }
     boolean relative = submoduleUrl.startsWith("./") || submoduleUrl.startsWith("../");
     boolean local = relative ? credentialUrl == null || Urls.isLocal(credentialUrl) : Urls.isLocal(submoduleUrl);
     if (local && !options.allowFileProtocol()) {
@@ -111,18 +118,25 @@ public final class Submodule {
               + "; allow it with FetchOptions.allowFileProtocol(true), like git -c protocol.file.allow=always",
           false);
     }
-    NetworkOperationRunner.runWithRetriesAndLogging(
-        new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
-        options,
-        runner -> withLookedUpSubmodule(sm -> updateOnce(sm, options, runner, credentialUrl)),
+    Runnable removeWhatThisUpdateCreated =
         () -> {
           if (!alreadyCloned) {
-            Directories.deleteContents(workTree);
+            Directories.removeWhatWasCreated(workTree, workTreeExisted);
             if (!gitdirExisted) {
-              Directories.deleteContents(gitdir);
+              Directories.removeWhatWasCreated(gitdir, false);
             }
           }
-        });
+        };
+    try {
+      NetworkOperationRunner.runWithRetriesAndLogging(
+          new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
+          options,
+          runner -> withLookedUpSubmodule(sm -> updateOnce(sm, options, runner, credentialUrl)),
+          removeWhatThisUpdateCreated);
+    } catch (RuntimeException | Error failure) {
+      Directories.cleanUpAfter(failure, removeWhatThisUpdateCreated);
+      throw failure;
+    }
   }
 
   private Void updateOnce(

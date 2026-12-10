@@ -15,7 +15,6 @@ public final class Commit extends NativeHandle {
     return Native.toOidOrNull(git2().git_commit_id(requireOpenPointer()));
   }
 
-  /** {@code git log -1 --format=%B}. */
   public String message() {
     return Native.readCStringOrNull(git2().git_commit_message(requireOpenPointer()));
   }

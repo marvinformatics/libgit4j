@@ -39,6 +39,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 
 - Convention over configuration in the API (zero-config defaults, options only to deviate), the build (Maven defaults, standard layouts, no plugin config that restates a default) and CI.
 - Minimal comments; explain in code. Use imports, never fully qualified class names.
+- Javadoc on the public API and one class-level Javadoc per class are required; they don't count toward the comment-ratio rule, which covers implementation comments.
 - Never use `containsAnyOf` or `satisfiesAnyOf` in assertions.
 - No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism.
 - Files end with a newline; no trailing spaces.
@@ -56,7 +57,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
   - mergeable state and CI checks, naming any that fail;
   - correctness and failure modes, including handle lifetime: every libgit2 handle freed exactly once, errors read on the same thread, upcall arenas kept alive;
   - tests prove the motivating case and would fail without the change;
-  - the rules in this file: convention over configuration, pinned downloads and actions, no FQCNs, no rise in comment ratio, files end with a newline;
+  - the rules in this file: convention over configuration, pinned downloads and actions, no FQCNs, no rise in the ratio of implementation comments (public API Javadoc and one class Javadoc per class are required and not counted), files end with a newline;
   - names that say what the code does;
   - security basics: no secrets, untrusted input (URLs, refspecs, paths) handled, third-party code pinned;
   - `docs/` updated when the API or build changes;

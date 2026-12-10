@@ -57,12 +57,21 @@ class HttpsCloneIT {
     ProcessBuilder clone = cloneInFreshJvm();
     if (SYSTEM_CA_BUNDLE == null) {
       clone.environment().put("SSL_CERT_FILE", authority.certificatePem().toString());
-    } else {
-      clone.environment().remove("SSL_CERT_FILE");
-      Files.write(
-          Path.of(SYSTEM_CA_BUNDLE), Files.readAllBytes(authority.certificatePem()), StandardOpenOption.APPEND);
+      assertClonesAndPrintsTheTip(clone);
+      return;
     }
+    clone.environment().remove("SSL_CERT_FILE");
+    Path bundle = Path.of(SYSTEM_CA_BUNDLE);
+    byte[] originalBundle = Files.readAllBytes(bundle);
+    try {
+      Files.write(bundle, Files.readAllBytes(authority.certificatePem()), StandardOpenOption.APPEND);
+      assertClonesAndPrintsTheTip(clone);
+    } finally {
+      Files.write(bundle, originalBundle);
+    }
+  }
 
+  private static void assertClonesAndPrintsTheTip(ProcessBuilder clone) throws Exception {
     Process process = clone.start();
     List<String> output = new String(process.getInputStream().readAllBytes()).lines().toList();
 

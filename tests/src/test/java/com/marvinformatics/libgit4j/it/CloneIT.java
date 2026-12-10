@@ -130,6 +130,7 @@ class CloneIT {
                     .clone(fixture.url(Fixture.strictRepositoryName(format)), target))
         .isInstanceOf(GitException.class)
         .hasMessageContaining("unexpected packet type");
+    assertThat(target).isEmptyDirectory();
   }
 
   @ParameterizedTest
@@ -170,15 +171,17 @@ class CloneIT {
   @EnumSource(ObjectFormat.class)
   void cannotResolveAbbreviatedRevisionBeyondDepth(ObjectFormat format) {
     String middle = fixture.history(format).middle();
+    Path createdByClone = target.resolve("clone");
 
     assertThatThrownBy(
             () ->
                 new CloneBuilder()
                     .revision(middle.substring(0, 10))
                     .fetchOptions(new FetchOptions().depth(1))
-                    .clone(fixture.url(Fixture.permissiveRepositoryName(format)), target))
+                    .clone(fixture.url(Fixture.permissiveRepositoryName(format)), createdByClone))
         .isInstanceOfSatisfying(
             GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    assertThat(createdByClone).doesNotExist();
   }
 
   @Test

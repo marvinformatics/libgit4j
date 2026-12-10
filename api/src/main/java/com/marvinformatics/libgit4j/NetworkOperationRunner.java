@@ -34,34 +34,51 @@ final class NetworkOperationRunner {
       Function<NetworkOperationRunner, T> attemptFunction,
       Runnable beforeRetry) {
     NetworkOperationRunner runner = new NetworkOperationRunner(operation, options);
-    Retryer retryer = options.retryer().clone();
     long start = System.nanoTime();
     runner.logUnlessLevelNone(() -> runner.logger.logStart(operation));
+    T result;
+    try {
+      result = runner.attemptUntilSuccessOrGivingUp(options.retryer().clone(), attemptFunction, beforeRetry);
+    } catch (RuntimeException | Error fatal) {
+      Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+      try {
+        runner.logUnlessLevelNone(() -> runner.logger.logFatalError(operation, fatal, elapsed));
+      } catch (RuntimeException | Error loggingFailure) {
+        fatal.addSuppressed(loggingFailure);
+      }
+      throw fatal;
+    }
+    Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+    try {
+      runner.logUnlessLevelNone(() -> runner.logger.logSuccess(operation, elapsed));
+    } catch (RuntimeException | Error loggingFailure) {
+      closeQuietly(result, loggingFailure);
+      throw loggingFailure;
+    }
+    return result;
+  }
+
+  private <T> T attemptUntilSuccessOrGivingUp(
+      Retryer retryer, Function<NetworkOperationRunner, T> attemptFunction, Runnable beforeRetry) {
     for (int attempt = 1; ; attempt++) {
       try {
-        T result = attemptFunction.apply(runner);
-        Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
-        try {
-          runner.logUnlessLevelNone(() -> runner.logger.logSuccess(operation, elapsed));
-        } catch (RuntimeException | Error loggingFailure) {
-          closeQuietly(result, loggingFailure);
-          throw loggingFailure;
-        }
-        return result;
+        return attemptFunction.apply(this);
       } catch (GitException error) {
         try {
           retryer.continueOrPropagate(error);
-          int retryAttemptNumber = attempt + 1;
-          runner.logUnlessLevelNone(
-              () -> runner.logger.logRetry(operation, error, retryAttemptNumber));
-          beforeRetry.run();
         } catch (RuntimeException fatal) {
-          Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
-          runner.logUnlessLevelNone(() -> runner.logger.logFatalError(operation, error, elapsed));
           if (fatal != error) {
             fatal.addSuppressed(error);
           }
           throw fatal;
+        }
+        int retryAttemptNumber = attempt + 1;
+        logUnlessLevelNone(() -> logger.logRetry(operation, error, retryAttemptNumber));
+        try {
+          beforeRetry.run();
+        } catch (RuntimeException cleanupFailure) {
+          cleanupFailure.addSuppressed(error);
+          throw cleanupFailure;
         }
       }
     }
