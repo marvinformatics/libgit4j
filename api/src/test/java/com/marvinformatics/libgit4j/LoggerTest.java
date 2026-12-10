@@ -52,13 +52,27 @@ class LoggerTest {
   void writesWarningsAndTheCheckedOutCommitLikeGit() {
     Operation operation = new Operation.Clone("/srv/repo.git", null, 1);
 
-    logger.logWarning(operation, "--depth is ignored in local clones; use file:// instead.");
+    logger.logWarning(operation, "--depth is ignored in local clones.");
     logger.logCheckedOut(operation, Oid.fromString("0123456789abcdef0123456789abcdef01234567"), "Add two");
 
     assertThat(lines)
         .containsExactly(
-            "warning: --depth is ignored in local clones; use file:// instead.",
+            "warning: --depth is ignored in local clones.",
             "HEAD is now at 0123456 Add two");
+  }
+
+  @Test
+  void logsWhatFailedToBeRemovedAfterTheFatalError() {
+    Operation operation = new Operation.Clone("https://host/repo.git", null, 0);
+    GitException error = new GitException(ErrorCode.GENERIC, ErrorClass.NET, "connection reset", false);
+    error.addSuppressed(new IllegalStateException("Cannot remove /work/repo"));
+
+    logger.logFatalError(operation, error, Duration.ZERO);
+
+    assertThat(lines)
+        .containsExactly(
+            "fatal: connection reset [GENERIC/NET] (network=true cancelled=false, after 0 ms)",
+            "suppressed: java.lang.IllegalStateException: Cannot remove /work/repo");
   }
 
   @Test

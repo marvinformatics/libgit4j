@@ -7,6 +7,7 @@ import java.lang.foreign.MemorySegment;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -71,7 +72,9 @@ public final class Submodule {
 
   /**
    * {@code git submodule update --init}, without recursing. Credentials go only to the origin of the
-   * parent's {@code origin} remote, and nowhere without one. Before a retry, and when the update fails
+   * parent's {@code origin} remote, and nowhere without one. With a {@link FetchOptions#depth}, like
+   * {@code git submodule update --depth}, it fetches the recorded commit by id at that depth, so a
+   * commit behind the default branch's tip is still checked out. Before a retry, and when the update fails
    * for good, whatever it created in the submodule's path and in {@code .git/modules/<path>} is
    * removed.
    *
@@ -127,39 +130,90 @@ public final class Submodule {
             }
           }
         };
-    try {
-      NetworkOperationRunner.runWithRetriesAndLogging(
-          new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
-          options,
-          runner -> withLookedUpSubmodule(sm -> updateOnce(sm, options, runner, credentialUrl)),
-          removeWhatThisUpdateCreated);
-    } catch (RuntimeException | Error failure) {
-      Directories.cleanUpAfter(failure, removeWhatThisUpdateCreated);
-      throw failure;
-    }
+    NetworkOperationRunner.runWithRetriesAndLogging(
+        new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
+        options,
+        runner ->
+            withLookedUpSubmodule(sm -> updateOnce(sm, workTree, gitdir, options, runner, credentialUrl)),
+        removeWhatThisUpdateCreated);
   }
 
   private Void updateOnce(
       MemorySegment submodule,
+      Path workTree,
+      Path gitdir,
       FetchOptions options,
       NetworkOperationRunner runner,
       String credentialUrl) {
+    Oid recorded = Native.toOidOrNull(git2().git_submodule_head_id(submodule));
+    boolean fetchRecordedCommitFirst = options.depth() > 0 && recorded != null;
+    if (fetchRecordedCommitFirst) {
+      try (Repository submoduleRepository = openOrInitialize(submodule, workTree, gitdir)) {
+        if (!contains(submoduleRepository, recorded)) {
+          try (Remote origin = submoduleRepository.findRemote("origin")) {
+            origin.fetchOnce(List.of(recorded.toString()), options, runner, credentialUrl);
+          }
+        }
+      }
+    }
     NetworkCall.run(
         options,
         runner,
         credentialUrl,
         (arena, callbacks) -> {
-          MemorySegment updateOptions = git2().git_submodule_update_options$allocate(arena);
-          Native.check(
-              git2()
-                  .git_submodule_update_options_init(
-                      updateOptions, git2().GIT_SUBMODULE_UPDATE_OPTIONS_VERSION()));
-          callbacks.fetchOptions(git2().git_submodule_update_options$fetch_opts(updateOptions));
-          callbacks.installCheckoutProgress(
-              git2().git_submodule_update_options$checkout_opts(updateOptions));
+          MemorySegment updateOptions = updateOptions(arena, callbacks);
+          git2().git_submodule_update_options$allow_fetch(updateOptions, fetchRecordedCommitFirst ? 0 : 1);
           return git2().git_submodule_update(submodule, 1, updateOptions);
         });
     return null;
+  }
+
+  private Repository openOrInitialize(MemorySegment submodule, Path workTree, Path gitdir) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      if (git2().git_submodule_wd_id(submodule).equals(MemorySegment.NULL)) {
+        Native.check(git2().git_submodule_init(submodule, 0));
+        String originUrl;
+        try (Config config = repository.config()) {
+          originUrl = config.get("submodule." + name + ".url").orElseThrow();
+        }
+        MemorySegment initOptions =
+            new InitOptions().objectFormat(repository.objectFormat()).toNative(arena);
+        git2()
+            .git_repository_init_options$flags(
+                initOptions,
+                git2().GIT_REPOSITORY_INIT_MKPATH()
+                    | git2().GIT_REPOSITORY_INIT_NO_REINIT()
+                    | git2().GIT_REPOSITORY_INIT_RELATIVE_GITLINK());
+        git2().git_repository_init_options$workdir_path(initOptions, arena.allocateFrom(workTree.toString()));
+        git2().git_repository_init_options$origin_url(initOptions, arena.allocateFrom(originUrl));
+        Native.check(git2().git_repository_init_ext(out, arena.allocateFrom(gitdir.toString()), initOptions));
+      } else {
+        Native.check(git2().git_submodule_open(out, submodule));
+      }
+      return new Repository(Native.readPointer(out));
+    }
+  }
+
+  private static MemorySegment updateOptions(Arena arena, RemoteCallbacks callbacks) {
+    MemorySegment updateOptions = git2().git_submodule_update_options$allocate(arena);
+    Native.check(
+        git2()
+            .git_submodule_update_options_init(updateOptions, git2().GIT_SUBMODULE_UPDATE_OPTIONS_VERSION()));
+    callbacks.fetchOptions(git2().git_submodule_update_options$fetch_opts(updateOptions));
+    callbacks.installCheckoutProgress(git2().git_submodule_update_options$checkout_opts(updateOptions));
+    return updateOptions;
+  }
+
+  private static boolean contains(Repository repository, Oid commit) {
+    try (GitObject object = repository.revParse(commit.toString())) {
+      return true;
+    } catch (GitException e) {
+      if (e.code() == ErrorCode.NOT_FOUND) {
+        return false;
+      }
+      throw e;
+    }
   }
 
   @Override

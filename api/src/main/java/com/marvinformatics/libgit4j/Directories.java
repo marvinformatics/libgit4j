@@ -47,7 +47,9 @@ final class Directories {
     try {
       cleanup.run();
     } catch (RuntimeException cleanupFailure) {
-      failure.addSuppressed(cleanupFailure);
+      if (cleanupFailure != failure) {
+        failure.addSuppressed(cleanupFailure);
+      }
     }
   }
 

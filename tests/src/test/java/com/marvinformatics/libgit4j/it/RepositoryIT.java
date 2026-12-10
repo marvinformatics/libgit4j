@@ -17,6 +17,7 @@ import com.marvinformatics.libgit4j.Logger;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.ObjectType;
 import com.marvinformatics.libgit4j.Oid;
+import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Retryer;
@@ -173,6 +174,56 @@ class RepositoryIT {
             "GET /" + Fixture.submoduleMirrorRepositoryName(format) + "/info/refs?service=git-upload-pack");
     assertThat(logger.lines)
         .contains("Submodule path 'lib': checked out '" + fixture.history(format).tip() + "'");
+  }
+
+  @Test
+  void describesEveryHandleOpenAndClosed() {
+    String tip = fixture.history(ObjectFormat.SHA1).tip();
+    Reference head;
+    GitObject object;
+    Commit commit;
+    try (Repository repository =
+        Repository.clone(fixture.url(Fixture.submoduleRepositoryName(ObjectFormat.SHA1)), target)) {
+      head = repository.head();
+      object = repository.revParse("HEAD");
+      commit = object.peelToCommit();
+
+      assertThat(head).hasToString("refs/heads/main");
+      assertThat(object).hasToString("commit " + tip);
+      assertThat(commit).hasToString("commit " + tip);
+    }
+
+    assertThat(head).hasToString("Reference (closed)");
+    assertThat(object).hasToString("GitObject (closed)");
+    assertThat(commit).hasToString("Commit (closed)");
+  }
+
+  @ParameterizedTest
+  @EnumSource(ObjectFormat.class)
+  void aShallowSubmoduleUpdateChecksOutARecordedCommitBehindTheDefaultBranch(
+      ObjectFormat format, @TempDir Path scratch) {
+    String middle = fixture.history(format).middle();
+    Path workTree = scratch.resolve("work");
+    git(scratch, "init", "-q", "--object-format=" + format, "-b", "main", workTree.toString());
+    git(workTree, "submodule", "add", "-q", fixture.url(Fixture.submoduleRepositoryName(format)), "lib");
+    git(workTree.resolve("lib"), "checkout", "-q", middle);
+    git(workTree, "commit", "-q", "-am", "lib at two, behind main");
+    String served = format + "-behind-superproject.git";
+    git(scratch, "clone", "-q", "--bare", "--no-local", workTree.toString(),
+        root.resolve("served").resolve(served).toString());
+
+    try (Repository superproject = Repository.clone(fixture.url(served), target)) {
+      Submodule lib = superproject.submodules().getFirst();
+      assertThat(lib.headId()).contains(Oid.fromString(middle));
+
+      lib.update(new FetchOptions().depth(1));
+
+      assertThat(lib.workTreeId()).contains(Oid.fromString(middle));
+      try (Repository submodule = Repository.open(target.resolve("lib"))) {
+        assertThat(submodule.isShallow()).isTrue();
+      }
+    }
+    assertThat(git(target.resolve("lib"), "rev-parse", "HEAD")).isEqualTo(middle);
   }
 
   @Test

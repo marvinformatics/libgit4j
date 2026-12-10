@@ -64,11 +64,15 @@ public final class Remote extends NativeHandle {
   }
 
   void fetchOnce(List<String> refspecs, FetchOptions options, NetworkOperationRunner runner) {
-    String url = url();
+    fetchOnce(refspecs, options, runner, url());
+  }
+
+  void fetchOnce(
+      List<String> refspecs, FetchOptions options, NetworkOperationRunner runner, String credentialUrl) {
     NetworkCall.run(
         options,
         runner,
-        url,
+        credentialUrl,
         (arena, callbacks) ->
             git2().git_remote_fetch(
                 requireOpenPointer(),
@@ -92,7 +96,7 @@ public final class Remote extends NativeHandle {
   }
 
   @Override
-  public String toString() {
+  String describeOpen() {
     return name() + " " + Urls.redact(url());
   }
 }

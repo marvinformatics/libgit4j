@@ -42,7 +42,8 @@ on Linux and macOS; on Windows, WinHTTP uses the system's timeouts.
 ## Repository
 
 `AutoCloseable`. One `Repository` per thread. Closing it closes every handle it
-returned.
+returned. A closed handle's methods throw `IllegalStateException`, except
+`toString()`, which returns `<Type> (closed)`, such as `Commit (closed)`.
 
 | Method | git | Purpose |
 |:-------|:----|:--------|
@@ -85,10 +86,10 @@ logging go through [`FetchOptions`](#fetchoptions).
 - On success the clone logs `HEAD is now at <abbreviated id> <subject>`, as
   git does; `objectFormat()` and `isShallow()` on the result tell what was
   cloned.
-- Clone never recurses into submodules and never runs gc. A retry empties the
-  target directory first. When the clone fails for good, like `git clone`, the
-  repository is closed and the target is emptied, or removed if the clone
-  created it.
+- Clone never recurses into submodules and never runs gc. Before a retry, and
+  when the clone fails for good, like `git clone`, the repository is closed and
+  the target is emptied, or removed if the clone created it. That happens
+  before `logFatalError`, which also logs a failure to remove it.
 
 ```java
 try (Repository repo = new CloneBuilder()
@@ -120,8 +121,8 @@ libgit2's local transport cannot fetch shallow. A depth on a `file://` URL
 fails with `NOT_SUPPORTED` ("shallow fetch is not supported by the local
 transport"), where git would make a shallow clone; libgit4j keeps libgit2's
 refusal. From a plain local path, `git clone` itself ignores `--depth`, and so
-does `CloneBuilder.clone`, logging git's "warning: --depth is ignored in local
-clones; use file:// instead."
+does `CloneBuilder.clone`, logging "warning: --depth is ignored in local
+clones." It leaves out git's "use file:// instead", since that fails here.
 
 Interrupting the calling thread cancels the transfer at the next progress
 report and throws a `GitException` with `isCancelled()`.
@@ -203,9 +204,14 @@ URLs are redacted so they fail closed: the userinfo is masked as `user:***@` or
 in its path is masked too much rather than a password too little. A URL whose
 host cannot be told for sure has no origin, so it never gets credentials.
 
-An exception thrown by a `Logger` or another callback while libgit2 runs the
-operation fails it with a `GitException` with code `USER` and class `CALLBACK`,
-whose cause is that exception.
+An exception thrown by a callback while libgit2 runs the operation
+(`logCredentialRequest`, `logRemoteMessage`, `logTransferProgress`,
+`logCheckoutProgress` or another callback) fails it with a `GitException` with
+code `USER` and class `CALLBACK`, whose cause is that exception. One thrown by
+any other event fails the operation as thrown, except from `logFatalError`,
+where it is suppressed into the failure being reported. The default
+`logFatalError` logs each suppressed exception after the `fatal:` line, such as
+a failure to remove what the operation created.
 
 ### Operation
 
@@ -240,6 +246,11 @@ fails for good, it removes what it created in the submodule's path and in
 `.git/modules/<path>`, so the next update starts clean. A submodule without a
 URL fails with `NOT_FOUND`.
 
+With a depth, like `git submodule update --depth`, the update fetches the
+recorded commit by id at that depth, so a commit behind the default branch's
+tip is still checked out. libgit2's own submodule update would fetch only the
+default branch at that depth and miss it.
+
 Like git since 2.38.1 (`protocol.file.allow=user`), an update from a local
 path or a `file://` URL, or from a relative URL under a local parent, fails
 with `NOT_SUPPORTED` unless `FetchOptions.allowFileProtocol(true)` is set, the
@@ -265,6 +276,10 @@ It has:
 - `errorClass()`, an `ErrorClass`
 - `isCancelled()`
 - `isTransientNetworkFailure()`
+
+A repository owned by another user fails with `OWNER`, like git's "detected
+dubious ownership". The message ends with git's hint: "To add an exception for
+this directory, call: git config --global --add safe.directory <path>".
 
 `isTransientNetworkFailure()` tells whether a retry may help. It is true for
 `TIMEOUT`, for an unexpected `EOF`, for an `OS` error only when connecting had

@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Checks how the runner reports a failure when the retryer or the cleanup before a retry throws. */
+/** Checks how the runner undoes failed attempts and reports a failure when the retryer or an undo throws. */
 class NetworkOperationRunnerTest {
 
   private static final Operation OPERATION = new Operation.Fetch("https://host/repo.git", List.of(), 0);
@@ -74,6 +74,35 @@ class NetworkOperationRunnerTest {
   }
 
   @Test
+  void undoesTheFinalAttemptBeforeLoggingTheFailureWithAnyUndoFailure() {
+    IllegalStateException undoFailure = new IllegalStateException("cannot undo");
+    List<String> events = new ArrayList<>();
+    Logger recording =
+        new Logger() {
+          @Override
+          protected void log(Operation operation, String format, Object... args) {}
+
+          @Override
+          protected void logFatalError(Operation operation, Throwable error, Duration elapsed) {
+            events.add("fatal, suppressing " + List.of(error.getSuppressed()));
+          }
+        };
+
+    assertThatThrownBy(
+            () ->
+                NetworkOperationRunner.runWithRetriesAndLogging(
+                    OPERATION,
+                    new FetchOptions().logger(recording),
+                    runner -> fail(),
+                    () -> {
+                      events.add("undo");
+                      throw undoFailure;
+                    }))
+        .isSameAs(NETWORK_ERROR);
+    assertThat(events).containsExactly("undo", "fatal, suppressing " + List.of(undoFailure));
+  }
+
+  @Test
   void anyExceptionEndingTheOperationIsLoggedAsFatal() {
     IllegalStateException unexpected = new IllegalStateException("not a git failure");
     FetchOptions options = new FetchOptions().logger(logger);
@@ -131,15 +160,18 @@ class NetworkOperationRunnerTest {
             throw loggingFailure;
           }
         };
-    List<String> closed = new ArrayList<>();
-    AutoCloseable result = () -> closed.add("closed");
+    List<String> events = new ArrayList<>();
+    AutoCloseable result = () -> events.add("closed");
 
     assertThatThrownBy(
             () ->
                 NetworkOperationRunner.runWithRetriesAndLogging(
-                    OPERATION, new FetchOptions().logger(failingOnSuccess), runner -> result, () -> {}))
+                    OPERATION,
+                    new FetchOptions().logger(failingOnSuccess),
+                    runner -> result,
+                    () -> events.add("undone")))
         .isSameAs(loggingFailure);
-    assertThat(closed).containsExactly("closed");
+    assertThat(events).containsExactly("closed", "undone");
   }
 
   private static Object fail() {

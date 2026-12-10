@@ -411,7 +411,7 @@ class CloneIT {
   }
 
   @Test
-  void ignoresTheDepthOfALocalPathCloneWithGitsWarning() {
+  void ignoresTheDepthOfALocalPathCloneWithAWarning() {
     RecordingLogger logger = new RecordingLogger();
     String localPath =
         fixture.localPath(Fixture.permissiveRepositoryName(ObjectFormat.SHA1)).toString();
@@ -425,8 +425,7 @@ class CloneIT {
         assertThat(parent.id()).hasToString(fixture.history(ObjectFormat.SHA1).middle());
       }
     }
-    assertThat(logger.lines)
-        .startsWith("warning: --depth is ignored in local clones; use file:// instead.");
+    assertThat(logger.lines).startsWith("warning: --depth is ignored in local clones.");
   }
 
   @Test

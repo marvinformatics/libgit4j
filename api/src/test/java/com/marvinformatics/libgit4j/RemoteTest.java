@@ -18,4 +18,14 @@ class RemoteTest {
       assertThat(origin).hasToString("origin https://user:***@host/repo.git");
     }
   }
+
+  @Test
+  void describesItselfAsClosedOnceTheRepositoryClosesIt() {
+    Remote origin;
+    try (Repository repository = Repository.init(directory)) {
+      origin = repository.addRemote("origin", "https://host/repo.git");
+    }
+
+    assertThat(origin).hasToString("Remote (closed)");
+  }
 }

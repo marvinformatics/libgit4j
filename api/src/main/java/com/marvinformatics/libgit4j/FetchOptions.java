@@ -32,7 +32,7 @@ public final class FetchOptions {
    * <p>libgit2's local transport cannot fetch shallow, so from a {@code file://} URL a depth fails
    * with {@link ErrorCode#NOT_SUPPORTED}, where git would make a shallow clone. Like {@code git clone},
    * {@link CloneBuilder#clone} from a plain local path ignores the depth and logs "--depth is ignored
-   * in local clones; use file:// instead".
+   * in local clones", without git's advice to use {@code file://}, which fails here.
    */
   public FetchOptions depth(int depth) {
     if (depth < 0) {

@@ -38,4 +38,18 @@ class NativeTest {
             })
         .hasMessage("libgit2 error -1 [GENERIC/NONE]");
   }
+
+  @Test
+  void addsGitsSafeDirectoryHintToLibgit2sOwnershipMessage() {
+    assertThat(Native.withSafeDirectoryHint("repository path '/srv/repo' is not owned by current user"))
+        .isEqualTo(
+            "repository path '/srv/repo' is not owned by current user. To add an exception for this"
+                + " directory, call: git config --global --add safe.directory /srv/repo");
+    assertThat(Native.withSafeDirectoryHint("some other message")).isEqualTo("some other message");
+  }
+
+  @Test
+  void ownershipFailuresHaveTheirOwnCode() {
+    assertThat(ErrorCode.fromReturnCodeOrGeneric(Native.git2().GIT_EOWNER())).isEqualTo(ErrorCode.OWNER);
+  }
 }
