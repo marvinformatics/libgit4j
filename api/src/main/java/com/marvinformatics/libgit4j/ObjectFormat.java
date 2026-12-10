@@ -3,15 +3,11 @@ package com.marvinformatics.libgit4j;
 import static com.marvinformatics.libgit4j.Native.git2;
 
 /**
- * The hash algorithm a repository uses for object ids, as chosen by {@code git init
- * --object-format=<format>} and reported by {@code git rev-parse --show-object-format}.
- *
- * <p>Corresponds to libgit2's {@code git_oid_t}.
+ * The hash a repository uses for object ids, as in {@code git init --object-format=<format>} ({@code
+ * git_oid_t}). SHA-1, the default for new repositories, has 20-byte ids; SHA-256 has 32-byte ids.
  */
 public enum ObjectFormat {
-  /** SHA-1: 20-byte ids written as 40 hex characters. The default for new repositories. */
   SHA1(20),
-  /** SHA-256: 32-byte ids written as 64 hex characters. */
   SHA256(32);
 
   private final int idByteLength;
@@ -20,20 +16,10 @@ public enum ObjectFormat {
     this.idByteLength = idByteLength;
   }
 
-  /**
-   * Returns the length of an id in bytes.
-   *
-   * @return 20 for SHA-1, 32 for SHA-256
-   */
   public int idByteLength() {
     return idByteLength;
   }
 
-  /**
-   * Returns the length of an id in hex characters.
-   *
-   * @return 40 for SHA-1, 64 for SHA-256
-   */
   public int hexLength() {
     return idByteLength * 2;
   }

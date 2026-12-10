@@ -2,16 +2,10 @@ package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
 
-/**
- * The kind of a git object, as printed by {@code git cat-file -t}. Corresponds to libgit2's {@code
- * git_object_t}.
- */
+/** The kind of a git object, as {@code git cat-file -t} prints it ({@code git_object_t}). */
 public enum ObjectType {
-  /** A commit. */
   COMMIT,
-  /** A tree: a directory listing. */
   TREE,
-  /** A blob: file contents. */
   BLOB,
   /** An annotated tag. */
   TAG;

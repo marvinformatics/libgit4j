@@ -43,7 +43,9 @@ final class Directories {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes)
                 throws IOException {
-              file.toFile().setWritable(true);
+              if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                file.toFile().setWritable(true);
+              }
               Files.delete(file);
               return FileVisitResult.CONTINUE;
             }

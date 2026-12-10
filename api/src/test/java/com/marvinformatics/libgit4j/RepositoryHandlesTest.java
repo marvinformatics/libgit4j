@@ -3,42 +3,39 @@ package com.marvinformatics.libgit4j;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.lang.ref.WeakReference;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Checks that a repository tracks the handles it hands out without keeping unclosed ones alive. */
+/** Checks that a repository frees the handles it hands out that are still open when it closes. */
 class RepositoryHandlesTest {
-
-  private static final int MAX_COLLECTIONS = 100;
 
   @TempDir Path directory;
 
   @Test
-  void forgetsHandlesTheCallerDroppedWithoutClosing() {
+  void closingAChildDisownsIt() {
     try (Repository repository = Repository.init(directory)) {
-      WeakReference<Config> dropped = new WeakReference<>(repository.config());
-
-      for (int collection = 0; collection < MAX_COLLECTIONS && dropped.get() != null; collection++) {
-        System.gc();
+      Config kept = repository.config();
+      try (Config closed = repository.config()) {
+        assertThat(repository.openHandleCount()).isEqualTo(2);
       }
 
-      assertThat(dropped.get()).isNull();
-      try (Config open = repository.config()) {
-        assertThat(repository.trackedHandleCount()).isEqualTo(1);
-      }
-      assertThat(repository.trackedHandleCount()).isZero();
+      assertThat(repository.openHandleCount()).isEqualTo(1);
+      kept.close();
+      assertThat(repository.openHandleCount()).isZero();
     }
   }
 
   @Test
-  void closesHandlesStillOpenWhenTheRepositoryCloses() {
-    Config config;
+  void closesChildrenStillOpenWhenTheRepositoryCloses() {
+    Config first;
+    Config second;
     try (Repository repository = Repository.init(directory)) {
-      config = repository.config();
+      first = repository.config();
+      second = repository.config();
     }
 
-    assertThatThrownBy(config::requireOpenPointer).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(first::requireOpenPointer).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(second::requireOpenPointer).isInstanceOf(IllegalStateException.class);
   }
 }

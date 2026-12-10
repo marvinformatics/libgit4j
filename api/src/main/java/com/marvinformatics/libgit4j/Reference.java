@@ -7,10 +7,8 @@ import java.lang.foreign.MemorySegment;
 import java.util.Optional;
 
 /**
- * A branch, tag, remote-tracking branch or HEAD, as returned by {@link Repository#head()}.
- *
- * <p>Owned by its repository: {@link Repository#close()} frees it if {@link #close()} was not called
- * first. Corresponds to libgit2's {@code git_reference} and git2-rs {@code Reference}.
+ * A branch, tag, remote-tracking branch or HEAD, owned by its repository ({@code git_reference},
+ * git2-rs {@code Reference}).
  */
 public final class Reference extends NativeHandle {
 
@@ -18,29 +16,19 @@ public final class Reference extends NativeHandle {
     super(pointer, owner, ptr -> git2().git_reference_free(ptr));
   }
 
-  /**
-   * Returns the full name, like {@code %(refname)} in {@code git for-each-ref}.
-   *
-   * @return the name, such as {@code refs/heads/main}, or {@code HEAD} when HEAD is detached
-   */
+  /** The full name, such as {@code refs/heads/main}, or {@code HEAD} when HEAD is detached. */
   public String name() {
     return Native.readCStringOrNull(git2().git_reference_name(requireOpenPointer()));
   }
 
-  /**
-   * Returns the id this reference points at directly.
-   *
-   * @return the id; empty for a symbolic reference
-   */
+  /** The id this reference points at directly; empty for a symbolic reference. */
   public Optional<Oid> target() {
     return Optional.ofNullable(Native.toOidOrNull(git2().git_reference_target(requireOpenPointer())));
   }
 
   /**
-   * Follows the reference and any tags to a commit, like {@code git rev-parse <ref>^{commit}}. The
-   * commit is a new handle owned by the same repository.
+   * {@code git rev-parse <ref>^{commit}}, as a new handle owned by the same repository.
    *
-   * @return the commit
    * @throws GitException {@link ErrorCode#PEEL} if the reference does not lead to a commit
    */
   public Commit peelToCommit() {

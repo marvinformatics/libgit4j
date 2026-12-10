@@ -8,10 +8,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A libgit2 call failed. Unchecked, like every failure in this library.
- *
- * <p>Built from {@code git_error_last()} on the thread that made the call, so the message is the one
- * libgit2 recorded for that failure. Corresponds to git2-rs {@code Error}.
+ * A libgit2 call failed (git2-rs {@code Error}), with the message {@code git_error_last()} recorded
+ * on the calling thread. Unchecked, like every failure in this library.
  */
 public class GitException extends RuntimeException {
 
@@ -53,63 +51,30 @@ public class GitException extends RuntimeException {
     this.unreachable = unreachable;
   }
 
-  /** Returns this failure marked as happening before the server answered at all. */
   GitException unreachable() {
     GitException copy = new GitException(code, errorClass, detail, cancelled, true, getCause());
     copy.setStackTrace(getStackTrace());
     return copy;
   }
 
-  /**
-   * Returns what went wrong.
-   *
-   * @return the error code, for example {@link ErrorCode#NOT_FOUND} or {@link ErrorCode#AUTH}
-   */
   public ErrorCode code() {
     return code;
   }
 
-  /**
-   * Returns which subsystem failed.
-   *
-   * @return the error class, for example {@link ErrorClass#NET} or {@link ErrorClass#HTTP}
-   */
   public ErrorClass errorClass() {
     return errorClass;
   }
 
-  /**
-   * Returns whether the operation stopped because the calling thread was interrupted. The thread's
-   * interrupt status is set again before this exception is thrown.
-   *
-   * @return {@code true} if the operation was cancelled by a thread interrupt
-   */
+  /** Whether a thread interrupt stopped the operation; the interrupt status is set again. */
   public boolean isCancelled() {
     return cancelled;
   }
 
   /**
-   * Returns whether this is a network failure that is worth trying again.
-   *
-   * <p>It is {@code true} only for failures a retry can fix:
-   *
-   * <ul>
-   *   <li>a connection that could not be made: an error raised after connecting started and before
-   *       the server answered anything, which is how libgit2 reports a refused or unreachable
-   *       connection on every platform;
-   *   <li>a network error about the connection, such as a reset;
-   *   <li>a {@link ErrorCode#TIMEOUT};
-   *   <li>an unexpected end of the connection: {@link ErrorCode#EOF}, or a network error whose
-   *       message names an EOF;
-   *   <li>an HTTP status of 429 (too many requests) or 5xx (server error).
-   * </ul>
-   *
-   * <p>Everything else is permanent, for example an HTTP 403 or 404, a server refusing a requested
-   * id ("unexpected packet type"), rejected credentials ({@link ErrorCode#AUTH}), invalid
-   * certificates ({@link ErrorCode#CERTIFICATE}), a failing callback ({@link ErrorCode#USER}) and
-   * cancellation.
-   *
-   * @return {@code true} if retrying may succeed
+   * Whether a retry can fix this failure: a server that was never reached, a reset or dropped
+   * connection, {@link ErrorCode#TIMEOUT}, an unexpected EOF, or HTTP 429 or 5xx. Everything else is
+   * permanent, such as HTTP 403 or 404, a refused id ("unexpected packet type"), {@link
+   * ErrorCode#AUTH}, {@link ErrorCode#CERTIFICATE}, a failing callback and cancellation.
    */
   public boolean isTransientNetworkFailure() {
     if (cancelled || PERMANENT_CODES.contains(code)) {

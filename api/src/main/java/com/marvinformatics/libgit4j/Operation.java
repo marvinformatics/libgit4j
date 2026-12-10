@@ -10,26 +10,15 @@ import java.util.Objects;
  */
 public sealed interface Operation {
 
-  /**
-   * Returns the remote URL as given; use {@link #redactedUrl()} when printing it.
-   *
-   * @return the URL, which may hold credentials
-   */
+  /** The URL as given, which may hold credentials; print {@link #redactedUrl()} instead. */
   String url();
 
-  /**
-   * Returns the history depth.
-   *
-   * @return the depth, {@code 0} for full history
-   */
+  /** {@code 0} for full history. */
   int depth();
 
   /**
-   * Returns {@link #url()} with any userinfo masked, as {@code user:***@} or {@code ***@}. Everything
-   * up to the last {@code @} counts as userinfo, so a URL with {@code @} in its path is masked too
-   * much rather than a secret too little.
-   *
-   * @return the URL, safe to print
+   * {@link #url()} with the userinfo masked as {@code user:***@} or {@code ***@}. Everything up to the
+   * last {@code @} counts as userinfo, so an {@code @} in the path masks too much, never too little.
    */
   default String redactedUrl() {
     return Urls.redact(url());

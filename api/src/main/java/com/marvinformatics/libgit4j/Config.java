@@ -8,16 +8,10 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /**
- * Git configuration, read and written with dotted keys like {@code git config}: {@code
- * remote.origin.url}, {@code submodule.lib.url}.
- *
- * <p>A repository's config ({@link Repository#config()}) reads the repository, global and system
- * files and writes to the repository's {@code .git/config}. Writes are visible to later operations
- * on the same repository, including {@link Submodule#update}, without reopening anything.
- *
- * <p>A repository's config is owned by the repository: {@link Repository#close()} frees it if
- * {@link #close()} was not called first. Corresponds to libgit2's {@code git_config} and git2-rs
- * {@code Config}.
+ * Git configuration with dotted keys like {@code remote.origin.url} ({@code git_config}, git2-rs
+ * {@code Config}). {@link Repository#config()} reads the repository, global and system files, writes
+ * to {@code .git/config}, and is owned by the repository; its writes are visible to later operations,
+ * including {@link Submodule#update}.
  */
 public final class Config extends NativeHandle {
 
@@ -26,11 +20,8 @@ public final class Config extends NativeHandle {
   }
 
   /**
-   * Opens a single config file, like {@code git config --file <path>}. The caller owns the result and
-   * must close it.
+   * {@code git config --file <path>}; the caller must close the result.
    *
-   * @param path the config file
-   * @return the config, which the caller must close
    * @throws GitException if the file cannot be read or parsed
    */
   public static Config open(Path path) {
@@ -43,10 +34,8 @@ public final class Config extends NativeHandle {
   }
 
   /**
-   * Returns the value of {@code key}, like {@code git config get <key>}.
+   * {@code git config get <key>}; empty if the key is not set.
    *
-   * @param key the dotted key, such as {@code remote.origin.url}
-   * @return the value; empty if the key is not set
    * @throws GitException {@link ErrorCode#INVALID_SPEC} if {@code key} is malformed
    */
   public Optional<String> get(String key) {
@@ -66,10 +55,8 @@ public final class Config extends NativeHandle {
   }
 
   /**
-   * Sets {@code key} to {@code value}, like {@code git config set <key> <value>}.
+   * {@code git config set <key> <value>}.
    *
-   * @param key the dotted key, such as {@code submodule.lib.url}
-   * @param value the value
    * @throws GitException {@link ErrorCode#INVALID_SPEC} if {@code key} is malformed
    */
   public void set(String key, String value) {

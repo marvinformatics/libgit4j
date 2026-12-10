@@ -6,13 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-/**
- * Finds the host's trusted certificate authorities for the bundled Linux libgit2.
- *
- * <p>Its OpenSSL is linked statically and looks only in {@code /etc/ssl}, which on some
- * distributions, such as RHEL 8 and its rebuilds, holds neither {@code cert.pem} nor hashed
- * certificates. There the distribution's own bundle is added, so HTTPS works without configuration.
- */
+/** Finds the distribution's CA bundle where the bundled OpenSSL, looking only in {@code /etc/ssl}, misses it. */
 final class CertificateAuthorities {
 
   static final Path OPENSSL_DEFAULT_BUNDLE = Path.of("/etc/ssl/cert.pem");

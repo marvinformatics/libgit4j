@@ -4,7 +4,6 @@ import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
-import java.lang.ref.WeakReference;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -13,48 +12,27 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * A git repository opened through libgit2.
+ * A git repository opened through libgit2 ({@code git_repository}, git2-rs {@code Repository}).
  *
- * <p>Close the repository when you are done. Closing it also frees every handle created from it that
- * is still open ({@link Remote}, {@link GitObject}, {@link Commit}, {@link Reference}, {@link
- * Config}). You only need to close those handles yourself to free memory sooner. After the
- * repository is closed, every handle from it throws {@link IllegalStateException}.
- *
- * <p>Not thread-safe: use a repository and its handles from one thread at a time. Two threads may
- * open the same path as two separate {@code Repository} instances.
- *
- * <p>The object format (SHA-1 or SHA-256) is detected when a repository is opened or cloned; only
- * {@link InitOptions#objectFormat} chooses it. Corresponds to libgit2's {@code git_repository} and
- * git2-rs {@code Repository}.
+ * <p>Closing it also frees every handle created from it that is still open ({@link Remote}, {@link
+ * GitObject}, {@link Commit}, {@link Reference}, {@link Config}); close handles yourself to free
+ * memory sooner. Use a repository and its handles from one thread at a time. The object format is
+ * detected on open and clone; only {@link InitOptions#objectFormat} chooses it.
  */
 public final class Repository extends NativeHandle {
 
-  private final Set<WeakReference<NativeHandle>> openHandles = new LinkedHashSet<>();
+  private final Set<NativeHandle> openHandles = new LinkedHashSet<>();
+
   Repository(MemorySegment pointer) {
     super(pointer, null, ptr -> git2().git_repository_free(ptr));
   }
 
-  /**
-   * Creates an empty non-bare SHA-1 repository, like {@code git init <path>}, creating missing
-   * directories.
-   *
-   * @param path the working tree to create the repository in
-   * @return the new repository, which the caller must close
-   * @throws GitException if the directory cannot be created or written
-   */
+  /** {@code git init <path>}: an empty non-bare SHA-1 repository, creating missing directories. */
   public static Repository init(Path path) {
     return init(path, new InitOptions());
   }
 
-  /**
-   * Creates an empty repository with the given options, like {@code git init [--bare]
-   * [--object-format=<format>] [--initial-branch=<name>] <path>}.
-   *
-   * @param path the working tree, or the repository directory if bare
-   * @param options the init options
-   * @return the new repository, which the caller must close
-   * @throws GitException if the directory cannot be created or written
-   */
+  /** {@code git init [--bare] [--object-format=<format>] [--initial-branch=<name>] <path>}. */
   public static Repository init(Path path, InitOptions options) {
     Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
@@ -66,11 +44,9 @@ public final class Repository extends NativeHandle {
   }
 
   /**
-   * Opens an existing repository: a working tree containing {@code .git}, or a bare repository
-   * directory. Does not search parent directories.
+   * Opens a working tree containing {@code .git}, or a bare repository directory, without searching
+   * parent directories.
    *
-   * @param path the working tree or bare repository directory
-   * @return the repository, which the caller must close
    * @throws GitException {@link ErrorCode#NOT_FOUND} if {@code path} is not a repository
    */
   public static Repository open(Path path) {
@@ -82,62 +58,32 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  /**
-   * Clones {@code url} into {@code path} with default options, like {@code git clone <url> <path>}.
-   * Use {@link CloneBuilder} for depth, a revision, credentials or a bare clone.
-   *
-   * @param url the remote URL
-   * @param path the directory to clone into; must not exist or be an empty directory
-   * @return the cloned repository, which the caller must close
-   * @throws GitException see {@link CloneBuilder#clone(String, Path)}
-   */
+  /** {@code git clone <url> <path>}; see {@link CloneBuilder} for depth, revision and credentials. */
   public static Repository clone(String url, Path path) {
     return new CloneBuilder().clone(url, path);
   }
 
-  /**
-   * Returns the hash used for object ids, like {@code git rev-parse --show-object-format}.
-   *
-   * @return {@link ObjectFormat#SHA1} or {@link ObjectFormat#SHA256}
-   */
+  /** {@code git rev-parse --show-object-format}. */
   public ObjectFormat objectFormat() {
     return ObjectFormat.fromOidType(git2().git_repository_oid_type(requireOpenPointer()));
   }
 
-  /**
-   * Returns whether the repository has no working tree, like {@code git rev-parse
-   * --is-bare-repository}.
-   *
-   * @return {@code true} for a bare repository
-   */
+  /** {@code git rev-parse --is-bare-repository}. */
   public boolean isBare() {
     return git2().git_repository_is_bare(requireOpenPointer()) == 1;
   }
 
-  /**
-   * Returns whether history is truncated by a depth-limited fetch, like {@code git rev-parse
-   * --is-shallow-repository}.
-   *
-   * @return {@code true} for a shallow repository
-   */
+  /** {@code git rev-parse --is-shallow-repository}. */
   public boolean isShallow() {
     return Native.check(git2().git_repository_is_shallow(requireOpenPointer())) == 1;
   }
 
-  /**
-   * Returns the git directory, like {@code git rev-parse --git-dir}.
-   *
-   * @return the {@code .git} directory, or the repository directory if bare
-   */
+  /** {@code git rev-parse --git-dir}: {@code .git}, or the repository directory if bare. */
   public Path gitDir() {
     return Path.of(Native.readCStringOrNull(git2().git_repository_path(requireOpenPointer())));
   }
 
-  /**
-   * Returns the working tree, like {@code git rev-parse --show-toplevel} ({@code --work-tree}).
-   *
-   * @return the working tree; empty if the repository is bare
-   */
+  /** {@code git rev-parse --show-toplevel}; empty if bare. */
   public Optional<Path> workTree() {
     return Optional.ofNullable(
             Native.readCStringOrNull(git2().git_repository_workdir(requireOpenPointer())))
@@ -145,10 +91,8 @@ public final class Repository extends NativeHandle {
   }
 
   /**
-   * Returns the reference HEAD resolves to, such as {@code refs/heads/main}, or HEAD itself when
-   * detached. The reference is owned by this repository.
+   * The reference HEAD resolves to, such as {@code refs/heads/main}, or HEAD itself when detached.
    *
-   * @return the HEAD reference
    * @throws GitException {@link ErrorCode#UNBORN_BRANCH} if the branch has no commits yet
    */
   public Reference head() {
@@ -160,15 +104,10 @@ public final class Repository extends NativeHandle {
   }
 
   /**
-   * Finds the object a revision names, like {@code git rev-parse <spec>}. It accepts full or
-   * abbreviated ids, branch and tag names, {@code origin/<branch>}, {@code HEAD~2}, {@code
-   * <id>^{commit}} and the other forms in {@code gitrevisions(7)}. The returned object is owned by
-   * this repository.
+   * {@code git rev-parse <spec>}, accepting every form in {@code gitrevisions(7)}.
    *
-   * @param spec the revision
-   * @return the object
    * @throws GitException {@link ErrorCode#NOT_FOUND} if no object matches, {@link
-   *     ErrorCode#AMBIGUOUS} if an abbreviated id matches more than one object, {@link
+   *     ErrorCode#AMBIGUOUS} if an abbreviated id matches more than one, {@link
    *     ErrorCode#INVALID_SPEC} if {@code spec} is malformed
    */
   public GitObject revParse(String spec) {
@@ -181,13 +120,9 @@ public final class Repository extends NativeHandle {
   }
 
   /**
-   * Adds a remote with the default fetch refspec, like {@code git remote add <name> <url>}. The remote
-   * is owned by this repository.
+   * {@code git remote add <name> <url>}.
    *
-   * @param name the remote name, such as {@code origin}
-   * @param url the remote URL
-   * @return the new remote
-   * @throws GitException {@link ErrorCode#EXISTS} if a remote with that name exists, {@link
+   * @throws GitException {@link ErrorCode#EXISTS} if the remote exists, {@link
    *     ErrorCode#INVALID_SPEC} if the name is not valid
    */
   public Remote addRemote(String name, String url) {
@@ -200,13 +135,7 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  /**
-   * Looks up a configured remote by name. The remote is owned by this repository.
-   *
-   * @param name the remote name, such as {@code origin}
-   * @return the remote
-   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote
-   */
+  /** @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote */
   public Remote findRemote(String name) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
@@ -216,25 +145,15 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  /**
-   * Updates the working tree and index to match {@code treeish} with a safe checkout; see {@link
-   * #checkoutTree(GitObject, CheckoutOptions)}.
-   *
-   * @param treeish a commit, tag or tree
-   * @throws GitException {@link ErrorCode#CONFLICT} if local changes are in the way, {@link
-   *     ErrorCode#BARE_REPO} in a bare repository
-   */
+  /** {@link #checkoutTree(GitObject, CheckoutOptions)} with a safe checkout. */
   public void checkoutTree(GitObject treeish) {
     checkoutTree(treeish, new CheckoutOptions());
   }
 
   /**
-   * Updates the working tree and index to match {@code treeish} (a commit, tag or tree) without
-   * moving HEAD, like {@code git checkout <treeish> -- .}. Pair it with {@link #setHeadDetached} to
-   * check out a detached commit.
+   * {@code git checkout <treeish> -- .}: updates the working tree and index without moving HEAD; pair
+   * it with {@link #setHeadDetached}.
    *
-   * @param treeish a commit, tag or tree
-   * @param options the checkout options
    * @throws GitException {@link ErrorCode#CONFLICT} if local changes are in the way and {@link
    *     CheckoutOptions#force} is not set, {@link ErrorCode#BARE_REPO} in a bare repository
    */
@@ -247,10 +166,8 @@ public final class Repository extends NativeHandle {
   }
 
   /**
-   * Points HEAD directly at a commit, like {@code git update-ref --no-deref HEAD <id>}. Does not touch
-   * the working tree; see {@link #checkoutTree}.
+   * {@code git update-ref --no-deref HEAD <commit>}; the working tree is untouched.
    *
-   * @param commit the commit id
    * @throws GitException {@link ErrorCode#NOT_FOUND} if the commit is not in the repository
    */
   public void setHeadDetached(Oid commit) {
@@ -261,13 +178,7 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  /**
-   * Returns the repository's configuration, like {@code git config}: the repository, global and
-   * system files combined, writing to the repository's {@code .git/config}. The config is owned by
-   * this repository.
-   *
-   * @return the configuration
-   */
+  /** {@code git config}: repository, global and system files combined, writing to {@code .git/config}. */
   public Config config() {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
@@ -277,10 +188,9 @@ public final class Repository extends NativeHandle {
   }
 
   /**
-   * Lists the submodules declared in {@code .gitmodules} or the index, like {@code git submodule
-   * status}. Submodules need no closing.
+   * {@code git submodule status}: the submodules in {@code .gitmodules} or the index, which need no
+   * closing.
    *
-   * @return the submodules, in libgit2's order
    * @throws GitException if the repository is bare
    */
   public List<Submodule> submodules() {
@@ -299,31 +209,24 @@ public final class Repository extends NativeHandle {
     return names.stream().map(name -> new Submodule(this, name)).toList();
   }
 
-  WeakReference<NativeHandle> trackOpenHandle(NativeHandle handle) {
-    openHandles.removeIf(collected -> collected.refersTo(null));
-    WeakReference<NativeHandle> tracked = new WeakReference<>(handle);
-    openHandles.add(tracked);
-    return tracked;
+  void trackOpenHandle(NativeHandle handle) {
+    openHandles.add(handle);
   }
 
-  void disown(WeakReference<NativeHandle> tracked) {
-    openHandles.remove(tracked);
+  void disown(NativeHandle handle) {
+    openHandles.remove(handle);
   }
 
-  int trackedHandleCount() {
+  int openHandleCount() {
     return openHandles.size();
   }
 
-  /** Frees the repository and every handle created from it that is still open. */
+  /** Frees the repository and every handle created from it that is still open, newest first. */
   @Override
   public void close() {
-    for (WeakReference<NativeHandle> tracked : List.copyOf(openHandles).reversed()) {
-      NativeHandle handle = tracked.get();
-      if (handle != null) {
-        handle.close();
-      }
+    for (NativeHandle handle : List.copyOf(openHandles).reversed()) {
+      handle.close();
     }
-    openHandles.clear();
     super.close();
   }
 }

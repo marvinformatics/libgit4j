@@ -7,10 +7,8 @@ import java.lang.foreign.MemorySegment;
 import java.util.Locale;
 
 /**
- * A commit, tree, blob or tag read from a repository, as returned by {@link Repository#revParse}.
- *
- * <p>Owned by its repository: {@link Repository#close()} frees it if {@link #close()} was not called
- * first. Corresponds to libgit2's {@code git_object} and git2-rs {@code Object}.
+ * A commit, tree, blob or tag, owned by its repository ({@code git_object}, git2-rs {@code
+ * Object}).
  */
 public final class GitObject extends NativeHandle {
 
@@ -18,29 +16,18 @@ public final class GitObject extends NativeHandle {
     super(pointer, owner, ptr -> git2().git_object_free(ptr));
   }
 
-  /**
-   * Returns the object's id.
-   *
-   * @return the id
-   */
   public Oid id() {
     return Native.toOidOrNull(git2().git_object_id(requireOpenPointer()));
   }
 
-  /**
-   * Returns the kind of object, like {@code git cat-file -t}.
-   *
-   * @return commit, tree, blob or tag
-   */
+  /** {@code git cat-file -t}. */
   public ObjectType type() {
     return ObjectType.fromLibgit2(git2().git_object_type(requireOpenPointer()));
   }
 
   /**
-   * Follows tags until it reaches a commit, like {@code git rev-parse <object>^{commit}}. The commit is
-   * a new handle owned by the same repository.
+   * {@code git rev-parse <object>^{commit}}, as a new handle owned by the same repository.
    *
-   * @return the commit
    * @throws GitException {@link ErrorCode#PEEL} if this object is a tree or blob
    */
   public Commit peelToCommit() {

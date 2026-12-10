@@ -8,11 +8,9 @@ import java.nio.file.Path;
 import java.util.Objects;
 
 /**
- * Options for {@link Repository#init(Path, InitOptions)}, named after {@code git init}'s flags. The
- * defaults create a non-bare SHA-1 repository, creating missing parent directories.
- *
- * <p>Corresponds to libgit2's {@code git_repository_init_options} and git2-rs {@code
- * RepositoryInitOptions}.
+ * Options for {@link Repository#init(Path, InitOptions)}, named after {@code git init}'s flags
+ * ({@code git_repository_init_options}, git2-rs {@code RepositoryInitOptions}). By default: non-bare,
+ * SHA-1, libgit2's default initial branch, missing parent directories created.
  */
 public final class InitOptions {
 
@@ -20,37 +18,19 @@ public final class InitOptions {
   private ObjectFormat objectFormat = ObjectFormat.SHA1;
   private String initialBranch;
 
-  /** Creates options with the defaults: non-bare, SHA-1, libgit2's default initial branch. */
-  public InitOptions() {}
-
-  /**
-   * Creates a repository without a working tree, like {@code git init --bare}.
-   *
-   * @param bare whether to create a bare repository
-   * @return these options
-   */
+  /** {@code git init --bare}. */
   public InitOptions bare(boolean bare) {
     this.bare = bare;
     return this;
   }
 
-  /**
-   * Chooses the hash for object ids, like {@code git init --object-format=<format>}.
-   *
-   * @param objectFormat the object format; {@link ObjectFormat#SHA1} by default
-   * @return these options
-   */
+  /** {@code git init --object-format=<format>}. */
   public InitOptions objectFormat(ObjectFormat objectFormat) {
     this.objectFormat = Objects.requireNonNull(objectFormat, "objectFormat");
     return this;
   }
 
-  /**
-   * Names the branch HEAD points to, like {@code git init --initial-branch=<name>}.
-   *
-   * @param initialBranch the branch name, such as {@code main}
-   * @return these options
-   */
+  /** {@code git init --initial-branch=<name>}. */
   public InitOptions initialBranch(String initialBranch) {
     this.initialBranch = Objects.requireNonNull(initialBranch, "initialBranch");
     return this;

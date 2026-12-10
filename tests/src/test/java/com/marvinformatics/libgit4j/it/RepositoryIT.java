@@ -187,6 +187,23 @@ class RepositoryIT {
         .contains("Submodule path 'lib': checked out '" + fixture.history(format).tip() + "'");
   }
 
+  @Test
+  void refusesToUpdateASubmoduleIntoANonEmptyPathAndKeepsItsFiles() throws IOException {
+    try (Repository superproject =
+        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(ObjectFormat.SHA1)), target)) {
+      Path ownFile =
+          Files.writeString(Files.createDirectories(target.resolve("lib")).resolve("notes.txt"), "mine");
+      Submodule lib = superproject.submodules().getFirst();
+
+      assertThatThrownBy(() -> lib.update(new FetchOptions().retryer(new Retryer.Default())))
+          .isInstanceOfSatisfying(
+              GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.EXISTS))
+          .hasMessageContaining("exists and is not an empty directory");
+      assertThat(ownFile).hasContent("mine");
+      assertThat(lib.workTreeId()).isEmpty();
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void refusesLocalSubmoduleUrlsUnlessTheFileProtocolIsAllowed(boolean asFileUrl) {

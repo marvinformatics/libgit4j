@@ -3,35 +3,25 @@ package com.marvinformatics.libgit4j;
 import static com.marvinformatics.libgit4j.Native.git2;
 
 /**
- * An optional capability libgit2 was built with, as reported by {@link Libgit4j#features()} ({@code
- * git_feature_t}).
+ * An optional capability libgit2 was built with, as {@link Libgit4j#features()} reports it ({@code
+ * git_feature_t}, each constant {@code GIT_FEATURE_<NAME>}).
  */
 public enum Feature {
-  /** Thread-safe operation. */
   THREADS,
-  /** {@code https://} remotes. */
   HTTPS,
-  /** {@code ssh://} remotes; not included in the bundled builds. */
+  /** Not included in the bundled builds. */
   SSH,
   /** Nanosecond file timestamps in the index. */
   NSEC,
-  /** An HTTP parser. */
   HTTP_PARSER,
-  /** Regular expressions. */
   REGEX,
   /** Unicode path normalization. */
   I18N,
-  /** NTLM HTTP authentication. */
   AUTH_NTLM,
-  /** Negotiate (SPNEGO) HTTP authentication. */
   AUTH_NEGOTIATE,
-  /** zlib compression. */
   COMPRESSION,
-  /** SHA-1 object ids. */
   SHA1,
-  /** SHA-256 object ids. */
   SHA256,
-  /** {@code http://} remotes. */
   HTTP;
 
   int mask() {

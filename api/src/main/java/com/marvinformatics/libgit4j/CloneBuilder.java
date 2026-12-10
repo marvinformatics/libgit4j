@@ -11,8 +11,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Clones a repository, like {@code git clone}. The object format (SHA-1 or SHA-256) is detected from
- * the server or from the revision, never chosen by the caller.
+ * {@code git clone}, with the object format detected from the server or the revision ({@code
+ * git_clone}, git2-rs {@code build::RepoBuilder}). Never recurses into submodules (see {@link
+ * Submodule#update}) and never runs gc.
  *
  * <pre>{@code
  * try (Repository repo = new CloneBuilder()
@@ -22,10 +23,6 @@ import java.util.Objects;
  *   ...
  * }
  * }</pre>
- *
- * <p>Clone never recurses into submodules (use {@link Repository#submodules()} and {@link
- * Submodule#update}) and never runs garbage collection. Corresponds to git2-rs {@code
- * build::RepoBuilder} and libgit2's {@code git_clone}.
  */
 public final class CloneBuilder {
 
@@ -34,74 +31,45 @@ public final class CloneBuilder {
   private String revision;
   private FetchOptions fetchOptions = new FetchOptions();
 
-  /** Creates a builder for a full, non-bare clone of the remote's default branch. */
-  public CloneBuilder() {}
-
-  /**
-   * Clones without a working tree, like {@code git clone --bare}.
-   *
-   * @param bare whether to clone without a working tree
-   * @return this builder
-   */
+  /** {@code git clone --bare}. */
   public CloneBuilder bare(boolean bare) {
     this.bare = bare;
     return this;
   }
 
-  /**
-   * Checks out this branch instead of the remote's default branch, like {@code git clone --branch
-   * <name>}. Cannot be combined with {@link #revision}.
-   *
-   * @param branch the branch name, such as {@code main}
-   * @return this builder
-   */
+  /** {@code git clone --branch <name>}; cannot be combined with {@link #revision}. */
   public CloneBuilder branch(String branch) {
     this.branch = Objects.requireNonNull(branch, "branch");
     return this;
   }
 
   /**
-   * Checks out this revision with a detached HEAD, like {@code git clone --revision <rev>}. Cannot be
-   * combined with {@link #branch}.
+   * {@code git clone --revision <rev>}: a detached HEAD at {@code revision}; cannot be combined with
+   * {@link #branch}.
    *
-   * <p>If the revision is a full commit id (40 or 64 hex characters), only that commit is fetched.
-   * The clone downloads only that commit's history, or only the commit itself with {@link
-   * FetchOptions#depth depth 1}. The repository gets the object format of the id. 40 hex characters
-   * can also abbreviate a SHA-256 id, so for those the server's object format is asked first; on a
-   * SHA-256 server they are treated as an abbreviated id. The server must allow fetching the id;
-   * see {@link Remote#fetch(List, FetchOptions)}.
-   *
-   * <p>For anything else (a branch, a tag, an abbreviated id), a normal clone runs. Then the revision
-   * is resolved with {@link Repository#revParse}, also as {@code origin/<rev>} so that non-default
-   * branches work. An abbreviated id is only found if the clone's depth reaches it.
-   *
-   * @param revision a full or abbreviated commit id, a branch or a tag
-   * @return this builder
+   * <p>A full commit id fetches only that commit and its history, or the commit alone at {@link
+   * FetchOptions#depth depth 1}, into a repository of the id's format; the server must allow it (see
+   * {@link Remote#fetch(List, FetchOptions)}). 40 hex characters count as a full id only on a SHA-1
+   * server; on a SHA-256 server they are an abbreviation. Anything else runs a normal clone and
+   * resolves {@code revision}, or {@code origin/<rev>}, with {@link Repository#revParse}; an
+   * abbreviated id is found only if the clone's depth reaches it.
    */
   public CloneBuilder revision(String revision) {
     this.revision = Objects.requireNonNull(revision, "revision");
     return this;
   }
 
-  /**
-   * Sets depth, credentials, tag handling and other fetch options for the clone.
-   *
-   * @param fetchOptions the options; new {@link FetchOptions} by default
-   * @return this builder
-   */
+  /** Depth, credentials, tags, retries and logging for the clone. */
   public CloneBuilder fetchOptions(FetchOptions fetchOptions) {
     this.fetchOptions = Objects.requireNonNull(fetchOptions, "fetchOptions");
     return this;
   }
 
   /**
-   * Clones {@code url} into {@code path}, which must not exist or be an empty directory. On failure
-   * nothing is left open; the partially written directory is not removed. Failed attempts run again
-   * as the {@link FetchOptions#retryer} decides, after emptying {@code path}.
+   * Clones {@code url} into {@code path}, which must be absent or an empty directory; the caller
+   * closes the result. On failure nothing is left open; failed attempts run again as {@link
+   * FetchOptions#retryer} decides, after emptying {@code path}.
    *
-   * @param url the remote URL, such as {@code https://host/repo.git}
-   * @param path the directory to clone into
-   * @return the cloned repository, which the caller must close
    * @throws IllegalStateException if both {@link #branch} and {@link #revision} are set
    * @throws GitException {@link ErrorCode#EXISTS} if {@code path} exists and is not an empty
    *     directory, checked before anything is written; {@link ErrorCode#NOT_FOUND} if the revision
@@ -114,34 +82,26 @@ public final class CloneBuilder {
           "branch and revision cannot both be set, like git clone --branch with --revision");
     }
     Directories.requireAbsentOrEmpty(path);
-    FetchOptions effectiveFetchOptions = fetchOptions;
+    Oid revisionId = revision != null && Oid.isFullObjectId(revision) ? Oid.fromString(revision) : null;
+    boolean sha1LengthRevision = revisionId != null && revisionId.objectFormat() == ObjectFormat.SHA1;
+    boolean needsRemoteFormat = sha1LengthRevision || (revisionId == null && fetchOptions.depth() > 0);
     return NetworkOperationRunner.runWithRetriesAndLogging(
-        new Operation.Clone(url, revision, effectiveFetchOptions.depth()),
-        effectiveFetchOptions,
+        new Operation.Clone(url, revision, fetchOptions.depth()),
+        fetchOptions,
         runner -> {
-          Oid fullCommitId = fullCommitIdOnRemote(url, effectiveFetchOptions, runner);
-          return fullCommitId != null
-              ? cloneSingleCommit(url, path, fullCommitId, effectiveFetchOptions, runner)
-              : cloneBranchThenDetachAtRevision(url, path, effectiveFetchOptions, runner);
+          ObjectFormat remoteFormat = needsRemoteFormat ? queryRemoteObjectFormat(url, runner) : null;
+          boolean revisionIsFullId =
+              revisionId != null && (!sha1LengthRevision || remoteFormat == ObjectFormat.SHA1);
+          return revisionIsFullId
+              ? cloneSingleCommit(url, path, revisionId, runner)
+              : cloneBranchThenDetachAtRevision(url, path, remoteFormat, runner);
         },
         () -> Directories.deleteContents(path));
   }
 
-  private Oid fullCommitIdOnRemote(String url, FetchOptions effectiveFetchOptions, NetworkOperationRunner runner) {
-    if (revision == null || !Oid.isFullObjectId(revision)) {
-      return null;
-    }
-    Oid id = Oid.fromString(revision);
-    if (id.objectFormat() == ObjectFormat.SHA1
-        && queryRemoteObjectFormat(url, effectiveFetchOptions, runner) != ObjectFormat.SHA1) {
-      return null;
-    }
-    return id;
-  }
-
   private Repository cloneBranchThenDetachAtRevision(
-      String url, Path path, FetchOptions effectiveFetchOptions, NetworkOperationRunner runner) {
-    Repository repository = gitClone(url, path, effectiveFetchOptions, runner);
+      String url, Path path, ObjectFormat remoteFormat, NetworkOperationRunner runner) {
+    Repository repository = gitClone(url, path, remoteFormat, runner);
     if (revision == null) {
       return repository;
     }
@@ -155,15 +115,11 @@ public final class CloneBuilder {
   }
 
   private Repository cloneSingleCommit(
-      String url,
-      Path path,
-      Oid commitId,
-      FetchOptions effectiveFetchOptions,
-      NetworkOperationRunner runner) {
+      String url, Path path, Oid commitId, NetworkOperationRunner runner) {
     Repository repository =
         Repository.init(path, new InitOptions().bare(bare).objectFormat(commitId.objectFormat()));
     try (Remote origin = repository.addRemote("origin", url)) {
-      origin.fetchOnce(List.of(commitId.toString()), effectiveFetchOptions, runner);
+      origin.fetchOnce(List.of(commitId.toString()), fetchOptions, runner);
       forceCheckoutDetached(repository, commitId);
       return repository;
     } catch (RuntimeException e) {
@@ -173,7 +129,7 @@ public final class CloneBuilder {
   }
 
   private Repository gitClone(
-      String url, Path path, FetchOptions effectiveFetchOptions, NetworkOperationRunner runner) {
+      String url, Path path, ObjectFormat remoteFormat, NetworkOperationRunner runner) {
     Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment cloneOptions = git2().git_clone_options$allocate(arena);
@@ -183,14 +139,13 @@ public final class CloneBuilder {
       if (branch != null) {
         git2().git_clone_options$checkout_branch(cloneOptions, arena.allocateFrom(branch));
       }
-      if (effectiveFetchOptions.depth() > 0) {
-        installRepositoryInitCallback(
-            cloneOptions, queryRemoteObjectFormat(url, effectiveFetchOptions, runner), arena);
+      if (remoteFormat != null) {
+        installRepositoryInitCallback(cloneOptions, remoteFormat, arena);
       }
       MemorySegment out = Native.allocateOutPointer(arena);
       try {
         NetworkCall.run(
-            effectiveFetchOptions,
+            fetchOptions,
             runner,
             url,
             (callArena, callbacks) -> {
@@ -219,8 +174,7 @@ public final class CloneBuilder {
         cloneOptions, git2().git_repository_create_cb$allocate(create, arena));
   }
 
-  private static ObjectFormat queryRemoteObjectFormat(
-      String url, FetchOptions fetchOptions, NetworkOperationRunner runner) {
+  private ObjectFormat queryRemoteObjectFormat(String url, NetworkOperationRunner runner) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment remoteOut = Native.allocateOutPointer(arena);
       Native.check(git2().git_remote_create_detached(remoteOut, arena.allocateFrom(url)));

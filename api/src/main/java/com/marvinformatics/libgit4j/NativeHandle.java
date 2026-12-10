@@ -4,7 +4,6 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.foreign.MemorySegment;
 import java.lang.ref.Cleaner;
-import java.lang.ref.WeakReference;
 import java.util.function.Consumer;
 
 /** Owns one libgit2 pointer and frees it exactly once. */
@@ -15,7 +14,6 @@ abstract sealed class NativeHandle implements AutoCloseable
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
 
   private final Repository owner;
-  private final WeakReference<NativeHandle> trackedByOwner;
   private final Consumer<MemorySegment> freeFunction;
   private final LeakReport leakReport;
   private final Cleaner.Cleanable cleanable;
@@ -27,7 +25,9 @@ abstract sealed class NativeHandle implements AutoCloseable
     this.freeFunction = freeFunction;
     this.leakReport = new LeakReport(getClass().getSimpleName());
     this.cleanable = CLEANER.register(this, leakReport);
-    this.trackedByOwner = owner == null ? null : owner.trackOpenHandle(this);
+    if (owner != null) {
+      owner.trackOpenHandle(this);
+    }
   }
 
   MemorySegment requireOpenPointer() {
@@ -52,7 +52,7 @@ abstract sealed class NativeHandle implements AutoCloseable
     leakReport.closed = true;
     cleanable.clean();
     if (owner != null) {
-      owner.disown(trackedByOwner);
+      owner.disown(this);
     }
     freeFunction.accept(pointerToFree);
   }

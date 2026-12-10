@@ -211,7 +211,9 @@ the size of an id in bytes, 20 or 32.
 `name`, `path`, `url` (the configured URL, else `.gitmodules`), `headId`,
 `workTreeId`, `init(overwrite)`, `update()` and `update(FetchOptions)`, like
 `git submodule update --init`. A URL changed with `config().set` takes effect
-on the next update.
+on the next update. Like `git submodule update`, it fails with `EXISTS` when
+the submodule is not cloned yet and its path holds files, so a retry never
+removes files that were there before.
 
 Like git since 2.38.1 (`protocol.file.allow=user`), an update from a local
 path or a `file://` URL, or from a relative URL under a local parent, fails

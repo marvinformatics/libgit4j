@@ -13,28 +13,17 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Process-wide libgit2 information and settings.
- *
- * <p>libgit2 starts the first time any class in this library uses it. You do not need to call
- * anything first. The library uses the libgit2 built for your OS and architecture. It only uses
- * another file if the environment variable {@code LIBGIT4J_LIBRARY_PATH} names one.
- *
- * <p>Network timeouts are {@link #DEFAULT_SERVER_CONNECT_TIMEOUT} for connecting and {@link
- * #DEFAULT_SERVER_TIMEOUT} for each read or write. Without them, libgit2 would wait forever. They
- * apply to libgit2's own socket transport on Linux and macOS. On Windows, the WinHTTP transport uses
- * the system's own timeouts.
- *
- * <p>On Linux, when {@code /etc/ssl/cert.pem} is missing and {@code SSL_CERT_FILE} is not set, the
- * distribution's certificate bundle, such as {@code /etc/pki/tls/certs/ca-bundle.crt}, is added to
- * the trusted certificate authorities, so HTTPS works on RHEL 8 and its rebuilds without
- * configuration.
+ * Process-wide libgit2 information and settings. libgit2 starts on first use with the build for this
+ * OS and architecture, or the file {@code LIBGIT4J_LIBRARY_PATH} names. It gets the default
+ * timeouts below (libgit2 would wait forever; WinHTTP on Windows uses the system's), and on Linux
+ * without {@code /etc/ssl/cert.pem} or {@code SSL_CERT_FILE}, such as RHEL 8, the distribution's
+ * certificate bundle.
  */
 public final class Libgit4j {
 
-  /** The connect timeout set at initialization: 30 seconds. */
   public static final Duration DEFAULT_SERVER_CONNECT_TIMEOUT = Duration.ofSeconds(30);
 
-  /** The read and write timeout set at initialization: 60 seconds. */
+  /** For each read or write. */
   public static final Duration DEFAULT_SERVER_TIMEOUT = Duration.ofSeconds(60);
 
   private static volatile boolean initialized;
@@ -66,11 +55,7 @@ public final class Libgit4j {
     }
   }
 
-  /**
-   * Returns the version of the loaded libgit2.
-   *
-   * @return the libgit2 version, for example {@code 2.0.0-rc.1}
-   */
+  /** The loaded libgit2's version, for example {@code 2.0.0-rc.1}. */
   public static Version version() {
     init();
     try (Arena arena = Arena.ofConfined()) {
@@ -87,11 +72,7 @@ public final class Libgit4j {
     }
   }
 
-  /**
-   * Returns the optional features the loaded libgit2 was built with.
-   *
-   * @return the features, such as {@link Feature#SHA256}; a new mutable set
-   */
+  /** The optional features the loaded libgit2 was built with, in a new mutable set. */
   public static Set<Feature> features() {
     init();
     int mask = git2().git_libgit2_features();
@@ -105,28 +86,21 @@ public final class Libgit4j {
   }
 
   /**
-   * Sets how long to wait for a connection to a server, for every operation in the process; there is
-   * no per-operation timeout. {@link Duration#ZERO} waits forever. A timeout fails the operation with
-   * {@link ErrorCode#TIMEOUT}. Calls {@code git_libgit2_opts(GIT_OPT_SET_SERVER_CONNECT_TIMEOUT)}.
+   * {@code GIT_OPT_SET_SERVER_CONNECT_TIMEOUT}, for every operation in the process, in milliseconds;
+   * {@link Duration#ZERO} waits forever. A timeout fails with {@link ErrorCode#TIMEOUT}.
    *
-   * @param timeout the connect timeout, at millisecond precision
-   * @throws IllegalArgumentException if {@code timeout} is negative or longer than {@code
-   *     Integer.MAX_VALUE} milliseconds
+   * @throws IllegalArgumentException if negative or over {@code Integer.MAX_VALUE} milliseconds
    */
   public static void setServerConnectTimeout(Duration timeout) {
     setTimeout(git2().GIT_OPT_SET_SERVER_CONNECT_TIMEOUT(), timeout);
   }
 
   /**
-   * Sets how long a single read from or write to a server may block, for every repository in the
-   * process. {@link Duration#ZERO} waits forever. A timeout fails the operation with {@link
-   * ErrorCode#TIMEOUT}. This also bounds a stalled transfer that a thread interrupt cannot stop,
-   * because libgit2 makes no progress callbacks while it waits. Calls {@code
-   * git_libgit2_opts(GIT_OPT_SET_SERVER_TIMEOUT)}.
+   * {@code GIT_OPT_SET_SERVER_TIMEOUT}: how long one read or write may block, process-wide, like
+   * {@link #setServerConnectTimeout}. It also ends a stalled transfer, which a thread interrupt cannot
+   * stop because libgit2 makes no progress callbacks while it waits.
    *
-   * @param timeout the read and write timeout, at millisecond precision
-   * @throws IllegalArgumentException if {@code timeout} is negative or longer than {@code
-   *     Integer.MAX_VALUE} milliseconds
+   * @throws IllegalArgumentException if negative or over {@code Integer.MAX_VALUE} milliseconds
    */
   public static void setServerTimeout(Duration timeout) {
     setTimeout(git2().GIT_OPT_SET_SERVER_TIMEOUT(), timeout);
@@ -145,14 +119,7 @@ public final class Libgit4j {
         git2().git_libgit2_opts(option, new MemoryLayout[] {JAVA_INT}, (int) timeout.toMillis()));
   }
 
-  /**
-   * A libgit2 version. {@code prerelease} is empty for a final release.
-   *
-   * @param major the major version
-   * @param minor the minor version
-   * @param revision the patch version
-   * @param prerelease the pre-release tag, such as {@code rc.1}, or empty
-   */
+  /** A libgit2 version; {@code prerelease}, such as {@code rc.1}, is empty for a final release. */
   public record Version(int major, int minor, int revision, String prerelease) {
     @Override
     public String toString() {

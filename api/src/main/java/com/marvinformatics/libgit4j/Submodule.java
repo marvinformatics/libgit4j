@@ -11,13 +11,8 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * A submodule of a repository, as listed by {@link Repository#submodules()} and {@code git submodule
- * status}.
- *
- * <p>A {@code Submodule} holds no native memory and needs no closing: each method looks the
- * submodule up by name when it runs, so it always sees the current {@code .gitmodules} and config,
- * for example a {@code submodule.<name>.url} set through {@link Repository#config()}. Corresponds to
- * libgit2's {@code git_submodule} and git2-rs {@code Submodule}.
+ * A submodule of a repository ({@code git_submodule}, git2-rs {@code Submodule}). It needs no
+ * closing: each method looks it up by name, so it sees the current {@code .gitmodules} and config.
  */
 public final class Submodule {
 
@@ -29,30 +24,19 @@ public final class Submodule {
     this.name = name;
   }
 
-  /**
-   * Returns the submodule's name.
-   *
-   * @return the key in {@code .gitmodules}, as in {@code submodule.<name>.*}
-   */
+  /** The key in {@code .gitmodules}, as in {@code submodule.<name>.*}. */
   public String name() {
     return name;
   }
 
-  /**
-   * Returns where the submodule is checked out.
-   *
-   * @return the submodule's working tree, relative to the parent's working tree
-   */
+  /** The working tree, relative to the parent's. */
   public String path() {
     return withLookedUpSubmodule(sm -> Native.readCStringOrNull(git2().git_submodule_path(sm)));
   }
 
   /**
-   * Returns the URL the next {@link #update} clones from. It is {@code submodule.<name>.url} from the
-   * repository config if that key is set, which {@link #init} or an update does. If it is not set,
-   * it is the URL in {@code .gitmodules}.
-   *
-   * @return the URL the submodule is cloned from
+   * The URL the next {@link #update} clones from: {@code submodule.<name>.url} from the config, else
+   * the one in {@code .gitmodules}.
    */
   public String url() {
     try (Config config = repository.config()) {
@@ -63,58 +47,38 @@ public final class Submodule {
     }
   }
 
-  /**
-   * Returns the commit the parent's HEAD records for this submodule.
-   *
-   * @return the recorded commit; empty if HEAD has none
-   */
+  /** The commit the parent's HEAD records; empty if none. */
   public Optional<Oid> headId() {
     return Optional.ofNullable(
         withLookedUpSubmodule(sm -> Native.toOidOrNull(git2().git_submodule_head_id(sm))));
   }
 
-  /**
-   * Returns the commit checked out in the submodule's working tree.
-   *
-   * @return the checked-out commit; empty if the submodule is not cloned
-   */
+  /** The commit checked out in the submodule; empty if it is not cloned. */
   public Optional<Oid> workTreeId() {
     return Optional.ofNullable(
         withLookedUpSubmodule(sm -> Native.toOidOrNull(git2().git_submodule_wd_id(sm))));
   }
 
-  /**
-   * Copies the submodule's URL from {@code .gitmodules} into the repository config, like {@code git
-   * submodule init}.
-   *
-   * @param overwrite replace a URL that is already configured
-   */
+  /** {@code git submodule init}, replacing a configured URL only if {@code overwrite}. */
   public void init(boolean overwrite) {
     withLookedUpSubmodule(sm -> Native.check(git2().git_submodule_init(sm, overwrite ? 1 : 0)));
   }
 
-  /**
-   * Clones the submodule if needed and checks out the commit the parent records, with default
-   * options; see {@link #update(FetchOptions)}.
-   *
-   * @throws GitException see {@link #update(FetchOptions)}
-   */
+  /** {@link #update(FetchOptions)} with default options. */
   public void update() {
     update(new FetchOptions());
   }
 
   /**
-   * Clones the submodule if needed and checks out the commit the parent records, like {@code git
-   * submodule update --init}. It does not recurse into the submodule's own submodules. The options
-   * apply to the submodule's fetch, including credentials, retries, logging and cancellation by thread
-   * interrupt. Credentials go only to the origin (scheme, host and port) of the parent's {@code
-   * origin} remote, never to a submodule hosted elsewhere; without an {@code origin} remote they are
-   * sent nowhere. Before a retry, whatever the failed attempt cloned is removed.
+   * {@code git submodule update --init}, without recursing. Credentials go only to the origin of the
+   * parent's {@code origin} remote, and nowhere without one. Before a retry, whatever the failed
+   * attempt cloned is removed.
    *
-   * @param options the fetch options
    * @throws IllegalStateException if the submodule's path would put its git directory outside the
    *     parent's {@code modules} directory
-   * @throws GitException {@link ErrorCode#NOT_SUPPORTED} if the submodule URL is a local path or a
+   * @throws GitException {@link ErrorCode#EXISTS}, like {@code git submodule update}, if the
+   *     submodule is not cloned yet and its path is neither absent nor an empty directory; {@link
+   *     ErrorCode#NOT_SUPPORTED} if the submodule URL is a local path or a
    *     {@code file://} URL and {@link FetchOptions#allowFileProtocol} is not set; {@link
    *     ErrorCode#AUTH} if credentials are rejected or refused; see {@link
    *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
@@ -127,6 +91,9 @@ public final class Submodule {
     Path gitdir = modules.resolve(path).normalize();
     if (!gitdir.startsWith(modules) || gitdir.equals(modules)) {
       throw new IllegalStateException("Submodule path escapes " + modules + ": " + path);
+    }
+    if (!alreadyCloned) {
+      Directories.requireAbsentOrEmpty(workTree);
     }
     boolean gitdirExisted = Files.exists(gitdir, LinkOption.NOFOLLOW_LINKS);
     String credentialUrl;
@@ -145,7 +112,7 @@ public final class Submodule {
           false);
     }
     NetworkOperationRunner.runWithRetriesAndLogging(
-        new Operation.SubmoduleUpdate(name, url(), headId().orElse(null), options.depth()),
+        new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
         options,
         runner -> withLookedUpSubmodule(sm -> updateOnce(sm, options, runner, credentialUrl)),
         () -> {

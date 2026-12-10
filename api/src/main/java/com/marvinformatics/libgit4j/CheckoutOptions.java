@@ -6,24 +6,15 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
 /**
- * Options for {@link Repository#checkoutTree}. By default checkout is safe: it writes new and
- * changed files but refuses to overwrite local modifications, like {@code git checkout}.
- *
- * <p>Corresponds to libgit2's {@code git_checkout_options} and git2-rs {@code build::CheckoutBuilder}.
+ * Options for {@link Repository#checkoutTree} ({@code git_checkout_options}, git2-rs {@code
+ * build::CheckoutBuilder}). By default checkout is safe and refuses to overwrite local changes, like
+ * {@code git checkout}.
  */
 public final class CheckoutOptions {
 
   private boolean force;
 
-  /** Creates options for a safe checkout. */
-  public CheckoutOptions() {}
-
-  /**
-   * Overwrites local modifications and untracked files in the way, like {@code git checkout --force}.
-   *
-   * @param force whether to overwrite local changes
-   * @return these options
-   */
+  /** {@code git checkout --force}: overwrites local changes and untracked files in the way. */
   public CheckoutOptions force(boolean force) {
     this.force = force;
     return this;
