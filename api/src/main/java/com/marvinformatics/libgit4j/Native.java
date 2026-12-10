@@ -16,10 +16,23 @@ final class Native {
 
   private static final int NO_ERROR_CLASS = 0;
 
+  private static volatile Git2 initialized;
+
   private Native() {}
 
+  /** The bindings, after libgit2 has started in this process, so no entry point can skip it. */
   static Git2 git2() {
-    return Git2Loader.git2();
+    Git2 git2 = initialized;
+    return git2 != null ? git2 : initialize();
+  }
+
+  private static synchronized Git2 initialize() {
+    if (initialized == null) {
+      Git2 git2 = Git2Loader.git2();
+      Libgit4j.start(git2);
+      initialized = git2;
+    }
+    return initialized;
   }
 
   static int check(int returnCode) {
@@ -30,8 +43,9 @@ final class Native {
   }
 
   static GitException lastError(int errorCode) {
-    MemorySegment lastErrorStruct = git2().git_error_last().reinterpret(git2().git_error$sizeof());
-    int errorClass = git2().git_error$klass(lastErrorStruct);
+    Git2 git2 = Git2Loader.git2();
+    MemorySegment lastErrorStruct = git2.git_error_last().reinterpret(git2.git_error$sizeof());
+    int errorClass = git2.git_error$klass(lastErrorStruct);
     if (errorClass == NO_ERROR_CLASS) {
       return new GitException(
           ErrorCode.fromReturnCodeOrGeneric(errorCode), ErrorClass.NONE, "libgit2 error " + errorCode, false);
@@ -39,7 +53,7 @@ final class Native {
     return new GitException(
         ErrorCode.fromReturnCodeOrGeneric(errorCode),
         ErrorClass.fromNativeCodeOrNone(errorClass),
-        readCStringOrNull(git2().git_error$message(lastErrorStruct)),
+        readCStringOrNull(git2.git_error$message(lastErrorStruct)),
         false);
   }
 

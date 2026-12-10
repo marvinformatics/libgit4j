@@ -51,6 +51,16 @@ public abstract class Logger {
     log(operation, "%s", printable(operation.toString()));
   }
 
+  /** A git-style warning, such as a depth ignored for a local clone. */
+  protected void logWarning(Operation operation, String message) {
+    log(operation, "warning: %s", printable(message));
+  }
+
+  /** A clone checked out {@code commit}; {@code subject} is its first line. */
+  protected void logCheckedOut(Operation operation, Oid commit, String subject) {
+    log(operation, "HEAD is now at %s %s", commit.abbrev(7), printable(subject));
+  }
+
   protected void logSuccess(Operation operation, Duration elapsed) {
     if (operation instanceof Operation.SubmoduleUpdate update && update.commit() != null) {
       log(operation, "Submodule path '%s': checked out '%s'", printable(update.name()), update.commit());

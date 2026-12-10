@@ -68,7 +68,8 @@ public final class CloneBuilder {
 
   /**
    * Clones {@code url} into {@code path}, which must be absent or an empty directory; the caller
-   * closes the result. Failed attempts run again as {@link FetchOptions#retryer} decides, after
+   * closes the result. Logs "HEAD is now at &lt;id&gt; &lt;subject&gt;" for the commit checked out.
+   * From a plain local path, a {@link FetchOptions#depth depth} is ignored with git's warning. Failed attempts run again as {@link FetchOptions#retryer} decides, after
    * emptying {@code path}. When the clone fails for good, like {@code git clone}, nothing is left
    * open and {@code path} is emptied, or removed if the clone created it.
    *
@@ -84,21 +85,33 @@ public final class CloneBuilder {
           "branch and revision cannot both be set, like git clone --branch with --revision");
     }
     Directories.requireAbsentOrEmpty(path);
+    Operation operation = new Operation.Clone(url, revision, fetchOptions.depth());
+    boolean depthIgnored = fetchOptions.depth() > 0 && Urls.isLocalPath(url);
+    if (depthIgnored) {
+      NetworkOperationRunner.logWarning(
+          operation, fetchOptions, "--depth is ignored in local clones; use file:// instead.");
+    }
+    FetchOptions effectiveOptions = depthIgnored ? fetchOptions.withoutDepth() : fetchOptions;
     Oid revisionId = revision != null && Oid.isFullObjectId(revision) ? Oid.fromString(revision) : null;
     boolean sha1LengthRevision = revisionId != null && revisionId.objectFormat() == ObjectFormat.SHA1;
-    boolean needsRemoteFormat = sha1LengthRevision || (revisionId == null && fetchOptions.depth() > 0);
+    boolean needsRemoteFormat =
+        sha1LengthRevision || (revisionId == null && effectiveOptions.depth() > 0);
     boolean pathExisted = Files.exists(path, LinkOption.NOFOLLOW_LINKS);
     try {
       return NetworkOperationRunner.runWithRetriesAndLogging(
-          new Operation.Clone(url, revision, fetchOptions.depth()),
-          fetchOptions,
+          operation,
+          effectiveOptions,
           runner -> {
-            ObjectFormat remoteFormat = needsRemoteFormat ? queryRemoteObjectFormat(url, runner) : null;
+            ObjectFormat remoteFormat =
+                needsRemoteFormat ? queryRemoteObjectFormat(url, effectiveOptions, runner) : null;
             boolean revisionIsFullId =
                 revisionId != null && (!sha1LengthRevision || remoteFormat == ObjectFormat.SHA1);
-            return revisionIsFullId
-                ? cloneSingleCommit(url, path, revisionId, runner)
-                : cloneBranchThenDetachAtRevision(url, path, remoteFormat, runner);
+            Repository repository =
+                revisionIsFullId
+                    ? cloneSingleCommit(url, path, revisionId, effectiveOptions, runner)
+                    : cloneBranchThenDetachAtRevision(url, path, remoteFormat, effectiveOptions, runner);
+            logCheckedOutHead(repository, runner);
+            return repository;
           },
           () -> Directories.deleteContents(path));
     } catch (RuntimeException | Error failure) {
@@ -107,9 +120,29 @@ public final class CloneBuilder {
     }
   }
 
+  private static void logCheckedOutHead(Repository repository, NetworkOperationRunner runner) {
+    try {
+      try (Reference head = repository.head();
+          Commit commit = head.peelToCommit()) {
+        runner.logCheckedOut(commit.id(), commit.summary());
+      } catch (GitException e) {
+        if (e.code() != ErrorCode.UNBORN_BRANCH) {
+          throw e;
+        }
+      }
+    } catch (RuntimeException | Error e) {
+      repository.close();
+      throw e;
+    }
+  }
+
   private Repository cloneBranchThenDetachAtRevision(
-      String url, Path path, ObjectFormat remoteFormat, NetworkOperationRunner runner) {
-    Repository repository = gitClone(url, path, remoteFormat, runner);
+      String url,
+      Path path,
+      ObjectFormat remoteFormat,
+      FetchOptions options,
+      NetworkOperationRunner runner) {
+    Repository repository = gitClone(url, path, remoteFormat, options, runner);
     if (revision == null) {
       return repository;
     }
@@ -123,11 +156,11 @@ public final class CloneBuilder {
   }
 
   private Repository cloneSingleCommit(
-      String url, Path path, Oid commitId, NetworkOperationRunner runner) {
+      String url, Path path, Oid commitId, FetchOptions options, NetworkOperationRunner runner) {
     Repository repository =
         Repository.init(path, new InitOptions().bare(bare).objectFormat(commitId.objectFormat()));
     try (Remote origin = repository.addRemote("origin", url)) {
-      origin.fetchOnce(List.of(commitId.toString()), fetchOptions, runner);
+      origin.fetchOnce(List.of(commitId.toString()), options, runner);
       forceCheckoutDetached(repository, commitId);
       return repository;
     } catch (RuntimeException e) {
@@ -137,8 +170,11 @@ public final class CloneBuilder {
   }
 
   private Repository gitClone(
-      String url, Path path, ObjectFormat remoteFormat, NetworkOperationRunner runner) {
-    Libgit4j.init();
+      String url,
+      Path path,
+      ObjectFormat remoteFormat,
+      FetchOptions options,
+      NetworkOperationRunner runner) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment cloneOptions = git2().git_clone_options$allocate(arena);
       Native.check(
@@ -153,7 +189,7 @@ public final class CloneBuilder {
       MemorySegment out = Native.allocateOutPointer(arena);
       try {
         NetworkCall.run(
-            fetchOptions,
+            options,
             runner,
             url,
             (callArena, callbacks) -> {
@@ -182,14 +218,15 @@ public final class CloneBuilder {
         cloneOptions, git2().git_repository_create_cb$allocate(create, arena));
   }
 
-  private ObjectFormat queryRemoteObjectFormat(String url, NetworkOperationRunner runner) {
+  private static ObjectFormat queryRemoteObjectFormat(
+      String url, FetchOptions options, NetworkOperationRunner runner) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment remoteOut = Native.allocateOutPointer(arena);
       Native.check(git2().git_remote_create_detached(remoteOut, arena.allocateFrom(url)));
       try (Remote remote = new Remote(Native.readPointer(remoteOut), null)) {
         MemorySegment oidType = arena.allocate(JAVA_INT);
         NetworkCall.run(
-            fetchOptions,
+            options,
             runner,
             url,
             (callArena, callbacks) -> {

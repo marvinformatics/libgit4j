@@ -26,7 +26,14 @@ public final class FetchOptions {
   private Logger.Level logLevel = DEFAULT_LOG_LEVEL;
   private boolean allowFileProtocol;
 
-  /** {@code git fetch --depth <depth>}; {@code 0}, the default, fetches full history. */
+  /**
+   * {@code git fetch --depth <depth>}; {@code 0}, the default, fetches full history.
+   *
+   * <p>libgit2's local transport cannot fetch shallow, so from a {@code file://} URL a depth fails
+   * with {@link ErrorCode#NOT_SUPPORTED}, where git would make a shallow clone. Like {@code git clone},
+   * {@link CloneBuilder#clone} from a plain local path ignores the depth and logs "--depth is ignored
+   * in local clones; use file:// instead".
+   */
   public FetchOptions depth(int depth) {
     if (depth < 0) {
       throw new IllegalArgumentException("depth must not be negative: " + depth);
@@ -88,6 +95,18 @@ public final class FetchOptions {
 
   int depth() {
     return depth;
+  }
+
+  FetchOptions withoutDepth() {
+    FetchOptions copy = new FetchOptions();
+    copy.tags = tags;
+    copy.username = username;
+    copy.password = password;
+    copy.retryer = retryer;
+    copy.logger = logger;
+    copy.logLevel = logLevel;
+    copy.allowFileProtocol = allowFileProtocol;
+    return copy;
   }
 
   Tags tags() {

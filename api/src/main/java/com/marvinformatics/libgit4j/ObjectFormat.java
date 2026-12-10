@@ -2,6 +2,8 @@ package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
 
+import java.util.Locale;
+
 /**
  * The hash a repository uses for object ids, as in {@code git init --object-format=<format>} ({@code
  * git_oid_t}). SHA-1, the default for new repositories, has 20-byte ids; SHA-256 has 32-byte ids.
@@ -22,6 +24,12 @@ public enum ObjectFormat {
 
   public int hexLength() {
     return idByteLength * 2;
+  }
+
+  /** git's name, as in {@code --object-format}: {@code sha1} or {@code sha256}. */
+  @Override
+  public String toString() {
+    return name().toLowerCase(Locale.ROOT);
   }
 
   int toOidType() {

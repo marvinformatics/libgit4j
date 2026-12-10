@@ -25,7 +25,6 @@ public final class Config extends NativeHandle {
    * @throws GitException if the file cannot be read or parsed
    */
   public static Config open(Path path) {
-    Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(git2().git_config_open_ondisk(out, arena.allocateFrom(path.toString())));

@@ -11,6 +11,10 @@ for people and coding agents alike. In short:
 
 - Work on a branch and open a pull request; nothing is pushed to `main`.
 - PRs merge by squash, with the PR title as the one-line message.
+- `main` is protected: it only changes through squash-merged pull requests
+  with green CI, keeps a linear history, and cannot be deleted or
+  force-pushed. The required check is `ci`, a job in `build.yml` that fails
+  unless every test row passed.
 - Sign off and sign commits: `git commit -s -S`.
 - Every API or build change updates `docs/` in the same pull request.
 

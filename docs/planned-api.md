@@ -82,6 +82,9 @@ logging go through [`FetchOptions`](#fetchoptions).
   `git clone` rejects `--branch` with `--revision`.
 - The target path must not exist or must be an empty directory. Otherwise the
   clone fails with `ErrorCode.EXISTS` before anything is written.
+- On success the clone logs `HEAD is now at <abbreviated id> <subject>`, as
+  git does; `objectFormat()` and `isShallow()` on the result tell what was
+  cloned.
 - Clone never recurses into submodules and never runs gc. A retry empties the
   target directory first. When the clone fails for good, like `git clone`, the
   repository is closed and the target is emptied, or removed if the clone
@@ -106,12 +109,19 @@ Applies to clone, fetch and submodule update.
 
 | Option | Default |
 |:-------|:--------|
-| `depth(n)` | full history |
+| `depth(n)` | full history; see the local-transport note below |
 | `tags(Tags)` | `AUTO`, git's tag following |
 | `credentials(username, password)` | none; see [Credentials](#credentials) |
 | `retryer(Retryer)` | `Retryer.NEVER`; see [Retryer](#retryer) |
 | `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |
 | `allowFileProtocol(boolean)` | `false`; see [Submodule](#submodule) |
+
+libgit2's local transport cannot fetch shallow. A depth on a `file://` URL
+fails with `NOT_SUPPORTED` ("shallow fetch is not supported by the local
+transport"), where git would make a shallow clone; libgit4j keeps libgit2's
+refusal. From a plain local path, `git clone` itself ignores `--depth`, and so
+does `CloneBuilder.clone`, logging git's "warning: --depth is ignored in local
+clones; use file:// instead."
 
 Interrupting the calling thread cancels the transfer at the next progress
 report and throws a `GitException` with `isCancelled()`.
@@ -164,12 +174,16 @@ the same operation:
 - the equivalent command, with the URL redacted;
 - the server's `remote:` lines;
 - "Receiving objects" and "Updating files" progress, at most once per second;
+- `HEAD is now at <abbreviated id> <subject>` after a clone;
+- `warning: ...`, such as a depth ignored for a local clone;
 - `Submodule path '<name>': checked out '<id>'`.
 
 Each event is also a method you can override, so an SLF4J or metrics adapter
 can take more detail:
 
 - `logStart`
+- `logWarning`
+- `logCheckedOut(operation, commit, subject)`
 - `logSuccess`
 - `logFatalError`
 - `logRetry`
@@ -206,7 +220,8 @@ equivalent git command with the URL redacted, for example
 Holds its `ObjectFormat`, returned by `objectFormat()`. `fromString` accepts 40
 (SHA-1) or 64 (SHA-256) hex characters and `isFullObjectId` checks a string
 first; `toString()` and `abbrev(n)` format it. `ObjectFormat.idByteLength()` is
-the size of an id in bytes, 20 or 32.
+the size of an id in bytes, 20 or 32, and `ObjectFormat.toString()` is git's
+name, `sha1` or `sha256`.
 
 ## Config
 

@@ -50,6 +50,10 @@ final class Urls {
     return !scpLike;
   }
 
+  static boolean isLocalPath(String url) {
+    return isLocal(url) && !url.toLowerCase(Locale.ROOT).startsWith("file:");
+  }
+
   static String origin(String url) {
     int scheme = url == null ? -1 : url.indexOf(SCHEME_END);
     if (scheme <= 0) {

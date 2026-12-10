@@ -4,6 +4,7 @@ import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
+import com.marvinformatics.libgit4j.internal.ffi.Git2;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
@@ -26,29 +27,20 @@ public final class Libgit4j {
   /** For each read or write. */
   public static final Duration DEFAULT_SERVER_TIMEOUT = Duration.ofSeconds(60);
 
-  private static volatile boolean initialized;
-
   private Libgit4j() {}
 
-  static void init() {
-    if (!initialized) {
-      synchronized (Libgit4j.class) {
-        if (!initialized) {
-          Native.check(git2().git_libgit2_init());
-          applyTimeout(git2().GIT_OPT_SET_SERVER_CONNECT_TIMEOUT(), DEFAULT_SERVER_CONNECT_TIMEOUT);
-          applyTimeout(git2().GIT_OPT_SET_SERVER_TIMEOUT(), DEFAULT_SERVER_TIMEOUT);
-          CertificateAuthorities.bundleToAdd().ifPresent(Libgit4j::addCertificateAuthorities);
-          initialized = true;
-        }
-      }
-    }
+  static void start(Git2 git2) {
+    Native.check(git2.git_libgit2_init());
+    applyTimeout(git2, git2.GIT_OPT_SET_SERVER_CONNECT_TIMEOUT(), DEFAULT_SERVER_CONNECT_TIMEOUT);
+    applyTimeout(git2, git2.GIT_OPT_SET_SERVER_TIMEOUT(), DEFAULT_SERVER_TIMEOUT);
+    CertificateAuthorities.bundleToAdd().ifPresent(bundle -> addCertificateAuthorities(git2, bundle));
   }
 
-  private static void addCertificateAuthorities(Path bundle) {
+  private static void addCertificateAuthorities(Git2 git2, Path bundle) {
     try (Arena arena = Arena.ofConfined()) {
       Native.check(
-          git2().git_libgit2_opts(
-              git2().GIT_OPT_SET_SSL_CERT_LOCATIONS(),
+          git2.git_libgit2_opts(
+              git2.GIT_OPT_SET_SSL_CERT_LOCATIONS(),
               new MemoryLayout[] {ADDRESS, ADDRESS},
               arena.allocateFrom(bundle.toString()),
               MemorySegment.NULL));
@@ -57,7 +49,6 @@ public final class Libgit4j {
 
   /** The loaded libgit2's version, for example {@code 2.0.0-rc.1}. */
   public static Version version() {
-    init();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment major = arena.allocate(JAVA_INT);
       MemorySegment minor = arena.allocate(JAVA_INT);
@@ -74,7 +65,6 @@ public final class Libgit4j {
 
   /** The optional features the loaded libgit2 was built with, in a new mutable set. */
   public static Set<Feature> features() {
-    init();
     int mask = git2().git_libgit2_features();
     Set<Feature> features = EnumSet.noneOf(Feature.class);
     for (Feature feature : Feature.values()) {
@@ -110,13 +100,11 @@ public final class Libgit4j {
     if (timeout.isNegative() || timeout.compareTo(Duration.ofMillis(Integer.MAX_VALUE)) > 0) {
       throw new IllegalArgumentException("Timeout out of range: " + timeout);
     }
-    init();
-    applyTimeout(option, timeout);
+    applyTimeout(git2(), option, timeout);
   }
 
-  private static void applyTimeout(int option, Duration timeout) {
-    Native.check(
-        git2().git_libgit2_opts(option, new MemoryLayout[] {JAVA_INT}, (int) timeout.toMillis()));
+  private static void applyTimeout(Git2 git2, int option, Duration timeout) {
+    Native.check(git2.git_libgit2_opts(option, new MemoryLayout[] {JAVA_INT}, (int) timeout.toMillis()));
   }
 
   /** A libgit2 version; {@code prerelease}, such as {@code rc.1}, is empty for a final release. */

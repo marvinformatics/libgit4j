@@ -68,4 +68,19 @@ class UrlsTest {
   void tellsLocalPathsAndFileUrlsFromRemotes(String url, boolean local) {
     assertThat(Urls.isLocal(url)).isEqualTo(local);
   }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "/srv/repo.git | true",
+        "C:\\repos\\repo.git | true",
+        "file:///srv/repo.git | false",
+        "FILE:///srv/repo.git | false",
+        "https://host/repo.git | false",
+        "git@host:repo.git | false"
+      })
+  void tellsPlainLocalPathsFromFileUrls(String url, boolean localPath) {
+    assertThat(Urls.isLocalPath(url)).isEqualTo(localPath);
+  }
 }

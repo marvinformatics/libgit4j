@@ -94,6 +94,16 @@ final class NetworkOperationRunner {
     }
   }
 
+  static void logWarning(Operation operation, FetchOptions options, String message) {
+    if (options.logLevel() != Logger.Level.NONE) {
+      options.logger().logWarning(operation, message);
+    }
+  }
+
+  void logCheckedOut(Oid commit, String subject) {
+    logUnlessLevelNone(() -> logger.logCheckedOut(operation, commit, subject));
+  }
+
   void logCredentialsSent(String url, String username, int credentialAttempt) {
     logUnlessLevelNone(() -> logger.logCredentialRequest(operation, url, username, credentialAttempt));
   }

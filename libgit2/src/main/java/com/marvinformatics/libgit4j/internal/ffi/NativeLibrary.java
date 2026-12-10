@@ -6,18 +6,21 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 final class NativeLibrary {
 
   static final String LIBRARY_PATH_ENV = "LIBGIT4J_LIBRARY_PATH";
 
   private static final String RESOURCE_ROOT = "/com/marvinformatics/libgit4j/native/";
+  private static final String JDK_UNKNOWN_HOME = "?";
 
   private static volatile Path loaded;
 
@@ -92,7 +95,37 @@ final class NativeLibrary {
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot read " + resource, e);
     }
-    return extract(library, cacheDirectory().resolve(platform + "-" + sha256(library)), fileName);
+    return extractToCacheOrPrivateTemporaryDirectory(
+        library, cacheDirectory(), platform + "-" + sha256(library), fileName);
+  }
+
+  static Path extractToCacheOrPrivateTemporaryDirectory(
+      byte[] library, Optional<Path> cacheDirectory, String versionDirectory, String fileName) {
+    if (cacheDirectory.isPresent()) {
+      try {
+        return extract(library, cacheDirectory.get().resolve(versionDirectory), fileName);
+      } catch (UncheckedIOException unwritableCache) {
+        return extractToPrivateTemporaryDirectory(library, fileName, unwritableCache);
+      }
+    }
+    return extractToPrivateTemporaryDirectory(library, fileName, null);
+  }
+
+  private static Path extractToPrivateTemporaryDirectory(
+      byte[] library, String fileName, UncheckedIOException cacheFailure) {
+    try {
+      Path directory = Files.createTempDirectory("libgit4j-");
+      directory.toFile().deleteOnExit();
+      Path target = Files.write(directory.resolve(fileName), library, StandardOpenOption.CREATE_NEW);
+      target.toFile().deleteOnExit();
+      return target;
+    } catch (IOException e) {
+      UncheckedIOException failure = new UncheckedIOException("Cannot extract libgit2 to a temporary directory", e);
+      if (cacheFailure != null) {
+        failure.addSuppressed(cacheFailure);
+      }
+      throw failure;
+    }
   }
 
   static Path extract(byte[] library, Path directory, String fileName) {
@@ -129,19 +162,33 @@ final class NativeLibrary {
     return Files.isRegularFile(target) && Arrays.equals(Files.readAllBytes(target), library);
   }
 
-  static Path cacheDirectory() {
-    return cacheDirectory(os(), System.getenv(), Path.of(System.getProperty("user.home")));
+  static Optional<Path> cacheDirectory() {
+    String home = System.getProperty("user.home");
+    boolean homeKnown = home != null && !home.isBlank() && !home.equals(JDK_UNKNOWN_HOME);
+    return cacheDirectory(os(), System.getenv(), homeKnown ? Path.of(home) : null);
   }
 
-  static Path cacheDirectory(String os, Map<String, String> env, Path home) {
-    Path root =
+  static Optional<Path> cacheDirectory(String os, Map<String, String> env, Path home) {
+    Optional<Path> homeCache = Optional.ofNullable(home).map(h -> h.resolve(cacheDirectoryUnderHome(os)));
+    Optional<Path> root =
         switch (os) {
-          case "windows" ->
-              env.containsKey("LOCALAPPDATA") ? Path.of(env.get("LOCALAPPDATA")) : home.resolve("AppData/Local");
-          case "macos" -> home.resolve("Library/Caches");
-          default -> env.containsKey("XDG_CACHE_HOME") ? Path.of(env.get("XDG_CACHE_HOME")) : home.resolve(".cache");
+          case "windows" -> environmentPath(env, "LOCALAPPDATA").or(() -> homeCache);
+          case "macos" -> homeCache;
+          default -> environmentPath(env, "XDG_CACHE_HOME").or(() -> homeCache);
         };
-    return root.resolve("libgit4j");
+    return root.map(r -> r.resolve("libgit4j"));
+  }
+
+  private static String cacheDirectoryUnderHome(String os) {
+    return switch (os) {
+      case "windows" -> "AppData/Local";
+      case "macos" -> "Library/Caches";
+      default -> ".cache";
+    };
+  }
+
+  private static Optional<Path> environmentPath(Map<String, String> env, String name) {
+    return Optional.ofNullable(env.get(name)).filter(value -> !value.isBlank()).map(Path::of);
   }
 
   static String sha256(byte[] bytes) {

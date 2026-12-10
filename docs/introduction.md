@@ -26,7 +26,10 @@ On first use the library for the current OS and architecture is extracted to
 the user's cache directory, under `libgit4j/<os>-<arch>-<sha256>/`:
 `$XDG_CACHE_HOME` or `~/.cache` on Linux, `~/Library/Caches` on macOS, and
 `%LOCALAPPDATA%` (else `~/AppData/Local`) on Windows. Later runs reuse it once
-its content matches. To use another libgit2 file, set the
+its content matches. If there is no home directory, or the cache directory
+cannot be written, each run extracts it to a new private directory from
+`Files.createTempDirectory`, readable only by its owner, rather than to a
+predictable shared path. To use another libgit2 file, set the
 `LIBGIT4J_LIBRARY_PATH` environment variable to its path.
 
 FFM needs native access. On the class path, run with
@@ -90,7 +93,9 @@ default.
 
 - The native library is picked automatically from the OS and architecture.
   `LIBGIT4J_LIBRARY_PATH` is only an override.
-- libgit2 starts lazily on first use; there is no init call.
+- libgit2 starts lazily on first use; there is no init call. Every binding
+  call goes through one accessor that starts libgit2 first, so no entry point
+  can skip it.
 - Network operations are not retried unless you set a `Retryer`, like git's
   default `http.maxRetries=0`.
 - Builders have working defaults, so `new CloneBuilder().clone(url, path)`

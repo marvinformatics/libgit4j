@@ -70,3 +70,4 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Commit with `git commit -s -S` and a single-line message, no co-author or attribution lines.
 - Never push to `main`; work on a branch and open a PR.
 - PRs merge by squash, with the PR title as the one-line message.
+- The "Protect main" ruleset enforces this: `main` only changes through squash-merged PRs with green CI, keeps a linear history, and cannot be deleted or force-pushed. The required check is the `ci` job in `build.yml`, which fails unless every test row passed, so a new row needs no ruleset change.

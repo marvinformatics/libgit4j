@@ -33,7 +33,6 @@ public final class Repository extends NativeHandle {
   }
 
   public static Repository init(Path path, InitOptions options) {
-    Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(
@@ -49,7 +48,6 @@ public final class Repository extends NativeHandle {
    * @throws GitException {@link ErrorCode#NOT_FOUND} if {@code path} is not a repository
    */
   public static Repository open(Path path) {
-    Libgit4j.init();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(git2().git_repository_open(out, arena.allocateFrom(path.toString())));

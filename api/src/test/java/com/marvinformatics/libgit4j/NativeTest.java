@@ -18,7 +18,7 @@ class NativeTest {
 
   @Test
   void namesTheReturnCodeWhenLibgit2HasNoErrorOnThisThread() throws InterruptedException {
-    Libgit4j.init();
+    Native.git2();
     AtomicReference<Throwable> thrown = new AtomicReference<>();
     Thread freshThread = Thread.ofPlatform().start(() -> {
       try {

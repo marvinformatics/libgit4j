@@ -35,15 +35,30 @@ class LoggerTest {
     logger.logCredentialRequest(operation, "https://host/" + FORGED, "user", 1);
     logger.logRemoteMessage(operation, FORGED);
     logger.logCheckoutProgress(operation, FORGED, 1, 2);
+    logger.logWarning(operation, FORGED);
+    logger.logCheckedOut(operation, Oid.fromString("0123456789abcdef0123456789abcdef01234567"), FORGED);
 
     assertThat(lines)
-        .hasSize(7)
+        .hasSize(9)
         .allSatisfy(
             line -> assertThat(line).doesNotContain("\n", "\r", "\u001b", "\u0007", "\u000b", " "));
     assertThat(lines)
         .filteredOn(line -> line.contains("line1"))
-        .hasSize(6)
+        .hasSize(8)
         .allSatisfy(line -> assertThat(line).contains("line1\\u000aINFO: forged\\u000d\\u001b[31m"));
+  }
+
+  @Test
+  void writesWarningsAndTheCheckedOutCommitLikeGit() {
+    Operation operation = new Operation.Clone("/srv/repo.git", null, 1);
+
+    logger.logWarning(operation, "--depth is ignored in local clones; use file:// instead.");
+    logger.logCheckedOut(operation, Oid.fromString("0123456789abcdef0123456789abcdef01234567"), "Add two");
+
+    assertThat(lines)
+        .containsExactly(
+            "warning: --depth is ignored in local clones; use file:// instead.",
+            "HEAD is now at 0123456 Add two");
   }
 
   @Test

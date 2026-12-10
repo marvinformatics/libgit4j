@@ -8,6 +8,7 @@ import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.GitObject;
 import com.marvinformatics.libgit4j.Logger;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Operation;
@@ -390,6 +391,57 @@ class CloneIT {
     try (ServerSocket socket = new ServerSocket(0)) {
       return "http://127.0.0.1:" + socket.getLocalPort() + "/missing.git";
     }
+  }
+
+  @ParameterizedTest
+  @EnumSource(ObjectFormat.class)
+  void logsTheCheckedOutCommitLikeGit(ObjectFormat format) {
+    RecordingLogger logger = new RecordingLogger();
+    String middle = fixture.history(format).middle();
+
+    try (Repository repository =
+        new CloneBuilder()
+            .revision(middle)
+            .fetchOptions(new FetchOptions().depth(1).logger(logger).logLevel(Logger.Level.BASIC))
+            .clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)) {
+      assertThat(repository.objectFormat()).hasToString(format.toString());
+      assertThat(repository.isShallow()).isTrue();
+    }
+    assertThat(logger.lines).contains("HEAD is now at " + middle.substring(0, 7) + " two");
+  }
+
+  @Test
+  void ignoresTheDepthOfALocalPathCloneWithGitsWarning() {
+    RecordingLogger logger = new RecordingLogger();
+    String localPath =
+        fixture.localPath(Fixture.permissiveRepositoryName(ObjectFormat.SHA1)).toString();
+
+    try (Repository repository =
+        new CloneBuilder()
+            .fetchOptions(new FetchOptions().depth(1).logger(logger).logLevel(Logger.Level.BASIC))
+            .clone(localPath, target)) {
+      assertThat(repository.isShallow()).isFalse();
+      try (GitObject parent = repository.revParse(fixture.history(ObjectFormat.SHA1).tip() + "^")) {
+        assertThat(parent.id()).hasToString(fixture.history(ObjectFormat.SHA1).middle());
+      }
+    }
+    assertThat(logger.lines)
+        .startsWith("warning: --depth is ignored in local clones; use file:// instead.");
+  }
+
+  @Test
+  void refusesAShallowCloneFromAFileUrlAsLibgit2Does() {
+    String fileUrl =
+        fixture.localPath(Fixture.permissiveRepositoryName(ObjectFormat.SHA1)).toUri().toString();
+
+    assertThatThrownBy(
+            () ->
+                new CloneBuilder()
+                    .fetchOptions(new FetchOptions().depth(1).logLevel(Logger.Level.NONE))
+                    .clone(fileUrl, target))
+        .isInstanceOfSatisfying(
+            GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED))
+        .hasMessageContaining("shallow fetch is not supported by the local transport");
   }
 
   @Test
