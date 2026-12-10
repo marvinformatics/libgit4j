@@ -1,5 +1,4 @@
 ---
-layout: default
 title: Planned API (v1)
 nav_order: 4
 ---
@@ -13,8 +12,10 @@ nav_order: 4
 ---
 
 {: .planned }
-> Nothing on this page exists yet. Names follow git2-rs one to one and the
-> snippets show intended usage; signatures will change as the library is built.
+> Nothing on this page exists yet. Names lean to the git CLI, with git2-rs and
+> LibGit2Sharp as the alternatives, and avoid clashes with Java (no
+> `clone` method, which would collide with `Object.clone`). The snippets show
+> intended usage; the first API pull request settles the actual names.
 
 v1 covers what a clone-and-checkout consumer needs: clone and shallow fetch of
 SHA-1 and SHA-256 repositories, revision parsing, checkout, config and

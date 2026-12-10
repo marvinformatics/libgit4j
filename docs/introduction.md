@@ -1,5 +1,4 @@
 ---
-layout: default
 title: Introduction
 nav_order: 2
 ---
@@ -17,11 +16,12 @@ nav_order: 2
 
 ## The git2-rs model
 
-libgit4j takes two projects as inspiration: its core maps the
-[git2-rs](https://github.com/rust-lang/git2-rs) API to Java, one name to one
-name where possible, and a thin layer of
+libgit4j takes two projects as inspiration: its core follows the
+[git2-rs](https://github.com/rust-lang/git2-rs) model, and a thin layer of
 [LibGit2Sharp-style conveniences](#conveniences-inspired-by-libgit2sharp) sits
-on top. The core mapping:
+on top. Names lean to the git CLI, with git2-rs and LibGit2Sharp names as the
+alternatives, and avoid clashes with Java such as `Object.clone`. The core
+mapping:
 
 | git2-rs | libgit4j |
 |:--------|:---------|

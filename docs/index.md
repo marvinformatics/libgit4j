@@ -1,5 +1,4 @@
 ---
-layout: default
 title: Home
 nav_order: 1
 ---
@@ -41,7 +40,9 @@ library, cannot read them: as of JGit 8.0.0 its `ObjectId` is still fixed at 20
 bytes. SHA-256 support is a long-open request,
 [eclipse-jgit/jgit#73](https://github.com/eclipse-jgit/jgit/issues/73).
 
-libgit2 2.x supports SHA-256 (it was experimental in 1.9.x behind a CMake flag).
+libgit2 added experimental SHA-256 support behind the `EXPERIMENTAL_SHA256`
+CMake flag in 1.6.1 (bare repositories only), completed it in 1.7, and moves it
+to supported in 2.0 ([libgit2 changelog](https://github.com/libgit2/libgit2/blob/main/docs/changelog.md)).
 libgit4j targets libgit2 2.x so Java code can clone and fetch both SHA-1 and
 SHA-256 repositories. A planned `libgit4j-jgit` module, being built on its own
 branch, will offer a JGit-compatible porcelain subset in the `org.eclipse.jgit`
