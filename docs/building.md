@@ -42,7 +42,7 @@ Three properties in the parent pom hold the versions:
 | `<libgit4j-libgit2.version>` | the libgit4j-libgit2 version the api depends on |
 
 Every step after a change is a pull request, opened by a workflow as the
-`libgit4j-bot` GitHub App so that its checks run; see [Secrets](#secrets):
+marvinformatics bot GitHub App so that its checks run; see [Secrets](#secrets):
 
 1. A pull request that changes `libgit2/` must move `<libgit2.version>` or
    `<libgit2.build>`; CI fails otherwise. When it does not, for example a
@@ -185,7 +185,7 @@ the build bump workflow opens the pull request that increments
 |--------|-------|---------|
 | `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD` | `marvinformatics` organization secrets, visible only to this repository | publishing to Maven Central |
 | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | organization secrets, as above | signing; the key is an ed25519 primary key with no subkeys and no passphrase, so `GPG_PASSPHRASE` is empty |
-| `LIBGIT4J_BOT_APP_ID`, `LIBGIT4J_BOT_PRIVATE_KEY` | organization secrets for Actions, and repository secrets for Dependabot | opening the bump pull requests as the `libgit4j-bot` GitHub App; pull requests opened with the default `GITHUB_TOKEN` run no checks, so there is no fallback |
+| `BOT_APP_ID`, `BOT_PRIVATE_KEY` | organization secrets visible to all repositories, for Actions and for Dependabot | opening the bump pull requests as the marvinformatics bot GitHub App; pull requests opened with the default `GITHUB_TOKEN` run no checks, so there is no fallback |
 
 The publishing jobs run in the `central` environment, which GitHub creates on
 first use; organization secrets are readable from it, and protection rules can
@@ -197,23 +197,18 @@ before the first publish:
 gpg --keyserver keyserver.ubuntu.com --send-keys <key id>
 ```
 
-### The libgit4j-bot GitHub App
+### The marvinformatics bot GitHub App
 
 The bump workflows open pull requests with a short-lived installation token
-from `actions/create-github-app-token`, limited to the permissions below.
+from `actions/create-github-app-token`, scoped to Contents and Pull requests
+write. The app is shared by the organization's repositories and needs:
 
-1. In the `marvinformatics` organization settings, under Developer settings,
-   create a GitHub App named `libgit4j-bot` with:
-   - Webhook: inactive; the app receives no events.
-   - Repository permissions: Contents read and write (pushes the bump
-     branches), Pull requests read and write (opens the pull requests and
-     labels them), and Metadata read-only, which GitHub requires. Nothing
-     else; the bumps never change `.github/workflows/`, so Workflows is not
-     needed.
-   - Installable only on this account.
-2. Generate a private key and install the app on `marvinformatics/libgit4j`
-   only.
-3. Store the app's Client ID in `LIBGIT4J_BOT_APP_ID` and the private key in
-   `LIBGIT4J_BOT_PRIVATE_KEY`, as organization secrets visible only to this
-   repository and, for `libgit2-build-bump.yml` on Dependabot's pull
-   requests, as Dependabot repository secrets.
+- Repository permissions: Contents read and write (pushes the bump branches),
+  Pull requests read and write (opens the pull requests and labels them), and
+  Metadata read-only, which GitHub requires. The bumps never change
+  `.github/workflows/`, so Workflows is not needed.
+- No webhook; the app receives no events.
+- An installation that includes `marvinformatics/libgit4j`.
+- `BOT_APP_ID` and `BOT_PRIVATE_KEY` as organization secrets for Actions and
+  for Dependabot, so `libgit2-build-bump.yml` also works on Dependabot's pull
+  requests.
