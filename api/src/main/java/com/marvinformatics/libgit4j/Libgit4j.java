@@ -105,8 +105,18 @@ public final class Libgit4j {
    * {@code GIT_OPT_SET_SEARCH_PATH}: the directories, process-wide, where repositories and configs
    * opened afterwards look for {@code level}'s config file, like git2-rs {@code
    * opts::set_search_path}. An empty list searches nowhere, so that level is ignored.
+   *
+   * @throws IllegalArgumentException if a directory contains {@link File#pathSeparator} or {@code
+   *     $PATH}, which libgit2 would read as a separator or as the current search path
    */
   public static void setConfigSearchPath(ConfigLevel level, List<Path> directories) {
+    for (Path directory : directories) {
+      String text = directory.toString();
+      if (text.contains(File.pathSeparator) || text.contains("$PATH")) {
+        throw new IllegalArgumentException(
+            "A config search directory cannot contain '" + File.pathSeparator + "' or '$PATH': " + text);
+      }
+    }
     String joined = directories.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator));
     try (Arena arena = Arena.ofConfined()) {
       setSearchPath(level, arena.allocateFrom(joined));

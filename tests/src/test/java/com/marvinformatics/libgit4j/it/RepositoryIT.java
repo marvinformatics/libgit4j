@@ -208,9 +208,8 @@ class RepositoryIT {
     assertThat(git(target, "status", "--porcelain")).isEmpty();
   }
 
-  @ParameterizedTest
-  @EnumSource(ObjectFormat.class)
-  void aShallowSubmoduleUpdateGetsARecordedTipFromTheBranchesLikeGit(ObjectFormat format) {
+  @Test
+  void aShallowSubmoduleUpdateGetsARecordedTipFromTheBranchesLikeGit() {
     String tip = fixture.history(format).tip();
 
     try (Repository superproject =

@@ -67,11 +67,19 @@ runs:
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
+        PLATFORM: ${{ inputs.platform }}
         UNPUBLISHED_LIBGIT2_VERSION: ${{ inputs.unpublished-libgit2-version }}
       run: |
         "${MVNW}" -B -ntp -Pdev de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
         "${MVNW}" -B -ntp -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -B -ntp -Plibgit2 -pl libgit2 initialize
+        case "${PLATFORM}" in
+          linux) jextract_profiles=("linux-x86_64,!linux-aarch64" "linux-aarch64,!linux-x86_64") ;;
+          macos) jextract_profiles=("macos-x86_64,!macos-aarch64" "macos-aarch64,!macos-x86_64") ;;
+          *) jextract_profiles=(windows) ;;
+        esac
+        for profiles in "${jextract_profiles[@]}"; do
+          "${MVNW}" -B -ntp "-Plibgit2,${profiles}" -pl libgit2 initialize
+        done
         "${MVNW}" -B -ntp clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
           -Dit.test=FirstLibgit2CallIT -Dfailsafe.failIfNoSpecifiedTests=false
         project="${HOME}/.m2/repository/com/marvinformatics/libgit4j"

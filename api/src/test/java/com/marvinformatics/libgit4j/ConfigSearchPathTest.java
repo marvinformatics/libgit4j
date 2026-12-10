@@ -1,16 +1,15 @@
 package com.marvinformatics.libgit4j;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,15 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 class ConfigSearchPathTest {
 
   @TempDir Path directory;
-
-  private final Map<ConfigLevel, List<Path>> defaults = new EnumMap<>(ConfigLevel.class);
-
-  @BeforeEach
-  void recordTheDefaults() {
-    for (ConfigLevel level : ConfigLevel.values()) {
-      defaults.put(level, Libgit4j.configSearchPath(level));
-    }
-  }
 
   @AfterEach
   void restoreTheDefaults() {
@@ -65,11 +55,25 @@ class ConfigSearchPathTest {
 
   @Test
   void resetRestoresTheDefault() {
+    List<Path> defaultPath = Libgit4j.configSearchPath(ConfigLevel.GLOBAL);
     Libgit4j.setConfigSearchPath(ConfigLevel.GLOBAL, List.of(directory));
 
     Libgit4j.resetConfigSearchPath(ConfigLevel.GLOBAL);
 
-    assertThat(Libgit4j.configSearchPath(ConfigLevel.GLOBAL)).isEqualTo(defaults.get(ConfigLevel.GLOBAL));
+    assertThat(Libgit4j.configSearchPath(ConfigLevel.GLOBAL)).isEqualTo(defaultPath);
+  }
+
+  @Test
+  void refusesDirectoriesLibgit2WouldSplitOrExpand() {
+    List<Path> before = Libgit4j.configSearchPath(ConfigLevel.XDG);
+
+    assertThatThrownBy(
+            () -> Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of(Path.of("a" + File.pathSeparator + "b"))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () -> Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of(directory.resolve("$PATH"))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(Libgit4j.configSearchPath(ConfigLevel.XDG)).isEqualTo(before);
   }
 
   private Optional<String> markerOfANewRepository(String name) {
