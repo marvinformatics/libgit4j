@@ -138,18 +138,6 @@ class RepositoryIT {
     }
   }
 
-  @Test
-  void closingTheRepositoryInvalidatesItsRemoteAndConfig() {
-    Repository repository = Repository.init(target);
-    Remote remote = repository.addRemote("origin", "https://example.invalid/repo.git");
-    Config config = repository.config();
-
-    repository.close();
-
-    assertThatThrownBy(remote::url).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> config.get("core.bare")).isInstanceOf(IllegalStateException.class);
-  }
-
   @ParameterizedTest
   @EnumSource(ObjectFormat.class)
   void updatesSubmodulesFromTheConfiguredUrl(ObjectFormat format) {

@@ -14,6 +14,20 @@ concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  INSTALL_PINNED_UBUNTU_GIT: |
+    set -euo pipefail
+    version=2.53.0-1ubuntu1.2
+    files=https://launchpad.net/ubuntu/+archive/primary/+files
+    cd "$(mktemp -d)"
+    curl -fsSL --retry 3 -O "${files}/git_${version}_$(dpkg --print-architecture).deb" -O "${files}/git-man_${version}_all.deb"
+    sha256sum -c --ignore-missing <<EOF
+    c8f8918f915e7e2c18c78e321dd4dd71b797efbea729bb92c56e5e4404a6cc8d  git_${version}_amd64.deb
+    967e06d01cb68da1d89be3eddc3f69dd99317829a95d4f5157342b6284821acf  git_${version}_arm64.deb
+    fbd230a75142e397bfb6582a4fd225372fc5235d286bae70a4d8fc9ce58e8593  git-man_${version}_all.deb
+    EOF
+    apt-get install -y -qq ./*.deb
+
 jobs:
   libgit2:
     uses: ./.github/workflows/libgit2.yml
@@ -30,7 +44,7 @@ jobs:
           - cache-platform: linux
             runner: ubuntu-24.04
             container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
-            packages: apt-get update -qq && apt-get install -y -qq git unzip libc6-dev zstd
+            packages: apt-get update -qq && apt-get install -y -qq curl unzip libc6-dev zstd && bash -c "${INSTALL_PINNED_UBUNTU_GIT}"
             mvnw: ./mvnw
           - { cache-platform: macos, runner: macos-15-intel, container: '', mvnw: ./mvnw }
           - { cache-platform: windows-x86_64, runner: windows-2025, container: '', mvnw: ./mvnw.cmd }
@@ -75,21 +89,21 @@ jobs:
           - classifier: linux-x86_64
             runner: ubuntu-24.04
             container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
-            packages: apt-get update -qq && apt-get install -y -qq git unzip libc6-dev zstd
+            packages: apt-get update -qq && apt-get install -y -qq curl unzip libc6-dev zstd && bash -c "${INSTALL_PINNED_UBUNTU_GIT}"
             cache-platform: linux
             mvnw: ./mvnw
             bindings: true
           - classifier: linux-aarch64
             runner: ubuntu-24.04-arm
             container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
-            packages: apt-get update -qq && apt-get install -y -qq git unzip libc6-dev zstd
+            packages: apt-get update -qq && apt-get install -y -qq curl unzip libc6-dev zstd && bash -c "${INSTALL_PINNED_UBUNTU_GIT}"
             cache-platform: linux
             mvnw: ./mvnw
             bindings: true
           - classifier: linux-x86_64-almalinux8
             runner: ubuntu-24.04
             container: almalinux:8@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
-            packages: dnf install -y -q git unzip zstd
+            packages: dnf install -y -q git-2.43.7-2.el8_10 unzip zstd
             cache-platform: linux
             setup-java: true
             system-ca-bundle: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem

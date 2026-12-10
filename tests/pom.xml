@@ -10,6 +10,10 @@
   <name>libgit4j integration tests</name>
   <description>Integration tests against real SHA-1 and SHA-256 repositories served by git http-backend</description>
 
+  <properties>
+    <tests.home>${project.build.directory}/home</tests.home>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>com.marvinformatics.libgit4j</groupId>
@@ -26,4 +30,33 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <configuration>
+            <environmentVariables>
+              <HOME>${tests.home}</HOME>
+              <XDG_CONFIG_HOME>${tests.home}/.config</XDG_CONFIG_HOME>
+              <USERPROFILE>${tests.home}</USERPROFILE>
+            </environmentVariables>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-failsafe-plugin</artifactId>
+          <configuration>
+            <environmentVariables>
+              <HOME>${tests.home}</HOME>
+              <XDG_CONFIG_HOME>${tests.home}/.config</XDG_CONFIG_HOME>
+              <USERPROFILE>${tests.home}</USERPROFILE>
+            </environmentVariables>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
 </project>

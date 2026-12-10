@@ -160,6 +160,13 @@ The failure lists each new symbol as a ready-to-paste line with its header:
 - Unit tests: `./mvnw test`
 - Integration tests are named `*IT` and run only with
   `./mvnw clean install -Pdev`
+- The `tests` module holds the tests against real repositories: local ones as
+  `*Test`, server-backed ones as `*IT`. The git CLI builds their repositories
+  and checks what libgit4j wrote, so it must be git 2.29 or newer.
+- A class annotated `@BothFormats` runs every test once on SHA-1 and once on
+  SHA-256; its `@Parameter ObjectFormat format` field says which.
+- The `tests` module runs with `HOME`, `XDG_CONFIG_HOME` and `USERPROFILE`
+  under `tests/target/home`, so libgit2 never reads your own git config.
 
 ## Pinned downloads
 
@@ -171,6 +178,12 @@ Every image and download in the build is pinned:
 
 jextract, for example, is downloaded by the build from jdk.java.net at a fixed
 version, and its sha256 in the pom is verified before it is unpacked.
+
+The Linux test rows pin the git CLI the tests check against. In the Ubuntu
+container, `build.yml` downloads the git and git-man packages of one version
+from Launchpad, whose file URLs never change, and checks their sha256. The
+AlmaLinux 8 row installs one exact package version, which its repositories
+keep.
 
 ## libgit2 updates
 
