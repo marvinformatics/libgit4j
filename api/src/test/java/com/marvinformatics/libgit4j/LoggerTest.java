@@ -62,6 +62,20 @@ class LoggerTest {
   }
 
   @Test
+  void logsWhatFailedToBeRemovedAfterTheFatalError() {
+    Operation operation = new Operation.Clone("https://host/repo.git", null, 0);
+    GitException error = new GitException(ErrorCode.GENERIC, ErrorClass.NET, "connection reset", false);
+    error.addSuppressed(new IllegalStateException("Cannot remove /work/repo"));
+
+    logger.logFatalError(operation, error, Duration.ZERO);
+
+    assertThat(lines)
+        .containsExactly(
+            "fatal: connection reset [GENERIC/NET] (network=true cancelled=false, after 0 ms)",
+            "suppressed: java.lang.IllegalStateException: Cannot remove /work/repo");
+  }
+
+  @Test
   void printableKeepsOrdinaryText() {
     String text = "remote: Enumerating objects: 3, done. é😀";
 

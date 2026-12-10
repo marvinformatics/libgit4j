@@ -39,7 +39,7 @@ public final class GitObject extends NativeHandle {
   }
 
   @Override
-  public String toString() {
+  String describeOpen() {
     return type().name().toLowerCase(Locale.ROOT) + " " + id();
   }
 }

@@ -92,7 +92,7 @@ public final class Remote extends NativeHandle {
   }
 
   @Override
-  public String toString() {
+  String describeOpen() {
     return name() + " " + Urls.redact(url());
   }
 }

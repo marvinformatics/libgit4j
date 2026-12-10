@@ -41,7 +41,7 @@ public final class Reference extends NativeHandle {
   }
 
   @Override
-  public String toString() {
+  String describeOpen() {
     return name();
   }
 }

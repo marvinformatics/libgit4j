@@ -127,16 +127,11 @@ public final class Submodule {
             }
           }
         };
-    try {
-      NetworkOperationRunner.runWithRetriesAndLogging(
-          new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
-          options,
-          runner -> withLookedUpSubmodule(sm -> updateOnce(sm, options, runner, credentialUrl)),
-          removeWhatThisUpdateCreated);
-    } catch (RuntimeException | Error failure) {
-      Directories.cleanUpAfter(failure, removeWhatThisUpdateCreated);
-      throw failure;
-    }
+    NetworkOperationRunner.runWithRetriesAndLogging(
+        new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
+        options,
+        runner -> withLookedUpSubmodule(sm -> updateOnce(sm, options, runner, credentialUrl)),
+        removeWhatThisUpdateCreated);
   }
 
   private Void updateOnce(

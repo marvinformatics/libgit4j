@@ -6,7 +6,10 @@ import java.time.Duration;
  * Reports what network operations do, in the words of the git CLI, like Feign's {@code Logger}:
  * subclasses implement {@link #log} and may override any {@code log*} event. URLs are redacted, and
  * server or repository text passes through {@link #printable} first. Events arrive on the thread that
- * runs the operation; an exception thrown from one fails the operation with {@link ErrorCode#USER}.
+ * runs the operation. An exception thrown from a callback event (credential requests, {@code
+ * remote:} messages, transfer and checkout progress) fails the operation with {@link
+ * ErrorCode#USER}; one thrown from any other event fails it as thrown, except from {@link
+ * #logFatalError}, where it is suppressed into the failure being reported.
  */
 public abstract class Logger {
 
@@ -70,8 +73,10 @@ public abstract class Logger {
   }
 
   /**
-   * The operation failed for good, after any retries; {@code error} is what it throws, a {@link
-   * GitException} or any other exception, such as one from a {@link Retryer} or a cleanup.
+   * The operation failed for good, after any retries and after removing what it created; {@code
+   * error} is what it throws, a {@link GitException} or any other exception, such as one from a
+   * {@link Retryer}. A failure to remove what it created is suppressed in {@code error} and logged
+   * after it.
    */
   protected void logFatalError(Operation operation, Throwable error, Duration elapsed) {
     if (error instanceof GitException gitError) {
@@ -84,6 +89,9 @@ public abstract class Logger {
           elapsed.toMillis());
     } else {
       log(operation, "fatal: %s (after %d ms)", printable(error.toString()), elapsed.toMillis());
+    }
+    for (Throwable suppressed : error.getSuppressed()) {
+      log(operation, "suppressed: %s", printable(suppressed.toString()));
     }
   }
 

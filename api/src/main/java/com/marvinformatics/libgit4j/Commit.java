@@ -25,7 +25,7 @@ public final class Commit extends NativeHandle {
   }
 
   @Override
-  public String toString() {
+  String describeOpen() {
     return "commit " + id();
   }
 }

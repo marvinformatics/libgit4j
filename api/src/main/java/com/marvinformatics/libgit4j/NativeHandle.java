@@ -41,6 +41,16 @@ abstract sealed class NativeHandle implements AutoCloseable
     return owner;
   }
 
+  String describeOpen() {
+    return super.toString();
+  }
+
+  /** Describes the handle, or {@code "<Type> (closed)"} once it is closed. */
+  @Override
+  public final String toString() {
+    return pointer == null ? getClass().getSimpleName() + " (closed)" : describeOpen();
+  }
+
   /** Frees the native object. Calling it again has no effect. */
   @Override
   public void close() {

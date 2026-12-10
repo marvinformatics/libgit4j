@@ -42,7 +42,8 @@ on Linux and macOS; on Windows, WinHTTP uses the system's timeouts.
 ## Repository
 
 `AutoCloseable`. One `Repository` per thread. Closing it closes every handle it
-returned.
+returned. A closed handle's methods throw `IllegalStateException`, except
+`toString()`, which returns `<Type> (closed)`, such as `Commit (closed)`.
 
 | Method | git | Purpose |
 |:-------|:----|:--------|
@@ -85,10 +86,10 @@ logging go through [`FetchOptions`](#fetchoptions).
 - On success the clone logs `HEAD is now at <abbreviated id> <subject>`, as
   git does; `objectFormat()` and `isShallow()` on the result tell what was
   cloned.
-- Clone never recurses into submodules and never runs gc. A retry empties the
-  target directory first. When the clone fails for good, like `git clone`, the
-  repository is closed and the target is emptied, or removed if the clone
-  created it.
+- Clone never recurses into submodules and never runs gc. Before a retry, and
+  when the clone fails for good, like `git clone`, the repository is closed and
+  the target is emptied, or removed if the clone created it. That happens
+  before `logFatalError`, which also logs a failure to remove it.
 
 ```java
 try (Repository repo = new CloneBuilder()
@@ -203,9 +204,14 @@ URLs are redacted so they fail closed: the userinfo is masked as `user:***@` or
 in its path is masked too much rather than a password too little. A URL whose
 host cannot be told for sure has no origin, so it never gets credentials.
 
-An exception thrown by a `Logger` or another callback while libgit2 runs the
-operation fails it with a `GitException` with code `USER` and class `CALLBACK`,
-whose cause is that exception.
+An exception thrown by a callback while libgit2 runs the operation
+(`logCredentialRequest`, `logRemoteMessage`, `logTransferProgress`,
+`logCheckoutProgress` or another callback) fails it with a `GitException` with
+code `USER` and class `CALLBACK`, whose cause is that exception. One thrown by
+any other event fails the operation as thrown, except from `logFatalError`,
+where it is suppressed into the failure being reported. The default
+`logFatalError` logs each suppressed exception after the `fatal:` line, such as
+a failure to remove what the operation created.
 
 ### Operation
 

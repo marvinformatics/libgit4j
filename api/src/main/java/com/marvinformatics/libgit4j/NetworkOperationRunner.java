@@ -32,14 +32,16 @@ final class NetworkOperationRunner {
       Operation operation,
       FetchOptions options,
       Function<NetworkOperationRunner, T> attemptFunction,
-      Runnable beforeRetry) {
+      Runnable undoFailedAttempt) {
     NetworkOperationRunner runner = new NetworkOperationRunner(operation, options);
     long start = System.nanoTime();
     runner.logUnlessLevelNone(() -> runner.logger.logStart(operation));
     T result;
     try {
-      result = runner.attemptUntilSuccessOrGivingUp(options.retryer().clone(), attemptFunction, beforeRetry);
+      result =
+          runner.attemptUntilSuccessOrGivingUp(options.retryer().clone(), attemptFunction, undoFailedAttempt);
     } catch (RuntimeException | Error fatal) {
+      Directories.cleanUpAfter(fatal, undoFailedAttempt);
       Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
       try {
         runner.logUnlessLevelNone(() -> runner.logger.logFatalError(operation, fatal, elapsed));
@@ -53,13 +55,14 @@ final class NetworkOperationRunner {
       runner.logUnlessLevelNone(() -> runner.logger.logSuccess(operation, elapsed));
     } catch (RuntimeException | Error loggingFailure) {
       closeQuietly(result, loggingFailure);
+      Directories.cleanUpAfter(loggingFailure, undoFailedAttempt);
       throw loggingFailure;
     }
     return result;
   }
 
   private <T> T attemptUntilSuccessOrGivingUp(
-      Retryer retryer, Function<NetworkOperationRunner, T> attemptFunction, Runnable beforeRetry) {
+      Retryer retryer, Function<NetworkOperationRunner, T> attemptFunction, Runnable undoFailedAttempt) {
     for (int attempt = 1; ; attempt++) {
       try {
         return attemptFunction.apply(this);
@@ -75,7 +78,7 @@ final class NetworkOperationRunner {
         int retryAttemptNumber = attempt + 1;
         logUnlessLevelNone(() -> logger.logRetry(operation, error, retryAttemptNumber));
         try {
-          beforeRetry.run();
+          undoFailedAttempt.run();
         } catch (RuntimeException cleanupFailure) {
           cleanupFailure.addSuppressed(error);
           throw cleanupFailure;

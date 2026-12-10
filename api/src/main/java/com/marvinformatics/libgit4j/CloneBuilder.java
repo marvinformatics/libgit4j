@@ -97,27 +97,22 @@ public final class CloneBuilder {
     boolean needsRemoteFormat =
         sha1LengthRevision || (revisionId == null && effectiveOptions.depth() > 0);
     boolean pathExisted = Files.exists(path, LinkOption.NOFOLLOW_LINKS);
-    try {
-      return NetworkOperationRunner.runWithRetriesAndLogging(
-          operation,
-          effectiveOptions,
-          runner -> {
-            ObjectFormat remoteFormat =
-                needsRemoteFormat ? queryRemoteObjectFormat(url, effectiveOptions, runner) : null;
-            boolean revisionIsFullId =
-                revisionId != null && (!sha1LengthRevision || remoteFormat == ObjectFormat.SHA1);
-            Repository repository =
-                revisionIsFullId
-                    ? cloneSingleCommit(url, path, revisionId, effectiveOptions, runner)
-                    : cloneBranchThenDetachAtRevision(url, path, remoteFormat, effectiveOptions, runner);
-            logCheckedOutHead(repository, runner);
-            return repository;
-          },
-          () -> Directories.deleteContents(path));
-    } catch (RuntimeException | Error failure) {
-      Directories.cleanUpAfter(failure, () -> Directories.removeWhatWasCreated(path, pathExisted));
-      throw failure;
-    }
+    return NetworkOperationRunner.runWithRetriesAndLogging(
+        operation,
+        effectiveOptions,
+        runner -> {
+          ObjectFormat remoteFormat =
+              needsRemoteFormat ? queryRemoteObjectFormat(url, effectiveOptions, runner) : null;
+          boolean revisionIsFullId =
+              revisionId != null && (!sha1LengthRevision || remoteFormat == ObjectFormat.SHA1);
+          Repository repository =
+              revisionIsFullId
+                  ? cloneSingleCommit(url, path, revisionId, effectiveOptions, runner)
+                  : cloneBranchThenDetachAtRevision(url, path, remoteFormat, effectiveOptions, runner);
+          logCheckedOutHead(repository, runner);
+          return repository;
+        },
+        () -> Directories.removeWhatWasCreated(path, pathExisted));
   }
 
   private static void logCheckedOutHead(Repository repository, NetworkOperationRunner runner) {
