@@ -112,11 +112,7 @@ At first use `Git2Loader.git2()`:
    `libgit4j/<os>-<arch>-<sha256 of the library>/`: `$XDG_CACHE_HOME` or
    `~/.cache` on Linux, `~/Library/Caches` on macOS, `%LOCALAPPDATA%` on
    Windows. Later runs reuse it after checking its content, so nothing is left
-   behind per run, even on Windows, where a loaded DLL cannot be deleted.
-   Without a home directory, or with a cache that cannot be written, it falls
-   back to a fresh owner-only directory from `Files.createTempDirectory`,
-   never a predictable shared path. That directory is deleted at exit where
-   the OS allows it; on Windows the loaded DLL stays behind. The
+   behind per run, even on Windows, where a loaded DLL cannot be deleted. The
    `LIBGIT4J_LIBRARY_PATH` environment variable, the only override, points to
    a library to use instead.
 3. Opens it with `System.load` and instantiates

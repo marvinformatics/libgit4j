@@ -26,10 +26,7 @@ On first use the library for the current OS and architecture is extracted to
 the user's cache directory, under `libgit4j/<os>-<arch>-<sha256>/`:
 `$XDG_CACHE_HOME` or `~/.cache` on Linux, `~/Library/Caches` on macOS, and
 `%LOCALAPPDATA%` (else `~/AppData/Local`) on Windows. Later runs reuse it once
-its content matches. If there is no home directory, or the cache directory
-cannot be written, each run extracts it to a new private directory from
-`Files.createTempDirectory`, readable only by its owner, rather than to a
-predictable shared path. To use another libgit2 file, set the
+its content matches. To use another libgit2 file, set the
 `LIBGIT4J_LIBRARY_PATH` environment variable to its path.
 
 FFM needs native access. On the class path, run with

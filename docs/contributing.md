@@ -11,6 +11,8 @@ for people and coding agents alike. In short:
 
 - Work on a branch and open a pull request; nothing is pushed to `main`.
 - PRs merge by squash, with the PR title as the one-line message.
+- Changes under `libgit2/` go in a pull request of their own, never mixed with
+  api changes; merging one publishes a new libgit4j-libgit2.
 - `main` is protected: it only changes through squash-merged pull requests
   with green CI, keeps a linear history, and cannot be deleted or
   force-pushed. The required check is `ci`, a job in `build.yml` that fails
