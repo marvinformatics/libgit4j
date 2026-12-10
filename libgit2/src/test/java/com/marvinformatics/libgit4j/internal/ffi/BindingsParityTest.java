@@ -20,6 +20,7 @@ class BindingsParityTest {
 
   private final Set<String> functions = names(Symbols.FUNCTION);
   private final Set<String> structs = names(Symbols.STRUCT);
+  private final Set<String> constants = names(Symbols.CONSTANT);
 
   @Test
   void buildsTheBindingsOfThisOsFamily() {
@@ -38,9 +39,7 @@ class BindingsParityTest {
       }
       Set<String> bound =
           Stream.concat(
-                  Arrays.stream(git2h.get().getMethods())
-                      .filter(m -> Modifier.isStatic(m.getModifiers()))
-                      .map(Method::getName),
+                  staticMethodNames(git2h.get()).stream(),
                   Arrays.stream(git2h.get().getClasses()).map(Class::getSimpleName))
               .collect(Collectors.toSet());
       functions.stream()
@@ -61,13 +60,69 @@ class BindingsParityTest {
   }
 
   @Test
-  void git2MapsEveryFunction() {
+  void everyOsFamilyBindsEveryConstant() {
+    List<String> problems = new ArrayList<>();
+    for (String os : OS_FAMILIES) {
+      bindings(os)
+          .ifPresent(
+              git2h -> {
+                Set<String> bound = staticMethodNames(git2h);
+                constants.stream()
+                    .filter(constant -> !bound.contains(constant))
+                    .forEach(constant -> problems.add("constant " + constant + " has no binding on " + os));
+              });
+    }
+
+    assertThat(problems)
+        .withFailMessage("Constants are missing:%n%s", String.join(System.lineSeparator(), problems))
+        .isEmpty();
+  }
+
+  @Test
+  void git2MapsEveryFunctionAndConstant() {
     Set<String> mapped = Arrays.stream(Git2.class.getMethods()).map(Method::getName).collect(Collectors.toSet());
 
     List<String> unmapped =
-        functions.stream().filter(function -> !mapped.contains(function)).map(f -> "function " + f + " is missing from Git2").toList();
+        Stream.concat(
+                functions.stream().filter(f -> !mapped.contains(f)).map(f -> "function " + f),
+                constants.stream().filter(c -> !mapped.contains(c)).map(c -> "constant " + c))
+            .map(symbol -> symbol + " is missing from Git2")
+            .toList();
 
     assertThat(unmapped).withFailMessage(String.join(System.lineSeparator(), unmapped)).isEmpty();
+  }
+
+  @Test
+  void git2MapsEveryStructAccessorOfEveryOsFamily() {
+    Set<String> mapped =
+        Arrays.stream(Git2.class.getMethods())
+            .map(m -> m.getName() + "/" + m.getParameterCount())
+            .collect(Collectors.toSet());
+    List<String> problems = new ArrayList<>();
+    for (String os : OS_FAMILIES) {
+      for (String struct : structs) {
+        type(PACKAGE + "." + os + "." + struct)
+            .ifPresent(
+                type ->
+                    Arrays.stream(type.getDeclaredMethods())
+                        .filter(m -> Modifier.isPublic(m.getModifiers()) && Modifier.isStatic(m.getModifiers()))
+                        .filter(m -> !m.getName().contains("$"))
+                        .map(m -> struct + "$" + m.getName() + "/" + m.getParameterCount())
+                        .filter(accessor -> !mapped.contains(accessor))
+                        .forEach(accessor -> problems.add(accessor + " of " + os + " is missing from Git2")));
+      }
+    }
+
+    assertThat(problems)
+        .withFailMessage("Struct accessors are missing:%n%s", String.join(System.lineSeparator(), problems))
+        .isEmpty();
+  }
+
+  private static Set<String> staticMethodNames(Class<?> type) {
+    return Arrays.stream(type.getMethods())
+        .filter(m -> Modifier.isStatic(m.getModifiers()))
+        .map(Method::getName)
+        .collect(Collectors.toSet());
   }
 
   private static Set<String> names(String kind) {

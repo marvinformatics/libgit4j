@@ -84,11 +84,17 @@ and no runtime mismatch between jars. It is about 20 MB.
 At first use `Git2Loader.git2()`:
 
 1. Picks the platform from `os.name` and `os.arch`.
-2. Extracts the library to a private temporary directory, unless the
-   `LIBGIT4J_LIBRARY_PATH` environment variable points to a library to use
-   instead, and opens it with `System.load`.
-3. Instantiates `internal.ffi.<linux|macos|windows>.Git2Impl`, the bindings
-   generated on that OS family, and returns it as `Git2`.
+2. Extracts the library once into the user's cache directory, under
+   `libgit4j/<os>-<arch>-<sha256 of the library>/`: `$XDG_CACHE_HOME` or
+   `~/.cache` on Linux, `~/Library/Caches` on macOS, `%LOCALAPPDATA%` on
+   Windows. Later runs reuse it after checking its content, so nothing is left
+   behind per run, even on Windows, where a loaded DLL cannot be deleted. The
+   `LIBGIT4J_LIBRARY_PATH` environment variable, the only override, points to
+   a library to use instead.
+3. Opens it with `System.load` and instantiates
+   `internal.ffi.<linux|macos|windows>.Git2Impl`, the bindings generated on
+   that OS family, and returns it as `Git2`. If loading fails, every later call
+   reports the original failure as its cause.
 
 ## Bindings
 

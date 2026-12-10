@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -21,6 +22,8 @@ public final class Git2Generator {
   private static final Pattern NESTED_CLASS = Pattern.compile("^    public static class ([A-Za-z_][A-Za-z0-9_]*) \\{");
   private static final Pattern NESTED_APPLY = Pattern.compile("^        public (.+?) apply\\((.*)\\) \\{");
   private static final Pattern FUNCTION_APPLY = Pattern.compile("^        (.+?) apply\\((.*)\\);");
+  private static final Predicate<String> ALIAS =
+      Pattern.compile("^public (?:final )?class \\w+ extends \\w+ \\{").asMatchPredicate();
   private static final String IMPORTS =
       """
       import java.lang.foreign.*;
@@ -132,7 +135,14 @@ public final class Git2Generator {
           continue;
         }
         String owner = className.startsWith("git2_h") ? "git2_h" : className;
-        parseClass(owner, Files.readAllLines(file), members, callbacks);
+        List<String> lines = Files.readAllLines(file);
+        int before = members.size() + callbacks.size();
+        parseClass(owner, lines, members, callbacks);
+        boolean alias = !owner.equals("git2_h") && lines.stream().anyMatch(ALIAS);
+        if (members.size() + callbacks.size() == before && !alias) {
+          throw new IllegalStateException(
+              file + " yields no members; the jextract output format changed, update Git2Generator");
+        }
       }
     }
     return new Bindings(os, members, callbacks);

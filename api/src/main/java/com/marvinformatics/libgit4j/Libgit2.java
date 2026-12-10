@@ -1,9 +1,9 @@
 package com.marvinformatics.libgit4j;
 
+import static com.marvinformatics.libgit4j.Native.check;
+import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-import com.marvinformatics.libgit4j.internal.ffi.Git2;
-import com.marvinformatics.libgit4j.internal.ffi.Git2Loader;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.EnumSet;
@@ -19,9 +19,7 @@ public final class Libgit2 {
     if (!initialized) {
       synchronized (Libgit2.class) {
         if (!initialized) {
-          if (Git2Loader.git2().git_libgit2_init() < 0) {
-            throw new IllegalStateException("git_libgit2_init failed");
-          }
+          check(git2().git_libgit2_init());
           initialized = true;
         }
       }
@@ -30,13 +28,12 @@ public final class Libgit2 {
 
   public static Version version() {
     init();
-    Git2 git2 = Git2Loader.git2();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment major = arena.allocate(JAVA_INT);
       MemorySegment minor = arena.allocate(JAVA_INT);
       MemorySegment rev = arena.allocate(JAVA_INT);
-      git2.git_libgit2_version(major, minor, rev);
-      MemorySegment prerelease = git2.git_libgit2_prerelease();
+      check(git2().git_libgit2_version(major, minor, rev));
+      MemorySegment prerelease = git2().git_libgit2_prerelease();
       return new Version(
           major.get(JAVA_INT, 0),
           minor.get(JAVA_INT, 0),
@@ -49,7 +46,7 @@ public final class Libgit2 {
 
   public static Set<Feature> features() {
     init();
-    int mask = Git2Loader.git2().git_libgit2_features();
+    int mask = git2().git_libgit2_features();
     Set<Feature> features = EnumSet.noneOf(Feature.class);
     for (Feature feature : Feature.values()) {
       if ((mask & feature.mask()) != 0) {

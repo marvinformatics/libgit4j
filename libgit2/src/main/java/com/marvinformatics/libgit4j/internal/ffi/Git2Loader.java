@@ -5,7 +5,7 @@ public final class Git2Loader {
   private Git2Loader() {}
 
   public static Git2 git2() {
-    return Holder.GIT2;
+    return Holder.LOADED.git2();
   }
 
   static Git2 load(String os) {
@@ -19,12 +19,26 @@ public final class Git2Loader {
     }
   }
 
-  private static final class Holder {
-    private static final Git2 GIT2 = loadCurrent();
-
-    private static Git2 loadCurrent() {
+  static Loaded loadCurrent() {
+    try {
       NativeLibrary.load();
-      return load(NativeLibrary.os());
+      return new Loaded(load(NativeLibrary.os()), null);
+    } catch (RuntimeException | LinkageError e) {
+      return new Loaded(null, e);
     }
+  }
+
+  record Loaded(Git2 bindings, Throwable failure) {
+
+    Git2 git2() {
+      if (failure != null) {
+        throw new IllegalStateException("libgit2 could not be loaded: " + failure.getMessage(), failure);
+      }
+      return bindings;
+    }
+  }
+
+  private static final class Holder {
+    private static final Loaded LOADED = loadCurrent();
   }
 }

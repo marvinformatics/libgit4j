@@ -22,8 +22,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
-          current="v${version%-*}"
+          current="v$(.github/scripts/pom-property.sh libgit2.version)"
           releases="$(gh api repos/libgit2/libgit2/releases --paginate --jq '[.[] | select(.draft | not)]' | jq -s 'add')"
           latest="$(jq -r 'sort_by(.published_at) | last | .tag_name' <<<"${releases}")"
           current_published="$(jq -r --arg tag "${current}" 'map(select(.tag_name == $tag)) | first | .published_at // ""' <<<"${releases}")"
@@ -38,7 +37,7 @@ jobs:
             } >> "${GITHUB_OUTPUT}"
           fi
 
-      - name: Move the submodule, and libgit2.version to the new release with build 1
+      - name: Move the submodule and libgit2.version to the new release, and restart libgit2.build at 1
         if: steps.release.outputs.bump == 'true'
         env:
           CURRENT: ${{ steps.release.outputs.current }}
@@ -46,7 +45,10 @@ jobs:
         run: |
           git -C libgit2/libgit2 fetch --depth 1 origin tag "${LATEST}"
           git -C libgit2/libgit2 checkout --detach "${LATEST}"
-          sed -i "s|<libgit2.version>[^<]*</libgit2.version>|<libgit2.version>${LATEST#v}-1</libgit2.version>|" pom.xml
+          sed -i \
+            -e "s|<libgit2.version>[^<]*</libgit2.version>|<libgit2.version>${LATEST#v}</libgit2.version>|" \
+            -e "s|<libgit2.build>[^<]*</libgit2.build>|<libgit2.build>1</libgit2.build>|" \
+            pom.xml
           {
             echo "Bumps [libgit2](https://github.com/libgit2/libgit2) from ${CURRENT} to ${LATEST}, released as libgit4j-libgit2 ${LATEST#v}-1."
             echo
@@ -62,7 +64,7 @@ jobs:
       - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         if: steps.release.outputs.bump == 'true'
         with:
-          token: ${{ secrets.LIBGIT2_BUMP_TOKEN || github.token }}
+          token: ${{ secrets.BUMP_TOKEN }}
           branch: libgit2/${{ steps.release.outputs.latest }}
           commit-message: Bump libgit2 from ${{ steps.release.outputs.current }} to ${{ steps.release.outputs.latest }}
           title: Bump libgit2 from ${{ steps.release.outputs.current }} to ${{ steps.release.outputs.latest }}

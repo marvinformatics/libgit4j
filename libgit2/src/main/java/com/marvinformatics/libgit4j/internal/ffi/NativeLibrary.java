@@ -5,12 +5,17 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Map;
 
 final class NativeLibrary {
 
   static final String LIBRARY_PATH_ENV = "LIBGIT4J_LIBRARY_PATH";
-  static final String LIBRARY_PATH_PROPERTY = "libgit4j.library.path";
 
   private static final String RESOURCE_ROOT = "/com/marvinformatics/libgit4j/native/";
 
@@ -69,27 +74,67 @@ final class NativeLibrary {
   }
 
   private static Path override() {
-    String configured = System.getProperty(LIBRARY_PATH_PROPERTY, System.getenv(LIBRARY_PATH_ENV));
+    String configured = System.getenv(LIBRARY_PATH_ENV);
     return configured == null || configured.isBlank() ? null : Path.of(configured);
   }
 
   private static Path extract(String platform) {
     String fileName = System.mapLibraryName("git2");
     String resource = RESOURCE_ROOT + platform + "/" + fileName;
+    byte[] library;
     try (InputStream in = NativeLibrary.class.getResourceAsStream(resource)) {
       if (in == null) {
         throw new UnsupportedOperationException(
             "libgit4j-libgit2 has no " + resource + "; set " + LIBRARY_PATH_ENV
                 + " to a libgit2 built for " + platform);
       }
-      Path dir = Files.createTempDirectory("libgit4j-");
-      Path target = dir.resolve(fileName);
-      Files.copy(in, target);
-      target.toFile().deleteOnExit();
-      dir.toFile().deleteOnExit();
+      library = in.readAllBytes();
+    } catch (IOException e) {
+      throw new UncheckedIOException("Cannot read " + resource, e);
+    }
+    return extract(library, cacheDirectory().resolve(platform + "-" + sha256(library)), fileName);
+  }
+
+  static Path extract(byte[] library, Path directory, String fileName) {
+    Path target = directory.resolve(fileName);
+    try {
+      if (Files.isRegularFile(target) && Arrays.equals(Files.readAllBytes(target), library)) {
+        return target;
+      }
+      Files.createDirectories(directory);
+      Path partial = Files.createTempFile(directory, fileName, ".partial");
+      try {
+        Files.write(partial, library);
+        Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+      } finally {
+        Files.deleteIfExists(partial);
+      }
       return target;
     } catch (IOException e) {
-      throw new UncheckedIOException("Cannot extract " + resource, e);
+      throw new UncheckedIOException("Cannot extract libgit2 to " + target, e);
+    }
+  }
+
+  static Path cacheDirectory() {
+    return cacheDirectory(os(), System.getenv(), Path.of(System.getProperty("user.home")));
+  }
+
+  static Path cacheDirectory(String os, Map<String, String> env, Path home) {
+    Path root =
+        switch (os) {
+          case "windows" ->
+              env.containsKey("LOCALAPPDATA") ? Path.of(env.get("LOCALAPPDATA")) : home.resolve("AppData/Local");
+          case "macos" -> home.resolve("Library/Caches");
+          default -> env.containsKey("XDG_CACHE_HOME") ? Path.of(env.get("XDG_CACHE_HOME")) : home.resolve(".cache");
+        };
+    return root.resolve("libgit4j");
+  }
+
+  static String sha256(byte[] bytes) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
     }
   }
 }

@@ -33,17 +33,31 @@ libgit4j publishes two artifacts with independent versions:
 | `libgit4j-libgit2` | `<libgit2 tag>-<build>`, e.g. `2.0.0-rc.1-1` | on a libgit2 release, or with a new build for an upstream incident such as an OpenSSL CVE |
 | `libgit4j-api` | semver, tags `v1.2.3` | whenever libgit4j has features or fixes, and after every libgit4j-libgit2 release |
 
-`<libgit2.version>` in the parent pom is the libgit4j-libgit2 version the api
-depends on; `libgit2/libgit2` is the submodule checked out at its libgit2 tag.
+Three properties in the parent pom hold the versions:
 
-When a pull request that changes `<libgit2.version>` merges into `main`,
-`.github/workflows/libgit2-publish.yml`:
+| Property | Meaning |
+|----------|---------|
+| `<libgit2.version>` | the libgit2 tag that `libgit2/libgit2`, the submodule, is checked out at |
+| `<libgit2.build>` | the build of that tag; with the tag it forms the libgit4j-libgit2 version the `libgit2` module builds |
+| `<libgit4j-libgit2.version>` | the libgit4j-libgit2 version the api depends on |
 
-1. builds libgit2 and its bindings on all six platforms and tests them;
-2. deploys libgit4j-libgit2 to Maven Central and creates the GitHub release
-   `libgit2-v<version>` with one archive per platform and `SHA256SUMS`;
-3. releases the next libgit4j patch version, `v<major>.<minor>.<patch + 1>` of
-   the latest `v*` tag, built on the new libgit4j-libgit2.
+Every step after a change is a pull request, opened by a workflow with the
+`BUMP_TOKEN` secret so that its checks run:
+
+1. A pull request that changes `libgit2/` must move `<libgit2.version>` or
+   `<libgit2.build>`; CI fails otherwise. When it does not, for example a
+   Dependabot update of `libgit2/Dockerfile`,
+   `.github/workflows/libgit2-build-bump.yml` opens a pull request into its
+   branch that increments `<libgit2.build>`.
+2. When it merges into `main`, `.github/workflows/build.yml` builds libgit2 and
+   its bindings on all six platforms, tests them, assembles one jar, and
+   publishes exactly that jar to Maven Central. It creates the GitHub release
+   `libgit2-v<version>` with one archive per platform, the jar and
+   `SHA256SUMS`.
+3. It then opens a pull request that sets `<libgit4j-libgit2.version>` to the
+   new version and `<revision>` to the next libgit4j patch version.
+4. After that merges, publishing the GitHub release `v<version>` releases
+   libgit4j; see [Releasing]({{ site.baseurl }}{% link releasing.md %}).
 
 ## libgit4j-libgit2
 
@@ -82,9 +96,10 @@ uses SecureTransport and Windows uses WinHTTP, with the host toolchain.
 A local build holds only the host's platform and OS family; CI assembles the
 jar with all six platforms and all three OS families.
 
-A pull request that changes anything under `libgit2/` must increment the build
-suffix of `<libgit2.version>`; CI fails otherwise. Until that version is on
-Maven Central, CI builds libgit4j-libgit2 from source for the pull request.
+CI builds libgit4j-libgit2 from source whenever its version is not on Maven
+Central. `.github/scripts/assemble-libgit2.sh <dir>` assembles the full jar
+from the `native-*` and `bindings-*` artifacts of a CI run, for example after
+`gh run download <run> -p 'native-*' -p 'bindings-*' -D <dir>`.
 
 ## Binding tests
 
@@ -95,8 +110,11 @@ Maven Central, CI builds libgit4j-libgit2 from source for the pull request.
   lists them, is in `libgit2/src/jextract/includes.txt` (bound) or in
   `libgit2/src/jextract/not-bound.txt` (left out, with a reason), never both,
   and neither list names a symbol libgit2 no longer declares.
-- `BindingsParityTest`: every bound function and struct exists in the bindings
-  of each OS family in the build and in `Git2`.
+- `BindingsParityTest`: every bound function, constant and struct exists in
+  the bindings of each OS family in the build, and `Git2` maps every function,
+  constant and struct accessor of each family. `Git2Generator` also fails when
+  a jextract class yields no members, so a change in jextract's output format
+  cannot silently drop bindings.
 - `BindingsLoadTest`: the host's bindings load against the bundled libgit2
   and every bound function resolves to a symbol and a downcall handle.
 
@@ -139,11 +157,30 @@ A scheduled workflow, `.github/workflows/libgit2-release.yml`, runs daily at
 02:00 São Paulo time:
 
 1. Reads the latest release and latest pre-release of `libgit2/libgit2`.
-2. If either is newer than the libgit2 tag in `<libgit2.version>`, moves the
-   submodule and sets `<libgit2.version>` to `<new tag>-1`.
+2. If either is newer than `<libgit2.version>`, moves the submodule, sets
+   `<libgit2.version>` to the new tag and `<libgit2.build>` to 1.
 3. Opens a PR titled `Bump libgit2 from X to Y` with the release notes.
 
 Renovate with a regex manager is the alternative if the workflow proves
 harder to maintain. Maven dependencies, GitHub Actions and the manylinux
-images are updated by Dependabot; a Dependabot PR to `libgit2/Dockerfile`
-needs the build suffix incremented before it can merge.
+images are updated by Dependabot; for a Dependabot PR to `libgit2/Dockerfile`,
+the build bump workflow opens the pull request that increments
+`<libgit2.build>`.
+
+## Secrets
+
+| Secret | Scope | Used by |
+|--------|-------|---------|
+| `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD` | `marvinformatics` organization secrets, visible only to this repository | publishing to Maven Central |
+| `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | organization secrets, as above | signing; the key is an ed25519 primary key with no subkeys and no passphrase, so `GPG_PASSPHRASE` is empty |
+| `BUMP_TOKEN` | repository secret, and a Dependabot secret for Dependabot's pull requests | opening the bump pull requests; pull requests opened with the default `GITHUB_TOKEN` run no checks, so there is no fallback |
+
+The publishing jobs run in the `central` environment, which GitHub creates on
+first use; organization secrets are readable from it, and protection rules can
+be added there. Central checks signatures against the public key on a
+keyserver, so the key must be on `keyserver.ubuntu.com` or `keys.openpgp.org`
+before the first publish:
+
+```bash
+gpg --keyserver keyserver.ubuntu.com --send-keys <key id>
+```

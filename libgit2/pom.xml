@@ -7,7 +7,7 @@
   <parent />
 
   <artifactId>libgit4j-libgit2</artifactId>
-  <version>${libgit2.version}</version>
+  <version>${libgit2.version}-${libgit2.build}</version>
   <name>libgit4j libgit2</name>
   <description>libgit2 for every supported platform with its jextract bindings per OS family; internal to libgit4j</description>
 

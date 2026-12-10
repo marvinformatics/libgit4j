@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-native_dir="$(cd "$(dirname "$0")" && pwd)"
-source_dir="${native_dir}/libgit2"
-work_dir="${native_dir}/target/cmake"
+module_dir="$(cd "$(dirname "$0")" && pwd)"
+source_dir="${module_dir}/libgit2"
+work_dir="${module_dir}/target/cmake"
 
 common_options=(
   -DCMAKE_BUILD_TYPE=Release
@@ -34,8 +34,8 @@ build_linux() {
   docker buildx build \
     --platform "${platform}" \
     --progress plain \
-    --output "type=local,dest=${native_dir}/build/${classifier}" \
-    "${native_dir}"
+    --output "type=local,dest=${module_dir}/build/${classifier}" \
+    "${module_dir}"
 }
 
 build_macos() {
@@ -68,7 +68,7 @@ build_windows() {
 
 install_output() {
   local classifier="$1" library="$2" name="$3" out
-  out="${native_dir}/build/${classifier}"
+  out="${module_dir}/build/${classifier}"
   mkdir -p "${out}"
   cp -L "${library}" "${out}/${name}"
   cp "${source_dir}/COPYING" "${out}/COPYING"

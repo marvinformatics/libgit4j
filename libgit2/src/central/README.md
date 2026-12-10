@@ -6,3 +6,4 @@ each OS family. It is internal to libgit4j: its packages are exported only to th
 
 libgit2 is built from the `libgit2/libgit2` submodule of https://github.com/marvinformatics/libgit4j
 at the tag named by this artifact's version; its license is in each platform directory's `COPYING`.
+The Linux libraries link OpenSSL statically; its license is in their `OPENSSL-LICENSE.txt`.

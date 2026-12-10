@@ -70,4 +70,6 @@ The API artifact name is not decided yet.
 ## License
 
 libgit4j is licensed under the Apache License 2.0. libgit4j-libgit2 includes
-libgit2's own `COPYING` alongside each platform's binary.
+libgit2's own `COPYING` alongside each platform's binary. The Linux binaries
+link OpenSSL statically, so their directories also hold OpenSSL's license as
+`OPENSSL-LICENSE.txt`; macOS and Windows use the system TLS.

@@ -40,7 +40,8 @@ RUN cmake -S /src/libgit2 -B /build \
  && mkdir -p /out \
  && cp "$(readlink -f /build/libgit2.so)" /out/libgit2.so \
  && strip --strip-unneeded /out/libgit2.so \
- && cp /src/libgit2/COPYING /out/COPYING
+ && cp /src/libgit2/COPYING /out/COPYING \
+ && cp /src/openssl/LICENSE.txt /out/OPENSSL-LICENSE.txt
 
 FROM scratch
 COPY --from=build /out/ /

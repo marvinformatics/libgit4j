@@ -3,6 +3,14 @@ package com.marvinformatics.libgit4j.internal.ffi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -31,5 +39,50 @@ class NativeLibraryTest {
     assertThatThrownBy(() -> NativeLibrary.arch(osArch))
         .isInstanceOf(UnsupportedOperationException.class)
         .hasMessageContaining(osArch);
+  }
+
+  @Test
+  void reusesTheExtractedLibraryAcrossRuns(@TempDir Path cache) throws IOException {
+    byte[] library = {1, 2, 3};
+
+    Path first = NativeLibrary.extract(library, cache.resolve("linux-x86_64-abc"), "libgit2.so");
+    FileTime written = Files.getLastModifiedTime(first);
+    Path second = NativeLibrary.extract(library, cache.resolve("linux-x86_64-abc"), "libgit2.so");
+
+    assertThat(second).isEqualTo(first).hasBinaryContent(library);
+    assertThat(Files.getLastModifiedTime(second)).isEqualTo(written);
+    try (Stream<Path> files = Files.list(first.getParent())) {
+      assertThat(files).containsExactly(first);
+    }
+  }
+
+  @Test
+  void replacesATamperedLibrary(@TempDir Path cache) throws IOException {
+    Path target = cache.resolve("linux-x86_64-abc").resolve("libgit2.so");
+    Files.createDirectories(target.getParent());
+    Files.write(target, new byte[] {9});
+
+    NativeLibrary.extract(new byte[] {1, 2, 3}, target.getParent(), "libgit2.so");
+
+    assertThat(target).hasBinaryContent(new byte[] {1, 2, 3});
+  }
+
+  @Test
+  void keysTheCacheByContent() {
+    assertThat(NativeLibrary.sha256(new byte[] {1})).isNotEqualTo(NativeLibrary.sha256(new byte[] {2})).hasSize(64);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "linux, '', /home/u/.cache/libgit4j",
+    "linux, /xdg, /xdg/libgit4j",
+    "macos, '', /home/u/Library/Caches/libgit4j",
+    "windows, /appdata, /appdata/libgit4j"
+  })
+  void cachesInTheUserCacheDirectory(String os, String override, String expected) {
+    Map<String, String> env =
+        override.isEmpty() ? Map.of() : Map.of(os.equals("windows") ? "LOCALAPPDATA" : "XDG_CACHE_HOME", override);
+
+    assertThat(NativeLibrary.cacheDirectory(os, env, Path.of("/home/u"))).isEqualTo(Path.of(expected));
   }
 }

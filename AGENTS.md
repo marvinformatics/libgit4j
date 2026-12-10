@@ -8,16 +8,16 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 ## Modules
 
 - `libgit2/` (`libgit4j-libgit2`, JPMS `com.marvinformatics.libgit4j.libgit2`): one jar with libgit2 for all six platforms and the jextract bindings of each OS family, behind the generated OS-neutral `Git2` interface that `Git2Loader.git2()` returns. Built only with `-Plibgit2`; otherwise the api uses the published jar.
-  - Version `<libgit2.version>` in the parent pom: `<libgit2 tag>-<build>`, e.g. `2.0.0-rc.1-1`, independent of the libgit4j version. Any change under `libgit2/` must increment the build (a libgit2 bump resets it to 1); CI enforces it.
+  - Version `<libgit2.version>-<libgit2.build>` from the parent pom, e.g. `2.0.0-rc.1-1`, independent of the libgit4j version; the api depends on `<libgit4j-libgit2.version>`. Any change under `libgit2/` must increment `<libgit2.build>` (a libgit2 bump resets it to 1); CI enforces it and `libgit2-build-bump.yml` opens the PR that does it.
   - `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol deliberately left out with a reason. `BindingsCoverageTest` fails until each header symbol is in one of them.
   - `src/build/Git2Generator.java` generates `Git2`, `Git2Callbacks` and each OS family's `Git2Impl` from the jextract output.
 - `api/` (`libgit4j-api`, JPMS `com.marvinformatics.libgit4j`): the public API; exports only `com.marvinformatics.libgit4j`.
-- Release cycles: merging a new `<libgit2.version>` into `main` publishes libgit4j-libgit2 (`libgit2-publish.yml`, GitHub release `libgit2-v<version>`) and then a libgit4j patch release. libgit4j releases features on its own `v*` tags in between.
+- Release cycles: merging a new libgit4j-libgit2 version into `main` publishes it from `build.yml` (GitHub release `libgit2-v<version>`) and opens a PR moving the api to it and to the next libgit4j patch; libgit4j releases on its own `v*` GitHub releases. Bump PRs use the `BUMP_TOKEN` secret so their checks run.
 
 ## Build and test
 
 - Maven 4 through the wrapper, JDK 25: `JAVA_HOME=~/.sdkman/candidates/java/25.0.4-tem /home/velo/libgit4j/mvnw -f /home/velo/libgit4j/pom.xml test`
-- Normal builds need neither cmake, docker nor jextract. Until `<libgit2.version>` is on Maven Central, add `-Plibgit2`; it builds the host's libgit2 with `libgit2/build.sh` (Linux in a pinned manylinux container, macOS and Windows with the host toolchain), or reuses `libgit2/build/` with `-Dlibgit2.native.skip`.
+- Normal builds need neither cmake, docker nor jextract. Until `<libgit4j-libgit2.version>` is on Maven Central, add `-Plibgit2`; it builds the host's libgit2 with `libgit2/build.sh` (Linux in a pinned manylinux container, macOS and Windows with the host toolchain), or reuses `libgit2/build/` with `-Dlibgit2.native.skip`.
 - Unit tests: `mvnw test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvnw clean install -Pdev`, never with `mvnw test`.
 - Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`.

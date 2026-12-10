@@ -17,17 +17,18 @@ libgit4j-libgit2 and libgit4j are released separately, with independent
 versions; see
 [Two release cycles]({{ site.baseurl }}{% link building.md %}#two-release-cycles).
 
-libgit4j-libgit2 is released by merging a new `<libgit2.version>` into `main`:
-`.github/workflows/libgit2-publish.yml` builds and tests it on every platform,
-signs it, publishes it to Maven Central, creates the `libgit2-v<version>`
-GitHub release, and then releases the next libgit4j patch version.
+libgit4j-libgit2 is released by merging a new `<libgit2.version>` or
+`<libgit2.build>` into `main`: `.github/workflows/build.yml` builds and tests
+it on every platform, signs the jar it tested and publishes it to Maven
+Central, creates the `libgit2-v<version>` GitHub release, and opens a pull
+request that moves libgit4j to it and to its next patch version.
 
 libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<patch>`:
 
 1. `.github/workflows/release.yml` rejects any other tag.
 2. The CI [platform matrix]({{ site.baseurl }}{% link architecture.md %}#platforms) runs
    every test on each platform's runner against the libgit4j-libgit2 in
-   `<libgit2.version>`.
+   `<libgit4j-libgit2.version>`.
 3. The deploy job signs the API with `-Drevision=<version>`, publishes it to
    Maven Central and attaches the jars to the release.
 

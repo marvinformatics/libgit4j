@@ -13,6 +13,7 @@ final class Symbols {
 
   static final String FUNCTION = "function";
   static final String STRUCT = "struct";
+  static final String CONSTANT = "constant";
 
   private static final Pattern LINE =
       Pattern.compile("^--include-(\\w+)\\s+(\\S+)\\s*(?:#\\s*(?:header:\\s*)?(.*))?$");

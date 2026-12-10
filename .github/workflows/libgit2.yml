@@ -7,6 +7,8 @@ on:
         value: ${{ jobs.version.outputs.version }}
       published:
         value: ${{ jobs.version.outputs.published }}
+      dependency-assembled:
+        value: ${{ jobs.version.outputs.dependency-assembled }}
 
 permissions:
   contents: read
@@ -18,22 +20,34 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       published: ${{ steps.version.outputs.published }}
+      dependency-assembled: ${{ steps.version.outputs.dependency-assembled }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Find whether this libgit4j-libgit2 version is on Maven Central
+      - name: Find whether the built and the depended-on libgit4j-libgit2 versions are on Maven Central
         id: version
         run: |
-          version="$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
-          pom="https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/${version}/libgit4j-libgit2-${version}.pom"
-          if curl -sfIL -o /dev/null "${pom}"; then
-            published=true
-          else
-            published=false
+          on_central() {
+            curl -sfIL -o /dev/null "https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/$1/libgit4j-libgit2-$1.pom"
+          }
+          version="$(.github/scripts/pom-property.sh libgit2.version)-$(.github/scripts/pom-property.sh libgit2.build)"
+          dependency="$(.github/scripts/pom-property.sh libgit4j-libgit2.version)"
+          published=false
+          on_central "${version}" && published=true
+          dependency_assembled=false
+          if ! on_central "${dependency}"; then
+            if [[ "${dependency}" != "${version}" ]]; then
+              echo "::error::The api depends on libgit4j-libgit2 ${dependency}, which is not on Maven Central and is not the ${version} this build assembles."
+              exit 1
+            fi
+            dependency_assembled=true
           fi
-          echo "libgit4j-libgit2 ${version}: published=${published}"
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          echo "published=${published}" >> "${GITHUB_OUTPUT}"
+          echo "libgit4j-libgit2 ${version}: published=${published}; the api depends on ${dependency}, assembled here: ${dependency_assembled}"
+          {
+            echo "version=${version}"
+            echo "published=${published}"
+            echo "dependency-assembled=${dependency_assembled}"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: Require a new libgit4j-libgit2 version when the libgit2 module changes
         if: github.event_name == 'pull_request'
@@ -43,9 +57,10 @@ jobs:
         run: |
           git fetch -q --depth 1 origin "${BASE_REF}"
           changed="$(git diff --name-only FETCH_HEAD HEAD -- libgit2)"
-          base_version="$(git show FETCH_HEAD:pom.xml 2> /dev/null | sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p')"
+          git show FETCH_HEAD:pom.xml > "${RUNNER_TEMP}/base-pom.xml"
+          base_version="$(.github/scripts/pom-property.sh libgit2.version "${RUNNER_TEMP}/base-pom.xml")-$(.github/scripts/pom-property.sh libgit2.build "${RUNNER_TEMP}/base-pom.xml" 2> /dev/null || true)"
           if [[ -n "${changed}" && "${base_version}" == "${VERSION}" ]]; then
-            echo "::error::The libgit2 module changed, but libgit4j-libgit2 ${VERSION} is already the version on ${BASE_REF}: ${changed//$'\n'/, }. Increment the build suffix of <libgit2.version> in pom.xml."
+            echo "::error::The libgit2 module changed, but libgit4j-libgit2 ${VERSION} is already the version on ${BASE_REF}: ${changed//$'\n'/, }. Increment <libgit2.build> in pom.xml; the libgit2 build bump workflow opens a PR that does it."
             exit 1
           fi
 
@@ -138,7 +153,7 @@ jobs:
 
   assemble:
     name: libgit4j-libgit2 with every platform
-    needs: native
+    needs: [version, native]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -148,23 +163,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: native-*
-          path: libgit2/target/native
+          path: ${{ runner.temp }}/native-artifacts
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: bindings-*
-          path: libgit2/target/downloaded-bindings
-
-      - name: Place the natives and the bindings of every OS family
-        run: |
-          mkdir -p libgit2/build libgit2/target/bindings
-          for dir in libgit2/target/native/native-*; do
-            mv "${dir}" "libgit2/build/${dir#libgit2/target/native/native-}"
-          done
-          for dir in libgit2/target/downloaded-bindings/bindings-*; do
-            mv "${dir}" "libgit2/target/bindings/${dir#libgit2/target/downloaded-bindings/bindings-}"
-          done
-          ls libgit2/build libgit2/target/bindings
+          path: ${{ runner.temp }}/native-artifacts
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -177,19 +181,20 @@ jobs:
           key: maven-assemble-${{ hashFiles('**/pom.xml') }}
           restore-keys: maven-assemble-
 
-      - name: Compile the bindings of every OS family into one jar and check their parity
-        run: ./mvnw -B -ntp -Plibgit2 -pl libgit2 install -Dlibgit2.native.skip
+      - name: Compile the bindings of every OS family and all six libraries into one jar, check their parity and contents
+        run: .github/scripts/assemble-libgit2.sh "${RUNNER_TEMP}/native-artifacts"
 
-      - name: Check the jar holds every platform and OS family
+      - name: Keep only the release files of this version
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          contents="$(unzip -l libgit2/target/libgit4j-libgit2-*.jar)"
-          for entry in linux-x86_64/libgit2.so linux-aarch64/libgit2.so macos-x86_64/libgit2.dylib macos-aarch64/libgit2.dylib \
-              windows-x86_64/git2.dll windows-aarch64/git2.dll ffi/linux/Git2Impl.class ffi/macos/Git2Impl.class ffi/windows/Git2Impl.class; do
-            grep -q "${entry}" <<<"${contents}" || { echo "::error::libgit4j-libgit2 lacks ${entry}"; exit 1; }
-          done
+          mkdir -p "${RUNNER_TEMP}/libgit4j-libgit2"
+          cp ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2/"${VERSION}"/libgit4j-libgit2-"${VERSION}"{.jar,-sources.jar,-javadoc.jar,.pom} \
+            "${RUNNER_TEMP}/libgit4j-libgit2/"
+          ls -l "${RUNNER_TEMP}/libgit4j-libgit2"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: libgit4j-libgit2
-          path: ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2
+          path: ${{ runner.temp }}/libgit4j-libgit2
           if-no-files-found: error
