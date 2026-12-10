@@ -5,13 +5,18 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import com.marvinformatics.libgit4j.internal.ffi.Git2;
+import java.io.File;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Process-wide libgit2 information and settings. libgit2 starts on first use with the build for this
@@ -94,6 +99,61 @@ public final class Libgit4j {
    */
   public static void setServerTimeout(Duration timeout) {
     setTimeout(git2().GIT_OPT_SET_SERVER_TIMEOUT(), timeout);
+  }
+
+  /**
+   * {@code GIT_OPT_SET_SEARCH_PATH}: the directories, process-wide, where repositories and configs
+   * opened afterwards look for {@code level}'s config file, like git2-rs {@code
+   * opts::set_search_path}. An empty list searches nowhere, so that level is ignored.
+   */
+  public static void setConfigSearchPath(ConfigLevel level, List<Path> directories) {
+    String joined = directories.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator));
+    try (Arena arena = Arena.ofConfined()) {
+      setSearchPath(level, arena.allocateFrom(joined));
+    }
+  }
+
+  /** Restores libgit2's default search path for {@code level}, found from the environment. */
+  public static void resetConfigSearchPath(ConfigLevel level) {
+    setSearchPath(level, MemorySegment.NULL);
+  }
+
+  /**
+   * Like git's {@code GIT_CONFIG_NOSYSTEM}: repositories and configs opened afterwards read no system
+   * config, such as the {@code core.autocrlf=true} Git for Windows installs.
+   */
+  public static void ignoreSystemConfig() {
+    setConfigSearchPath(ConfigLevel.SYSTEM, List.of());
+  }
+
+  /** {@code GIT_OPT_GET_SEARCH_PATH}: where {@code level}'s config file is searched for now. */
+  public static List<Path> configSearchPath(ConfigLevel level) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      Native.check(
+          git2().git_libgit2_opts(
+              git2().GIT_OPT_GET_SEARCH_PATH(),
+              new MemoryLayout[] {JAVA_INT, ADDRESS},
+              level.libgit2Value(),
+              buffer));
+      try {
+        String joined = Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+        return joined == null || joined.isEmpty()
+            ? List.of()
+            : Arrays.stream(joined.split(Pattern.quote(File.pathSeparator))).map(Path::of).toList();
+      } finally {
+        git2().git_buf_dispose(buffer);
+      }
+    }
+  }
+
+  private static void setSearchPath(ConfigLevel level, MemorySegment joinedDirectories) {
+    Native.check(
+        git2().git_libgit2_opts(
+            git2().GIT_OPT_SET_SEARCH_PATH(),
+            new MemoryLayout[] {JAVA_INT, ADDRESS},
+            level.libgit2Value(),
+            joinedDirectories));
   }
 
   private static void setTimeout(int option, Duration timeout) {

@@ -13,17 +13,21 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.Parameter;
 
 /**
  * Starts libgit2 from an entry point whose first native call is not {@code git_libgit2_init}, in a
- * fresh JVM so nothing else has started it before.
+ * fresh JVM so nothing else has started it before, not even {@link IsolatedGitConfig}.
  */
+@BothFormats
 class FirstLibgit2CallIT {
 
   @TempDir static Path root;
   @TempDir Path target;
 
   private static Fixture fixture;
+
+  @Parameter ObjectFormat format;
 
   @BeforeAll
   static void createFixture() throws Exception {
@@ -36,8 +40,8 @@ class FirstLibgit2CallIT {
   }
 
   @Test
-  void aShallowCloneOfAFortyHexRevisionCanBeTheFirstCallInTheProcess() throws Exception {
-    String middle = fixture.history(ObjectFormat.SHA1).middle();
+  void aShallowCloneOfAFullRevisionIdCanBeTheFirstCallInTheProcess() throws Exception {
+    String middle = fixture.history(format).middle();
     Process process =
         new ProcessBuilder(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
@@ -45,7 +49,7 @@ class FirstLibgit2CallIT {
                 "-cp",
                 System.getProperty("java.class.path"),
                 ShallowCloneOfRevision.class.getName(),
-                fixture.url(Fixture.permissiveRepositoryName(ObjectFormat.SHA1)),
+                fixture.url(Fixture.permissiveRepositoryName(format)),
                 middle,
                 target.toString())
             .redirectErrorStream(true)

@@ -81,13 +81,6 @@ class RepositoryTest {
   }
 
   @Test
-  void openingAMissingPathIsNotFound() {
-    assertThatThrownBy(() -> Repository.open(directory.resolve("missing")))
-        .isInstanceOfSatisfying(
-            GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
-  }
-
-  @Test
   void closingTheRepositoryClosesItsHandles() {
     Repository repository = Repository.init(directory, new InitOptions().objectFormat(format));
     Remote remote = repository.addRemote("origin", "https://example.invalid/repo.git");

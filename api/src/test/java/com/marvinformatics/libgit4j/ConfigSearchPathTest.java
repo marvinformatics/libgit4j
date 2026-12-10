@@ -1,0 +1,81 @@
+package com.marvinformatics.libgit4j;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Checks that the config search paths decide which system, xdg and global config files libgit2 reads. */
+class ConfigSearchPathTest {
+
+  @TempDir Path directory;
+
+  private final Map<ConfigLevel, List<Path>> defaults = new EnumMap<>(ConfigLevel.class);
+
+  @BeforeEach
+  void recordTheDefaults() {
+    for (ConfigLevel level : ConfigLevel.values()) {
+      defaults.put(level, Libgit4j.configSearchPath(level));
+    }
+  }
+
+  @AfterEach
+  void restoreTheDefaults() {
+    for (ConfigLevel level : ConfigLevel.values()) {
+      Libgit4j.resetConfigSearchPath(level);
+    }
+  }
+
+  @Test
+  void readsBackTheDirectoriesSet() {
+    List<Path> directories = List.of(directory.resolve("first"), directory.resolve("second"));
+
+    Libgit4j.setConfigSearchPath(ConfigLevel.XDG, directories);
+
+    assertThat(Libgit4j.configSearchPath(ConfigLevel.XDG)).isEqualTo(directories);
+  }
+
+  @Test
+  void readsTheGlobalConfigFromTheSearchPathAndNothingWhenItIsEmpty() throws IOException {
+    Path home = Files.createDirectories(directory.resolve("home"));
+    Files.writeString(home.resolve(".gitconfig"), "[libgit4j]\n\tmarker = global\n");
+
+    Libgit4j.setConfigSearchPath(ConfigLevel.GLOBAL, List.of(home));
+    assertThat(markerOfANewRepository("with")).contains("global");
+
+    Libgit4j.setConfigSearchPath(ConfigLevel.GLOBAL, List.of());
+    assertThat(markerOfANewRepository("without")).isEmpty();
+  }
+
+  @Test
+  void ignoringSystemConfigSearchesNoSystemDirectory() {
+    Libgit4j.ignoreSystemConfig();
+
+    assertThat(Libgit4j.configSearchPath(ConfigLevel.SYSTEM)).isEmpty();
+  }
+
+  @Test
+  void resetRestoresTheDefault() {
+    Libgit4j.setConfigSearchPath(ConfigLevel.GLOBAL, List.of(directory));
+
+    Libgit4j.resetConfigSearchPath(ConfigLevel.GLOBAL);
+
+    assertThat(Libgit4j.configSearchPath(ConfigLevel.GLOBAL)).isEqualTo(defaults.get(ConfigLevel.GLOBAL));
+  }
+
+  private Optional<String> markerOfANewRepository(String name) {
+    try (Repository repository = Repository.init(directory.resolve(name));
+        Config config = repository.config()) {
+      return config.get("libgit4j.marker");
+    }
+  }
+}

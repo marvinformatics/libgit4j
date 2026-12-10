@@ -39,6 +39,20 @@ seconds to connect (`DEFAULT_SERVER_CONNECT_TIMEOUT`) and 60 seconds per read or
 write (`DEFAULT_SERVER_TIMEOUT`). These apply to libgit2's own socket transport
 on Linux and macOS; on Windows, WinHTTP uses the system's timeouts.
 
+The directories where libgit2 looks for each `ConfigLevel`'s config file are
+process-wide too, like git2-rs `opts::set_search_path`:
+
+- `setConfigSearchPath(ConfigLevel, List<Path>)` searches the listed
+  directories; an empty list searches none.
+- `resetConfigSearchPath(ConfigLevel)` goes back to libgit2's default.
+- `configSearchPath(ConfigLevel)` reads the current directories.
+- `ignoreSystemConfig()` is git's `GIT_CONFIG_NOSYSTEM`. Use it when the system
+  config should not apply, such as the `core.autocrlf=true` that Git for
+  Windows installs.
+
+The levels are git's: `SYSTEM`, `XDG` and `GLOBAL`. libgit2 2.0 no longer reads
+Windows' ProgramData config, so it has no level here.
+
 ## Repository
 
 `AutoCloseable`. One `Repository` per thread. Closing it closes every handle it
