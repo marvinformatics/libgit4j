@@ -43,6 +43,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Minimal comments; explain in code. Use imports, never fully qualified class names.
 - Javadoc on the public API and one class-level Javadoc per class are required; they don't count toward the comment-ratio rule, which covers implementation comments.
 - Never use `containsAnyOf` or `satisfiesAnyOf` in assertions.
+- Two try-with-resources in a row become one `try (A a = ...; B b = ...)`, whether one is nested as the other's whole body or one follows right after the other, as long as statement order and close order stay the same. Keep them apart only when the inner one has its own `catch` or `finally`, or when statements must run between opening the two resources.
 - No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism.
 - Files end with a newline; no trailing spaces.
 - Refer to downstream users as "the first consumer"; never name them.
@@ -61,6 +62,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
   - tests prove the motivating case and would fail without the change;
   - the rules in this file: convention over configuration, pinned downloads and actions, no FQCNs, no rise in the ratio of implementation comments (public API Javadoc and one class Javadoc per class are required and not counted), files end with a newline;
   - names that say what the code does;
+  - two try-with-resources in a row, nested or back to back, merged into one unless the rule above keeps them apart;
   - security basics: no secrets, untrusted input (URLs, refspecs, paths) handled, third-party code pinned;
   - `docs/` updated when the API or build changes;
   - simpler alternatives: dead code, needless abstraction, config that restates a default.

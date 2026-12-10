@@ -1,0 +1,356 @@
+package com.marvinformatics.libgit4j.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.marvinformatics.libgit4j.CloneBuilder;
+import com.marvinformatics.libgit4j.Commit;
+import com.marvinformatics.libgit4j.Config;
+import com.marvinformatics.libgit4j.ConfigLevel;
+import com.marvinformatics.libgit4j.ErrorCode;
+import com.marvinformatics.libgit4j.FetchOptions;
+import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.GitObject;
+import com.marvinformatics.libgit4j.InitOptions;
+import com.marvinformatics.libgit4j.Libgit4j;
+import com.marvinformatics.libgit4j.Logger;
+import com.marvinformatics.libgit4j.ObjectFormat;
+import com.marvinformatics.libgit4j.ObjectType;
+import com.marvinformatics.libgit4j.Oid;
+import com.marvinformatics.libgit4j.Operation;
+import com.marvinformatics.libgit4j.Reference;
+import com.marvinformatics.libgit4j.Remote;
+import com.marvinformatics.libgit4j.Repository;
+import com.marvinformatics.libgit4j.Retryer;
+import com.marvinformatics.libgit4j.Submodule;
+import com.marvinformatics.libgit4j.Tags;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.Parameter;
+
+/**
+ * The examples on the docs site's Examples page. {@link DocsExamplesTest} checks that each method
+ * body here is the code block the page shows under the method's name, so the page cannot drift.
+ */
+@BothFormats
+class DocsExamplesIT {
+
+  @TempDir static Path root;
+  @TempDir Path directory;
+  @TempDir Path home;
+
+  private static Fixture fixture;
+
+  @Parameter ObjectFormat format;
+
+  private String url;
+  private String privateUrl;
+  private String superprojectUrl;
+  private String token;
+  private String commitId;
+  private Path localSubmodule;
+
+  @BeforeAll
+  static void startGitHttpBackend() throws IOException {
+    fixture = new Fixture(root);
+  }
+
+  @AfterAll
+  static void stopGitHttpBackend() {
+    fixture.close();
+  }
+
+  @BeforeEach
+  void nameTheFixture() {
+    url = fixture.url(Fixture.permissiveRepositoryName(format));
+    privateUrl = fixture.url(Fixture.privateRepositoryName(format));
+    superprojectUrl = fixture.url(Fixture.superprojectRepositoryName(format));
+    token = Fixture.PASSWORD;
+    commitId = fixture.history(format).middle();
+    localSubmodule = fixture.localPath(Fixture.submoduleRepositoryName(format));
+  }
+
+  @AfterEach
+  void restoreProcessWideSettings() {
+    Libgit4j.setServerConnectTimeout(Libgit4j.DEFAULT_SERVER_CONNECT_TIMEOUT);
+    Libgit4j.setServerTimeout(Libgit4j.DEFAULT_SERVER_TIMEOUT);
+    IsolatedGitConfig.isolate();
+  }
+
+  @Test
+  void initARepository() {
+    try (Repository repository = Repository.init(directory)) {
+      assertThat(repository.isBare()).isFalse();
+      assertThat(repository.workTree()).contains(directory);
+    }
+  }
+
+  @Test
+  void initABareSha256RepositoryOnItsOwnBranch() throws IOException {
+    InitOptions options =
+        new InitOptions().bare(true).objectFormat(ObjectFormat.SHA256).initialBranch("trunk");
+
+    try (Repository repository = Repository.init(directory, options)) {
+      assertThat(repository.isBare()).isTrue();
+      assertThat(repository.objectFormat()).isEqualTo(ObjectFormat.SHA256);
+      assertThat(Files.readString(repository.gitDir().resolve("HEAD")))
+          .isEqualTo("ref: refs/heads/trunk\n");
+    }
+  }
+
+  @Test
+  void openARepository() {
+    Repository.init(directory).close();
+
+    try (Repository repository = Repository.open(directory)) {
+      assertThat(repository.gitDir()).isEqualTo(directory.resolve(".git"));
+    }
+  }
+
+  @Test
+  void cloneARepository() {
+    try (Repository repository = Repository.clone(url, directory);
+        Reference head = repository.head();
+        Commit commit = head.peelToCommit()) {
+      assertThat(head.name()).isEqualTo("refs/heads/main");
+      assertThat(commit.summary()).isEqualTo("three");
+    }
+  }
+
+  @Test
+  void cloneTheObjectFormatTheServerUses() {
+    try (Repository repository = Repository.clone(url, directory)) {
+      assertThat(repository.objectFormat()).isEqualTo(format);
+    }
+  }
+
+  @Test
+  void cloneABranch() {
+    try (Repository repository = new CloneBuilder().branch("feature").clone(url, directory);
+        Reference head = repository.head()) {
+      assertThat(head.name()).isEqualTo("refs/heads/feature");
+    }
+  }
+
+  @Test
+  void cloneOneCommitShallow() {
+    try (Repository repository =
+            new CloneBuilder()
+                .revision(commitId)
+                .fetchOptions(new FetchOptions().depth(1))
+                .clone(url, directory);
+        GitObject head = repository.revParse("HEAD")) {
+      assertThat(head.id()).hasToString(commitId);
+      assertThat(repository.isShallow()).isTrue();
+    }
+  }
+
+  @Test
+  void cloneBare() {
+    try (Repository repository = new CloneBuilder().bare(true).clone(url, directory)) {
+      assertThat(repository.isBare()).isTrue();
+      assertThat(repository.workTree()).isEmpty();
+    }
+  }
+
+  @Test
+  void cloneWithCredentials() {
+    FetchOptions options = new FetchOptions().credentials("x-access-token", token);
+
+    try (Repository repository =
+        new CloneBuilder().fetchOptions(options).clone(privateUrl, directory)) {
+      assertThat(repository.isShallow()).isFalse();
+    }
+  }
+
+  @Test
+  void retryTransientNetworkFailures() {
+    Retryer retryer = new Retryer.Default(3, Duration.ofSeconds(1), Duration.ofSeconds(30));
+    FetchOptions options = new FetchOptions().retryer(retryer);
+
+    try (Repository repository = new CloneBuilder().fetchOptions(options).clone(url, directory)) {
+      assertThat(repository.isShallow()).isFalse();
+    }
+  }
+
+  @Test
+  void logProgressToYourOwnLogger() {
+    List<String> lines = new ArrayList<>();
+    Logger logger =
+        new Logger() {
+          @Override
+          protected void log(Operation operation, String template, Object... args) {
+            lines.add(template.formatted(args));
+          }
+        };
+
+    new CloneBuilder()
+        .fetchOptions(new FetchOptions().logger(logger).logLevel(Logger.Level.BASIC))
+        .clone(url, directory)
+        .close();
+
+    assertThat(lines).anyMatch(line -> line.startsWith("HEAD is now at "));
+  }
+
+  @Test
+  void setServerTimeouts() {
+    Libgit4j.setServerConnectTimeout(Duration.ofSeconds(10));
+    Libgit4j.setServerTimeout(Duration.ofMinutes(2));
+
+    Repository.clone(url, directory).close();
+  }
+
+  @Test
+  void resolveARevision() {
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject parent = repository.revParse("HEAD~1");
+        Commit commit = parent.peelToCommit()) {
+      assertThat(parent.type()).isEqualTo(ObjectType.COMMIT);
+      assertThat(parent.id()).isEqualTo(Oid.fromString(commitId));
+      assertThat(commit.message()).isEqualTo("two\n");
+    }
+  }
+
+  @Test
+  void readAndWriteConfig() {
+    try (Repository repository = Repository.clone(url, directory);
+        Config config = repository.config()) {
+      assertThat(config.get("remote.origin.url")).contains(url);
+
+      config.set("core.autocrlf", "false");
+
+      assertThat(config.get("core.autocrlf")).contains("false");
+    }
+  }
+
+  @Test
+  void readAConfigFile() throws IOException {
+    Path file = Files.writeString(directory.resolve("settings"), "[user]\n\tname = Ada\n");
+
+    try (Config config = Config.open(file)) {
+      assertThat(config.get("user.name")).contains("Ada");
+    }
+  }
+
+  @Test
+  void addARemoteAndFetch() {
+    try (Repository repository = Repository.init(directory, new InitOptions().objectFormat(format));
+        Remote origin = repository.addRemote("origin", url)) {
+      origin.fetch(new FetchOptions().tags(Tags.NONE));
+
+      try (GitObject main = repository.revParse("refs/remotes/origin/main")) {
+        assertThat(main.type()).isEqualTo(ObjectType.COMMIT);
+      }
+    }
+  }
+
+  @Test
+  void fetchOneCommitShallow() {
+    try (Repository repository = Repository.init(directory, new InitOptions().objectFormat(format));
+        Remote origin = repository.addRemote("origin", url)) {
+      origin.fetch(List.of(commitId + ":refs/remotes/origin/pinned"), new FetchOptions().depth(1));
+
+      assertThat(repository.isShallow()).isTrue();
+    }
+  }
+
+  @Test
+  void fetchACustomRefspecAndCheckItOut() {
+    try (Repository repository = Repository.clone(url, directory);
+        Remote origin = repository.findRemote("origin")) {
+      origin.fetch(List.of("+refs/heads/feature:refs/remotes/origin/review"));
+
+      try (GitObject review = repository.revParse("refs/remotes/origin/review")) {
+        repository.checkoutTree(review);
+        repository.setHeadDetached(review.id());
+      }
+    }
+    assertThat(directory.resolve("feature")).exists();
+  }
+
+  @Test
+  void checkOutACommitDetached() {
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject commit = repository.revParse(commitId)) {
+      repository.checkoutTree(commit);
+      repository.setHeadDetached(commit.id());
+
+      try (Reference head = repository.head()) {
+        assertThat(head.name()).isEqualTo("HEAD");
+      }
+    }
+    assertThat(directory.resolve("three")).doesNotExist();
+  }
+
+  @Test
+  void updateSubmodules() {
+    try (Repository superproject = Repository.clone(superprojectUrl, directory)) {
+      for (Submodule submodule : superproject.submodules()) {
+        submodule.update();
+
+        assertThat(submodule.workTreeId()).isEqualTo(submodule.headId());
+      }
+    }
+  }
+
+  @Test
+  void updateASubmoduleShallow() {
+    try (Repository superproject = Repository.clone(superprojectUrl, directory)) {
+      Submodule lib = superproject.submodules().getFirst();
+
+      lib.update(new FetchOptions().depth(1));
+
+      try (Repository submodule = Repository.open(directory.resolve(lib.path()))) {
+        assertThat(submodule.isShallow()).isTrue();
+      }
+    }
+  }
+
+  @Test
+  void allowASubmoduleFromALocalPath() {
+    try (Repository superproject = Repository.clone(superprojectUrl, directory);
+        Config config = superproject.config()) {
+      config.set("submodule.lib.url", localSubmodule.toString());
+      Submodule lib = superproject.submodules().getFirst();
+
+      lib.update(new FetchOptions().allowFileProtocol(true));
+
+      assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+    }
+  }
+
+  @Test
+  void handleErrors() {
+    Path missing = directory.resolve("missing");
+
+    assertThatThrownBy(() -> Repository.open(missing))
+        .isInstanceOfSatisfying(
+            GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+  }
+
+  @Test
+  void ignoreTheSystemAndUserGitConfig() {
+    Libgit4j.ignoreSystemConfig();
+    Libgit4j.setConfigSearchPath(ConfigLevel.GLOBAL, List.of(home));
+    Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of());
+
+    assertThat(Libgit4j.configSearchPath(ConfigLevel.SYSTEM)).isEmpty();
+  }
+
+  @Test
+  void readTheLibgit2Version() {
+    Libgit4j.Version version = Libgit4j.version();
+
+    assertThat(version.major()).isGreaterThanOrEqualTo(2);
+  }
+}
