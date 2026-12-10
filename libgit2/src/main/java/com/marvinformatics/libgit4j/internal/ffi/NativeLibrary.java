@@ -3,21 +3,36 @@ package com.marvinformatics.libgit4j.internal.ffi;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.UserPrincipal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
+/** Loads libgit2 from {@code LIBGIT4J_LIBRARY_PATH}, else the user cache, else a temporary directory. */
 final class NativeLibrary {
 
   static final String LIBRARY_PATH_ENV = "LIBGIT4J_LIBRARY_PATH";
 
   private static final String RESOURCE_ROOT = "/com/marvinformatics/libgit4j/native/";
+  private static final String JDK_UNKNOWN_HOME = "?";
+
+  private static final OnceWarning CACHE_NOT_WRITABLE =
+      new OnceWarning(
+          System.getLogger("com.marvinformatics.libgit4j"),
+          "Cannot use the libgit2 cache; extracting to a temporary directory");
 
   private static volatile Path loaded;
 
@@ -33,12 +48,25 @@ final class NativeLibrary {
           if (path == null) {
             path = extract(platform());
           }
-          System.load(path.toAbsolutePath().toString());
+          systemLoad(path);
           loaded = path;
         }
       }
     }
     return path;
+  }
+
+  static void systemLoad(Path library) {
+    try {
+      System.load(library.toAbsolutePath().toString());
+    } catch (UnsatisfiedLinkError e) {
+      UnsatisfiedLinkError explained =
+          new UnsatisfiedLinkError(
+              "Cannot load libgit2 from " + library.toAbsolutePath() + "; set " + LIBRARY_PATH_ENV
+                  + " to a libgit2 built for this platform");
+      explained.initCause(e);
+      throw explained;
+    }
   }
 
   static String platform() {
@@ -92,7 +120,86 @@ final class NativeLibrary {
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot read " + resource, e);
     }
-    return extract(library, cacheDirectory().resolve(platform + "-" + sha256(library)), fileName);
+    return extractToCacheOrTemporaryDirectory(
+        library, cacheDirectory(), platform + "-" + sha256(library), fileName, os().equals("windows"));
+  }
+
+  static Path extractToCacheOrTemporaryDirectory(
+      byte[] library,
+      Optional<Path> cacheDirectory,
+      String versionDirectory,
+      String fileName,
+      boolean reuseKeyedTemporaryDirectory) {
+    UncheckedIOException cacheFailure = null;
+    if (cacheDirectory.isPresent()) {
+      try {
+        return extract(library, cacheDirectory.get().resolve(versionDirectory), fileName);
+      } catch (UncheckedIOException unwritableCache) {
+        CACHE_NOT_WRITABLE.warn(unwritableCache);
+        cacheFailure = unwritableCache;
+      }
+    }
+    if (reuseKeyedTemporaryDirectory) {
+      Optional<Path> reused = extractToKeyedTemporaryDirectoryWeOwn(library, versionDirectory, fileName);
+      if (reused.isPresent()) {
+        return reused.get();
+      }
+    }
+    return extractToPrivateTemporaryDirectory(library, fileName, cacheFailure);
+  }
+
+  private static Optional<Path> extractToKeyedTemporaryDirectoryWeOwn(
+      byte[] library, String versionDirectory, String fileName) {
+    Path directory = temporaryDirectory().resolve("libgit4j").resolve(versionDirectory);
+    try {
+      Files.createDirectories(directory);
+      return ownedBy(processOwner(), List.of(directory.getParent(), directory), directory.resolve(fileName))
+          ? Optional.of(extract(library, directory, fileName))
+          : Optional.empty();
+    } catch (IOException | UncheckedIOException keyedDirectoryUnusable) {
+      return Optional.empty();
+    }
+  }
+
+  static boolean ownedBy(UserPrincipal user, List<Path> directories, Path library) throws IOException {
+    for (Path directory : directories) {
+      if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
+          || !Files.getOwner(directory, LinkOption.NOFOLLOW_LINKS).equals(user)) {
+        return false;
+      }
+    }
+    return !Files.exists(library, LinkOption.NOFOLLOW_LINKS)
+        || Files.getOwner(library, LinkOption.NOFOLLOW_LINKS).equals(user);
+  }
+
+  private static UserPrincipal processOwner() throws IOException {
+    Path probe = Files.createTempFile("libgit4j-owner", null);
+    try {
+      return Files.getOwner(probe);
+    } finally {
+      Files.delete(probe);
+    }
+  }
+
+  static Path temporaryDirectory() {
+    return Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath();
+  }
+
+  private static Path extractToPrivateTemporaryDirectory(
+      byte[] library, String fileName, UncheckedIOException cacheFailure) {
+    try {
+      Path directory = Files.createTempDirectory("libgit4j-");
+      directory.toFile().deleteOnExit();
+      Path target = Files.write(directory.resolve(fileName), library, StandardOpenOption.CREATE_NEW);
+      target.toFile().deleteOnExit();
+      return target;
+    } catch (IOException e) {
+      UncheckedIOException failure = new UncheckedIOException("Cannot extract libgit2 to a temporary directory", e);
+      if (cacheFailure != null) {
+        failure.addSuppressed(cacheFailure);
+      }
+      throw failure;
+    }
   }
 
   static Path extract(byte[] library, Path directory, String fileName) {
@@ -129,19 +236,69 @@ final class NativeLibrary {
     return Files.isRegularFile(target) && Arrays.equals(Files.readAllBytes(target), library);
   }
 
-  static Path cacheDirectory() {
-    return cacheDirectory(os(), System.getenv(), Path.of(System.getProperty("user.home")));
+  static Optional<Path> cacheDirectory() {
+    return cacheDirectory(os(), System.getenv(), knownHome(System.getProperty("user.home")));
   }
 
-  static Path cacheDirectory(String os, Map<String, String> env, Path home) {
-    Path root =
+  static Optional<Path> knownHome(String userHome) {
+    return Optional.ofNullable(userHome)
+        .filter(home -> !home.isBlank() && !home.equals(JDK_UNKNOWN_HOME))
+        .flatMap(NativeLibrary::pathOf)
+        .filter(Path::isAbsolute);
+  }
+
+  static Optional<Path> cacheDirectory(String os, Map<String, String> env, Optional<Path> home) {
+    Optional<Path> homeCache = home.map(h -> h.resolve(cacheDirectoryUnderHome(os)));
+    Optional<Path> root =
         switch (os) {
-          case "windows" ->
-              env.containsKey("LOCALAPPDATA") ? Path.of(env.get("LOCALAPPDATA")) : home.resolve("AppData/Local");
-          case "macos" -> home.resolve("Library/Caches");
-          default -> env.containsKey("XDG_CACHE_HOME") ? Path.of(env.get("XDG_CACHE_HOME")) : home.resolve(".cache");
+          case "windows" -> environmentPath(env, "LOCALAPPDATA").or(() -> homeCache);
+          case "macos" -> homeCache;
+          default -> environmentPath(env, "XDG_CACHE_HOME").or(() -> homeCache);
         };
-    return root.resolve("libgit4j");
+    return root.map(r -> r.resolve("libgit4j"));
+  }
+
+  private static String cacheDirectoryUnderHome(String os) {
+    return switch (os) {
+      case "windows" -> "AppData/Local";
+      case "macos" -> "Library/Caches";
+      default -> ".cache";
+    };
+  }
+
+  private static Optional<Path> environmentPath(Map<String, String> env, String name) {
+    return Optional.ofNullable(env.get(name))
+        .filter(value -> !value.isBlank())
+        .flatMap(NativeLibrary::pathOf)
+        .filter(Path::isAbsolute);
+  }
+
+  private static Optional<Path> pathOf(String path) {
+    try {
+      return Optional.of(Path.of(path));
+    } catch (InvalidPathException e) {
+      return Optional.empty();
+    }
+  }
+
+  /** Logs its warning the first time only, so a retried load does not repeat it. */
+  static final class OnceWarning {
+
+    private final Logger logger;
+    private final String message;
+    private boolean warned;
+
+    OnceWarning(Logger logger, String message) {
+      this.logger = logger;
+      this.message = message;
+    }
+
+    synchronized void warn(Throwable cause) {
+      if (!warned) {
+        warned = true;
+        logger.log(Level.WARNING, message, cause);
+      }
+    }
   }
 
   static String sha256(byte[] bytes) {

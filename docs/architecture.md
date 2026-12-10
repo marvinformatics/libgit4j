@@ -138,11 +138,28 @@ At first use `Git2Loader.git2()`:
 2. Extracts the library once into the user's cache directory, under
    `libgit4j/<os>-<arch>-<sha256 of the library>/`: `$XDG_CACHE_HOME` or
    `~/.cache` on Linux, `~/Library/Caches` on macOS, `%LOCALAPPDATA%` on
-   Windows. Later runs reuse it after checking its content, so nothing is left
-   behind per run, even on Windows, where a loaded DLL cannot be deleted. The
-   `LIBGIT4J_LIBRARY_PATH` environment variable, the only override, points to
-   a library to use instead.
-3. Opens it with `System.load` and instantiates
+   Windows. A relative or malformed `XDG_CACHE_HOME` or `LOCALAPPDATA` is
+   ignored, as the XDG spec says, and so is a relative `user.home`. Later runs
+   reuse it after checking its content, so nothing is left behind per run,
+   even on Windows, where a loaded DLL cannot be deleted. Without a home
+   directory, or with a cache that cannot be written (logged once per JVM at
+   `WARNING` on `com.marvinformatics.libgit4j`), it falls back to the
+   temporary directory:
+   - On Linux and macOS, a fresh owner-only directory from
+     `Files.createTempDirectory`, never a predictable path in a shared
+     `/tmp`. It is deleted at exit, loaded library included.
+   - On Windows, the same content-keyed `libgit4j/<os>-<arch>-<sha256>/` under
+     `%TEMP%`, reused across runs like the cache, because a loaded DLL cannot
+     be deleted and fresh directories would pile up. It is reused only when the
+     process's user owns that directory, its `libgit4j` parent and any
+     `git2.dll` in it. A temporary directory shared between users, such as
+     `C:\Windows\Temp` for a service without `TEMP`, gets a fresh directory
+     instead.
+
+   The `LIBGIT4J_LIBRARY_PATH` environment variable, the only override, points
+   to a library to use instead.
+3. Opens it with `System.load`; a library that fails to load is reported with
+   its path and a pointer to `LIBGIT4J_LIBRARY_PATH`. It then instantiates
    `internal.ffi.<linux|macos|windows>.Git2Impl`, the bindings generated on
    that OS family, and returns it as `Git2`. If loading fails, every later call
    reports the original failure as its cause.
