@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.Map;
@@ -65,6 +66,26 @@ class NativeLibraryTest {
     NativeLibrary.extract(new byte[] {1, 2, 3}, target.getParent(), "libgit2.so");
 
     assertThat(target).hasBinaryContent(new byte[] {1, 2, 3});
+  }
+
+  @Test
+  void reusesTheLibraryAnotherProcessExtractedWhenTheMoveFails(@TempDir Path cache) throws IOException {
+    Path target = Files.write(cache.resolve("git2.dll"), new byte[] {1, 2, 3});
+    Path unmovable = cache.resolve("missing.partial");
+
+    NativeLibrary.moveIntoPlace(unmovable, target, new byte[] {1, 2, 3});
+
+    assertThat(target).hasBinaryContent(new byte[] {1, 2, 3});
+  }
+
+  @Test
+  void rethrowsTheFailedMoveWhenTheTargetDiffers(@TempDir Path cache) throws IOException {
+    Path target = Files.write(cache.resolve("git2.dll"), new byte[] {9});
+    Path unmovable = cache.resolve("missing.partial");
+
+    assertThatThrownBy(() -> NativeLibrary.moveIntoPlace(unmovable, target, new byte[] {1, 2, 3}))
+        .isInstanceOf(NoSuchFileException.class);
+    assertThat(target).hasBinaryContent(new byte[] {9});
   }
 
   @Test

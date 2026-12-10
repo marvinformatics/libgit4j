@@ -22,7 +22,8 @@ class NativeTest {
   void buildsTheExceptionFromTheLastLibgit2ErrorOfThisThread() {
     Libgit2.init();
     try (Arena arena = Arena.ofConfined()) {
-      git2().giterr_set_str(GIT_ERROR_REPOSITORY, arena.allocateFrom("could not find repository at 'x'"));
+      assertThat(git2().git_error_set_str(GIT_ERROR_REPOSITORY, arena.allocateFrom("could not find repository at 'x'")))
+          .isZero();
     }
 
     assertThatThrownBy(() -> Native.check(GIT_ERROR))

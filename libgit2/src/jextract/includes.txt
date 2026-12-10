@@ -1018,10 +1018,14 @@
 --include-function git_email_create_from_commit
 --include-function git_email_create_options_init
 --include-function giterr_clear
+--include-function git_error_clear
 --include-function giterr_last
 --include-function git_error_last
+--include-function git_error_set
 --include-function giterr_set_oom
+--include-function git_error_set_oom
 --include-function giterr_set_str
+--include-function git_error_set_str
 --include-function git_fetch_init_options
 --include-function git_fetch_options_init
 --include-function git_filter_list_apply_to_blob

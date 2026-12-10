@@ -59,13 +59,13 @@ packages; it replaces JGit and must not be on the classpath together with it.
 ## Planned coordinates
 
 - groupId and Java package root: `{{ site.group_id }}`
+- the API: `{{ site.group_id }}:libgit4j-api`, the only artifact consumers
+  declare
 - libgit2 and its bindings for every
   [platform]({{ site.baseurl }}{% link architecture.md %}#platforms), one jar:
   `{{ site.group_id }}:libgit4j-libgit2:<libgit2 version>-<build>`, a
   dependency of the API that consumers never call
 - Published to Maven Central from GitHub releases
-
-The API artifact name is not decided yet.
 
 ## License
 

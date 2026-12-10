@@ -5,7 +5,7 @@ FROM base-${TARGETARCH} AS build
 ARG OPENSSL_VERSION=3.5.10
 ARG OPENSSL_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 
-RUN dnf install -y perl-IPC-Cmd-1.02-1.el8 perl-Time-Piece-1.31-423.el8_10.1 && dnf clean all
+RUN dnf install -y perl-IPC-Cmd perl-Time-Piece && dnf clean all
 
 ADD --checksum=sha256:${OPENSSL_SHA256} https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/openssl-${OPENSSL_VERSION}.tar.gz /src/openssl.tar.gz
 RUN mkdir -p /src/openssl \

@@ -2,9 +2,10 @@ name: Build
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
+    outputs:
+      version:
+        value: ${{ jobs.libgit2.outputs.version }}
 
 permissions:
   contents: read
@@ -86,112 +87,3 @@ jobs:
           path: |
             **/target/surefire-reports
             **/target/failsafe-reports
-
-  publish-libgit2:
-    name: publish libgit4j-libgit2 ${{ needs.libgit2.outputs.version }}
-    needs: [libgit2, test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.libgit2.outputs.published == 'false'
-    runs-on: ubuntu-24.04
-    environment: central
-    permissions:
-      contents: write
-    env:
-      VERSION: ${{ needs.libgit2.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: libgit4j-libgit2
-          path: ${{ runner.temp }}/libgit4j-libgit2
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: native-*
-          path: ${{ runner.temp }}/native
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: GPG_PASSPHRASE
-
-      - name: Publish the tested jar to Maven Central
-        env:
-          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
-          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: .github/scripts/publish-to-central.sh "${RUNNER_TEMP}/libgit4j-libgit2" com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
-
-      - name: Create the libgit2-v${{ needs.libgit2.outputs.version }} GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p "${RUNNER_TEMP}/release"
-          for dir in "${RUNNER_TEMP}"/native/native-*; do
-            classifier="${dir##*/native-}"
-            tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "${dir}" --transform "s:^\.:${classifier}:" -cf - . \
-              | gzip -n > "${RUNNER_TEMP}/release/libgit2-${classifier}.tar.gz"
-          done
-          cp "${RUNNER_TEMP}/libgit4j-libgit2/libgit4j-libgit2-${VERSION}.jar" "${RUNNER_TEMP}/release/"
-          (cd "${RUNNER_TEMP}/release" && sha256sum -- * > SHA256SUMS)
-          {
-            echo "libgit4j-libgit2 ${VERSION}: libgit2 v${VERSION%-*}, build ${VERSION##*-}, from ${GITHUB_SHA}."
-            echo
-            echo "Linux images and bundled dependencies:"
-            echo '```'
-            grep -E '^(FROM|ARG)' libgit2/Dockerfile
-            echo '```'
-          } > "${RUNNER_TEMP}/notes.md"
-          gh release create "libgit2-v${VERSION}" "${RUNNER_TEMP}"/release/* --target "${GITHUB_SHA}" \
-            --title "libgit4j-libgit2 ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md" --latest=false
-
-  bump-libgit4j:
-    name: open the PR moving libgit4j to libgit4j-libgit2 ${{ needs.libgit2.outputs.version }}
-    needs: [libgit2, publish-libgit2]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    env:
-      VERSION: ${{ needs.libgit2.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Point the api at the new libgit4j-libgit2 and move libgit4j to its next patch version
-        id: bump
-        run: |
-          latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -1)"
-          revision="$(.github/scripts/pom-property.sh revision)"
-          current="${revision%-SNAPSHOT}"
-          next="${current}"
-          if [[ -n "${latest}" ]]; then
-            IFS=. read -r major minor patch <<<"${latest#v}"
-            candidate="${major}.${minor}.$((patch + 1))"
-            if [[ "$(printf '%s\n%s\n' "${current}" "${candidate}" | sort -V | tail -1)" == "${candidate}" ]]; then
-              next="${candidate}"
-            fi
-          fi
-          sed -i \
-            -e "s|<libgit4j-libgit2.version>[^<]*</libgit4j-libgit2.version>|<libgit4j-libgit2.version>${VERSION}</libgit4j-libgit2.version>|" \
-            -e "s|<revision>[^<]*</revision>|<revision>${next}-SNAPSHOT</revision>|" \
-            pom.xml
-          git diff
-          echo "next=${next}" >> "${GITHUB_OUTPUT}"
-
-      - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
-        with:
-          token: ${{ secrets.BUMP_TOKEN }}
-          branch: libgit4j/libgit4j-libgit2-${{ needs.libgit2.outputs.version }}
-          title: Move libgit4j ${{ steps.bump.outputs.next }} to libgit4j-libgit2 ${{ needs.libgit2.outputs.version }}
-          commit-message: Move libgit4j ${{ steps.bump.outputs.next }} to libgit4j-libgit2 ${{ needs.libgit2.outputs.version }}
-          body: |
-            libgit4j-libgit2 ${{ needs.libgit2.outputs.version }} is on Maven Central. This points the api at it and sets libgit4j to ${{ steps.bump.outputs.next }}-SNAPSHOT.
-
-            After merging, publish the GitHub release `v${{ steps.bump.outputs.next }}` to release libgit4j.
-          add-paths: pom.xml
-          signoff: true
-          sign-commits: true
-          delete-branch: true

@@ -98,14 +98,14 @@ final class NativeLibrary {
   static Path extract(byte[] library, Path directory, String fileName) {
     Path target = directory.resolve(fileName);
     try {
-      if (Files.isRegularFile(target) && Arrays.equals(Files.readAllBytes(target), library)) {
+      if (holds(target, library)) {
         return target;
       }
       Files.createDirectories(directory);
       Path partial = Files.createTempFile(directory, fileName, ".partial");
       try {
         Files.write(partial, library);
-        Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        moveIntoPlace(partial, target, library);
       } finally {
         Files.deleteIfExists(partial);
       }
@@ -113,6 +113,20 @@ final class NativeLibrary {
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot extract libgit2 to " + target, e);
     }
+  }
+
+  static void moveIntoPlace(Path partial, Path target, byte[] library) throws IOException {
+    try {
+      Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    } catch (IOException e) {
+      if (!holds(target, library)) {
+        throw e;
+      }
+    }
+  }
+
+  private static boolean holds(Path target, byte[] library) throws IOException {
+    return Files.isRegularFile(target) && Arrays.equals(Files.readAllBytes(target), library);
   }
 
   static Path cacheDirectory() {

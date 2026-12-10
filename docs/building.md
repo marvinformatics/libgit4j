@@ -41,21 +41,26 @@ Three properties in the parent pom hold the versions:
 | `<libgit2.build>` | the build of that tag; with the tag it forms the libgit4j-libgit2 version the `libgit2` module builds |
 | `<libgit4j-libgit2.version>` | the libgit4j-libgit2 version the api depends on |
 
-Every step after a change is a pull request, opened by a workflow with the
-`BUMP_TOKEN` secret so that its checks run:
+Every step after a change is a pull request, opened by a workflow as the
+`libgit4j-bot` GitHub App so that its checks run; see [Secrets](#secrets):
 
 1. A pull request that changes `libgit2/` must move `<libgit2.version>` or
    `<libgit2.build>`; CI fails otherwise. When it does not, for example a
    Dependabot update of `libgit2/Dockerfile`,
    `.github/workflows/libgit2-build-bump.yml` opens a pull request into its
    branch that increments `<libgit2.build>`.
-2. When it merges into `main`, `.github/workflows/build.yml` builds libgit2 and
-   its bindings on all six platforms, tests them, assembles one jar, and
-   publishes exactly that jar to Maven Central. It creates the GitHub release
-   `libgit2-v<version>` with one archive per platform, the jar and
-   `SHA256SUMS`.
+2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
+   which builds libgit2 and its bindings on all six platforms once, tests
+   them and assembles one jar, and publishes exactly that jar to Maven
+   Central. It creates the GitHub release `libgit2-v<version>` from the jar
+   on Central: one archive per platform, the jar and `SHA256SUMS`.
 3. It then opens a pull request that sets `<libgit4j-libgit2.version>` to the
    new version and `<revision>` to the next libgit4j patch version.
+
+Each of these steps is skipped when already done: the upload when Central has
+the version, the release when it exists, the pull request when one is open or
+the api already depends on the version. A failed run is therefore fixed by
+re-running it.
 4. After that merges, publishing the GitHub release `v<version>` releases
    libgit4j; see [Releasing]({{ site.baseurl }}{% link releasing.md %}).
 
@@ -69,6 +74,10 @@ One jar, no classifiers, holds:
   `com.marvinformatics.libgit4j.internal.ffi.linux`, `.macos` and `.windows`;
 - `Git2`, the OS-neutral interface the api calls, and `Git2Loader`, which
   loads the host's libgit2 and returns that OS family's `Git2Impl`.
+
+The bindings come from `git2.h` and `git2/sys/errors.h`, whose
+`git_error_set_str` lets tests set libgit2's error without the deprecated
+`giterr_*` functions.
 
 jextract output depends on the OS it runs on: on Windows `long` is 32 bits, so
 `size_t` maps to `long long`. Each OS family's bindings are therefore generated
@@ -156,8 +165,11 @@ version, and its sha256 in the pom is verified before it is unpacked.
 A scheduled workflow, `.github/workflows/libgit2-release.yml`, runs daily at
 02:00 São Paulo time:
 
-1. Reads the latest release and latest pre-release of `libgit2/libgit2`.
-2. If either is newer than `<libgit2.version>`, moves the submodule, sets
+1. Picks the highest version among the releases and pre-releases of
+   `libgit2/libgit2` whose major version is at least that of
+   `<libgit2.version>`, so a patch release of an older line never opens a
+   downgrade.
+2. If it is not `<libgit2.version>`, moves the submodule, sets
    `<libgit2.version>` to the new tag and `<libgit2.build>` to 1.
 3. Opens a PR titled `Bump libgit2 from X to Y` with the release notes.
 
@@ -173,7 +185,7 @@ the build bump workflow opens the pull request that increments
 |--------|-------|---------|
 | `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD` | `marvinformatics` organization secrets, visible only to this repository | publishing to Maven Central |
 | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | organization secrets, as above | signing; the key is an ed25519 primary key with no subkeys and no passphrase, so `GPG_PASSPHRASE` is empty |
-| `BUMP_TOKEN` | repository secret, and a Dependabot secret for Dependabot's pull requests | opening the bump pull requests; pull requests opened with the default `GITHUB_TOKEN` run no checks, so there is no fallback |
+| `LIBGIT4J_BOT_APP_ID`, `LIBGIT4J_BOT_PRIVATE_KEY` | organization secrets for Actions, and repository secrets for Dependabot | opening the bump pull requests as the `libgit4j-bot` GitHub App; pull requests opened with the default `GITHUB_TOKEN` run no checks, so there is no fallback |
 
 The publishing jobs run in the `central` environment, which GitHub creates on
 first use; organization secrets are readable from it, and protection rules can
@@ -184,3 +196,24 @@ before the first publish:
 ```bash
 gpg --keyserver keyserver.ubuntu.com --send-keys <key id>
 ```
+
+### The libgit4j-bot GitHub App
+
+The bump workflows open pull requests with a short-lived installation token
+from `actions/create-github-app-token`, limited to the permissions below.
+
+1. In the `marvinformatics` organization settings, under Developer settings,
+   create a GitHub App named `libgit4j-bot` with:
+   - Webhook: inactive; the app receives no events.
+   - Repository permissions: Contents read and write (pushes the bump
+     branches), Pull requests read and write (opens the pull requests and
+     labels them), and Metadata read-only, which GitHub requires. Nothing
+     else; the bumps never change `.github/workflows/`, so Workflows is not
+     needed.
+   - Installable only on this account.
+2. Generate a private key and install the app on `marvinformatics/libgit4j`
+   only.
+3. Store the app's Client ID in `LIBGIT4J_BOT_APP_ID` and the private key in
+   `LIBGIT4J_BOT_PRIVATE_KEY`, as organization secrets visible only to this
+   repository and, for `libgit2-build-bump.yml` on Dependabot's pull
+   requests, as Dependabot repository secrets.

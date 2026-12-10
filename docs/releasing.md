@@ -18,7 +18,7 @@ versions; see
 [Two release cycles]({{ site.baseurl }}{% link building.md %}#two-release-cycles).
 
 libgit4j-libgit2 is released by merging a new `<libgit2.version>` or
-`<libgit2.build>` into `main`: `.github/workflows/build.yml` builds and tests
+`<libgit2.build>` into `main`: `.github/workflows/main.yml` builds and tests
 it on every platform, signs the jar it tested and publishes it to Maven
 Central, creates the `libgit2-v<version>` GitHub release, and opens a pull
 request that moves libgit4j to it and to its next patch version.

@@ -6,8 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   bump:
@@ -17,22 +16,24 @@ jobs:
         with:
           submodules: true
 
-      - name: Find the newest libgit2 release or pre-release
+      - name: Find the highest libgit2 release or pre-release of at least the current major version
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          current="v$(.github/scripts/pom-property.sh libgit2.version)"
-          releases="$(gh api repos/libgit2/libgit2/releases --paginate --jq '[.[] | select(.draft | not)]' | jq -s 'add')"
-          latest="$(jq -r 'sort_by(.published_at) | last | .tag_name' <<<"${releases}")"
-          current_published="$(jq -r --arg tag "${current}" 'map(select(.tag_name == $tag)) | first | .published_at // ""' <<<"${releases}")"
-          latest_published="$(jq -r --arg tag "${latest}" 'map(select(.tag_name == $tag)) | first | .published_at' <<<"${releases}")"
-          echo "current=${current} (${current_published}) latest=${latest} (${latest_published})"
-          if [[ "${latest}" != "${current}" && "${latest_published}" > "${current_published}" ]]; then
-            jq -r --arg tag "${latest}" 'map(select(.tag_name == $tag)) | first | .body' <<<"${releases}" > "${RUNNER_TEMP}/notes.md"
+          current="$(.github/scripts/pom-property.sh libgit2.version)"
+          latest="$(
             {
-              echo "current=${current}"
-              echo "latest=${latest}"
+              gh api repos/libgit2/libgit2/releases --paginate --jq '.[] | select(.draft | not) | .tag_name | ltrimstr("v")'
+              echo "${current}"
+            } | awk -F. -v major="${current%%.*}" '$1 + 0 >= major + 0' | tr - '~' | sort -V | tail -1 | tr '~' -
+          )"
+          echo "current=v${current} latest=v${latest}"
+          if [[ "${latest}" != "${current}" ]]; then
+            gh api "repos/libgit2/libgit2/releases/tags/v${latest}" --jq .body > "${RUNNER_TEMP}/notes.md"
+            {
+              echo "current=v${current}"
+              echo "latest=v${latest}"
               echo "bump=true"
             } >> "${GITHUB_OUTPUT}"
           fi
@@ -61,10 +62,19 @@ jobs:
             cat "${RUNNER_TEMP}/notes.md"
           } > "${RUNNER_TEMP}/body.md"
 
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: steps.release.outputs.bump == 'true'
+        id: app-token
+        with:
+          client-id: ${{ secrets.LIBGIT4J_BOT_APP_ID }}
+          private-key: ${{ secrets.LIBGIT4J_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         if: steps.release.outputs.bump == 'true'
         with:
-          token: ${{ secrets.BUMP_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           branch: libgit2/${{ steps.release.outputs.latest }}
           commit-message: Bump libgit2 from ${{ steps.release.outputs.current }} to ${{ steps.release.outputs.latest }}
           title: Bump libgit2 from ${{ steps.release.outputs.current }} to ${{ steps.release.outputs.latest }}

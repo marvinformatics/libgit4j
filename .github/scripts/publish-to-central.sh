@@ -11,6 +11,13 @@ fi
 files="$1" group="$2" artifact="$3" version="$4"
 : "${CENTRAL_TOKEN_USERNAME:?}" "${CENTRAL_TOKEN_PASSWORD:?}"
 api=https://central.sonatype.com/api/v1/publisher
+auth="Authorization: Bearer $(printf '%s:%s' "${CENTRAL_TOKEN_USERNAME}" "${CENTRAL_TOKEN_PASSWORD}" | base64 -w0)"
+
+published="$(curl -sS --fail-with-body -H "${auth}" "${api}/published?namespace=${group}&name=${artifact}&version=${version}" | jq -r .published)"
+if [[ "${published}" == true ]]; then
+  echo "${group}:${artifact}:${version} is already published on Maven Central"
+  exit 0
+fi
 
 bundle="$(mktemp -d)"
 layout="${bundle}/${group//.//}/${artifact}/${version}"
@@ -28,7 +35,6 @@ for file in "${layout}"/*; do
 done
 (cd "${bundle}" && zip -qr bundle.zip "${group%%.*}")
 
-auth="Authorization: Bearer $(printf '%s:%s' "${CENTRAL_TOKEN_USERNAME}" "${CENTRAL_TOKEN_PASSWORD}" | base64 -w0)"
 deployment="$(curl -sS --fail-with-body -H "${auth}" \
   --form "bundle=@${bundle}/bundle.zip" \
   "${api}/upload?publishingType=AUTOMATIC&name=${artifact}-${version}")"
