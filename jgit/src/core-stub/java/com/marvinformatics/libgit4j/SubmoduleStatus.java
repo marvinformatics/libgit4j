@@ -1,0 +1,18 @@
+package com.marvinformatics.libgit4j;
+
+public enum SubmoduleStatus {
+  IN_HEAD,
+  IN_INDEX,
+  IN_CONFIG,
+  IN_WD,
+  INDEX_ADDED,
+  INDEX_DELETED,
+  INDEX_MODIFIED,
+  WD_UNINITIALIZED,
+  WD_ADDED,
+  WD_DELETED,
+  WD_MODIFIED,
+  WD_INDEX_MODIFIED,
+  WD_WD_MODIFIED,
+  WD_UNTRACKED
+}
