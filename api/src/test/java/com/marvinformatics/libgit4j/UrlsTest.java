@@ -48,4 +48,24 @@ class UrlsTest {
   void comparesOrigins(String expected, String actual, boolean same) {
     assertThat(Urls.sameOrigin(expected, actual)).isEqualTo(same);
   }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "/srv/repo.git | true",
+        "repo.git | true",
+        "./sub/repo.git | true",
+        "file:///srv/repo.git | true",
+        "FILE:///srv/repo.git | true",
+        "C:\\repos\\repo.git | true",
+        "C:/repos/repo.git | true",
+        "https://host/repo.git | false",
+        "ssh://host/repo.git | false",
+        "git@host:repo.git | false",
+        "host:path/repo.git | false"
+      })
+  void tellsLocalPathsAndFileUrlsFromRemotes(String url, boolean local) {
+    assertThat(Urls.isLocal(url)).isEqualTo(local);
+  }
 }

@@ -1,7 +1,11 @@
 package com.marvinformatics.libgit4j;
 
 import java.util.EnumSet;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A libgit2 call failed. Unchecked, like every failure in this library.
@@ -13,9 +17,12 @@ public class GitException extends RuntimeException {
 
   private static final Set<ErrorClass> NETWORK_CLASSES =
       EnumSet.of(ErrorClass.NET, ErrorClass.HTTP, ErrorClass.SSL);
-  private static final Set<ErrorCode> NETWORK_CODES = EnumSet.of(ErrorCode.TIMEOUT, ErrorCode.EOF);
-  private static final Set<ErrorCode> NON_NETWORK_CODES =
+  private static final Set<ErrorCode> TRANSIENT_CODES = EnumSet.of(ErrorCode.TIMEOUT, ErrorCode.EOF);
+  private static final Set<ErrorCode> PERMANENT_CODES =
       EnumSet.of(ErrorCode.AUTH, ErrorCode.CERTIFICATE, ErrorCode.USER, ErrorCode.NOT_SUPPORTED);
+  private static final Pattern HTTP_STATUS = Pattern.compile("(?:status code|unexpected status): (\\d{3})\\b");
+  private static final int TOO_MANY_REQUESTS = 429;
+  private static final int FIRST_SERVER_ERROR = 500;
 
   private final ErrorCode code;
   private final ErrorClass errorClass;
@@ -84,36 +91,42 @@ public class GitException extends RuntimeException {
   /**
    * Returns whether this is a network failure that is worth trying again.
    *
-   * <p>It is {@code true} for:
+   * <p>It is {@code true} only for failures a retry can fix:
    *
    * <ul>
-   *   <li>a {@link ErrorClass#NET}, {@link ErrorClass#HTTP} or {@link ErrorClass#SSL} error;
+   *   <li>a connection that could not be made: an error raised after connecting started and before
+   *       the server answered anything, which is how libgit2 reports a refused or unreachable
+   *       connection on every platform;
+   *   <li>a network error about the connection, such as a reset;
    *   <li>a {@link ErrorCode#TIMEOUT};
-   *   <li>an unexpected {@link ErrorCode#EOF};
-   *   <li>an {@link ErrorClass#OS} error raised after connecting started and before the server
-   *       answered anything. This is how libgit2 reports a refused or unreachable connection on every
-   *       platform;
-   *   <li>a server refusing a requested id, which libgit2 reports under {@link ErrorClass#NET} as
-   *       "unexpected packet type".
+   *   <li>an unexpected end of the connection: {@link ErrorCode#EOF}, or a network error whose
+   *       message names an EOF;
+   *   <li>an HTTP status of 429 (too many requests) or 5xx (server error).
    * </ul>
    *
-   * <p>It is {@code false} for these, even though libgit2 reports some of them under the network
-   * classes:
-   *
-   * <ul>
-   *   <li>rejected credentials ({@link ErrorCode#AUTH});
-   *   <li>invalid certificates ({@link ErrorCode#CERTIFICATE});
-   *   <li>a failing callback ({@link ErrorCode#USER});
-   *   <li>unsupported operations ({@link ErrorCode#NOT_SUPPORTED});
-   *   <li>cancellation.
-   * </ul>
+   * <p>Everything else is permanent, for example an HTTP 403 or 404, a server refusing a requested
+   * id ("unexpected packet type"), rejected credentials ({@link ErrorCode#AUTH}), invalid
+   * certificates ({@link ErrorCode#CERTIFICATE}), a failing callback ({@link ErrorCode#USER}) and
+   * cancellation.
    *
    * @return {@code true} if retrying may succeed
    */
   public boolean isTransientNetworkFailure() {
-    if (cancelled || NON_NETWORK_CODES.contains(code)) {
+    if (cancelled || PERMANENT_CODES.contains(code)) {
       return false;
     }
-    return unreachable || NETWORK_CLASSES.contains(errorClass) || NETWORK_CODES.contains(code);
+    if (unreachable || TRANSIENT_CODES.contains(code)) {
+      return true;
+    }
+    if (!NETWORK_CLASSES.contains(errorClass)) {
+      return false;
+    }
+    String message = Objects.toString(detail, "");
+    Matcher status = HTTP_STATUS.matcher(message);
+    if (status.find()) {
+      int httpStatus = Integer.parseInt(status.group(1));
+      return httpStatus == TOO_MANY_REQUESTS || httpStatus >= FIRST_SERVER_ERROR;
+    }
+    return message.contains("EOF") || message.toLowerCase(Locale.ROOT).contains("connection");
   }
 }

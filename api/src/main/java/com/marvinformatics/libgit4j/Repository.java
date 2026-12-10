@@ -4,6 +4,8 @@ import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -28,7 +30,8 @@ import java.util.Set;
  */
 public final class Repository extends NativeHandle {
 
-  private final Set<NativeHandle> openHandles = new LinkedHashSet<>();
+  private final Set<WeakReference<NativeHandle>> openHandles = new LinkedHashSet<>();
+  private final ReferenceQueue<NativeHandle> collectedHandles = new ReferenceQueue<>();
 
   Repository(MemorySegment pointer) {
     super(pointer, null, ptr -> git2().git_repository_free(ptr));
@@ -299,20 +302,33 @@ public final class Repository extends NativeHandle {
     return names.stream().map(name -> new Submodule(this, name)).toList();
   }
 
-  void trackOpenHandle(NativeHandle handle) {
-    openHandles.add(handle);
+  WeakReference<NativeHandle> trackOpenHandle(NativeHandle handle) {
+    for (Object collected = collectedHandles.poll(); collected != null; collected = collectedHandles.poll()) {
+      openHandles.remove(collected);
+    }
+    WeakReference<NativeHandle> tracked = new WeakReference<>(handle, collectedHandles);
+    openHandles.add(tracked);
+    return tracked;
   }
 
-  void disown(NativeHandle handle) {
-    openHandles.remove(handle);
+  void disown(WeakReference<NativeHandle> tracked) {
+    openHandles.remove(tracked);
+  }
+
+  int trackedHandleCount() {
+    return openHandles.size();
   }
 
   /** Frees the repository and every handle created from it that is still open. */
   @Override
   public void close() {
-    for (NativeHandle handle : List.copyOf(openHandles).reversed()) {
-      handle.close();
+    for (WeakReference<NativeHandle> tracked : List.copyOf(openHandles).reversed()) {
+      NativeHandle handle = tracked.get();
+      if (handle != null) {
+        handle.close();
+      }
     }
+    openHandles.clear();
     super.close();
   }
 }

@@ -2,6 +2,8 @@ package com.marvinformatics.libgit4j.it;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsServer;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.net.ssl.SSLContext;
 
 /**
  * Serves the repositories under a project root with {@code git http-backend} on two origins (two
@@ -37,6 +40,7 @@ final class GitHttpBackend implements AutoCloseable {
   private final Path stderrLog;
   private final HttpServer server;
   private final HttpServer otherServer;
+  private final List<HttpServer> httpsServers = new CopyOnWriteArrayList<>();
   private final List<String> requests = new CopyOnWriteArrayList<>();
   private final List<String> authorizedRequests = new CopyOnWriteArrayList<>();
   private final List<String> gitProtocolHeaders = new CopyOnWriteArrayList<>();
@@ -52,11 +56,21 @@ final class GitHttpBackend implements AutoCloseable {
   }
 
   private HttpServer start() throws IOException {
-    HttpServer started = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    return serve(HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0));
+  }
+
+  private HttpServer serve(HttpServer started) {
     started.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
     started.createContext("/", this::handle);
     started.start();
     return started;
+  }
+
+  String httpsUrl(SSLContext tls, String repository) throws IOException {
+    HttpsServer https = HttpsServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    https.setHttpsConfigurator(new HttpsConfigurator(tls));
+    httpsServers.add(serve(https));
+    return "https://127.0.0.1:" + https.getAddress().getPort() + "/" + repository;
   }
 
   String url(String repository) {
@@ -100,6 +114,7 @@ final class GitHttpBackend implements AutoCloseable {
   public void close() {
     server.stop(0);
     otherServer.stop(0);
+    httpsServers.forEach(https -> https.stop(0));
   }
 
   void requireBasicAuth(String repository, String username, String password) {

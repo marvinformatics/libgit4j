@@ -29,6 +29,7 @@ public final class FetchOptions {
   private Retryer retryer = DEFAULT_RETRYER;
   private Logger logger = DEFAULT_LOGGER;
   private Logger.Level logLevel = DEFAULT_LOG_LEVEL;
+  private boolean allowFileProtocol;
 
   /** Creates options with the defaults. */
   public FetchOptions() {}
@@ -84,6 +85,20 @@ public final class FetchOptions {
   }
 
   /**
+   * Allows {@link Submodule#update} to clone submodules from local paths and {@code file://} URLs,
+   * like {@code git -c protocol.file.allow=always submodule update}. Git refuses them by default since
+   * 2.38.1, because a repository could otherwise make the update read any repository on this machine;
+   * so does this library. Clone and fetch are not affected: their URL is the caller's own.
+   *
+   * @param allow whether local submodule URLs are allowed; {@code false} by default
+   * @return these options
+   */
+  public FetchOptions allowFileProtocol(boolean allow) {
+    this.allowFileProtocol = allow;
+    return this;
+  }
+
+  /**
    * Chooses whether failed attempts run again.
    *
    * @param retryer the retry policy; {@link Retryer#NEVER} by default
@@ -130,6 +145,10 @@ public final class FetchOptions {
 
   String password() {
     return password;
+  }
+
+  boolean allowFileProtocol() {
+    return allowFileProtocol;
   }
 
   Retryer retryer() {

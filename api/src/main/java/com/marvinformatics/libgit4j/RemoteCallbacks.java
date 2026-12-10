@@ -7,20 +7,7 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 
-/**
- * The upcalls libgit2 makes during one network call, and the check of that call's result. They live
- * in the call's arena, run on the calling thread, and never let an exception escape into native
- * code.
- *
- * <p>Credentials go only to the origin (scheme, host and port) of the URL they are bound to; a
- * challenge from any other origin is refused and the call fails with {@link ErrorCode#AUTH}. With
- * credentials set, redirects to another host are refused too: WinHTTP hands the credentials
- * callback the original URL rather than the redirected one, so only libgit2's redirect check can
- * tell. Every URL libgit2 passes in is redacted before it is reported or put in an exception.
- *
- * <p>The callbacks also record whether connecting started and whether the server answered, so that
- * an {@link ErrorClass#OS} error in between is classified as an unreachable server.
- */
+/** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
 
   private final Arena arena;
@@ -44,7 +31,6 @@ final class RemoteCallbacks {
     this.credentialUrl = credentialUrl;
   }
 
-  /** Initializes a {@code git_fetch_options} struct from the options and installs the callbacks. */
   MemorySegment fetchOptions(MemorySegment fetchOptions) {
     Native.check(
         git2().git_fetch_options_init(fetchOptions, git2().GIT_FETCH_OPTIONS_VERSION()));
@@ -192,8 +178,13 @@ final class RemoteCallbacks {
         rejectedUrl = Urls.redact(challengeUrl);
         return git2().GIT_EAUTH();
       }
-      return git2().git_credential_userpass_plaintext_new(
-          credentialOut, arena.allocateFrom(options.username()), arena.allocateFrom(options.password()));
+      MemorySegment password = arena.allocateFrom(options.password());
+      try {
+        return git2().git_credential_userpass_plaintext_new(
+            credentialOut, arena.allocateFrom(options.username()), password);
+      } finally {
+        password.fill((byte) 0);
+      }
     } catch (Throwable e) {
       failure = e;
       return git2().GIT_EUSER();

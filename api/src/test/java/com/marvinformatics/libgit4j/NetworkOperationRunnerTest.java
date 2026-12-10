@@ -73,6 +73,30 @@ class NetworkOperationRunnerTest {
     assertThat(errors).containsExactly(NETWORK_ERROR);
   }
 
+  @Test
+  void aLoggerFailingAfterSuccessClosesTheResult() {
+    IllegalStateException loggingFailure = new IllegalStateException("cannot log");
+    Logger failingOnSuccess =
+        new Logger() {
+          @Override
+          protected void log(Operation operation, String format, Object... args) {}
+
+          @Override
+          protected void logSuccess(Operation operation, Duration elapsed) {
+            throw loggingFailure;
+          }
+        };
+    List<String> closed = new ArrayList<>();
+    AutoCloseable result = () -> closed.add("closed");
+
+    assertThatThrownBy(
+            () ->
+                NetworkOperationRunner.runWithRetriesAndLogging(
+                    OPERATION, new FetchOptions().logger(failingOnSuccess), runner -> result, () -> {}))
+        .isSameAs(loggingFailure);
+    assertThat(closed).containsExactly("closed");
+  }
+
   private static Object fail() {
     throw NETWORK_ERROR;
   }

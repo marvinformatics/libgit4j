@@ -28,6 +28,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -148,6 +149,19 @@ class CloneIT {
 
     try (Repository repository =
         new CloneBuilder().revision(middle.substring(0, 10)).clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)) {
+      assertThat(readHeadCommitId(repository)).isEqualTo(middle);
+    }
+  }
+
+  @Test
+  void treatsFortyHexCharactersAsAnAbbreviationOnASha256Remote() {
+    String middle = fixture.history(ObjectFormat.SHA256).middle();
+
+    try (Repository repository =
+        new CloneBuilder()
+            .revision(middle.substring(0, 40))
+            .clone(fixture.url(Fixture.permissiveRepositoryName(ObjectFormat.SHA256)), target)) {
+      assertThat(repository.objectFormat()).isEqualTo(ObjectFormat.SHA256);
       assertThat(readHeadCommitId(repository)).isEqualTo(middle);
     }
   }
@@ -291,11 +305,12 @@ class CloneIT {
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void credentialsNeverFollowARedirectToAnotherHost(boolean byFullId) {
+  @CsvSource({"false, 0", "true, 0", "false, 1"})
+  void credentialsNeverFollowARedirectToAnotherHost(boolean byFullId, int depth) {
     FetchOptions options =
         new FetchOptions()
             .credentials(Fixture.USERNAME, Fixture.PASSWORD)
+            .depth(depth)
             .logLevel(Logger.Level.NONE);
     String otherOrigin = fixture.server().otherOrigin();
     CloneBuilder builder = new CloneBuilder().fetchOptions(options);

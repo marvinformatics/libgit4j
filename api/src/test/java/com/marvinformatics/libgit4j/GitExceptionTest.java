@@ -11,21 +11,30 @@ class GitExceptionTest {
 
   @ParameterizedTest
   @CsvSource({
-    "GENERIC, NET, true",
-    "GENERIC, HTTP, true",
-    "GENERIC, SSL, true",
-    "TIMEOUT, OS, true",
-    "EOF, NONE, true",
-    "AUTH, HTTP, false",
-    "CERTIFICATE, SSL, false",
-    "USER, NET, false",
-    "NOT_SUPPORTED, NET, false",
-    "NOT_FOUND, REFERENCE, false",
-    "GENERIC, ODB, false"
+    "TIMEOUT, OS, failure, true",
+    "EOF, NONE, failure, true",
+    "GENERIC, NET, early EOF, true",
+    "GENERIC, NET, connection reset by peer, true",
+    "GENERIC, HTTP, unexpected EOF, true",
+    "GENERIC, HTTP, unexpected http status code: 500, true",
+    "GENERIC, HTTP, unexpected http status code: 503, true",
+    "GENERIC, HTTP, unexpected http status code: 429, true",
+    "GENERIC, HTTP, request failed with status code: 502, true",
+    "GENERIC, HTTP, unexpected http status code: 404, false",
+    "GENERIC, HTTP, unexpected http status code: 403, false",
+    "GENERIC, NET, unexpected packet type, false",
+    "GENERIC, HTTP, too many redirects or authentication replays, false",
+    "GENERIC, SSL, failure, false",
+    "AUTH, HTTP, unexpected http status code: 503, false",
+    "CERTIFICATE, SSL, failure, false",
+    "USER, NET, early EOF, false",
+    "NOT_SUPPORTED, NET, failure, false",
+    "NOT_FOUND, REFERENCE, failure, false",
+    "GENERIC, ODB, unexpected EOF, false"
   })
-  void classifiesNetworkFailures(
-      ErrorCode code, ErrorClass errorClass, boolean expectedTransientNetworkFailure) {
-    assertThat(new GitException(code, errorClass, "failure", false).isTransientNetworkFailure())
+  void retriesOnlyFailuresARetryCanFix(
+      ErrorCode code, ErrorClass errorClass, String message, boolean expectedTransientNetworkFailure) {
+    assertThat(new GitException(code, errorClass, message, false).isTransientNetworkFailure())
         .isEqualTo(expectedTransientNetworkFailure);
   }
 

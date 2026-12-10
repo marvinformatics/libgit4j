@@ -43,11 +43,6 @@ public final class Commit extends NativeHandle {
     return Native.readCStringOrNull(git2().git_commit_summary(requireOpenPointer()));
   }
 
-  /**
-   * Returns a short description for logs.
-   *
-   * @return {@code commit <id>}
-   */
   @Override
   public String toString() {
     return "commit " + id();

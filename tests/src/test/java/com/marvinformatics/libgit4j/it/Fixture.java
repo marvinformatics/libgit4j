@@ -46,9 +46,10 @@ final class Fixture implements AutoCloseable {
 
   private final Map<ObjectFormat, History> histories = new EnumMap<>(ObjectFormat.class);
   private final GitHttpBackend server;
+  private final Path served;
 
   Fixture(Path root) throws IOException {
-    Path served = Files.createDirectories(root.resolve("served"));
+    served = Files.createDirectories(root.resolve("served"));
     server = new GitHttpBackend(served, root.resolve("http-backend.log"));
     for (ObjectFormat format : ObjectFormat.values()) {
       String formatName = toGitObjectFormat(format);
@@ -93,6 +94,10 @@ final class Fixture implements AutoCloseable {
 
   String url(String repositoryName) {
     return server.url(repositoryName);
+  }
+
+  Path localPath(String repositoryName) {
+    return served.resolve(repositoryName);
   }
 
   static String permissiveRepositoryName(ObjectFormat format) {

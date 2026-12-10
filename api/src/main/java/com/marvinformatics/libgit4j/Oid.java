@@ -95,22 +95,11 @@ public final class Oid {
     return hex;
   }
 
-  /**
-   * Returns whether {@code other} is the same id in the same object format.
-   *
-   * @param other the object to compare with
-   * @return {@code true} for an equal id
-   */
   @Override
   public boolean equals(Object other) {
     return other instanceof Oid oid && oid.objectFormat == objectFormat && oid.hex.equals(hex);
   }
 
-  /**
-   * Returns a hash code consistent with {@link #equals}.
-   *
-   * @return the hash code
-   */
   @Override
   public int hashCode() {
     return hex.hashCode();

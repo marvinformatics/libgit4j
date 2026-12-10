@@ -66,8 +66,10 @@ public final class CloneBuilder {
    *
    * <p>If the revision is a full commit id (40 or 64 hex characters), only that commit is fetched.
    * The clone downloads only that commit's history, or only the commit itself with {@link
-   * FetchOptions#depth depth 1}. The repository gets the object format of the id. The server must
-   * allow fetching the id; see {@link Remote#fetch(List, FetchOptions)}.
+   * FetchOptions#depth depth 1}. The repository gets the object format of the id. 40 hex characters
+   * can also abbreviate a SHA-256 id, so for those the server's object format is asked first; on a
+   * SHA-256 server they are treated as an abbreviated id. The server must allow fetching the id;
+   * see {@link Remote#fetch(List, FetchOptions)}.
    *
    * <p>For anything else (a branch, a tag, an abbreviated id), a normal clone runs. Then the revision
    * is resolved with {@link Repository#revParse}, also as {@code origin/<rev>} so that non-default
@@ -113,16 +115,28 @@ public final class CloneBuilder {
     }
     Directories.requireAbsentOrEmpty(path);
     FetchOptions effectiveFetchOptions = fetchOptions;
-    Oid fullCommitId =
-        revision != null && Oid.isFullObjectId(revision) ? Oid.fromString(revision) : null;
     return NetworkOperationRunner.runWithRetriesAndLogging(
         new Operation.Clone(url, revision, effectiveFetchOptions.depth()),
         effectiveFetchOptions,
-        runner ->
-            fullCommitId != null
-                ? cloneSingleCommit(url, path, fullCommitId, effectiveFetchOptions, runner)
-                : cloneBranchThenDetachAtRevision(url, path, effectiveFetchOptions, runner),
+        runner -> {
+          Oid fullCommitId = fullCommitIdOnRemote(url, effectiveFetchOptions, runner);
+          return fullCommitId != null
+              ? cloneSingleCommit(url, path, fullCommitId, effectiveFetchOptions, runner)
+              : cloneBranchThenDetachAtRevision(url, path, effectiveFetchOptions, runner);
+        },
         () -> Directories.deleteContents(path));
+  }
+
+  private Oid fullCommitIdOnRemote(String url, FetchOptions effectiveFetchOptions, NetworkOperationRunner runner) {
+    if (revision == null || !Oid.isFullObjectId(revision)) {
+      return null;
+    }
+    Oid id = Oid.fromString(revision);
+    if (id.objectFormat() == ObjectFormat.SHA1
+        && queryRemoteObjectFormat(url, effectiveFetchOptions, runner) != ObjectFormat.SHA1) {
+      return null;
+    }
+    return id;
   }
 
   private Repository cloneBranchThenDetachAtRevision(
@@ -196,11 +210,6 @@ public final class CloneBuilder {
     }
   }
 
-  /*
-   * In libgit2 2.0.0-rc.1, a clone loads the shallow file as SHA-1 and only then switches the
-   * repository to the remote's object format. So a shallow SHA-256 clone fails with "invalid parent
-   * OID". Creating the repository in the remote's format from the start avoids the switch.
-   */
   private void installRepositoryInitCallback(
       MemorySegment cloneOptions, ObjectFormat format, Arena arena) {
     MemorySegment initOptions = new InitOptions().bare(bare).objectFormat(format).toNative(arena);
@@ -224,13 +233,20 @@ public final class CloneBuilder {
             (callArena, callbacks) -> {
               MemorySegment nativeFetchOptions =
                   callbacks.fetchOptions(git2().git_fetch_options$allocate(callArena));
+              MemorySegment connectOptions = git2().git_remote_connect_options$allocate(callArena);
+              int initialized =
+                  git2().git_remote_connect_options_init(
+                      connectOptions, git2().GIT_REMOTE_CONNECT_OPTIONS_VERSION());
+              if (initialized < 0) {
+                return initialized;
+              }
+              git2().git_remote_connect_options$callbacks(
+                  connectOptions, git2().git_fetch_options$callbacks(nativeFetchOptions));
+              git2().git_remote_connect_options$follow_redirects(
+                  connectOptions, git2().git_fetch_options$follow_redirects(nativeFetchOptions));
               int connected =
-                  git2().git_remote_connect(
-                      remote.requireOpenPointer(),
-                      git2().GIT_DIRECTION_FETCH(),
-                      git2().git_fetch_options$callbacks(nativeFetchOptions),
-                      MemorySegment.NULL,
-                      MemorySegment.NULL);
+                  git2().git_remote_connect_ext(
+                      remote.requireOpenPointer(), git2().GIT_DIRECTION_FETCH(), connectOptions);
               if (connected < 0) {
                 return connected;
               }

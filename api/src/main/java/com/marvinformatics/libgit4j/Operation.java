@@ -36,18 +36,10 @@ public sealed interface Operation {
   }
 
   /**
-   * {@code git clone [--revision <revision>] [--depth <depth>] <url>}.
-   *
-   * @param url the remote URL as given
-   * @param revision the requested revision, or {@code null} for the remote's default branch
-   * @param depth the history depth, {@code 0} for full history
+   * {@code git clone [--revision <revision>] [--depth <depth>] <url>}; {@code revision} is {@code
+   * null} for the remote's default branch.
    */
   record Clone(String url, String revision, int depth) implements Operation {
-    /**
-     * Returns the equivalent git command.
-     *
-     * @return {@code git clone ...} with the URL redacted
-     */
     @Override
     public String toString() {
       return "git clone" + (revision == null ? "" : " --revision " + revision) + depthOption(depth)
@@ -56,29 +48,14 @@ public sealed interface Operation {
   }
 
   /**
-   * {@code git fetch [--depth <depth>] <url> [<refspec>...]}.
-   *
-   * @param url the remote URL
-   * @param refspecs the refspecs fetched; empty for the remote's configured refspecs
-   * @param depth the history depth, {@code 0} for full history
+   * {@code git fetch [--depth <depth>] <url> [<refspec>...]}; {@code refspecs} is empty for the
+   * remote's configured refspecs.
    */
   record Fetch(String url, List<String> refspecs, int depth) implements Operation {
-    /**
-     * Copies {@code refspecs}.
-     *
-     * @param url the remote URL
-     * @param refspecs the refspecs fetched; empty for the remote's configured refspecs
-     * @param depth the history depth, {@code 0} for full history
-     */
     public Fetch {
       refspecs = List.copyOf(Objects.requireNonNull(refspecs, "refspecs"));
     }
 
-    /**
-     * Returns the equivalent git command.
-     *
-     * @return {@code git fetch ...} with the URL redacted
-     */
     @Override
     public String toString() {
       StringBuilder command = new StringBuilder("git fetch").append(depthOption(depth));
@@ -89,19 +66,10 @@ public sealed interface Operation {
   }
 
   /**
-   * {@code git submodule update --init [--depth <depth>] -- <name>}.
-   *
-   * @param name the submodule name
-   * @param url the URL the submodule is fetched from
-   * @param commit the commit the parent records and the update checks out, or {@code null} if none
-   * @param depth the history depth, {@code 0} for full history
+   * {@code git submodule update --init [--depth <depth>] -- <name>}; {@code commit} is the commit the
+   * parent records, or {@code null} if none.
    */
   record SubmoduleUpdate(String name, String url, Oid commit, int depth) implements Operation {
-    /**
-     * Returns the equivalent git command.
-     *
-     * @return {@code git submodule update --init ... -- <name>}
-     */
     @Override
     public String toString() {
       return "git submodule update --init" + depthOption(depth) + " -- " + name;

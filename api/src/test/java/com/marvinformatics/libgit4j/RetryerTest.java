@@ -49,6 +49,27 @@ class RetryerTest {
   }
 
   @Test
+  void rejectsNegativeOrMissingDurations() {
+    assertThatThrownBy(() -> new Retryer.Default(1, Duration.ofSeconds(-1), Duration.ZERO))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new Retryer.Default(1, Duration.ZERO, Duration.ofSeconds(-1)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new Retryer.Default(1, null, Duration.ZERO))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> new Retryer.Default(1, Duration.ZERO, null))
+        .isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void capsTheWaitWithoutOverflowingAfterManyRetries() {
+    Retryer retryer = new Retryer.Default(100, Duration.ofSeconds(Long.MAX_VALUE / 4), Duration.ZERO).clone();
+
+    for (int retry = 0; retry < 100; retry++) {
+      assertThatCode(() -> retryer.continueOrPropagate(NETWORK_ERROR)).doesNotThrowAnyException();
+    }
+  }
+
+  @Test
   void defaultDoesNotRetryNonNetworkFailures() {
     assertThatThrownBy(() -> new Retryer.Default().clone().continueOrPropagate(NOT_FOUND_ERROR))
         .isSameAs(NOT_FOUND_ERROR);

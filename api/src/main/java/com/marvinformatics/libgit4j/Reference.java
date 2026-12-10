@@ -52,11 +52,6 @@ public final class Reference extends NativeHandle {
     }
   }
 
-  /**
-   * Returns the full name.
-   *
-   * @return the same as {@link #name()}
-   */
   @Override
   public String toString() {
     return name();

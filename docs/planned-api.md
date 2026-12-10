@@ -53,7 +53,7 @@ returned.
 | `revParse(spec)` | `git rev-parse` | Resolve ids, abbreviated ids, `origin/<branch>`, `<rev>^{commit}` |
 | `head()` | `git symbolic-ref HEAD` | The `HEAD` reference |
 | `checkoutTree(obj)`, `checkoutTree(obj, CheckoutOptions)` | `git checkout <rev> -- .` | Update the work tree without moving `HEAD` |
-| `setHeadDetached(oid)` | `git checkout --detach` | Detach `HEAD` at a commit |
+| `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
 | `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
 | `workTree()` | `git rev-parse --show-toplevel` | The work tree; empty when bare |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
@@ -73,7 +73,9 @@ logging go through [`FetchOptions`](#fetchoptions).
 
 - A full commit id as the revision initialises a repository in that id's
   format, fetches only that commit, and checks it out detached, like
-  `git clone --revision <id> --depth 1`.
+  `git clone --revision <id> --depth 1`. 40 hex characters are a full id only
+  when the remote advertises SHA-1; on a SHA-256 remote they are an
+  abbreviation.
 - Any other revision does a normal clone, resolves it (also as
   `origin/<rev>`), and checks it out detached.
 - Setting both `branch` and `revision` throws `IllegalStateException`, as
@@ -107,6 +109,7 @@ Applies to clone, fetch and submodule update.
 | `credentials(username, password)` | none; see [Credentials](#credentials) |
 | `retryer(Retryer)` | `Retryer.NEVER`; see [Retryer](#retryer) |
 | `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |
+| `allowFileProtocol(boolean)` | `false`; see [Submodule](#submodule) |
 
 Interrupting the calling thread cancels the transfer at the next progress
 report and throws a `GitException` with `isCancelled()`.
@@ -210,6 +213,11 @@ the size of an id in bytes, 20 or 32.
 `git submodule update --init`. A URL changed with `config().set` takes effect
 on the next update.
 
+Like git since 2.38.1 (`protocol.file.allow=user`), an update from a local
+path or a `file://` URL, or from a relative URL under a local parent, fails
+with `NOT_SUPPORTED` unless `FetchOptions.allowFileProtocol(true)` is set, the
+equivalent of `git -c protocol.file.allow=always`.
+
 ## Conveniences
 
 LibGit2Sharp-inspired helpers on the git2-rs layer. v1 has
@@ -232,8 +240,10 @@ It has:
 - `isTransientNetworkFailure()`
 
 `isTransientNetworkFailure()` tells whether a retry may help. It is true for
-`NET`, `HTTP` and `SSL` errors, for `TIMEOUT`, for an unexpected `EOF`, and for
-an `OS` error only when connecting had started and the server never answered,
-which is how libgit2 reports a refused or unreachable server. It is never true
-for `AUTH`, `CERTIFICATE`, `USER` (including failed callbacks),
-`NOT_SUPPORTED`, or cancellation.
+`TIMEOUT`, for an unexpected `EOF`, for an `OS` error only when connecting had
+started and the server never answered (how libgit2 reports a refused or
+unreachable server), and for `NET`, `HTTP` and `SSL` errors that report an HTTP
+5xx or 429 status, an early EOF or a dropped connection. A 404, a 403, a
+server refusing an unadvertised commit id and every other `NET`, `HTTP` or
+`SSL` error are permanent. It is never true for `AUTH`, `CERTIFICATE`, `USER`
+(including failed callbacks), `NOT_SUPPORTED`, or cancellation.

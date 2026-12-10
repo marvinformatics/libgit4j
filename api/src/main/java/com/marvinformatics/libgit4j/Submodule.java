@@ -114,7 +114,9 @@ public final class Submodule {
    * @param options the fetch options
    * @throws IllegalStateException if the submodule's path would put its git directory outside the
    *     parent's {@code modules} directory
-   * @throws GitException {@link ErrorCode#AUTH} if credentials are rejected or refused; see {@link
+   * @throws GitException {@link ErrorCode#NOT_SUPPORTED} if the submodule URL is a local path or a
+   *     {@code file://} URL and {@link FetchOptions#allowFileProtocol} is not set; {@link
+   *     ErrorCode#AUTH} if credentials are rejected or refused; see {@link
    *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
    */
   public void update(FetchOptions options) {
@@ -130,6 +132,17 @@ public final class Submodule {
     String credentialUrl;
     try (Config config = repository.config()) {
       credentialUrl = config.get("remote.origin.url").orElse(null);
+    }
+    String submoduleUrl = url();
+    boolean relative = submoduleUrl.startsWith("./") || submoduleUrl.startsWith("../");
+    boolean local = relative ? credentialUrl == null || Urls.isLocal(credentialUrl) : Urls.isLocal(submoduleUrl);
+    if (local && !options.allowFileProtocol()) {
+      throw new GitException(
+          ErrorCode.NOT_SUPPORTED,
+          ErrorClass.SUBMODULE,
+          "transport 'file' not allowed for " + this + " at " + Urls.redact(submoduleUrl)
+              + "; allow it with FetchOptions.allowFileProtocol(true), like git -c protocol.file.allow=always",
+          false);
     }
     NetworkOperationRunner.runWithRetriesAndLogging(
         new Operation.SubmoduleUpdate(name, url(), headId().orElse(null), options.depth()),
@@ -168,11 +181,6 @@ public final class Submodule {
     return null;
   }
 
-  /**
-   * Returns a short description for logs.
-   *
-   * @return {@code submodule <name>}
-   */
   @Override
   public String toString() {
     return "submodule " + name;

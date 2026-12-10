@@ -41,7 +41,12 @@ final class NetworkOperationRunner {
       try {
         T result = attemptFunction.apply(runner);
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
-        runner.logUnlessLevelNone(() -> runner.logger.logSuccess(operation, elapsed));
+        try {
+          runner.logUnlessLevelNone(() -> runner.logger.logSuccess(operation, elapsed));
+        } catch (RuntimeException | Error loggingFailure) {
+          closeQuietly(result, loggingFailure);
+          throw loggingFailure;
+        }
         return result;
       } catch (GitException error) {
         try {
@@ -58,6 +63,16 @@ final class NetworkOperationRunner {
           }
           throw fatal;
         }
+      }
+    }
+  }
+
+  private static void closeQuietly(Object result, Throwable loggingFailure) {
+    if (result instanceof AutoCloseable closeable) {
+      try {
+        closeable.close();
+      } catch (Exception closeFailure) {
+        loggingFailure.addSuppressed(closeFailure);
       }
     }
   }

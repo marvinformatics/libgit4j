@@ -46,10 +46,10 @@ public final class Libgit4j {
       synchronized (Libgit4j.class) {
         if (!initialized) {
           Native.check(git2().git_libgit2_init());
-          initialized = true;
-          setServerConnectTimeout(DEFAULT_SERVER_CONNECT_TIMEOUT);
-          setServerTimeout(DEFAULT_SERVER_TIMEOUT);
+          applyTimeout(git2().GIT_OPT_SET_SERVER_CONNECT_TIMEOUT(), DEFAULT_SERVER_CONNECT_TIMEOUT);
+          applyTimeout(git2().GIT_OPT_SET_SERVER_TIMEOUT(), DEFAULT_SERVER_TIMEOUT);
           CertificateAuthorities.bundleToAdd().ifPresent(Libgit4j::addCertificateAuthorities);
+          initialized = true;
         }
       }
     }
@@ -133,10 +133,14 @@ public final class Libgit4j {
   }
 
   private static void setTimeout(int option, Duration timeout) {
-    if (timeout.isNegative() || timeout.toMillis() > Integer.MAX_VALUE) {
+    if (timeout.isNegative() || timeout.compareTo(Duration.ofMillis(Integer.MAX_VALUE)) > 0) {
       throw new IllegalArgumentException("Timeout out of range: " + timeout);
     }
     init();
+    applyTimeout(option, timeout);
+  }
+
+  private static void applyTimeout(int option, Duration timeout) {
     Native.check(
         git2().git_libgit2_opts(option, new MemoryLayout[] {JAVA_INT}, (int) timeout.toMillis()));
   }
@@ -150,11 +154,6 @@ public final class Libgit4j {
    * @param prerelease the pre-release tag, such as {@code rc.1}, or empty
    */
   public record Version(int major, int minor, int revision, String prerelease) {
-    /**
-     * Returns the version as text.
-     *
-     * @return {@code major.minor.revision}, followed by {@code -prerelease} if there is one
-     */
     @Override
     public String toString() {
       String base = major + "." + minor + "." + revision;

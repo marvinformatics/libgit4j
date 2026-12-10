@@ -82,7 +82,11 @@ platform's own runner before anything is released.
 
 The tests also run on Linux x86_64 inside AlmaLinux 8, pinned by digest, a
 RHEL-family host whose certificate authorities are not where OpenSSL looks by
-default; `HttpsCloneIT` clones over HTTPS on every row.
+default. On Linux, `HttpsCloneIT` clones over HTTPS from a local server whose
+certificate a throwaway ECDSA P-256 test CA signed. The test trusts that CA
+through `SSL_CERT_FILE`, except on the AlmaLinux 8 row, where it appends the
+CA to the distribution's bundle so the trust comes from the bundle libgit4j
+finds by itself.
 
 ## Packaging and loading
 

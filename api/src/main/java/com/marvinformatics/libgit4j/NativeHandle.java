@@ -4,12 +4,10 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.foreign.MemorySegment;
 import java.lang.ref.Cleaner;
+import java.lang.ref.WeakReference;
 import java.util.function.Consumer;
 
-/**
- * Owns one libgit2 pointer and frees it exactly once. A handle created from a repository is also
- * owned by that repository, which frees it on close if the caller has not.
- */
+/** Owns one libgit2 pointer and frees it exactly once. */
 abstract sealed class NativeHandle implements AutoCloseable
     permits Repository, GitObject, Commit, Reference, Remote, Config {
 
@@ -17,6 +15,7 @@ abstract sealed class NativeHandle implements AutoCloseable
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
 
   private final Repository owner;
+  private final WeakReference<NativeHandle> trackedByOwner;
   private final Consumer<MemorySegment> freeFunction;
   private final LeakReport leakReport;
   private final Cleaner.Cleanable cleanable;
@@ -28,9 +27,7 @@ abstract sealed class NativeHandle implements AutoCloseable
     this.freeFunction = freeFunction;
     this.leakReport = new LeakReport(getClass().getSimpleName());
     this.cleanable = CLEANER.register(this, leakReport);
-    if (owner != null) {
-      owner.trackOpenHandle(this);
-    }
+    this.trackedByOwner = owner == null ? null : owner.trackOpenHandle(this);
   }
 
   MemorySegment requireOpenPointer() {
@@ -55,12 +52,11 @@ abstract sealed class NativeHandle implements AutoCloseable
     leakReport.closed = true;
     cleanable.clean();
     if (owner != null) {
-      owner.disown(this);
+      owner.disown(trackedByOwner);
     }
     freeFunction.accept(pointerToFree);
   }
 
-  /** Logs a warning when a handle is garbage collected without {@link #close()}. */
   private static final class LeakReport implements Runnable {
     private final String type;
     private volatile boolean closed;

@@ -10,18 +10,11 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.stream.Stream;
 
-/**
- * Guards and cleans the directories a network operation writes to, so a retry starts from what the
- * caller handed in and never touches files that were there before.
- */
+/** Guards and cleans the directories a network operation writes to. */
 final class Directories {
 
   private Directories() {}
 
-  /**
-   * Throws {@link ErrorCode#EXISTS}, like {@code git clone}, unless {@code path} is absent or an
-   * empty directory. Links are not followed.
-   */
   static void requireAbsentOrEmpty(Path path) {
     if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
       return;
@@ -39,7 +32,6 @@ final class Directories {
         ErrorCode.EXISTS, ErrorClass.INVALID, "'" + path + "' exists and is not an empty directory", false);
   }
 
-  /** Deletes everything inside {@code directory}, keeping the directory itself. */
   static void deleteContents(Path directory) {
     if (!Files.isDirectory(directory)) {
       return;

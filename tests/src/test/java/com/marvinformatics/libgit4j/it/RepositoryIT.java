@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Exercises {@link Repository}, {@link Remote}, {@link Config} and {@link Submodule} against SHA-1
@@ -184,6 +185,30 @@ class RepositoryIT {
             "GET /" + Fixture.submoduleMirrorRepositoryName(format) + "/info/refs?service=git-upload-pack");
     assertThat(logger.lines)
         .contains("Submodule path 'lib': checked out '" + fixture.history(format).tip() + "'");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void refusesLocalSubmoduleUrlsUnlessTheFileProtocolIsAllowed(boolean asFileUrl) {
+    Path local = fixture.localPath(Fixture.submoduleRepositoryName(ObjectFormat.SHA1));
+    String localUrl = asFileUrl ? local.toUri().toString() : local.toString();
+
+    try (Repository superproject =
+        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(ObjectFormat.SHA1)), target)) {
+      try (Config config = superproject.config()) {
+        config.set("submodule.lib.url", localUrl);
+      }
+      Submodule lib = superproject.submodules().getFirst();
+
+      assertThatThrownBy(lib::update)
+          .isInstanceOfSatisfying(
+              GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED))
+          .hasMessageContaining("transport 'file' not allowed");
+      assertThat(lib.workTreeId()).isEmpty();
+
+      lib.update(new FetchOptions().allowFileProtocol(true));
+      assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+    }
   }
 
   @Test

@@ -1,6 +1,7 @@
 package com.marvinformatics.libgit4j;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * Decides whether a failed network operation runs again. Modelled on Feign's {@code Retryer}: each
@@ -72,15 +73,36 @@ public interface Retryer extends Cloneable {
      * @param retryAfter the wait before the first retry, like {@code http.retryAfter}; doubles for
      *     each later retry; {@link Duration#ZERO} retries at once
      * @param maxRetryTime the longest wait before a single retry, like {@code http.maxRetryTime}
-     * @throws IllegalArgumentException if {@code maxRetries} is negative
+     * @throws IllegalArgumentException if {@code maxRetries}, {@code retryAfter} or {@code
+     *     maxRetryTime} is negative
+     * @throws NullPointerException if {@code retryAfter} or {@code maxRetryTime} is {@code null}
      */
     public Default(int maxRetries, Duration retryAfter, Duration maxRetryTime) {
       if (maxRetries < 0) {
         throw new IllegalArgumentException("maxRetries must not be negative: " + maxRetries);
       }
       this.maxRetries = maxRetries;
-      this.retryAfter = retryAfter;
-      this.maxRetryTime = maxRetryTime;
+      this.retryAfter = requireNotNegative(retryAfter, "retryAfter");
+      this.maxRetryTime = requireNotNegative(maxRetryTime, "maxRetryTime");
+    }
+
+    private static Duration requireNotNegative(Duration duration, String name) {
+      Objects.requireNonNull(duration, name);
+      if (duration.isNegative()) {
+        throw new IllegalArgumentException(name + " must not be negative: " + duration);
+      }
+      return duration;
+    }
+
+    private Duration waitBeforeRetry() {
+      Duration wait = retryAfter;
+      for (int doubled = 0; doubled < retries; doubled++) {
+        if (wait.compareTo(maxRetryTime.dividedBy(2)) > 0) {
+          return maxRetryTime;
+        }
+        wait = wait.multipliedBy(2);
+      }
+      return wait.compareTo(maxRetryTime) > 0 ? maxRetryTime : wait;
     }
 
     /**
@@ -97,10 +119,10 @@ public interface Retryer extends Cloneable {
           || Thread.currentThread().isInterrupted()) {
         throw error;
       }
-      Duration uncappedBackoff = retryAfter.multipliedBy(1L << Math.min(retries, 30));
+      Duration wait = waitBeforeRetry();
       retries++;
       try {
-        Thread.sleep(uncappedBackoff.compareTo(maxRetryTime) > 0 ? maxRetryTime : uncappedBackoff);
+        Thread.sleep(wait);
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw error;

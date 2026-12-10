@@ -52,11 +52,6 @@ public final class GitObject extends NativeHandle {
     }
   }
 
-  /**
-   * Returns a short description for logs.
-   *
-   * @return the type and id, such as {@code commit 0123abc...}
-   */
   @Override
   public String toString() {
     return type().name().toLowerCase(Locale.ROOT) + " " + id();

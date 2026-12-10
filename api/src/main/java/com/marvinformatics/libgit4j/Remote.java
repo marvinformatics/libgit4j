@@ -127,11 +127,6 @@ public final class Remote extends NativeHandle {
     return gitStrarray;
   }
 
-  /**
-   * Returns the name and URL, for logs.
-   *
-   * @return {@code <name> <url>}
-   */
   @Override
   public String toString() {
     return name() + " " + url();
