@@ -59,7 +59,7 @@
     <argLine>--enable-native-access=ALL-UNNAMED</argLine>
 
     <libgit2.version>2.0.0-rc.1</libgit2.version>
-    <libgit2.build>1</libgit2.build>
+    <libgit2.build>2</libgit2.build>
     <libgit4j-libgit2.version>2.0.0-rc.1-1</libgit4j-libgit2.version>
 
     <junit.version>6.1.3</junit.version>

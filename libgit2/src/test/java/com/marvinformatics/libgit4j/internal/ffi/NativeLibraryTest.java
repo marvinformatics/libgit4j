@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -104,6 +107,37 @@ class NativeLibraryTest {
     Map<String, String> env =
         override.isEmpty() ? Map.of() : Map.of(os.equals("windows") ? "LOCALAPPDATA" : "XDG_CACHE_HOME", override);
 
-    assertThat(NativeLibrary.cacheDirectory(os, env, Path.of("/home/u"))).isEqualTo(Path.of(expected));
+    assertThat(NativeLibrary.cacheDirectory(os, env, Path.of("/home/u"))).contains(Path.of(expected));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"linux, ''", "linux, '  '", "macos, ''", "windows, ''"})
+  void hasNoCacheDirectoryWithoutAHomeOrAnOverride(String os, String override) {
+    Map<String, String> env = Map.of("XDG_CACHE_HOME", override, "LOCALAPPDATA", override);
+
+    assertThat(NativeLibrary.cacheDirectory(os, env, null)).isEmpty();
+  }
+
+  @Test
+  void extractsToAFreshPrivateTemporaryDirectoryWhenTheCacheIsNotWritable(@TempDir Path root)
+      throws IOException {
+    Path unwritableCache = Files.writeString(root.resolve("a-file"), "").resolve("libgit4j");
+    byte[] library = {1, 2, 3};
+
+    Path first =
+        NativeLibrary.extractToCacheOrPrivateTemporaryDirectory(
+            library, Optional.of(unwritableCache), "linux-x86_64-abc", "libgit2.so");
+    Path second =
+        NativeLibrary.extractToCacheOrPrivateTemporaryDirectory(
+            library, Optional.empty(), "linux-x86_64-abc", "libgit2.so");
+
+    assertThat(first).hasBinaryContent(library).hasFileName("libgit2.so");
+    assertThat(second).hasBinaryContent(library);
+    assertThat(first.getParent()).isNotEqualTo(second.getParent());
+    assertThat(first.getParent().getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath());
+    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+      assertThat(Files.getPosixFilePermissions(first.getParent()))
+          .isEqualTo(PosixFilePermissions.fromString("rwx------"));
+    }
   }
 }
