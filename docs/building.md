@@ -13,7 +13,8 @@ nav_order: 6
 
 ## Modules
 
-A multi-module Maven build: `api` always, and `libgit2` with `-Plibgit2`.
+A multi-module Maven build: `api` and `tests` always, and `libgit2` only with
+`-Plibgit2`, to change or test libgit4j-libgit2 itself.
 `jgit` (`libgit4j-jgit`) is built on its own branch and is not yet one of the
 parent pom's modules. See
 [Design and architecture]({{ site.baseurl }}{% link architecture.md %}#modules).

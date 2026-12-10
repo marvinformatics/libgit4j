@@ -53,7 +53,7 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
   publish-libgit2:
-    name: publish libgit4j-libgit2 ${{ needs.build.outputs.version }}
+    name: publish libgit4j-libgit2
     needs: [build, state]
     if: needs.state.outputs.on-central == 'false' || needs.state.outputs.released == 'false'
     runs-on: ubuntu-24.04
@@ -123,7 +123,7 @@ jobs:
             --title "libgit4j-libgit2 ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md" --latest=false
 
   bump-libgit4j:
-    name: open the PR moving libgit4j to libgit4j-libgit2 ${{ needs.build.outputs.version }}
+    name: open the PR moving libgit4j to the new libgit4j-libgit2
     needs: [build, state, publish-libgit2]
     if: >-
       always() && needs.state.result == 'success' && needs.state.outputs.bumped == 'false'

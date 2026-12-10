@@ -70,7 +70,8 @@ public final class FetchOptions {
    * origin} remote for a submodule update. A challenge from any other origin, for example from a
    * submodule hosted elsewhere, gets no credentials and the operation fails with {@link
    * ErrorCode#AUTH}. While credentials are set, redirects to another host are not followed; those on
-   * the same host still are.
+   * the same host still are, except on Windows, where libgit2's WinHTTP transport follows only
+   * redirects from {@code http://} to {@code https://}.
    *
    * @param username the username, such as {@code "x-access-token"}
    * @param password the password or token

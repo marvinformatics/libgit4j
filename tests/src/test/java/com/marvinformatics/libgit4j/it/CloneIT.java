@@ -23,6 +23,9 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -33,6 +36,8 @@ import org.junit.jupiter.params.provider.ValueSource;
  * credentials and their origin binding, redirects, retries, cancellation and reporting.
  */
 class CloneIT {
+
+  private static final String WIN_HTTP_REDIRECT_LOOP = "too many redirects or authentication replays";
 
   @TempDir static Path root;
   @TempDir Path target;
@@ -258,6 +263,7 @@ class CloneIT {
   }
 
   @Test
+  @DisabledOnOs(value = OS.WINDOWS, disabledReason = "libgit2's WinHTTP transport follows only http-to-https redirects")
   void credentialsFollowARedirectOnTheSameOrigin() {
     FetchOptions options = new FetchOptions().credentials(Fixture.USERNAME, Fixture.PASSWORD);
 
@@ -268,6 +274,20 @@ class CloneIT {
                 fixture.server().redirectUrl(Fixture.privateRepositoryName(ObjectFormat.SHA1)), target)) {
       assertThat(readHeadCommitId(repository)).isEqualTo(fixture.history(ObjectFormat.SHA1).tip());
     }
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void winHttpNeverFollowsAPlainHttpRedirect() {
+    FetchOptions options = new FetchOptions().credentials(Fixture.USERNAME, Fixture.PASSWORD);
+
+    assertThatThrownBy(
+            () ->
+                new CloneBuilder()
+                    .fetchOptions(options)
+                    .clone(fixture.server().redirectUrl(Fixture.privateRepositoryName(ObjectFormat.SHA1)), target))
+        .isInstanceOf(GitException.class)
+        .hasMessageContaining(WIN_HTTP_REDIRECT_LOOP);
   }
 
   @ParameterizedTest
@@ -290,7 +310,7 @@ class CloneIT {
                         fixture.server().offSiteRedirectUrl(Fixture.privateRepositoryName(ObjectFormat.SHA1)),
                         target))
         .isInstanceOf(GitException.class)
-        .hasMessageContaining("cannot redirect");
+        .hasMessageContaining(OS.WINDOWS.isCurrentOs() ? WIN_HTTP_REDIRECT_LOOP : "cannot redirect");
     assertThat(fixture.server().authorizedRequests()).noneMatch(request -> request.startsWith(otherOrigin));
   }
 

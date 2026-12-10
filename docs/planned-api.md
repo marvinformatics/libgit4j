@@ -127,7 +127,10 @@ operation's URL:
 
 A request for credentials from any other origin fails the operation with `AUTH`,
 naming the redacted URL. While credentials are set, redirects to another host
-are not followed; redirects on the same host are.
+are not followed; redirects on the same host are, except on Windows, where
+libgit2's WinHTTP transport follows only redirects from `http://` to
+`https://` and fails any other with "too many redirects or authentication
+replays".
 
 ### Retryer
 

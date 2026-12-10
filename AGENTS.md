@@ -18,7 +18,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 ## Build and test
 
 - Maven 4 through the wrapper, JDK 25: `JAVA_HOME=~/.sdkman/candidates/java/25.0.4-tem /home/velo/libgit4j/mvnw -f /home/velo/libgit4j/pom.xml test`
-- Normal builds need neither cmake, docker nor jextract. Until `<libgit4j-libgit2.version>` is on Maven Central, add `-Plibgit2`; it builds the host's libgit2 with `libgit2/build.sh` (Linux in a pinned manylinux container, macOS and Windows with the host toolchain), or reuses `libgit2/build/` with `-Dlibgit2.native.skip`.
+- Normal builds need neither cmake, docker nor jextract: the api uses the libgit4j-libgit2 in `<libgit4j-libgit2.version>` from Maven Central. Only to change or test the `libgit2/` module, add `-Plibgit2`; it builds the host's libgit2 with `libgit2/build.sh` (Linux in a pinned manylinux container, macOS and Windows with the host toolchain), or reuses `libgit2/build/` with `-Dlibgit2.native.skip`.
 - Unit tests: `mvnw test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvnw clean install -Pdev`, never with `mvnw test`.
 - Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`.
