@@ -1,5 +1,4 @@
 ---
-layout: default
 title: Releasing
 nav_order: 7
 ---

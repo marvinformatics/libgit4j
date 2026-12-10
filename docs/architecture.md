@@ -1,5 +1,4 @@
 ---
-layout: default
 title: Design and architecture
 nav_order: 3
 ---

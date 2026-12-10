@@ -1,5 +1,4 @@
 ---
-layout: default
 title: Contributing
 nav_order: 8
 ---
@@ -29,3 +28,9 @@ docker run --rm -u "$(id -u):$(id -g)" \
   -e GITHUB_REPOSITORY=marvinformatics/libgit4j \
   ghcr.io/actions/jekyll-build-pages:v1.0.13@sha256:6791ebfd912185ed59bfb5fb102664fa872496b79f87ff8b9cfba292a7345041
 ```
+
+The theme is pinned by commit in `docs/_config.yml` (`remote_theme`).
+Dependabot does not track Jekyll remote themes, so it is bumped by hand: take
+the commit behind the new just-the-docs release tag
+(`gh api repos/just-the-docs/just-the-docs/commits/<tag> --jq .sha`), update the
+SHA and its version comment, and check the build on the pull request.

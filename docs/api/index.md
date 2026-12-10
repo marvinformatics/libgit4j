@@ -1,5 +1,4 @@
 ---
-layout: default
 title: API reference
 nav_exclude: true
 search_exclude: true

@@ -1,5 +1,4 @@
 ---
-layout: default
 title: Building
 nav_order: 6
 ---
@@ -17,7 +16,9 @@ nav_order: 6
 
 ## Modules
 
-A multi-module Maven build: `native`, `bindings`, `api` and `tests`. See
+A multi-module Maven build: `native`, `bindings`, `api` and `tests`. `jgit`
+(`libgit4j-jgit`) is built on its own branch and is not yet one of the parent
+pom's modules. See
 [Design and architecture]({{ site.baseurl }}{% link architecture.md %}#modules).
 
 ## Requirements
