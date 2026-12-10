@@ -1,0 +1,89 @@
+name: Build
+
+on:
+  pull_request:
+  workflow_call:
+    outputs:
+      version:
+        value: ${{ jobs.libgit2.outputs.version }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  libgit2:
+    uses: ./.github/workflows/libgit2.yml
+
+  test:
+    name: test ${{ matrix.classifier }}
+    needs: libgit2
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - classifier: linux-x86_64
+            runner: ubuntu-24.04
+            container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
+            mvnw: ./mvnw
+          - classifier: linux-aarch64
+            runner: ubuntu-24.04-arm
+            container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
+            mvnw: ./mvnw
+          - { classifier: macos-aarch64, runner: macos-15, container: '', mvnw: ./mvnw }
+          - { classifier: macos-x86_64, runner: macos-15-intel, container: '', mvnw: ./mvnw }
+          - { classifier: windows-x86_64, runner: windows-2025, container: '', mvnw: ./mvnw.cmd }
+          - { classifier: windows-aarch64, runner: windows-11-arm, container: '', mvnw: ./mvnw.cmd, jdk: microsoft }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install git and unzip in the temurin container, and share the runner's Maven repository
+        if: matrix.container != ''
+        run: |
+          apt-get update -qq && apt-get install -y -qq git unzip
+          mkdir -p "${HOME}/.m2"
+          ln -sfn "${HOME}/.m2" /root/.m2
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.container == ''
+        with:
+          distribution: ${{ matrix.jdk || 'temurin' }}
+          java-version: 25
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ matrix.classifier }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ matrix.classifier }}-
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.libgit2.outputs.dependency-assembled == 'true'
+        with:
+          name: libgit4j-libgit2
+          path: ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.libgit2.outputs.version }}
+
+      - name: Environment
+        run: |
+          uname -a
+          java -version
+          git --version
+          echo "libgit4j-libgit2 ${{ needs.libgit2.outputs.version }} published: ${{ needs.libgit2.outputs.published }}; api tested against the assembled jar: ${{ needs.libgit2.outputs.dependency-assembled }}"
+
+      - name: Build and run all tests
+        run: ${{ matrix.mvnw }} -B -ntp clean install -Pdev
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-reports-${{ matrix.classifier }}
+          path: |
+            **/target/surefire-reports
+            **/target/failsafe-reports

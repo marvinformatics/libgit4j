@@ -19,9 +19,9 @@ nav_order: 3
 ```
 libgit4j/
   pom.xml        parent: Java 25, versions as properties
-  native/        builds libgit2 per platform into classifier jars
+  libgit2/       libgit4j-libgit2: libgit2 for every platform and its bindings
     libgit2/     git submodule pinned at a libgit2 release tag
-  bindings/      jextract output, generated at build time
+    src/jextract the bound and deliberately unbound libgit2 symbols
   api/           the public git2-rs-shaped API
   jgit/          libgit4j-jgit, a JGit-compatible porcelain subset
   tests/         integration tests against real SHA-1 and SHA-256 repositories
@@ -31,8 +31,16 @@ libgit4j/
 |:-------|:--------|:---------|
 | `api` | `com.marvinformatics.libgit4j` | Yes |
 | `api` | `com.marvinformatics.libgit4j.build` (`RepoBuilder`, `CheckoutBuilder`, like git2-rs's `build` module) | Yes |
-| `bindings` | `com.marvinformatics.libgit4j.internal.ffi` | No |
+| `libgit2` | `com.marvinformatics.libgit4j.internal.ffi` (`Git2`, `Git2Loader`) | Only to `api` |
+| `libgit2` | `com.marvinformatics.libgit4j.internal.ffi.<linux\|macos\|windows>` (jextract output) | No |
 | `jgit` | `org.eclipse.jgit.*` | Yes |
+
+Consumers and tests use only the exported packages. Both jars are JPMS
+modules, `com.marvinformatics.libgit4j` and
+`com.marvinformatics.libgit4j.libgit2`; on the module path, grant both native
+access with
+`--enable-native-access=com.marvinformatics.libgit4j.libgit2,com.marvinformatics.libgit4j`,
+on the class path with `--enable-native-access=ALL-UNNAMED`.
 
 `libgit4j-jgit` is planned and being built on its own branch. It ships classes
 in the `org.eclipse.jgit` packages backed by libgit4j, so it replaces JGit: it
@@ -40,7 +48,8 @@ must not be on the classpath together with JGit.
 
 ## Native library
 
-libgit2 is built from the submodule with CMake:
+libgit2 is built from the submodule with CMake, once per
+[libgit4j-libgit2 release]({{ site.baseurl }}{% link building.md %}#two-release-cycles):
 
 - zlib and PCRE linked statically
 - HTTPS through OpenSSL, linked statically, on Linux
@@ -66,36 +75,46 @@ platform's own runner before anything is released.
 | Windows x86_64 | `windows-x86_64` |
 | Windows aarch64 | `windows-aarch64` |
 
-The spike covers the two Linux targets first.
-
 ## Packaging and loading
 
-Each platform's library ships in a classifier jar,
-`{{ site.group_id }}:libgit4j-native:<version>:<classifier>`, the same scheme as
-netty-tcnative and zstd-jni.
+`{{ site.group_id }}:libgit4j-libgit2` is one jar with every platform's
+library and every OS family's bindings, like sqlite-jdbc: no classifier to pick
+and no runtime mismatch between jars. It is about 20 MB.
 
-At first use the API:
+At first use `Git2Loader.git2()`:
 
-1. Picks the classifier from `os.name` and `os.arch`.
-2. Extracts the library to a private temporary directory, unless the
-   `LIBGIT4J_LIBRARY_PATH` environment variable points to a library to use
-   instead.
-3. Opens it with `SymbolLookup.libraryLookup(path, Arena.global())`.
+1. Picks the platform from `os.name` and `os.arch`.
+2. Extracts the library once into the user's cache directory, under
+   `libgit4j/<os>-<arch>-<sha256 of the library>/`: `$XDG_CACHE_HOME` or
+   `~/.cache` on Linux, `~/Library/Caches` on macOS, `%LOCALAPPDATA%` on
+   Windows. Later runs reuse it after checking its content, so nothing is left
+   behind per run, even on Windows, where a loaded DLL cannot be deleted. The
+   `LIBGIT4J_LIBRARY_PATH` environment variable, the only override, points to
+   a library to use instead.
+3. Opens it with `System.load` and instantiates
+   `internal.ffi.<linux|macos|windows>.Git2Impl`, the bindings generated on
+   that OS family, and returns it as `Git2`. If loading fails, every later call
+   reports the original failure as its cause.
 
-## Bindings with jextract from Maven
+## Bindings
 
-Bindings are generated during the build by
-[jextract](https://jdk.java.net/jextract/) through
-`io.github.coffeelibs:jextract-maven-plugin`:
+Bindings are generated during the libgit2 build by
+[jextract](https://jdk.java.net/jextract/), downloaded from jdk.java.net at a
+pinned version and verified against its sha256:
 
-- The jextract binary is downloaded by the build from jdk.java.net at a pinned
-  version, its sha256 recorded in the pom and verified before unpacking.
-- The header is `native/libgit2/include/git2.h`; the target package is
-  `com.marvinformatics.libgit4j.internal.ffi`.
-- An allow-list of functions and structs limits the bindings to what the API
-  uses.
+- `libgit2/src/jextract/includes.txt` lists the bound functions, structs,
+  typedefs, unions and constants; `not-bound.txt` lists the rest of libgit2's
+  public symbols with a reason.
+- jextract runs on each OS family because its output differs: on Windows C
+  `long` is 32 bits, so `size_t` maps to `long long`.
+- `Git2Generator` checks the families agree and generates `Git2`, an interface
+  with one method per bound function, constant, struct accessor and callback
+  allocator, and one `Git2Impl` per family that delegates to that family's
+  jextract classes. Callbacks are functional interfaces in `Git2Callbacks`.
 - Generated sources stay in `target/` and are never edited or committed.
 
-jextract output is platform-neutral. Whether a linux-aarch64 jextract build
-exists is not yet verified; if it does not, bindings are generated on x86_64
-only.
+The api calls `Git2Loader.git2().git_repository_open(...)`. The `Git2`
+reference is a constant with one implementation per JVM, so the
+`invokeinterface` is monomorphic and C2 inlines it into the jextract downcall:
+after warm-up a call costs the same as calling jextract's static method.
+Only the host family's classes are loaded.

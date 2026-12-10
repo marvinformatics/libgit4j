@@ -1,0 +1,109 @@
+package com.marvinformatics.libgit4j.internal.ffi;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class NativeLibraryTest {
+
+  @ParameterizedTest
+  @CsvSource({
+    "Linux, linux",
+    "Mac OS X, macos",
+    "Windows 11, windows",
+    "Windows Server 2025, windows"
+  })
+  void mapsOsName(String osName, String expected) {
+    assertThat(NativeLibrary.os(osName)).isEqualTo(expected);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"amd64, x86_64", "x86_64, x86_64", "aarch64, aarch64", "arm64, aarch64"})
+  void mapsArch(String osArch, String expected) {
+    assertThat(NativeLibrary.arch(osArch)).isEqualTo(expected);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"x86", "arm", "ppc64le", "s390x", "riscv64"})
+  void rejectsUnsupportedArch(String osArch) {
+    assertThatThrownBy(() -> NativeLibrary.arch(osArch))
+        .isInstanceOf(UnsupportedOperationException.class)
+        .hasMessageContaining(osArch);
+  }
+
+  @Test
+  void reusesTheExtractedLibraryAcrossRuns(@TempDir Path cache) throws IOException {
+    byte[] library = {1, 2, 3};
+
+    Path first = NativeLibrary.extract(library, cache.resolve("linux-x86_64-abc"), "libgit2.so");
+    FileTime written = Files.getLastModifiedTime(first);
+    Path second = NativeLibrary.extract(library, cache.resolve("linux-x86_64-abc"), "libgit2.so");
+
+    assertThat(second).isEqualTo(first).hasBinaryContent(library);
+    assertThat(Files.getLastModifiedTime(second)).isEqualTo(written);
+    try (Stream<Path> files = Files.list(first.getParent())) {
+      assertThat(files).containsExactly(first);
+    }
+  }
+
+  @Test
+  void replacesATamperedLibrary(@TempDir Path cache) throws IOException {
+    Path target = cache.resolve("linux-x86_64-abc").resolve("libgit2.so");
+    Files.createDirectories(target.getParent());
+    Files.write(target, new byte[] {9});
+
+    NativeLibrary.extract(new byte[] {1, 2, 3}, target.getParent(), "libgit2.so");
+
+    assertThat(target).hasBinaryContent(new byte[] {1, 2, 3});
+  }
+
+  @Test
+  void reusesTheLibraryAnotherProcessExtractedWhenTheMoveFails(@TempDir Path cache) throws IOException {
+    Path target = Files.write(cache.resolve("git2.dll"), new byte[] {1, 2, 3});
+    Path unmovable = cache.resolve("missing.partial");
+
+    NativeLibrary.moveIntoPlace(unmovable, target, new byte[] {1, 2, 3});
+
+    assertThat(target).hasBinaryContent(new byte[] {1, 2, 3});
+  }
+
+  @Test
+  void rethrowsTheFailedMoveWhenTheTargetDiffers(@TempDir Path cache) throws IOException {
+    Path target = Files.write(cache.resolve("git2.dll"), new byte[] {9});
+    Path unmovable = cache.resolve("missing.partial");
+
+    assertThatThrownBy(() -> NativeLibrary.moveIntoPlace(unmovable, target, new byte[] {1, 2, 3}))
+        .isInstanceOf(NoSuchFileException.class);
+    assertThat(target).hasBinaryContent(new byte[] {9});
+  }
+
+  @Test
+  void keysTheCacheByContent() {
+    assertThat(NativeLibrary.sha256(new byte[] {1})).isNotEqualTo(NativeLibrary.sha256(new byte[] {2})).hasSize(64);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "linux, '', /home/u/.cache/libgit4j",
+    "linux, /xdg, /xdg/libgit4j",
+    "macos, '', /home/u/Library/Caches/libgit4j",
+    "windows, /appdata, /appdata/libgit4j"
+  })
+  void cachesInTheUserCacheDirectory(String os, String override, String expected) {
+    Map<String, String> env =
+        override.isEmpty() ? Map.of() : Map.of(os.equals("windows") ? "LOCALAPPDATA" : "XDG_CACHE_HOME", override);
+
+    assertThat(NativeLibrary.cacheDirectory(os, env, Path.of("/home/u"))).isEqualTo(Path.of(expected));
+  }
+}

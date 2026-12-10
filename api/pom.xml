@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.1.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 https://maven.apache.org/xsd/maven-4.1.0.xsd">
+  <modelVersion>4.1.0</modelVersion>
+
+  <parent />
+
+  <artifactId>libgit4j-api</artifactId>
+  <name>libgit4j API</name>
+  <description>git2-rs-shaped Java API over libgit2</description>
+
+  <properties>
+    <argLine>--enable-native-access=com.marvinformatics.libgit4j.libgit2,com.marvinformatics.libgit4j</argLine>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.marvinformatics.libgit4j</groupId>
+      <artifactId>libgit4j-libgit2</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

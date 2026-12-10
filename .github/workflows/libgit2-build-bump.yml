@@ -1,0 +1,75 @@
+name: libgit2 build bump
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    paths:
+      - libgit2/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libgit2-build-bump-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  bump:
+    if: github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'libgit2-build/')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the pull request without running any of its code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Bump libgit2.build when the pull request keeps the base's libgit4j-libgit2 version
+        id: bump
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch -q --depth 1 origin "${BASE_SHA}"
+          git show "${BASE_SHA}:pom.xml" > "${RUNNER_TEMP}/base-pom.xml"
+          property() {
+            sed -n "s:.*<$1>\(.*\)</$1>.*:\1:p" "$2" | head -1
+          }
+          base_version="$(property libgit2.version "${RUNNER_TEMP}/base-pom.xml")"
+          base_build="$(property libgit2.build "${RUNNER_TEMP}/base-pom.xml")"
+          version="$(property libgit2.version pom.xml)"
+          build="$(property libgit2.build pom.xml)"
+          if [[ "${version}" != "${base_version}" || "${build}" != "${base_build}" ]]; then
+            echo "The pull request already moves libgit4j-libgit2 to ${version}-${build}."
+            exit 0
+          fi
+          next=$((base_build + 1))
+          sed -i "s|<libgit2.build>[^<]*</libgit2.build>|<libgit2.build>${next}</libgit2.build>|" pom.xml
+          git diff
+          echo "next=${version}-${next}" >> "${GITHUB_OUTPUT}"
+
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: steps.bump.outputs.next != ''
+        id: app-token
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        if: steps.bump.outputs.next != ''
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          base: ${{ github.head_ref }}
+          branch: libgit2-build/${{ github.head_ref }}
+          title: Release the change in ${{ github.head_ref }} as libgit4j-libgit2 ${{ steps.bump.outputs.next }}
+          commit-message: Release the libgit2 module change as libgit4j-libgit2 ${{ steps.bump.outputs.next }}
+          body: |
+            #${{ github.event.pull_request.number }} changes `libgit2/` but keeps the libgit4j-libgit2 version of its base, so CI rejects it.
+            Merge this into `${{ github.head_ref }}` to increment `<libgit2.build>`; merging #${{ github.event.pull_request.number }} then publishes libgit4j-libgit2 ${{ steps.bump.outputs.next }}.
+          add-paths: pom.xml
+          author: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
+          committer: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
+          signoff: true
+          sign-commits: true
+          delete-branch: true

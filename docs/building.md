@@ -11,42 +11,144 @@ nav_order: 6
 
 ---
 
-{: .planned }
-> The build does not exist yet. This page describes how it will work.
-
 ## Modules
 
-A multi-module Maven build: `native`, `bindings`, `api` and `tests`. `jgit`
-(`libgit4j-jgit`) is built on its own branch and is not yet one of the parent
-pom's modules. See
+A multi-module Maven build: `api` always, and `libgit2` with `-Plibgit2`.
+`jgit` (`libgit4j-jgit`) is built on its own branch and is not yet one of the
+parent pom's modules. See
 [Design and architecture]({{ site.baseurl }}{% link architecture.md %}#modules).
 
 ## Requirements
 
 - JDK 25
-- Maven
-- Docker, for Linux: libgit2 is built in pinned containers, with no local CMake
+- Nothing else: the Maven wrapper (`./mvnw`, `mvnw.cmd` on Windows) fetches
+  Maven 4, and the api uses libgit4j-libgit2 from Maven Central
 
-macOS and Windows libgit2 builds run on their own pinned CI runner images and
-toolchains, since they cannot run in Linux containers.
+## Two release cycles
 
-## libgit2 version
+libgit4j publishes two artifacts with independent versions:
 
-libgit4j targets libgit2 2.x: 2.0.0-rc.1 now, 2.0.0 when it is released.
-libgit2 2.0 moves SHA-256 from experimental to supported, with API and ABI
-changes.
+| Artifact | Version | Released |
+|----------|---------|----------|
+| `libgit4j-libgit2` | `<libgit2 tag>-<build>`, e.g. `2.0.0-rc.1-1` | on a libgit2 release, or with a new build for an upstream incident such as an OpenSSL CVE |
+| `libgit4j-api` | semver, tags `v1.2.3` | whenever libgit4j has features or fixes, and after every libgit4j-libgit2 release |
 
-The version has a single source of truth, the `<libgit2.version>` property in
-the parent pom. `native/libgit2` is a git submodule checked out at that tag.
+Three properties in the parent pom hold the versions:
+
+| Property | Meaning |
+|----------|---------|
+| `<libgit2.version>` | the libgit2 tag that `libgit2/libgit2`, the submodule, is checked out at |
+| `<libgit2.build>` | the build of that tag; with the tag it forms the libgit4j-libgit2 version the `libgit2` module builds |
+| `<libgit4j-libgit2.version>` | the libgit4j-libgit2 version the api depends on |
+
+Every step after a change is a pull request that a workflow opens as
+`marvinformatics[bot]`, the `marvinformatics` GitHub App, so that its checks
+run; see [Secrets](#secrets):
+
+1. A pull request that changes `libgit2/` must move `<libgit2.version>` or
+   `<libgit2.build>`; CI fails otherwise. When it does not, for example a
+   Dependabot update of `libgit2/Dockerfile`,
+   `.github/workflows/libgit2-build-bump.yml` opens a pull request into its
+   branch that increments `<libgit2.build>`.
+2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
+   which builds libgit2 and its bindings on all six platforms once, tests
+   them and assembles one jar, and publishes exactly that jar to Maven
+   Central. It creates the GitHub release `libgit2-v<version>` from the jar
+   on Central: one archive per platform, the jar and `SHA256SUMS`.
+3. It then opens a pull request that sets `<libgit4j-libgit2.version>` to the
+   new version and `<revision>` to the next libgit4j patch version.
+
+Each of these steps is skipped when already done: the upload when Central has
+the version, the release when it exists, the pull request when one is open or
+the api already depends on the version. A failed run is therefore fixed by
+re-running it.
+4. After that merges, publishing the GitHub release `v<version>` releases
+   libgit4j; see [Releasing]({{ site.baseurl }}{% link releasing.md %}).
+
+## libgit4j-libgit2
+
+One jar, no classifiers, holds:
+
+- libgit2 for `linux-x86_64`, `linux-aarch64`, `macos-x86_64`,
+  `macos-aarch64`, `windows-x86_64` and `windows-aarch64`;
+- the jextract bindings generated on each OS family, in
+  `com.marvinformatics.libgit4j.internal.ffi.linux`, `.macos` and `.windows`;
+- `Git2`, the OS-neutral interface the api calls, and `Git2Loader`, which
+  loads the host's libgit2 and returns that OS family's `Git2Impl`.
+
+The bindings come from `git2.h` and `git2/sys/errors.h`, whose
+`git_error_set_str` lets tests set libgit2's error without the deprecated
+`giterr_*` functions.
+
+jextract output depends on the OS it runs on: on Windows `long` is 32 bits, so
+`size_t` maps to `long long`. Each OS family's bindings are therefore generated
+on that OS. `src/build/Git2Generator.java` reads them, checks every family
+binds the same functions, structs and callbacks with the same Java signatures,
+and generates `Git2`, `Git2Callbacks` and one `Git2Impl` per family.
+
+The module's JPMS packages are exported only to `com.marvinformatics.libgit4j`.
+
+## Building libgit4j-libgit2
 
 ```bash
 git clone --recurse-submodules https://github.com/marvinformatics/libgit4j.git
+./mvnw clean install -Plibgit2
 ```
+
+The profile runs `libgit2/build.sh` for the host, generates the host OS
+family's bindings and runs the binding tests. Add `-Dlibgit2.native.skip` to
+reuse the libraries already in `libgit2/build/<os>-<arch>`. Linux builds run
+in Docker, in the manylinux_2_28 image of the Python packaging project (glibc
+2.28), pinned by digest so Dependabot updates it. OpenSSL is built statically
+from a release pinned by version and sha256 in `libgit2/Dockerfile`. macOS
+uses SecureTransport and Windows uses WinHTTP, with the host toolchain.
+
+A local build holds only the host's platform and OS family; CI assembles the
+jar with all six platforms and all three OS families.
+
+CI builds libgit4j-libgit2 from source whenever its version is not on Maven
+Central. `.github/scripts/assemble-libgit2.sh <dir>` assembles the full jar
+from the `native-*` and `bindings-*` artifacts of a CI run, for example after
+`gh run download <run> -p 'native-*' -p 'bindings-*' -D <dir>`.
+
+## Binding tests
+
+`mvnw test` with `-Plibgit2` runs, on each of the six CI runners:
+
+- `BindingsCoverageTest`: every function, struct, typedef, union and constant
+  that libgit2's public headers declare, as jextract's `--dump-includes`
+  lists them, is in `libgit2/src/jextract/includes.txt` (bound) or in
+  `libgit2/src/jextract/not-bound.txt` (left out, with a reason), never both,
+  and neither list names a symbol libgit2 no longer declares.
+- `BindingsParityTest`: every bound function, constant and struct exists in
+  the bindings of each OS family in the build, and `Git2` maps every function,
+  constant and struct accessor of each family. `Git2Generator` also fails when
+  a jextract class yields no members, so a change in jextract's output format
+  cannot silently drop bindings.
+- `BindingsLoadTest`: the host's bindings load against the bundled libgit2
+  and every bound function resolves to a symbol and a downcall handle.
+
+### When the coverage test fails after a libgit2 bump
+
+The failure lists each new symbol as a ready-to-paste line with its header:
+
+```
+--include-function git_foo_new   # git2/foo.h
+```
+
+1. Paste the line into `libgit2/src/jextract/includes.txt` to bind the symbol,
+   or into `libgit2/src/jextract/not-bound.txt` followed by `# <reason>`.
+   Opaque structs (declared, never defined), declarations libgit2 does not
+   export, and SSH types are not bound.
+2. Remove any symbol the stale-symbol test lists from both files.
+3. Run `./mvnw clean install -Plibgit2` again; the parity and load tests then
+   check the new bindings on every OS family in CI.
 
 ## Tests
 
-- Unit tests: `mvn test`
-- Integration tests are named `*IT` and run only with `mvn clean install -Pdev`
+- Unit tests: `./mvnw test`
+- Integration tests are named `*IT` and run only with
+  `./mvnw clean install -Pdev`
 
 ## Pinned downloads
 
@@ -64,11 +166,51 @@ version, and its sha256 in the pom is verified before it is unpacked.
 A scheduled workflow, `.github/workflows/libgit2-release.yml`, runs daily at
 02:00 São Paulo time:
 
-1. Reads the latest release and latest pre-release of `libgit2/libgit2`.
-2. If either is newer than `<libgit2.version>`, moves the submodule, updates
-   the property and re-runs jextract.
+1. Picks the highest version among the releases and pre-releases of
+   `libgit2/libgit2` whose major version is at least that of
+   `<libgit2.version>`, so a patch release of an older line never opens a
+   downgrade.
+2. If it is not `<libgit2.version>`, moves the submodule, sets
+   `<libgit2.version>` to the new tag and `<libgit2.build>` to 1.
 3. Opens a PR titled `Bump libgit2 from X to Y` with the release notes.
 
 Renovate with a regex manager is the alternative if the workflow proves
-harder to maintain. Maven dependencies and GitHub Actions are updated by
-Dependabot.
+harder to maintain. Maven dependencies, GitHub Actions and the manylinux
+images are updated by Dependabot; for a Dependabot PR to `libgit2/Dockerfile`,
+the build bump workflow opens the pull request that increments
+`<libgit2.build>`.
+
+## Secrets
+
+| Secret | Scope | Used by |
+|--------|-------|---------|
+| `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD` | `marvinformatics` organization secrets, visible only to this repository | publishing to Maven Central |
+| `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | organization secrets, as above | signing; the key is an ed25519 primary key with no subkeys and no passphrase, so `GPG_PASSPHRASE` is empty |
+| `BOT_APP_ID`, `BOT_PRIVATE_KEY` | organization secrets visible to all repositories, for Actions and for Dependabot | opening the bump pull requests as the `marvinformatics` GitHub App; pull requests opened with the default `GITHUB_TOKEN` run no checks, so there is no fallback |
+
+The publishing jobs run in the `central` environment, which GitHub creates on
+first use; organization secrets are readable from it, and protection rules can
+be added there. Central checks signatures against the public key on a
+keyserver, so the key must be on `keyserver.ubuntu.com` or `keys.openpgp.org`
+before the first publish:
+
+```bash
+gpg --keyserver keyserver.ubuntu.com --send-keys <key id>
+```
+
+### The marvinformatics GitHub App
+
+The bump workflows open pull requests with a short-lived installation token
+from `actions/create-github-app-token`, scoped to Contents and Pull requests
+write. Their commits and pull requests appear as `marvinformatics[bot]`, the
+author, committer and sign-off of every bump commit. The app is installed on
+all of the organization's repositories and needs:
+
+- Repository permissions: Contents read and write (pushes the bump branches),
+  Pull requests read and write (opens the pull requests and labels them), and
+  Metadata read-only, which GitHub requires. The bumps never change
+  `.github/workflows/`, so Workflows is not needed.
+- No webhook; the app receives no events.
+- `BOT_APP_ID` and `BOT_PRIVATE_KEY` as organization secrets for Actions and
+  for Dependabot, so `libgit2-build-bump.yml` also works on Dependabot's pull
+  requests.
