@@ -4,7 +4,6 @@ import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
-import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -31,8 +30,6 @@ import java.util.Set;
 public final class Repository extends NativeHandle {
 
   private final Set<WeakReference<NativeHandle>> openHandles = new LinkedHashSet<>();
-  private final ReferenceQueue<NativeHandle> collectedHandles = new ReferenceQueue<>();
-
   Repository(MemorySegment pointer) {
     super(pointer, null, ptr -> git2().git_repository_free(ptr));
   }
@@ -303,10 +300,8 @@ public final class Repository extends NativeHandle {
   }
 
   WeakReference<NativeHandle> trackOpenHandle(NativeHandle handle) {
-    for (Object collected = collectedHandles.poll(); collected != null; collected = collectedHandles.poll()) {
-      openHandles.remove(collected);
-    }
-    WeakReference<NativeHandle> tracked = new WeakReference<>(handle, collectedHandles);
+    openHandles.removeIf(collected -> collected.refersTo(null));
+    WeakReference<NativeHandle> tracked = new WeakReference<>(handle);
     openHandles.add(tracked);
     return tracked;
   }
