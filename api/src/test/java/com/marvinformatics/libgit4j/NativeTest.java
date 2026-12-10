@@ -30,9 +30,9 @@ class NativeTest {
         .isInstanceOfSatisfying(
             GitException.class,
             e -> {
-              assertThat(e.code()).isEqualTo(GIT_ERROR);
-              assertThat(e.errorClass()).isEqualTo(GIT_ERROR_REPOSITORY);
+              assertThat(e.code()).isEqualTo(ErrorCode.GENERIC);
+              assertThat(e.errorClass()).isEqualTo(ErrorClass.REPOSITORY);
             })
-        .hasMessage("could not find repository at 'x'");
+        .hasMessage("could not find repository at 'x' [GENERIC/REPOSITORY]");
   }
 }

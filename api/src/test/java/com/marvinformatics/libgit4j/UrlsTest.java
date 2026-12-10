@@ -1,0 +1,50 @@
+package com.marvinformatics.libgit4j;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class UrlsTest {
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "none",
+      value = {
+        "https://host/repo.git | https://host:443",
+        "HTTPS://Host:443/repo.git | https://host:443",
+        "http://u:p@127.0.0.1:8080/repo.git | http://127.0.0.1:8080",
+        "http://token@host | http://host:80",
+        "https://[::1]:8443/repo.git | https://[::1]:8443",
+        "https://[::1]/repo.git | https://[::1]:443",
+        "https://u:p@ss@host/repo.git | none",
+        "https://a@good.example/@evil.example/x@good.example/y | none",
+        "https://good.example/@evil.example/repo.git | none",
+        "https://host/repo@v1 | none",
+        "https://host:http/repo.git | none",
+        "ssh://host/repo.git | none",
+        "ssh://host:22/repo.git | ssh://host:22",
+        "git@host:repo.git | none",
+        "/srv/repo.git | none"
+      })
+  void readsTheOriginOnlyWhenItIsUnambiguous(String url, String origin) {
+    assertThat(Urls.origin(url)).isEqualTo(origin);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "none",
+      value = {
+        "https://host/a.git | https://user:secret@HOST:443/b.git | true",
+        "http://127.0.0.1:8080/a.git | http://127.0.0.1:8081/a.git | false",
+        "https://host/a.git | http://host/a.git | false",
+        "https://good.example/a.git | https://good.example/@evil.example/a.git | false",
+        "none | https://host/a.git | false",
+        "https://host/a.git | none | false"
+      })
+  void comparesOrigins(String expected, String actual, boolean same) {
+    assertThat(Urls.sameOrigin(expected, actual)).isEqualTo(same);
+  }
+}

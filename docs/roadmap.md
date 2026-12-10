@@ -26,7 +26,7 @@ questions before the library is built:
    stops here.
 2. **Fetch an unadvertised id at depth 1.** Does libgit2 fetch a commit id that
    no ref advertises, like `git fetch --depth 1 origin <sha>`? If not, the
-   fallback is a full clone followed by `revparseSingle`.
+   fallback is a full clone followed by `revParse`.
 3. **Loading on amd64 and arm64.** Does the `libgit2.so` built on each platform
    load on `eclipse-temurin:25` on both architectures?
 

@@ -1,31 +1,43 @@
 package com.marvinformatics.libgit4j;
 
-import com.marvinformatics.libgit4j.internal.ffi.Git2;
-import com.marvinformatics.libgit4j.internal.ffi.Git2Loader;
-import java.util.function.ToIntFunction;
+import static com.marvinformatics.libgit4j.Native.git2;
 
+/** An optional capability libgit2 was built with, as reported by {@link Libgit2#features()} ({@code git_feature_t}). */
 public enum Feature {
-  THREADS(Git2::GIT_FEATURE_THREADS),
-  HTTPS(Git2::GIT_FEATURE_HTTPS),
-  SSH(Git2::GIT_FEATURE_SSH),
-  NSEC(Git2::GIT_FEATURE_NSEC),
-  HTTP_PARSER(Git2::GIT_FEATURE_HTTP_PARSER),
-  REGEX(Git2::GIT_FEATURE_REGEX),
-  I18N(Git2::GIT_FEATURE_I18N),
-  AUTH_NTLM(Git2::GIT_FEATURE_AUTH_NTLM),
-  AUTH_NEGOTIATE(Git2::GIT_FEATURE_AUTH_NEGOTIATE),
-  COMPRESSION(Git2::GIT_FEATURE_COMPRESSION),
-  SHA1(Git2::GIT_FEATURE_SHA1),
-  SHA256(Git2::GIT_FEATURE_SHA256),
-  HTTP(Git2::GIT_FEATURE_HTTP);
+  /** Thread-safe operation. */
+  THREADS(git2().GIT_FEATURE_THREADS()),
+  /** {@code https://} remotes. */
+  HTTPS(git2().GIT_FEATURE_HTTPS()),
+  /** {@code ssh://} remotes; not included in the bundled builds. */
+  SSH(git2().GIT_FEATURE_SSH()),
+  /** Nanosecond file timestamps in the index. */
+  NSEC(git2().GIT_FEATURE_NSEC()),
+  /** An HTTP parser. */
+  HTTP_PARSER(git2().GIT_FEATURE_HTTP_PARSER()),
+  /** Regular expressions. */
+  REGEX(git2().GIT_FEATURE_REGEX()),
+  /** Unicode path normalization. */
+  I18N(git2().GIT_FEATURE_I18N()),
+  /** NTLM HTTP authentication. */
+  AUTH_NTLM(git2().GIT_FEATURE_AUTH_NTLM()),
+  /** Negotiate (SPNEGO) HTTP authentication. */
+  AUTH_NEGOTIATE(git2().GIT_FEATURE_AUTH_NEGOTIATE()),
+  /** zlib compression. */
+  COMPRESSION(git2().GIT_FEATURE_COMPRESSION()),
+  /** SHA-1 object ids. */
+  SHA1(git2().GIT_FEATURE_SHA1()),
+  /** SHA-256 object ids. */
+  SHA256(git2().GIT_FEATURE_SHA256()),
+  /** {@code http://} remotes. */
+  HTTP(git2().GIT_FEATURE_HTTP());
 
-  private final ToIntFunction<Git2> mask;
+  private final int mask;
 
-  Feature(ToIntFunction<Git2> mask) {
+  Feature(int mask) {
     this.mask = mask;
   }
 
   int mask() {
-    return mask.applyAsInt(Git2Loader.git2());
+    return mask;
   }
 }

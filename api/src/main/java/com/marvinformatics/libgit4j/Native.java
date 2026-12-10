@@ -1,10 +1,12 @@
 package com.marvinformatics.libgit4j;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+
 import com.marvinformatics.libgit4j.internal.ffi.Git2;
 import com.marvinformatics.libgit4j.internal.ffi.Git2Loader;
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
-/** Checks libgit2 return codes and turns failures into {@link GitException}s. */
 final class Native {
 
   private Native() {}
@@ -21,18 +23,42 @@ final class Native {
   }
 
   static GitException lastError(int result) {
-    Git2 git2 = git2();
-    MemorySegment error = git2.git_error_last();
+    MemorySegment error = git2().git_error_last();
     if (error.equals(MemorySegment.NULL)) {
-      return new GitException(result, 0, "libgit2 error " + result);
+      return new GitException(ErrorCode.fromValue(result), ErrorClass.NONE, "libgit2 error " + result, false);
     }
-    error = error.reinterpret(git2.git_error$sizeof());
-    MemorySegment message = git2.git_error$message(error);
+    error = error.reinterpret(git2().git_error$sizeof());
     return new GitException(
-        result,
-        git2.git_error$klass(error),
-        message.equals(MemorySegment.NULL)
-            ? "libgit2 error " + result
-            : message.reinterpret(Long.MAX_VALUE).getString(0));
+        ErrorCode.fromValue(result),
+        ErrorClass.fromValue(git2().git_error$klass(error)),
+        string(git2().git_error$message(error)),
+        false);
+  }
+
+  static GitException cancelled() {
+    return new GitException(
+        ErrorCode.USER, ErrorClass.CALLBACK, "cancelled because the thread was interrupted", true);
+  }
+
+  static String string(MemorySegment cString) {
+    return cString.equals(MemorySegment.NULL) ? null : cString.reinterpret(Long.MAX_VALUE).getString(0);
+  }
+
+  static MemorySegment out(Arena arena) {
+    return arena.allocate(ADDRESS);
+  }
+
+  static MemorySegment pointer(MemorySegment out) {
+    return out.get(ADDRESS, 0);
+  }
+
+  static Oid oid(MemorySegment gitOid) {
+    return gitOid.equals(MemorySegment.NULL) ? null : Oid.fromString(string(git2().git_oid_tostr_s(gitOid)));
+  }
+
+  static MemorySegment gitOid(Arena arena, Oid oid) {
+    MemorySegment out = git2().git_oid$allocate(arena);
+    check(git2().git_oid_from_string(out, arena.allocateFrom(oid.toString()), oid.format().oidType()));
+    return out;
   }
 }

@@ -27,14 +27,16 @@ mapping:
 |:--------|:---------|
 | Owned handles freed on `Drop` | `AutoCloseable` handles backed by an FFM `Arena` |
 | `Error` with `ErrorCode` and `ErrorClass` | `GitException` with `ErrorCode` and `ErrorClass` |
-| `FetchOptions`, `RemoteCallbacks`, `build::RepoBuilder`, `build::CheckoutBuilder` | Fluent builders with the same names |
+| `FetchOptions`, `RemoteCallbacks`, `build::RepoBuilder`, `build::CheckoutBuilder` | Fluent `FetchOptions`, `CloneBuilder` and `CheckoutOptions`; credentials and progress folded into `FetchOptions` |
 | Objects borrowed from a `Repository` | Objects that hold their `Repository` |
 
 ## Why git2-rs
 
 git2-rs is a mature, widely used binding of the same C library. Following it
 gives libgit4j a tested shape for ownership, errors and options instead of a new
-design, and lets git2-rs documentation and examples carry over to Java.
+design. Its structure and concepts carry over to Java; names lean to the git
+CLI (`revParse`, `addRemote`, `CloneBuilder`), so git2-rs examples translate
+rather than copy.
 Exposing raw libgit2 calls would leak native memory and C types into user code;
 a JGit-style API would hide which libgit2 call does the work. git2-rs sits
 between the two: its names and semantics map 1:1 to libgit2, and its owned
@@ -61,7 +63,7 @@ default.
 - The native library is picked automatically from the OS and architecture.
   `LIBGIT4J_LIBRARY_PATH` is only an override.
 - `Libgit2` initialises lazily on first use; there is no init call.
-- Builders have working defaults, so `new RepoBuilder().cloneTo(url, path)`
+- Builders have working defaults, so `new CloneBuilder().clone(url, path)`
   needs no options.
 - The object format is detected when a repository is cloned or opened, never
   declared. `InitOptions.objectFormat` exists only to create a SHA-256
