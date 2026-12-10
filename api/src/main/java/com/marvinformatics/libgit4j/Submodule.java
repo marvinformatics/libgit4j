@@ -73,20 +73,22 @@ public final class Submodule {
   /**
    * {@code git submodule update --init}, without recursing. Credentials go only to the origin of the
    * parent's {@code origin} remote, and nowhere without one. With a {@link FetchOptions#depth}, like
-   * {@code git submodule update --depth}, it fetches the branches at that depth, then the recorded
-   * commit by id only if it is still missing. Before a retry, and when the update fails
-   * for good, whatever it created in the submodule's path and in {@code .git/modules/<path>} is
-   * removed.
+   * {@code git submodule update --depth}, it fetches at that depth only the remote's default branch
+   * into a submodule it clones, as {@code git clone --single-branch} does, over the connection that
+   * finds that branch; the configured branches when the remote's HEAD names no branch, or into a
+   * submodule already cloned. Then it fetches the recorded commit by id only if it is still
+   * missing. Before a retry, and when the update fails for good, whatever it created in the
+   * submodule's path and in {@code .git/modules/<path>} is removed.
    *
    * @throws IllegalStateException if the submodule's path would put its git directory outside the
    *     parent's {@code modules} directory
    * @throws GitException {@link ErrorCode#NOT_FOUND} if the submodule has no URL; {@link
-   *     ErrorCode#EXISTS}, like {@code git submodule update}, if the
-   *     submodule is not cloned yet and its path is neither absent nor an empty directory; {@link
-   *     ErrorCode#NOT_SUPPORTED} if the submodule URL is a local path or a
-   *     {@code file://} URL and {@link FetchOptions#allowFileProtocol} is not set; {@link
-   *     ErrorCode#AUTH} if credentials are rejected or refused; see {@link
-   *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
+   *     ErrorCode#EXISTS}, like {@code git submodule update}, if the submodule is not cloned yet and
+   *     its path is neither absent nor an empty directory; {@link ErrorCode#NOT_SUPPORTED} if the
+   *     submodule URL is a local path or a {@code file://} URL and {@link
+   *     FetchOptions#allowFileProtocol} is not set; {@link ErrorCode#AUTH} if credentials are
+   *     rejected or refused; see {@link GitException#isTransientNetworkFailure()} and {@link
+   *     GitException#isCancelled()}
    */
   public void update(FetchOptions options) {
     boolean alreadyCloned = workTreeId().isPresent();
@@ -147,13 +149,22 @@ public final class Submodule {
     Oid recorded = Native.toOidOrNull(git2().git_submodule_head_id(submodule));
     boolean fetchRecordedCommitFirst = options.depth() > 0 && recorded != null;
     if (fetchRecordedCommitFirst) {
-      try (Repository submoduleRepository = openOrInitialize(submodule, workTree, gitdir);
-          Remote origin = submoduleRepository.findRemote("origin")) {
+      boolean cloning = git2().git_submodule_wd_id(submodule).equals(MemorySegment.NULL);
+      try (Repository submoduleRepository =
+          cloning ? initialize(submodule, workTree, gitdir) : open(submodule)) {
         if (!contains(submoduleRepository, recorded)) {
-          origin.fetchOnce(List.of(), options, runner, credentialUrl);
-        }
-        if (!contains(submoduleRepository, recorded)) {
-          origin.fetchOnce(List.of(recorded.toString()), options, runner, credentialUrl);
+          try (Remote origin = submoduleRepository.findRemote("origin")) {
+            if (cloning) {
+              origin
+                  .fetchDefaultBranchElseConfiguredOnce(options, runner, credentialUrl)
+                  .ifPresent(singleBranch -> setFetchRefspec(submoduleRepository, singleBranch));
+            } else {
+              origin.fetchOnce(List.of(), options, runner, credentialUrl);
+            }
+            if (!contains(submoduleRepository, recorded)) {
+              origin.fetchOnce(List.of(recorded.toString()), options, runner, credentialUrl);
+            }
+          }
         }
       }
     }
@@ -169,29 +180,32 @@ public final class Submodule {
     return null;
   }
 
-  private Repository openOrInitialize(MemorySegment submodule, Path workTree, Path gitdir) {
+  private static Repository open(MemorySegment submodule) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
-      if (git2().git_submodule_wd_id(submodule).equals(MemorySegment.NULL)) {
-        Native.check(git2().git_submodule_init(submodule, 0));
-        String originUrl;
-        try (Config config = repository.config()) {
-          originUrl = config.get("submodule." + name + ".url").orElseThrow(this::noUrlFound);
-        }
-        MemorySegment initOptions =
-            new InitOptions().objectFormat(repository.objectFormat()).toNative(arena);
-        git2()
-            .git_repository_init_options$flags(
-                initOptions,
-                git2().GIT_REPOSITORY_INIT_MKPATH()
-                    | git2().GIT_REPOSITORY_INIT_NO_REINIT()
-                    | git2().GIT_REPOSITORY_INIT_RELATIVE_GITLINK());
-        git2().git_repository_init_options$workdir_path(initOptions, arena.allocateFrom(workTree.toString()));
-        git2().git_repository_init_options$origin_url(initOptions, arena.allocateFrom(originUrl));
-        Native.check(git2().git_repository_init_ext(out, arena.allocateFrom(gitdir.toString()), initOptions));
-      } else {
-        Native.check(git2().git_submodule_open(out, submodule));
+      Native.check(git2().git_submodule_open(out, submodule));
+      return new Repository(Native.readPointer(out));
+    }
+  }
+
+  private Repository initialize(MemorySegment submodule, Path workTree, Path gitdir) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_submodule_init(submodule, 0));
+      String originUrl;
+      try (Config config = repository.config()) {
+        originUrl = config.get("submodule." + name + ".url").orElseThrow(this::noUrlFound);
       }
+      MemorySegment initOptions = new InitOptions().objectFormat(repository.objectFormat()).toNative(arena);
+      git2()
+          .git_repository_init_options$flags(
+              initOptions,
+              git2().GIT_REPOSITORY_INIT_MKPATH()
+                  | git2().GIT_REPOSITORY_INIT_NO_REINIT()
+                  | git2().GIT_REPOSITORY_INIT_RELATIVE_GITLINK());
+      git2().git_repository_init_options$workdir_path(initOptions, arena.allocateFrom(workTree.toString()));
+      git2().git_repository_init_options$origin_url(initOptions, arena.allocateFrom(originUrl));
+      Native.check(git2().git_repository_init_ext(out, arena.allocateFrom(gitdir.toString()), initOptions));
       return new Repository(Native.readPointer(out));
     }
   }
@@ -204,6 +218,12 @@ public final class Submodule {
     callbacks.fetchOptions(git2().git_submodule_update_options$fetch_opts(updateOptions));
     callbacks.installCheckoutProgress(git2().git_submodule_update_options$checkout_opts(updateOptions));
     return updateOptions;
+  }
+
+  private static void setFetchRefspec(Repository submoduleRepository, String refspec) {
+    try (Config config = submoduleRepository.config()) {
+      config.set("remote.origin.fetch", refspec);
+    }
   }
 
   private GitException noUrlFound() {
