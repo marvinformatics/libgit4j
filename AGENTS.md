@@ -1,22 +1,23 @@
 # AGENTS.md
 
 Java 25 FFM bindings for libgit2 (2.x) with an API modelled on git2-rs.
-groupId and package root: `com.marvinformatics.libgit4j`; generated bindings live in `com.marvinformatics.libgit4j.internal.ffi`.
+groupId and package root: `com.marvinformatics.libgit4j`; generated bindings live in `com.marvinformatics.libgit4j.internal.ffi.<linux|macos|windows>`.
 
 Convention over configuration: defaults that just work everywhere (API, build, CI); options and configuration exist only to deviate from them.
 
 ## Modules
 
-- `native/` (`libgit4j-native`): downloads the six libgit2 archives of the `libgit2-<libgit2.version>-<libgit2.build>` GitHub release (sha256 pinned in the parent pom). The main jar holds every platform; each classifier jar (`linux-x86_64`, `macos-aarch64`, ...) holds one. `-Plibgit2-build` builds the host's libgit2 from the submodule with `native/build.sh` instead.
-- libgit2 releases: `libgit2-publish.yml` builds and releases them on `main` only when the release for the current tag is missing, then opens a PR pinning the sha256s. Any change to `native/Dockerfile`, `native/build.sh` or the submodule must increment `<libgit2.build>` (a libgit2 bump resets it to 1); CI enforces it.
-- `bindings/` (`libgit4j-bindings`): only the pom. It downloads jextract (pinned sha256) and generates the allow-listed bindings into `target/`. No handwritten code.
-- `api/` (`libgit4j-api`): the public API and the native loader.
-- `tests/` (`libgit4j-tests`): integration tests against real SHA-1 and SHA-256 repositories served by `git http-backend`; never published.
+- `libgit2/` (`libgit4j-libgit2`, JPMS `com.marvinformatics.libgit4j.libgit2`): one jar with libgit2 for all six platforms and the jextract bindings of each OS family, behind the generated OS-neutral `Git2` interface that `Git2Loader.git2()` returns. Built only with `-Plibgit2`; otherwise the api uses the published jar.
+  - Version `<libgit2.version>` in the parent pom: `<libgit2 tag>-<build>`, e.g. `2.0.0-rc.1-1`, independent of the libgit4j version. Any change under `libgit2/` must increment the build (a libgit2 bump resets it to 1); CI enforces it.
+  - `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol deliberately left out with a reason. `BindingsCoverageTest` fails until each header symbol is in one of them.
+  - `src/build/Git2Generator.java` generates `Git2`, `Git2Callbacks` and each OS family's `Git2Impl` from the jextract output.
+- `api/` (`libgit4j-api`, JPMS `com.marvinformatics.libgit4j`): the public API; exports only `com.marvinformatics.libgit4j`.
+- Release cycles: merging a new `<libgit2.version>` into `main` publishes libgit4j-libgit2 (`libgit2-publish.yml`, GitHub release `libgit2-v<version>`) and then a libgit4j patch release. libgit4j releases features on its own `v*` tags in between.
 
 ## Build and test
 
 - Maven 4 through the wrapper, JDK 25: `JAVA_HOME=~/.sdkman/candidates/java/25.0.4-tem /home/velo/libgit4j/mvnw -f /home/velo/libgit4j/pom.xml test`
-- Normal builds need neither cmake nor docker. Until the current release is pinned, add `-Plibgit2-build`: Linux builds run in a pinned manylinux container, macOS and Windows with the host toolchain.
+- Normal builds need neither cmake, docker nor jextract. Until `<libgit2.version>` is on Maven Central, add `-Plibgit2`; it builds the host's libgit2 with `libgit2/build.sh` (Linux in a pinned manylinux container, macOS and Windows with the host toolchain), or reuses `libgit2/build/` with `-Dlibgit2.native.skip`.
 - Unit tests: `mvnw test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvnw clean install -Pdev`, never with `mvnw test`.
 - Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`.
@@ -28,6 +29,8 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Every native handle is owned by exactly one Java object that frees it in `close()`. A Cleaner is only a leak safety net that logs.
 - Check every `int` return; a negative value becomes a `GitException` built from `git_error_last()` read on the same thread.
 - No libgit2 type or `MemorySegment` in the public API.
+- The api calls libgit2 only through `Git2Loader.git2()`, never a generated class of one OS family.
+- Consumers and tests outside `libgit2/` use only the public API, never `internal.*`.
 - One `Repository` per thread.
 - Upcall stubs (callbacks) keep their Arena alive for the whole native operation.
 

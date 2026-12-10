@@ -15,7 +15,7 @@ updates:
       timezone: America/Sao_Paulo
 
   - package-ecosystem: docker
-    directory: /native
+    directory: /libgit2
     schedule:
       interval: daily
       time: "02:00"

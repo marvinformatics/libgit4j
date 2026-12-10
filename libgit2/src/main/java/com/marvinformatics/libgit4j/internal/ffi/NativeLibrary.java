@@ -1,4 +1,4 @@
-package com.marvinformatics.libgit4j.internal;
+package com.marvinformatics.libgit4j.internal.ffi;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -7,10 +7,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
-public final class NativeLibrary {
+final class NativeLibrary {
 
-  public static final String LIBRARY_PATH_ENV = "LIBGIT4J_LIBRARY_PATH";
-  public static final String LIBRARY_PATH_PROPERTY = "libgit4j.library.path";
+  static final String LIBRARY_PATH_ENV = "LIBGIT4J_LIBRARY_PATH";
+  static final String LIBRARY_PATH_PROPERTY = "libgit4j.library.path";
 
   private static final String RESOURCE_ROOT = "/com/marvinformatics/libgit4j/native/";
 
@@ -18,7 +18,7 @@ public final class NativeLibrary {
 
   private NativeLibrary() {}
 
-  public static Path load() {
+  static Path load() {
     Path path = loaded;
     if (path == null) {
       synchronized (NativeLibrary.class) {
@@ -36,8 +36,12 @@ public final class NativeLibrary {
     return path;
   }
 
-  public static String platform() {
-    return os(System.getProperty("os.name")) + "-" + arch(System.getProperty("os.arch"));
+  static String platform() {
+    return os() + "-" + arch(System.getProperty("os.arch"));
+  }
+
+  static String os() {
+    return os(System.getProperty("os.name"));
   }
 
   static String os(String osName) {
@@ -75,8 +79,8 @@ public final class NativeLibrary {
     try (InputStream in = NativeLibrary.class.getResourceAsStream(resource)) {
       if (in == null) {
         throw new UnsupportedOperationException(
-            "libgit4j-native has no " + resource + "; add the jar for " + platform
-                + " or set " + LIBRARY_PATH_ENV);
+            "libgit4j-libgit2 has no " + resource + "; set " + LIBRARY_PATH_ENV
+                + " to a libgit2 built for " + platform);
       }
       Path dir = Files.createTempDirectory("libgit4j-");
       Path target = dir.resolve(fileName);

@@ -41,16 +41,15 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      LIBGIT2_RELEASED: ${{ needs.libgit2.outputs.released }}
     steps:
-      - name: Install git, unzip and C headers in the temurin container
+      - name: Install git and unzip in the temurin container, and share the runner's Maven repository
         if: matrix.container != ''
-        run: apt-get update -qq && apt-get install -y -qq git unzip libc6-dev
+        run: |
+          apt-get update -qq && apt-get install -y -qq git unzip
+          mkdir -p "${HOME}/.m2"
+          ln -sfn "${HOME}/.m2" /root/.m2
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: matrix.container == ''
@@ -65,25 +64,20 @@ jobs:
           restore-keys: maven-${{ matrix.classifier }}-
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: env.LIBGIT2_RELEASED == 'false'
+        if: needs.libgit2.outputs.published == 'false'
         with:
-          name: native-${{ matrix.classifier }}
-          path: native/build/${{ matrix.classifier }}
+          name: libgit4j-libgit2
+          path: ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2
 
       - name: Environment
         run: |
           uname -a
           java -version
           git --version
-          echo "${{ needs.libgit2.outputs.tag }} released: ${LIBGIT2_RELEASED}"
+          echo "libgit4j-libgit2 ${{ needs.libgit2.outputs.version }} published: ${{ needs.libgit2.outputs.published }}"
 
       - name: Build and run all tests
-        run: |
-          if [[ "${LIBGIT2_RELEASED}" == "true" ]]; then
-            ${{ matrix.mvnw }} -B -ntp clean install -Pdev
-          else
-            ${{ matrix.mvnw }} -B -ntp clean install -Pdev -Plibgit2-build -Dexec.skip
-          fi
+        run: ${{ matrix.mvnw }} -B -ntp clean install -Pdev
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -92,26 +86,3 @@ jobs:
           path: |
             **/target/surefire-reports
             **/target/failsafe-reports
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bindings-${{ matrix.classifier }}
-          path: bindings/target/generated-sources/jextract
-
-  bindings:
-    name: bindings are platform neutral
-    needs: test
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: bindings-*
-
-      - name: Compare generated bindings with linux-x86_64
-        run: |
-          status=0
-          for dir in bindings-*; do
-            echo "== ${dir}"
-            diff -r --strip-trailing-cr bindings-linux-x86_64 "${dir}" || status=1
-          done
-          exit "${status}"

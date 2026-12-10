@@ -11,21 +11,25 @@ nav_order: 7
 
 ---
 
-{: .planned }
-> No release workflow exists yet. This page describes the planned flow.
-
 ## Release flow
 
-A GitHub release drives every publication:
+libgit4j-libgit2 and libgit4j are released separately, with independent
+versions; see
+[Two release cycles]({{ site.baseurl }}{% link building.md %}#two-release-cycles).
 
-1. A maintainer publishes a GitHub release.
+libgit4j-libgit2 is released by merging a new `<libgit2.version>` into `main`:
+`.github/workflows/libgit2-publish.yml` builds and tests it on every platform,
+signs it, publishes it to Maven Central, creates the `libgit2-v<version>`
+GitHub release, and then releases the next libgit4j patch version.
+
+libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<patch>`:
+
+1. `.github/workflows/release.yml` rejects any other tag.
 2. The CI [platform matrix]({{ site.baseurl }}{% link architecture.md %}#platforms) runs
-   the integration tests on each platform's runner against the pinned libgit2
-   release (see [Building]({{ site.baseurl }}{% link building.md %}#prebuilt-libgit2)).
-3. The release job packages every native classifier jar from that libgit2
-   release with the API and bindings, signs all of them, and publishes them to
-   Maven Central.
-4. The documentation site and the release's Javadoc are published.
+   every test on each platform's runner against the libgit4j-libgit2 in
+   `<libgit2.version>`.
+3. The deploy job signs the API with `-Drevision=<version>`, publishes it to
+   Maven Central and attaches the jars to the release.
 
 A release is not published unless every platform in the matrix passed.
 

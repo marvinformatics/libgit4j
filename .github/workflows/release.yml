@@ -3,24 +3,51 @@ name: Release
 on:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      version:
+        description: libgit4j version to release, without the leading v
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-libgit4j
   cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Accept only libgit4j versions
+        id: version
+        env:
+          INPUT: ${{ inputs.version }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="${INPUT:-${TAG#v}}"
+          if [[ -n "${TAG}" && "${TAG}" != v* || ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'${TAG:-${INPUT}}' is not a libgit4j release; libgit4j tags look like v1.2.3"
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
   build:
+    needs: version
     uses: ./.github/workflows/build.yml
 
   deploy:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-24.04
     environment: central
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -39,13 +66,18 @@ jobs:
           CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: ./mvnw -B -ntp deploy -Prelease -DskipTests -Drevision="${TAG#v}"
+        run: ./mvnw -B -ntp deploy -Prelease -DskipTests -Drevision="${VERSION}"
+
+      - name: Create the GitHub release when called by the libgit2 publish
+        if: github.event_name != 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          libgit2="$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
+          gh release create "v${VERSION}" --target "${GITHUB_SHA}" --title "v${VERSION}" --generate-notes \
+            --notes "Built on libgit4j-libgit2 ${libgit2}."
 
       - name: Attach jars to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          gh release upload "${TAG}" --clobber \
-            native/target/*.jar bindings/target/*.jar api/target/*.jar
+        run: gh release upload "v${VERSION}" --clobber api/target/*.jar

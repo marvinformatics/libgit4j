@@ -1,5 +1,5 @@
 target/
-native/build/
+libgit2/build/
 *.class
 *.log
 .idea/

@@ -3,69 +3,67 @@ name: libgit2
 on:
   workflow_call:
     outputs:
-      tag:
-        value: ${{ jobs.release.outputs.tag }}
-      released:
-        value: ${{ jobs.release.outputs.released }}
+      version:
+        value: ${{ jobs.version.outputs.version }}
+      published:
+        value: ${{ jobs.version.outputs.published }}
 
 permissions:
   contents: read
 
 jobs:
-  release:
-    name: libgit2 release
+  version:
+    name: libgit4j-libgit2 version
     runs-on: ubuntu-24.04
     outputs:
-      tag: ${{ steps.tag.outputs.tag }}
-      released: ${{ steps.tag.outputs.released }}
+      version: ${{ steps.version.outputs.version }}
+      published: ${{ steps.version.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Find the release for the current inputs
-        id: tag
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Find whether this libgit4j-libgit2 version is on Maven Central
+        id: version
         run: |
-          tag="$(native/release-tag.sh)"
-          if gh release view "${tag}" --json tagName > /dev/null 2>&1; then
-            released=true
+          version="$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
+          pom="https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/${version}/libgit4j-libgit2-${version}.pom"
+          if curl -sfIL -o /dev/null "${pom}"; then
+            published=true
           else
-            released=false
+            published=false
           fi
-          echo "${tag}: released=${released}"
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
-          echo "released=${released}" >> "${GITHUB_OUTPUT}"
+          echo "libgit4j-libgit2 ${version}: published=${published}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "published=${published}" >> "${GITHUB_OUTPUT}"
 
-      - name: Require a new release when the libgit2 inputs change
+      - name: Require a new libgit4j-libgit2 version when the libgit2 module changes
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
-          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           git fetch -q --depth 1 origin "${BASE_REF}"
-          changed="$(git diff --name-only FETCH_HEAD HEAD -- native/Dockerfile native/build.sh native/libgit2)"
-          git show FETCH_HEAD:pom.xml > "${RUNNER_TEMP}/base-pom.xml" 2> /dev/null || true
-          base_tag="$(native/release-tag.sh "${RUNNER_TEMP}/base-pom.xml")"
-          if [[ -n "${changed}" && "${base_tag}" == "${TAG}" ]]; then
-            echo "::error::These libgit2 inputs changed, but ${TAG} is already the release tag: ${changed//$'\n'/, }. Increment <libgit2.build> in pom.xml."
+          changed="$(git diff --name-only FETCH_HEAD HEAD -- libgit2)"
+          base_version="$(git show FETCH_HEAD:pom.xml 2> /dev/null | sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p')"
+          if [[ -n "${changed}" && "${base_version}" == "${VERSION}" ]]; then
+            echo "::error::The libgit2 module changed, but libgit4j-libgit2 ${VERSION} is already the version on ${BASE_REF}: ${changed//$'\n'/, }. Increment the build suffix of <libgit2.version> in pom.xml."
             exit 1
           fi
 
   native:
     name: native ${{ matrix.classifier }}
-    needs: release
-    if: needs.release.outputs.released == 'false'
+    needs: version
+    if: needs.version.outputs.published == 'false'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { classifier: linux-x86_64, runner: ubuntu-24.04 }
-          - { classifier: linux-aarch64, runner: ubuntu-24.04-arm }
-          - { classifier: macos-aarch64, runner: macos-15 }
-          - { classifier: macos-x86_64, runner: macos-15-intel }
-          - { classifier: windows-x86_64, runner: windows-2025 }
-          - { classifier: windows-aarch64, runner: windows-11-arm }
+          - { classifier: linux-x86_64, os: linux, runner: ubuntu-24.04, mvnw: ./mvnw, bindings: true }
+          - { classifier: linux-aarch64, os: linux, runner: ubuntu-24.04-arm, mvnw: ./mvnw }
+          - { classifier: macos-aarch64, os: macos, runner: macos-15, mvnw: ./mvnw, bindings: true }
+          - { classifier: macos-x86_64, os: macos, runner: macos-15-intel, mvnw: ./mvnw }
+          - { classifier: windows-x86_64, os: windows, runner: windows-2025, mvnw: ./mvnw.cmd, bindings: true }
+          - { classifier: windows-aarch64, os: windows, runner: windows-11-arm, mvnw: ./mvnw.cmd, jdk: microsoft }
     defaults:
       run:
         shell: bash
@@ -75,35 +73,123 @@ jobs:
           submodules: true
 
       - name: Check the submodule matches libgit2.version
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          expected="v$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
-          git -C native/libgit2 fetch -q --depth 1 origin tag "${expected}"
-          tagged="$(git -C native/libgit2 rev-parse "${expected}^{commit}")"
-          actual="$(git -C native/libgit2 rev-parse HEAD)"
+          expected="v${VERSION%-*}"
+          git -C libgit2/libgit2 fetch -q --depth 1 origin tag "${expected}"
+          tagged="$(git -C libgit2/libgit2 rev-parse "${expected}^{commit}")"
+          actual="$(git -C libgit2/libgit2 rev-parse HEAD)"
           echo "pom: ${expected} (${tagged}), submodule: ${actual}"
           test "${tagged}" = "${actual}"
 
       - name: Build libgit2
-        run: native/build.sh
+        run: libgit2/build.sh
 
       - name: Inspect libgit2
         run: |
-          ls -l "native/build/${{ matrix.classifier }}"
+          out="libgit2/build/${{ matrix.classifier }}"
+          ls -l "${out}"
           case "${RUNNER_OS}" in
             Linux)
-              ldd native/build/${{ matrix.classifier }}/libgit2.so
-              objdump -T native/build/${{ matrix.classifier }}/libgit2.so | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
+              ldd "${out}/libgit2.so"
+              objdump -T "${out}/libgit2.so" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
               ;;
             macOS)
-              otool -L native/build/${{ matrix.classifier }}/libgit2.dylib
+              otool -L "${out}/libgit2.dylib"
               ;;
             Windows)
-              file native/build/${{ matrix.classifier }}/git2.dll
+              file "${out}/git2.dll"
               ;;
           esac
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: ${{ matrix.jdk || 'temurin' }}
+          java-version: 25
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ matrix.classifier }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ matrix.classifier }}-
+
+      - name: Generate the ${{ matrix.os }} bindings and test them against this libgit2
+        run: ${{ matrix.mvnw }} -B -ntp -Plibgit2 -pl libgit2 verify -Dlibgit2.native.skip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: libgit2-test-reports-${{ matrix.classifier }}
+          path: libgit2/target/surefire-reports
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-${{ matrix.classifier }}
-          path: native/build/${{ matrix.classifier }}
+          path: libgit2/build/${{ matrix.classifier }}
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.bindings
+        with:
+          name: bindings-${{ matrix.os }}
+          path: libgit2/target/bindings/${{ matrix.os }}
+          if-no-files-found: error
+
+  assemble:
+    name: libgit4j-libgit2 with every platform
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          path: libgit2/target/native
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bindings-*
+          path: libgit2/target/downloaded-bindings
+
+      - name: Place the natives and the bindings of every OS family
+        run: |
+          mkdir -p libgit2/build libgit2/target/bindings
+          for dir in libgit2/target/native/native-*; do
+            mv "${dir}" "libgit2/build/${dir#libgit2/target/native/native-}"
+          done
+          for dir in libgit2/target/downloaded-bindings/bindings-*; do
+            mv "${dir}" "libgit2/target/bindings/${dir#libgit2/target/downloaded-bindings/bindings-}"
+          done
+          ls libgit2/build libgit2/target/bindings
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-assemble-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-assemble-
+
+      - name: Compile the bindings of every OS family into one jar and check their parity
+        run: ./mvnw -B -ntp -Plibgit2 -pl libgit2 install -Dlibgit2.native.skip
+
+      - name: Check the jar holds every platform and OS family
+        run: |
+          contents="$(unzip -l libgit2/target/libgit4j-libgit2-*.jar)"
+          for entry in linux-x86_64/libgit2.so linux-aarch64/libgit2.so macos-x86_64/libgit2.dylib macos-aarch64/libgit2.dylib \
+              windows-x86_64/git2.dll windows-aarch64/git2.dll ffi/linux/Git2Impl.class ffi/macos/Git2Impl.class ffi/windows/Git2Impl.class; do
+            grep -q "${entry}" <<<"${contents}" || { echo "::error::libgit4j-libgit2 lacks ${entry}"; exit 1; }
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: libgit4j-libgit2
+          path: ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2
           if-no-files-found: error

@@ -10,14 +10,14 @@
   <name>libgit4j API</name>
   <description>git2-rs-shaped Java API over libgit2</description>
 
+  <properties>
+    <argLine>--enable-native-access=com.marvinformatics.libgit4j.libgit2,com.marvinformatics.libgit4j</argLine>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>com.marvinformatics.libgit4j</groupId>
-      <artifactId>libgit4j-bindings</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.marvinformatics.libgit4j</groupId>
-      <artifactId>libgit4j-native</artifactId>
+      <artifactId>libgit4j-libgit2</artifactId>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>

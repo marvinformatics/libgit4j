@@ -1,4 +1,4 @@
-package com.marvinformatics.libgit4j.internal;
+package com.marvinformatics.libgit4j.internal.ffi;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

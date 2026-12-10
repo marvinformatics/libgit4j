@@ -28,8 +28,8 @@ by jextract during the Maven build. The public API follows
 with a few conveniences inspired by
 [LibGit2Sharp](https://github.com/libgit2/libgit2sharp).
 
-libgit2 ships inside per-platform native jars, so no system git or libgit2
-installation is needed.
+libgit2 for every supported platform ships inside one jar, so no system git or
+libgit2 installation is needed.
 
 ## Why
 
@@ -59,14 +59,15 @@ packages; it replaces JGit and must not be on the classpath together with it.
 ## Planned coordinates
 
 - groupId and Java package root: `{{ site.group_id }}`
-- Native libgit2, one classifier jar per platform:
-  `{{ site.group_id }}:libgit4j-native:<version>:<classifier>`, one per
-  [platform]({{ site.baseurl }}{% link architecture.md %}#platforms)
+- libgit2 and its bindings for every
+  [platform]({{ site.baseurl }}{% link architecture.md %}#platforms), one jar:
+  `{{ site.group_id }}:libgit4j-libgit2:<libgit2 version>-<build>`, a
+  dependency of the API that consumers never call
 - Published to Maven Central from GitHub releases
 
 The API artifact name is not decided yet.
 
 ## License
 
-libgit4j is licensed under the Apache License 2.0. Native jars include libgit2's
-own `COPYING` alongside its binaries.
+libgit4j is licensed under the Apache License 2.0. libgit4j-libgit2 includes
+libgit2's own `COPYING` alongside each platform's binary.
