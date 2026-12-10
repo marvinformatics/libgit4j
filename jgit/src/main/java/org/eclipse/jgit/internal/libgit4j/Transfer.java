@@ -62,9 +62,7 @@ public record Transfer(CredentialsProvider credentials, int timeoutSeconds) {
 
   private void applyTimeout() {
     if (timeoutSeconds > 0) {
-      Duration timeout = Duration.ofSeconds(timeoutSeconds);
-      Libgit2.setServerConnectTimeout(timeout);
-      Libgit2.setServerTimeout(timeout);
+      Libgit2.setServerTimeout(Duration.ofSeconds(timeoutSeconds));
     }
   }
 

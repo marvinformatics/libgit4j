@@ -11,7 +11,7 @@ class IsolationTest {
   void givenReferenceImplementation_whenScenarioRuns_thenItLinksAgainstRealJGitOnly() {
     assertThat(Implementation.JGIT.run(IsolationScenarios.class, "origin"))
         .isEqualTo(
-            "org.eclipse.jgit-7.8.1.202611041320-r.jar|org.eclipse.jgit-7.8.1.202611041320-r.jar");
+            "org.eclipse.jgit-8.0.0.202612020050-r.jar|org.eclipse.jgit-8.0.0.202612020050-r.jar");
   }
 
   @Test

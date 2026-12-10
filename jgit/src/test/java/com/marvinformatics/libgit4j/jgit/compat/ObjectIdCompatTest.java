@@ -46,6 +46,16 @@ class ObjectIdCompatTest {
   }
 
   @Test
+  void givenSha256Hex_whenCheckedAndParsed_thenAcceptedWhereJGitRejects() {
+    String sha256 = "abc1234567890123456789012345678901234567890123456789012345678901";
+
+    assertThat(Implementation.JGIT.run(ObjectIdScenarios.class, "isIdAndParse", sha256))
+        .isEqualTo("false/throws org.eclipse.jgit.errors.InvalidObjectIdException");
+    assertThat(Implementation.LIBGIT4J.run(ObjectIdScenarios.class, "isIdAndParse", sha256))
+        .isEqualTo("true/" + sha256);
+  }
+
+  @Test
   void givenStaticFactories_whenCalled_thenMatchJGit() {
     assertSameResult(ObjectIdScenarios.class, "statics");
   }

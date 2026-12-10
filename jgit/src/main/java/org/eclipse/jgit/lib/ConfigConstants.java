@@ -9,6 +9,8 @@ public final class ConfigConstants {
   public static final String CONFIG_SUBMODULE_SECTION = "submodule";
   public static final String CONFIG_FETCH_SECTION = "fetch";
   public static final String CONFIG_INIT_SECTION = "init";
+  public static final String CONFIG_EXTENSIONS_SECTION = "extensions";
+  public static final String CONFIG_KEY_REPO_FORMAT_VERSION = "repositoryformatversion";
   public static final String CONFIG_KEY_AUTOGC = "autogc";
   public static final String CONFIG_KEY_BARE = "bare";
   public static final String CONFIG_KEY_REMOTE = "remote";

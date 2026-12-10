@@ -102,6 +102,10 @@ public final class ObjectIdScenarios {
     return observed;
   }
 
+  public static Object isIdAndParse(String hex) {
+    return ObjectId.isId(hex) + "/" + attempt(() -> ObjectId.fromString(hex).name());
+  }
+
   public static Map<String, Object> statics() {
     Map<String, Object> observed = new LinkedHashMap<>();
     observed.put("zeroId", ObjectId.zeroId().name());

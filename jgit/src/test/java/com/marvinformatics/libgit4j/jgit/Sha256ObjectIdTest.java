@@ -10,6 +10,7 @@ import java.io.ObjectOutputStream;
 import java.io.StringWriter;
 import java.nio.ByteBuffer;
 import org.eclipse.jgit.lib.AbbreviatedObjectId;
+import org.eclipse.jgit.lib.ObjectFormat;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.submodule.SubmoduleStatus;
 import org.eclipse.jgit.submodule.SubmoduleStatusType;
@@ -124,6 +125,17 @@ class Sha256ObjectIdTest {
       })
   void givenNotAnId_whenChecked_thenRejected(String hex) {
     assertThat(ObjectId.isId(hex)).isFalse();
+  }
+
+  @Test
+  void givenSha256Format_whenWellKnownIdsRead_thenTheyAre32Bytes() {
+    assertThat(ObjectFormat.SHA256.zeroId().name()).isEqualTo("0".repeat(64));
+    assertThat(ObjectFormat.SHA256.getEmptyBlobId().name())
+        .isEqualTo("473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813");
+    assertThat(ObjectFormat.SHA256.getEmptyTreeId().name())
+        .isEqualTo("6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321");
+    assertThat(ObjectFormat.forStringLength(id.name().length())).isEqualTo(ObjectFormat.SHA256);
+    assertThat(ObjectFormat.SHA256.zeroId()).isNotEqualTo(ObjectId.zeroId());
   }
 
   @Test

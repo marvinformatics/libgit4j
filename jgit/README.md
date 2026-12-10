@@ -19,7 +19,7 @@ What libgit4j-jgit adds over JGit is SHA-256 repositories (clone, shallow fetch 
 The v1 subset is the porcelain a typical clone-and-checkout caller uses: init, add remote, shallow fetch of one commit, full clone with checkout of an abbreviated id or branch, submodule init/update/status with a config rewrite in between, token credentials, and the test-fixture helpers such callers use (add, commit, push, submodule add).
 Anything outside that subset is not present; a missing method is a compile error, not a runtime surprise.
 
-The signatures follow JGit 7.8.1.202611041320-r.
+The signatures follow JGit 8.0.0.202612020050-r.
 JGit is licensed under the Eclipse Distribution License 1.0; see [NOTICE](NOTICE).
 
 ## Compatibility table
@@ -35,7 +35,7 @@ Status: **supported** (same observable behaviour, checked against real JGit by t
 | `Git.remoteAdd/fetch/checkout/add/commit/push` | supported | |
 | `Git.submoduleAdd/submoduleInit/submoduleUpdate/submoduleStatus` | supported | |
 | Every other `Git` command (`log`, `status`, `merge`, `pull`, `reset`, `tag`, `branch*`, `stash*`, `lsRemote`, `gc`, ...) | not supported | |
-| `InitCommand.setDirectory/setBare/setInitialBranch/setFs/call` | supported | `setGitDir`, `setRelativeDirs` not supported. Object format follows the git default (SHA-1); see the SHA-256 note on `FetchCommand`. |
+| `InitCommand.setDirectory/setBare/setInitialBranch/setFs/call` | supported | `setGitDir`, `setRelativeDirs` not supported. JGit 8.0.0 has no object-format setter on `InitCommand` or `CloneCommand`, so there is none here: repositories start as SHA-1 and switch on fetch (see `FetchCommand`). |
 | `CloneCommand.setURI/setDirectory/setBare/setBranch/setCloneSubmodules/setTagOption/setNoTags/call` | supported | `setDepth`, `setMirror`, `setNoCheckout`, `setBranchesToClone`, `setCloneAllBranches`, `setRemote`, `setProgressMonitor`, `setCallback` not supported. |
 | `RemoteAddCommand.setName/setUri/call` | supported | Returns a `RemoteConfig` with name, URIs and the default fetch refspec. |
 | `FetchCommand.setRemote/setRefSpecs(String...\|RefSpec...\|List)/setDepth/setTagOpt/getRemote/getRefSpecs/getTimeout/call` | partial | Returns a `FetchResult` without tracking-ref updates or messages. Fetching a 64-hex commit into an empty SHA-1 repository switches it to SHA-256 first, like `git clone` does. |
@@ -47,7 +47,7 @@ Status: **supported** (same observable behaviour, checked against real JGit by t
 | `AddCommand.addFilepattern/addFilepatterns/call` | partial | Returns a `DirCache` that only exposes `getEntryCount()`. `setUpdate`, `setAll`, `setWorkingTreeIterator` not supported. |
 | `CommitCommand.setMessage/setAuthor/setCommitter/setSign/setNoVerify/getMessage/getAuthor/getCommitter/call` | partial | Hooks never run (`setNoVerify` is a no-op). `setSign(true)` throws `UnsupportedOperationException`. Default identity: `user.name`/`user.email`, else the OS user at the host name, like JGit. |
 | `PushCommand.setRemote/setRefSpecs/getRemote/getRefSpecs/call` | partial | Remote may be a name or a URL. Explicit refspecs are required. Returns one `PushResult` without per-ref status; rejected refs are not reported. |
-| `TransportCommand.setCredentialsProvider/setTimeout` | partial | `setTimeout` sets libgit2's process-wide server and connect timeouts before the transfer, so concurrent transfers share the last value. `setTransportConfigCallback` not supported. |
+| `TransportCommand.setCredentialsProvider/setTimeout` | partial | `setTimeout` is process-wide, not per command: it sets libgit2's global server timeout before the transfer, so concurrent commands share it and the last value set wins. `setTransportConfigCallback` not supported. |
 | `GitCommand.getRepository/call` | supported | |
 
 ### `org.eclipse.jgit.api.errors`
@@ -62,6 +62,8 @@ Status: **supported** (same observable behaviour, checked against real JGit by t
 | Type / member | Status | Notes |
 |---|---|---|
 | `ObjectId`, `AnyObjectId`, `AbbreviatedObjectId` | supported, SHA-256 extended | See [SHA-256](#sha-256). |
+| `ObjectId.isId(String)`, `ObjectId.fromString(String)` | partial | Behaviour difference: they accept 64 hex digits (a SHA-256 id), where JGit returns `false` / throws `InvalidObjectIdException`. Callers that use `isId` to tell a commit id from a branch name keep working for SHA-256 ids. |
+| `ObjectFormat` (`SHA1`, `SHA256`, `getKey`, `getNumBytes`, `getStringLength`, `getAlgorithmIndex`, `newMessageDigest`, `newObjectDigest`, `fromKey`, `forStringLength`, `zeroId`, `getEmptyBlobId`, `getEmptyTreeId`) | supported, SHA-256 extended | New in JGit 8.0.0. In JGit, `SHA256.zeroId()`, `getEmptyBlobId()` and `getEmptyTreeId()` throw because its `ObjectId` holds 20 bytes; here they return the 64-hex ids. |
 | `Config` (`get/set` String, Boolean, Int, Long, StringList; `getSubsections`, `getSections`, `getNames`, `unset`, `unsetSection`, base configs, `isMissing`) | supported | Pure Java; lookups, ordering and case rules match JGit. `getEnum`, `getTimeUnit`, `getRefSpecs`, `toText/fromText`, listeners, typed getters not supported. |
 | `StoredConfig` (`load/save/clear`) | supported | |
 | `ConfigConstants` | partial | The constants the subset needs, with JGit's values. |
@@ -111,7 +113,7 @@ Signatures that cannot carry a SHA-256 id:
 | `AnyObjectId.compareTo(byte[], int)`, `compareTo(int[], int)` | throws for SHA-256 |
 | `AbbreviatedObjectId.prefixCompare(byte[], int)`, `prefixCompare(int[], int)` | throws for abbreviations longer than 40 digits |
 | `ObjectId.fromRaw(byte[])`, `fromRaw(byte[], int)`, `fromRaw(ByteBuffer)`, `fromRaw(int[])`, `fromRaw(int[], int)`, `fromString(byte[], int)`, `ObjectId.equals(byte[], int, byte[], int)`, `new ObjectId(int, int, int, int, int)` | SHA-1 only; there is no raw SHA-256 factory, use `fromString` |
-| `ObjectId.zeroId()` | the SHA-1 zero id |
+| `ObjectId.zeroId()` | the SHA-1 zero id; use `ObjectFormat.SHA256.zeroId()` for SHA-256 |
 | Java serialization of `ObjectId` | round-trips within libgit4j-jgit; not wire-compatible with JGit's serialized form |
 
 ## Tests
