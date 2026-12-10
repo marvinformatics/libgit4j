@@ -73,8 +73,10 @@ public final class Submodule {
   /**
    * {@code git submodule update --init}, without recursing. Credentials go only to the origin of the
    * parent's {@code origin} remote, and nowhere without one. With a {@link FetchOptions#depth}, like
-   * {@code git submodule update --depth}, it fetches the branches at that depth, then the recorded
-   * commit by id only if it is still missing. Before a retry, and when the update fails
+   * {@code git submodule update --depth}, it fetches at that depth only the remote's default branch
+   * into a submodule it clones (as {@code git clone --single-branch} does), or the configured
+   * branches into one already cloned, then the recorded commit by id only if it is still missing.
+   * Before a retry, and when the update fails
    * for good, whatever it created in the submodule's path and in {@code .git/modules/<path>} is
    * removed.
    *
@@ -147,13 +149,19 @@ public final class Submodule {
     Oid recorded = Native.toOidOrNull(git2().git_submodule_head_id(submodule));
     boolean fetchRecordedCommitFirst = options.depth() > 0 && recorded != null;
     if (fetchRecordedCommitFirst) {
-      try (Repository submoduleRepository = openOrInitialize(submodule, workTree, gitdir);
-          Remote origin = submoduleRepository.findRemote("origin")) {
+      boolean freshlyInitialized = git2().git_submodule_wd_id(submodule).equals(MemorySegment.NULL);
+      try (Repository submoduleRepository = openOrInitialize(submodule, workTree, gitdir)) {
         if (!contains(submoduleRepository, recorded)) {
-          origin.fetchOnce(List.of(), options, runner, credentialUrl);
-        }
-        if (!contains(submoduleRepository, recorded)) {
-          origin.fetchOnce(List.of(recorded.toString()), options, runner, credentialUrl);
+          try (Remote origin = submoduleRepository.findRemote("origin")) {
+            List<String> branches =
+                freshlyInitialized
+                    ? List.of(trackOnlyTheDefaultBranch(submoduleRepository, origin, options, runner, credentialUrl))
+                    : List.of();
+            origin.fetchOnce(branches, options, runner, credentialUrl);
+            if (!contains(submoduleRepository, recorded)) {
+              origin.fetchOnce(List.of(recorded.toString()), options, runner, credentialUrl);
+            }
+          }
         }
       }
     }
@@ -204,6 +212,21 @@ public final class Submodule {
     callbacks.fetchOptions(git2().git_submodule_update_options$fetch_opts(updateOptions));
     callbacks.installCheckoutProgress(git2().git_submodule_update_options$checkout_opts(updateOptions));
     return updateOptions;
+  }
+
+  private static String trackOnlyTheDefaultBranch(
+      Repository submoduleRepository,
+      Remote origin,
+      FetchOptions options,
+      NetworkOperationRunner runner,
+      String credentialUrl) {
+    String defaultBranch = origin.defaultBranchOnce(options, runner, credentialUrl);
+    String refspec =
+        "+" + defaultBranch + ":refs/remotes/origin/" + defaultBranch.substring("refs/heads/".length());
+    try (Config config = submoduleRepository.config()) {
+      config.set("remote.origin.fetch", refspec);
+    }
+    return refspec;
   }
 
   private GitException noUrlFound() {

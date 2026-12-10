@@ -81,6 +81,42 @@ public final class Remote extends NativeHandle {
                 MemorySegment.NULL));
   }
 
+  String defaultBranchOnce(FetchOptions options, NetworkOperationRunner runner, String credentialUrl) {
+    String[] defaultBranch = new String[1];
+    NetworkCall.run(
+        options,
+        runner,
+        credentialUrl,
+        (arena, callbacks) -> {
+          MemorySegment fetchOptions = callbacks.fetchOptions(git2().git_fetch_options$allocate(arena));
+          MemorySegment connectOptions = git2().git_remote_connect_options$allocate(arena);
+          Native.check(
+              git2().git_remote_connect_options_init(connectOptions, git2().GIT_REMOTE_CONNECT_OPTIONS_VERSION()));
+          git2().git_remote_connect_options$callbacks(connectOptions, git2().git_fetch_options$callbacks(fetchOptions));
+          git2().git_remote_connect_options$proxy_opts(connectOptions, git2().git_fetch_options$proxy_opts(fetchOptions));
+          git2().git_remote_connect_options$custom_headers(
+              connectOptions, git2().git_fetch_options$custom_headers(fetchOptions));
+          git2().git_remote_connect_options$follow_redirects(
+              connectOptions, git2().git_fetch_options$follow_redirects(fetchOptions));
+          int connected = git2().git_remote_connect_ext(requireOpenPointer(), git2().GIT_DIRECTION_FETCH(), connectOptions);
+          if (connected < 0) {
+            return connected;
+          }
+          MemorySegment buffer = git2().git_buf$allocate(arena);
+          try {
+            int found = git2().git_remote_default_branch(buffer, requireOpenPointer());
+            if (found == 0) {
+              defaultBranch[0] = Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+            }
+            return found;
+          } finally {
+            git2().git_buf_dispose(buffer);
+            git2().git_remote_disconnect(requireOpenPointer());
+          }
+        });
+    return defaultBranch[0];
+  }
+
   private static MemorySegment allocateGitStrarrayOrNull(Arena arena, List<String> elements) {
     if (elements.isEmpty()) {
       return MemorySegment.NULL;

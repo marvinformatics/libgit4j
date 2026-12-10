@@ -75,7 +75,8 @@ runs:
         case "${PLATFORM}" in
           linux) jextract_profiles=("linux-x86_64,!linux-aarch64" "linux-aarch64,!linux-x86_64") ;;
           macos) jextract_profiles=("macos-x86_64,!macos-aarch64" "macos-aarch64,!macos-x86_64") ;;
-          *) jextract_profiles=(windows) ;;
+          windows-*) jextract_profiles=(windows) ;;
+          *) echo "::error::no jextract profiles for cache platform ${PLATFORM}"; exit 1 ;;
         esac
         for profiles in "${jextract_profiles[@]}"; do
           "${MVNW}" -B -ntp "-Plibgit2,${profiles}" -pl libgit2 initialize

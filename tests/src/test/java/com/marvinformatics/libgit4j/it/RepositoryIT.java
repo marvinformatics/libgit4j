@@ -224,8 +224,25 @@ class RepositoryIT {
         assertThat(submodule.isShallow()).isTrue();
       }
     }
-    assertThat(git(target.resolve("lib"), "rev-parse", "HEAD", "refs/remotes/origin/main"))
-        .isEqualTo(tip + "\n" + tip);
+    Path lib = target.resolve("lib");
+    assertThat(git(lib, "rev-parse", "HEAD", "refs/remotes/origin/main")).isEqualTo(tip + "\n" + tip);
+    assertThat(git(lib, "for-each-ref", "--format=%(refname)", "refs/remotes")).isEqualTo("refs/remotes/origin/main");
+    assertThat(git(lib, "config", "--get-all", "remote.origin.fetch"))
+        .isEqualTo("+refs/heads/main:refs/remotes/origin/main");
+  }
+
+  @Test
+  void aShallowSubmoduleUpdateNeedsNoOriginWhenTheRecordedCommitIsAlreadyThere() {
+    try (Repository superproject =
+        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(format)), target)) {
+      Submodule lib = superproject.submodules().getFirst();
+      lib.update(new FetchOptions().depth(1));
+      git(target.resolve("lib"), "remote", "remove", "origin");
+
+      lib.update(new FetchOptions().depth(1));
+
+      assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+    }
   }
 
   @Test
