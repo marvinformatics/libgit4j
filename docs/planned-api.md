@@ -1,0 +1,153 @@
+---
+layout: default
+title: Planned API (v1)
+nav_order: 4
+---
+
+# Planned API (v1)
+{: .no_toc }
+
+1. TOC
+{:toc}
+
+---
+
+{: .planned }
+> Nothing on this page exists yet. Names follow git2-rs one to one and the
+> snippets show intended usage; signatures will change as the library is built.
+
+v1 covers what a clone-and-checkout consumer needs: clone and shallow fetch of
+SHA-1 and SHA-256 repositories, revision parsing, checkout, config and
+submodules.
+
+The API has two layers. The core follows git2-rs, 1:1 with libgit2. A few
+conveniences inspired by LibGit2Sharp sit on top, added only when a real caller
+needs them; see [Conveniences](#conveniences) and the
+[introduction]({{ site.baseurl }}{% link introduction.md %}#conveniences-inspired-by-libgit2sharp).
+
+Every call works without options; each snippet shows the zero-config call
+first. See
+[convention over configuration]({{ site.baseurl }}{% link introduction.md %}#convention-over-configuration).
+
+## Libgit2
+
+Initialises libgit2 lazily, once per JVM. Exposes `features()`, `version()`,
+`setServerTimeout` and `setServerConnectTimeout` (through `git_libgit2_opts`).
+
+## Repository
+
+`AutoCloseable`. One `Repository` per thread.
+
+| Method | Purpose |
+|:-------|:--------|
+| `init(path)`, `init(path, InitOptions)` | Create a repository; `InitOptions.objectFormat(SHA256)` to deviate from the default |
+| `open(path)` | Open an existing repository; the object format is detected |
+| `remote(name, url)`, `findRemote(name)` | Create or look up a remote |
+| `revparseSingle(spec)` | Resolve `<id>^{commit}`, abbreviated ids, `origin/<branch>` |
+| `checkoutTree(obj, CheckoutBuilder)` | Check out a tree |
+| `setHeadDetached(oid)` | Detach `HEAD` at a commit |
+| `config()`, `submodules()`, `objectFormat()` | Config, submodules, SHA-1 or SHA-256 |
+
+```java
+// planned
+try (Repository repo = Repository.open(path)) {
+    ObjectFormat format = repo.objectFormat();
+}
+
+try (Repository repo = Repository.init(path, new InitOptions().objectFormat(ObjectFormat.SHA256))) {
+    Remote origin = repo.remote("origin", url);
+}
+```
+
+## RepoBuilder
+
+`build.RepoBuilder` clones a repository: `fetchOptions`, `bare`, `cloneTo(url, path)`.
+SHA-1 and SHA-256 remotes need no option.
+
+```java
+// planned
+try (Repository repo = new RepoBuilder().cloneTo(url, path)) {
+}
+
+try (Repository repo = new RepoBuilder()
+        .fetchOptions(new FetchOptions().depth(1))
+        .cloneTo(url, path)) {
+    repo.checkoutTree(repo.revparseSingle("origin/main"), new CheckoutBuilder());
+}
+```
+
+## Remote
+
+`fetch(String[] refspecs)` and `fetch(String[] refspecs, FetchOptions, reflogMsg)`.
+
+```java
+// planned
+try (Repository repo = Repository.open(path);
+     Remote origin = repo.findRemote("origin")) {
+    origin.fetch(new String[] {"main"});
+    origin.fetch(new String[] {commitId}, new FetchOptions().depth(1), null);
+    repo.setHeadDetached(Oid.fromStr(commitId));
+}
+```
+
+## FetchOptions
+
+Optional. `depth(1)`, `downloadTags(NONE)`, `remoteCallbacks(RemoteCallbacks)`,
+each only to deviate from libgit2's default.
+
+## RemoteCallbacks
+
+`credentials((url, username, allowed) -> Cred)`, backed by an FFM upcall stub
+whose `Arena` stays alive for the whole fetch.
+
+```java
+// planned
+FetchOptions options = new FetchOptions().remoteCallbacks(new RemoteCallbacks()
+        .credentials((url, username, allowed) -> Cred.userpassPlaintext("x-access-token", token)));
+```
+
+## Oid
+
+Holds its `ObjectFormat`. `fromStr` accepts 40 (SHA-1) or 64 (SHA-256) hex
+characters; `toString()` and `abbrev(n)` format it.
+
+## Config
+
+Read and set string entries, iterate by subsection, and open a file directly
+with `Config.openOndisk(path)`.
+
+## Submodule
+
+`name`, `path`, `url`, `headId`, `init(overwrite)`,
+`update(init, SubmoduleUpdateOptions)`, and `status()` returning
+`SubmoduleStatus` flags.
+
+## Conveniences
+
+LibGit2Sharp-inspired helpers built on the git2-rs layer, such as typed
+collections `repo.branches()` and `repo.remotes()`, and
+`repo.head().peelToCommit()`. Each one is added only when a real caller needs
+it; none is part of v1 until then.
+
+```java
+// planned
+Commit head = repo.head().peelToCommit();
+```
+
+## GitException
+
+Thrown for every negative libgit2 return, built from `git_error_last()` on the
+same thread. Carries `ErrorCode` (`NOT_FOUND`, `AMBIGUOUS`, `AUTH`,
+`CERTIFICATE`, `EOF`, `TIMEOUT`, ...), `ErrorClass` (`NET`, `HTTP`, `SSL`, ...)
+and `isNetwork()`.
+
+```java
+// planned
+try {
+    repo.revparseSingle(commitId + "^{commit}");
+} catch (GitException e) {
+    if (e.code() == ErrorCode.NOT_FOUND) {
+        // fetch it first
+    }
+}
+```

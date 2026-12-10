@@ -21,10 +21,31 @@ groupId and package root: `com.marvinformatics.libgit4j`; generated bindings liv
 
 ## Code style
 
+- Convention over configuration in the API (zero-config defaults, options only to deviate), the build (Maven defaults, standard layouts, no plugin config that restates a default) and CI.
 - Minimal comments; explain in code. Use imports, never fully qualified class names.
 - Never use `containsAnyOf` or `satisfiesAnyOf` in assertions.
 - No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism.
 - Files end with a newline; no trailing spaces.
+
+## Docs
+
+- Every API or build change updates `docs/` (the GitHub Pages site) in the same PR.
+
+## Code review
+
+- Every PR is reviewed by a fresh agent given only the PR number, never a summary or the author's framing; it reaches its conclusions from the diff.
+- Reviewers are read-only: they report, never edit, commit or push.
+- Check:
+  - mergeable state and CI checks, naming any that fail;
+  - correctness and failure modes, including handle lifetime: every libgit2 handle freed exactly once, errors read on the same thread, upcall arenas kept alive;
+  - tests prove the motivating case and would fail without the change;
+  - the rules in this file: convention over configuration, pinned downloads and actions, no FQCNs, no rise in comment ratio, files end with a newline;
+  - names that say what the code does;
+  - security basics: no secrets, untrusted input (URLs, refspecs, paths) handled, third-party code pinned;
+  - `docs/` updated when the API or build changes;
+  - simpler alternatives: dead code, needless abstraction, config that restates a default.
+- Output: verdict `APPROVE` or `CHANGES REQUESTED`, then findings ranked must-fix and should-fix, each with `file:line`, the problem and the fix.
+- Merge when the review is `APPROVE` and every CI check is green. A PR with no checks is not green.
 
 ## Git
 
