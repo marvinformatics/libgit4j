@@ -32,7 +32,7 @@ jobs:
             container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
             packages: apt-get update -qq && apt-get install -y -qq git unzip libc6-dev zstd
             mvnw: ./mvnw
-          - { cache-platform: macos, runner: macos-15, container: '', mvnw: ./mvnw }
+          - { cache-platform: macos, runner: macos-15-intel, container: '', mvnw: ./mvnw }
           - { cache-platform: windows-x86_64, runner: windows-2025, container: '', mvnw: ./mvnw.cmd }
           - { cache-platform: windows-aarch64, runner: windows-11-arm, container: '', mvnw: ./mvnw.cmd, jdk: microsoft }
     defaults:
