@@ -12,10 +12,13 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 final class GitHttpBackend implements AutoCloseable {
 
@@ -24,6 +27,9 @@ final class GitHttpBackend implements AutoCloseable {
   private final HttpServer server;
   private final List<String> requests = new CopyOnWriteArrayList<>();
   private final List<String> gitProtocolHeaders = new CopyOnWriteArrayList<>();
+  private final Map<String, String> protectedRepositories = new ConcurrentHashMap<>();
+  private final AtomicInteger unauthorized = new AtomicInteger();
+  private final AtomicInteger failures = new AtomicInteger();
 
   GitHttpBackend(Path projectRoot, Path stderrLog) throws IOException {
     this.projectRoot = projectRoot;
@@ -42,8 +48,8 @@ final class GitHttpBackend implements AutoCloseable {
     return List.copyOf(requests);
   }
 
-  List<String> gitProtocolHeaders() {
-    return List.copyOf(gitProtocolHeaders);
+  List<String> gitProtocolHeaders(String repository) {
+    return gitProtocolHeaders.stream().filter(header -> header.startsWith("/" + repository + "/")).toList();
   }
 
   @Override
@@ -51,14 +57,43 @@ final class GitHttpBackend implements AutoCloseable {
     server.stop(0);
   }
 
+  void requireBasicAuth(String repository, String username, String password) {
+    String token =
+        Base64.getEncoder()
+            .encodeToString((username + ":" + password).getBytes(StandardCharsets.UTF_8));
+    protectedRepositories.put("/" + repository + "/", "Basic " + token);
+  }
+
+  int unauthorizedResponses() {
+    return unauthorized.get();
+  }
+
+  void failNextRequests(int count) {
+    failures.set(count);
+  }
+
   private void handle(HttpExchange exchange) throws IOException {
     String query = exchange.getRequestURI().getRawQuery();
-    requests.add(
-        exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath()
-            + (query == null ? "" : "?" + query));
+    String path = exchange.getRequestURI().getPath();
+    requests.add(exchange.getRequestMethod() + " " + path + (query == null ? "" : "?" + query));
+    if (failures.getAndUpdate(remaining -> Math.max(remaining - 1, 0)) > 0) {
+      exchange.sendResponseHeaders(503, -1);
+      exchange.close();
+      return;
+    }
+    for (Map.Entry<String, String> entry : protectedRepositories.entrySet()) {
+      if (path.startsWith(entry.getKey())
+          && !entry.getValue().equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+        unauthorized.incrementAndGet();
+        exchange.getResponseHeaders().add("WWW-Authenticate", "Basic realm=\"libgit4j\"");
+        exchange.sendResponseHeaders(401, -1);
+        exchange.close();
+        return;
+      }
+    }
     String gitProtocol = exchange.getRequestHeaders().getFirst("Git-Protocol");
     if (gitProtocol != null) {
-      gitProtocolHeaders.add(gitProtocol);
+      gitProtocolHeaders.add(path + " " + gitProtocol);
     }
 
     ProcessBuilder builder = new ProcessBuilder("git", "http-backend");

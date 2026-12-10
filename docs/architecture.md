@@ -29,8 +29,8 @@ libgit4j/
 
 | Module | Package | Exported |
 |:-------|:--------|:---------|
-| `api` | `com.marvinformatics.libgit4j` | Yes |
-| `api` | `com.marvinformatics.libgit4j.build` (`RepoBuilder`, `CheckoutBuilder`, like git2-rs's `build` module) | Yes |
+| `api` | `com.marvinformatics.libgit4j`, including `CloneBuilder` and `CheckoutOptions` (git2-rs's `build` module) | Yes |
+| `api` | `com.marvinformatics.libgit4j.internal` (native loader) | No |
 | `bindings` | `com.marvinformatics.libgit4j.internal.ffi` | No |
 | `jgit` | `org.eclipse.jgit.*` | Yes |
 

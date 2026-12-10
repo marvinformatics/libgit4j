@@ -72,8 +72,52 @@
                 <function>git_remote_free</function>
                 <function>git_revparse_single</function>
                 <function>git_object_id</function>
+                <function>git_object_type</function>
+                <function>git_object_peel</function>
                 <function>git_object_free</function>
                 <function>git_oid_tostr_s</function>
+                <function>git_oid_from_string</function>
+                <function>git_libgit2_opts</function>
+                <function>git_repository_open</function>
+                <function>git_repository_is_bare</function>
+                <function>git_repository_path</function>
+                <function>git_repository_workdir</function>
+                <function>git_repository_head</function>
+                <function>git_repository_set_head_detached</function>
+                <function>git_repository_config</function>
+                <function>git_reference_name</function>
+                <function>git_reference_target</function>
+                <function>git_reference_peel</function>
+                <function>git_reference_free</function>
+                <function>git_commit_id</function>
+                <function>git_commit_message</function>
+                <function>git_commit_summary</function>
+                <function>git_remote_lookup</function>
+                <function>git_remote_name</function>
+                <function>git_remote_url</function>
+                <function>git_remote_create_detached</function>
+                <function>git_remote_connect</function>
+                <function>git_remote_oid_type</function>
+                <function>git_remote_disconnect</function>
+                <function>git_checkout_tree</function>
+                <function>git_checkout_options_init</function>
+                <function>git_credential_userpass_plaintext_new</function>
+                <function>git_config_get_string_buf</function>
+                <function>git_config_set_string</function>
+                <function>git_config_open_ondisk</function>
+                <function>git_config_free</function>
+                <function>git_buf_dispose</function>
+                <function>git_submodule_foreach</function>
+                <function>git_submodule_lookup</function>
+                <function>git_submodule_name</function>
+                <function>git_submodule_path</function>
+                <function>git_submodule_url</function>
+                <function>git_submodule_head_id</function>
+                <function>git_submodule_wd_id</function>
+                <function>git_submodule_init</function>
+                <function>git_submodule_update</function>
+                <function>git_submodule_update_options_init</function>
+                <function>git_submodule_free</function>
               </includeFunctions>
               <includeStructs>
                 <struct>git_clone_options</struct>
@@ -81,12 +125,21 @@
                 <struct>git_remote_callbacks</struct>
                 <struct>git_strarray</struct>
                 <struct>git_oid</struct>
+                <struct>git_submodule_update_options</struct>
+                <struct>git_indexer_progress</struct>
               </includeStructs>
               <includeTypedefs>
                 <typedef>git_error</typedef>
                 <typedef>git_fetch_options</typedef>
                 <typedef>git_proxy_options</typedef>
                 <typedef>git_repository_init_options</typedef>
+                <typedef>git_buf</typedef>
+                <typedef>git_credential_acquire_cb</typedef>
+                <typedef>git_indexer_progress_cb</typedef>
+                <typedef>git_transport_message_cb</typedef>
+                <typedef>git_submodule_cb</typedef>
+                <typedef>git_checkout_progress_cb</typedef>
+                <typedef>git_repository_create_cb</typedef>
               </includeTypedefs>
               <includeConstants>
                 <constant>GIT_OID_SHA1</constant>
@@ -110,6 +163,24 @@
                 <constant>GIT_REPOSITORY_INIT_MKPATH</constant>
                 <constant>GIT_REPOSITORY_INIT_BARE</constant>
                 <constant>GIT_REMOTE_DOWNLOAD_TAGS_NONE</constant>
+                <constant>GIT_REMOTE_DOWNLOAD_TAGS_AUTO</constant>
+                <constant>GIT_REMOTE_DOWNLOAD_TAGS_ALL</constant>
+                <constant>GIT_OBJECT_ANY</constant>
+                <constant>GIT_OBJECT_COMMIT</constant>
+                <constant>GIT_OBJECT_TREE</constant>
+                <constant>GIT_OBJECT_BLOB</constant>
+                <constant>GIT_OBJECT_TAG</constant>
+                <constant>GIT_CHECKOUT_OPTIONS_VERSION</constant>
+                <constant>GIT_CHECKOUT_SAFE</constant>
+                <constant>GIT_CHECKOUT_FORCE</constant>
+                <constant>GIT_OPT_SET_SERVER_TIMEOUT</constant>
+                <constant>GIT_OPT_SET_SERVER_CONNECT_TIMEOUT</constant>
+                <constant>GIT_PASSTHROUGH</constant>
+                <constant>GIT_EUSER</constant>
+                <constant>GIT_EAUTH</constant>
+                <constant>GIT_CREDENTIAL_USERPASS_PLAINTEXT</constant>
+                <constant>GIT_SUBMODULE_UPDATE_OPTIONS_VERSION</constant>
+                <constant>GIT_DIRECTION_FETCH</constant>
               </includeConstants>
             </configuration>
           </execution>

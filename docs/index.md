@@ -42,7 +42,7 @@ bytes. SHA-256 support is a long-open request,
 
 libgit2 added experimental SHA-256 support behind the `EXPERIMENTAL_SHA256`
 CMake flag in 1.6.1 (bare repositories only), completed it in 1.7, and moves it
-to supported in 2.0 ([libgit2 changelog](https://github.com/libgit2/libgit2/blob/main/docs/changelog.md)).
+to supported in 2.0 ([libgit2 changelog](https://github.com/libgit2/libgit2/blob/v2.0.0-rc.1/docs/changelog.md)).
 libgit4j targets libgit2 2.x so Java code can clone and fetch both SHA-1 and
 SHA-256 repositories. A planned `libgit4j-jgit` module, being built on its own
 branch, will offer a JGit-compatible porcelain subset in the `org.eclipse.jgit`

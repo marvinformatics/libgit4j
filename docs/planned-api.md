@@ -1,9 +1,9 @@
 ---
-title: Planned API (v1)
+title: API (v1 draft)
 nav_order: 4
 ---
 
-# Planned API (v1)
+# API (v1 draft)
 {: .no_toc }
 
 1. TOC
@@ -12,159 +12,133 @@ nav_order: 4
 ---
 
 {: .planned }
-> Nothing on this page exists yet. Names lean to the git CLI, with git2-rs and
-> LibGit2Sharp as the alternatives, and avoid clashes with Java (no
-> `clone` method, which would collide with `Object.clone`). The snippets show
-> intended usage; the first API pull request settles the actual names.
+> This is the first-pass API under review; names may still change before a
+> release. Names lean to the git CLI, with git2-rs and LibGit2Sharp as the
+> alternatives.
 
 v1 covers what a clone-and-checkout consumer needs: clone and shallow fetch of
 SHA-1 and SHA-256 repositories, revision parsing, checkout, config and
-submodules.
+submodules, with retries, reporting and cancellation on thread interrupt.
 
 The API has two layers. The core follows git2-rs, 1:1 with libgit2. A few
 conveniences inspired by LibGit2Sharp sit on top, added only when a real caller
 needs them; see [Conveniences](#conveniences) and the
 [introduction]({{ site.baseurl }}{% link introduction.md %}#conveniences-inspired-by-libgit2sharp).
 
-Every call works without options; each snippet shows the zero-config call
-first. See
+Every call works without options. See
 [convention over configuration]({{ site.baseurl }}{% link introduction.md %}#convention-over-configuration).
 
 ## Libgit2
 
-Initialises libgit2 lazily, once per JVM. Exposes `features()`, `version()`,
-`setServerTimeout` and `setServerConnectTimeout` (through `git_libgit2_opts`).
+Initialises libgit2 lazily, once per JVM. Exposes `version()`, `features()`,
+and the process-wide `setServerConnectTimeout(Duration)` and
+`setServerTimeout(Duration)` (through `git_libgit2_opts`; there is no
+per-operation timeout). libgit2 waits forever by default; libgit4j sets 30
+seconds to connect and 60 seconds per read or write.
 
 ## Repository
 
-`AutoCloseable`. One `Repository` per thread.
+`AutoCloseable`. One `Repository` per thread. Closing it closes every handle it
+returned.
 
-| Method | Purpose |
-|:-------|:--------|
-| `init(path)`, `init(path, InitOptions)` | Create a repository; `InitOptions.objectFormat(SHA256)` to deviate from the default |
-| `open(path)` | Open an existing repository; the object format is detected |
-| `remote(name, url)`, `findRemote(name)` | Create or look up a remote |
-| `revparseSingle(spec)` | Resolve `<id>^{commit}`, abbreviated ids, `origin/<branch>` |
-| `checkoutTree(obj, CheckoutBuilder)` | Check out a tree |
-| `setHeadDetached(oid)` | Detach `HEAD` at a commit |
-| `config()`, `submodules()`, `objectFormat()` | Config, submodules, SHA-1 or SHA-256 |
+| Method | git | Purpose |
+|:-------|:----|:--------|
+| `init(path)`, `init(path, InitOptions)` | `git init` | `InitOptions.objectFormat(SHA256)` to deviate from SHA-1 |
+| `open(path)` | | Open an existing repository; the object format is detected |
+| `clone(url, path)` | `git clone` | Zero-config clone; see `CloneBuilder` |
+| `addRemote(name, url)`, `findRemote(name)` | `git remote add` | Create or look up a remote |
+| `revParse(spec)` | `git rev-parse` | Resolve ids, abbreviated ids, `origin/<branch>`, `<rev>^{commit}` |
+| `head()` | `git symbolic-ref HEAD` | The `HEAD` reference |
+| `checkoutTree(obj)`, `checkoutTree(obj, CheckoutOptions)` | `git checkout <rev> -- .` | Update the work tree without moving `HEAD` |
+| `setHeadDetached(oid)` | `git checkout --detach` | Detach `HEAD` at a commit |
+| `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
 ```java
-// planned
-try (Repository repo = Repository.open(path)) {
-    ObjectFormat format = repo.objectFormat();
-}
-
 try (Repository repo = Repository.init(path, new InitOptions().objectFormat(ObjectFormat.SHA256));
-     Remote origin = repo.remote("origin", url)) {
+     Remote origin = repo.addRemote("origin", url)) {
+    origin.fetch(List.of(commitId), new FetchOptions().depth(1));
 }
 ```
 
-Everything a `Repository` returns that wraps a native handle (`Remote`,
-`GitObject`, `Reference`, `Config`, `Submodule`) is `AutoCloseable` and is
-closed by the caller, in try-with-resources.
+## CloneBuilder
 
-## RepoBuilder
+`bare`, `branch`, `revision`, `depth`, `fetchOptions`, then
+`clone(url, path)`. SHA-1 and SHA-256 remotes need no option.
 
-`RepoBuilder`, in the `com.marvinformatics.libgit4j.build` package like
-git2-rs's `build` module, clones a repository: `fetchOptions`, `bare`,
-`cloneTo(url, path)`. SHA-1 and SHA-256 remotes need no option.
+- A full commit id as the revision initialises a repository in that id's
+  format, fetches only that commit, and checks it out detached, like
+  `git clone --revision <id> --depth 1`.
+- Any other revision does a normal clone, resolves it (also as
+  `origin/<rev>`), and checks it out detached.
+- Clone never recurses into submodules and never runs gc. On failure the
+  repository is closed; a retry empties the target directory first.
 
 ```java
-// planned
-try (Repository repo = new RepoBuilder().cloneTo(url, path)) {
-}
-
-try (Repository repo = new RepoBuilder()
-        .fetchOptions(new FetchOptions().depth(1))
-        .cloneTo(url, path);
-     GitObject main = repo.revparseSingle("origin/main")) {
-    repo.checkoutTree(main, new CheckoutBuilder());
+try (Repository repo = new CloneBuilder().revision(commitId).depth(1).clone(url, path)) {
 }
 ```
 
 ## Remote
 
-`fetch(String[] refspecs)` and `fetch(String[] refspecs, FetchOptions, reflogMsg)`.
-
-```java
-// planned
-try (Repository repo = Repository.open(path);
-     Remote origin = repo.findRemote("origin")) {
-    origin.fetch(new String[] {"main"});
-    origin.fetch(new String[] {commitId}, new FetchOptions().depth(1), null);
-    repo.setHeadDetached(Oid.fromStr(commitId));
-}
-```
+`fetch()`, `fetch(refspecs)`, `fetch(FetchOptions)`,
+`fetch(refspecs, FetchOptions)`, like `git fetch <remote> [<refspec>...]`.
 
 ## FetchOptions
 
-Optional. `depth(1)`, `downloadTags(NONE)`, `remoteCallbacks(RemoteCallbacks)`,
-each only to deviate from libgit2's default.
+Applies to clone, fetch and submodule update.
 
-## RemoteCallbacks
+| Option | Default |
+|:-------|:--------|
+| `depth(n)` | full history |
+| `tags(Tags)` | `AUTO`, git's tag following |
+| `credentials(username, password)` | none; answered once, then the operation fails with `AUTH` |
+| `retryer(Retryer)` | `Retryer.NEVER`; `new Retryer.Default()` retries network failures with backoff |
+| `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |
 
-`credentials((url, username, allowed) -> Cred)`, backed by an FFM upcall stub
-whose `Arena` stays alive for the whole fetch.
+Interrupting the calling thread cancels the transfer at the next progress
+report and throws a `GitException` with `isCancelled()`.
 
-```java
-// planned
-FetchOptions options = new FetchOptions().remoteCallbacks(new RemoteCallbacks()
-        .credentials((url, username, allowed) -> Cred.userpassPlaintext("x-access-token", token)));
-```
+## Logger
+
+Modelled on Feign's `Logger`. The default text follows the git CLI: the
+equivalent command with the URL redacted, `remote:` lines, throttled
+"Receiving objects" and "Updating files" progress, and
+`Submodule path '<name>': checked out '<id>'`. Each event is also a
+structured, overridable method (`logStart`, `logEnd`, `logError`, `logRetry`,
+`logCredentials`, `logRemoteMessage`, `logTransferProgress`,
+`logCheckoutProgress`), so an SLF4J or metrics adapter can take more detail.
+Passwords are never reported.
 
 ## Oid
 
-Holds its `ObjectFormat`. `fromStr` accepts 40 (SHA-1) or 64 (SHA-256) hex
-characters; `toString()` and `abbrev(n)` format it.
+Holds its `ObjectFormat`. `fromString` accepts 40 (SHA-1) or 64 (SHA-256) hex
+characters and `isHex` checks a string first; `toString()` and `abbrev(n)`
+format it.
 
 ## Config
 
-Read and set string entries, iterate by subsection, and open a file directly
-with `Config.openOndisk(path)`.
+`get(key)` returns an `Optional`; `set(key, value)` takes dotted keys like
+`submodule.lib.url`. `Config.open(path)` reads a file directly.
 
 ## Submodule
 
-`name`, `path`, `url`, `headId`, `init(overwrite)`,
-`update(init, SubmoduleUpdateOptions)`, and `status()` returning
-`SubmoduleStatus` flags.
+`name`, `path`, `url` (the configured URL, else `.gitmodules`), `headId`,
+`workdirId`, `init(overwrite)`, `update()` and `update(FetchOptions)`, like
+`git submodule update --init`. A URL changed with `config().set` takes effect
+on the next update.
 
 ## Conveniences
 
-LibGit2Sharp-inspired helpers built on the git2-rs layer, such as typed
-collections `repo.branches()` and `repo.remotes()`, and
-`repo.head().peelToCommit()`. Each one is added only when a real caller needs
-it; none is part of v1 until then.
-
-A chained convenience closes every intermediate handle it does not return:
-`repo.head().peelToCommit()` releases the `HEAD` reference internally, so only
-the returned `Commit` is the caller's to close.
-
-```java
-// planned
-try (Commit head = repo.head().peelToCommit()) {
-}
-
-try (Reference ref = repo.head();
-     Commit head = ref.peelToCommit()) {
-}
-```
+LibGit2Sharp-inspired helpers on the git2-rs layer. v1 has
+`repo.submodules()` as a list and `reference.peelToCommit()`; more are added
+only when a real caller needs them.
 
 ## GitException
 
-Thrown for every negative libgit2 return, built from `git_error_last()` read
-immediately after the failing call (see
-[Errors]({{ site.baseurl }}{% link introduction.md %}#errors)). Carries `ErrorCode` (`NOT_FOUND`, `AMBIGUOUS`, `AUTH`,
-`CERTIFICATE`, `EOF`, `TIMEOUT`, ...), `ErrorClass` (`NET`, `HTTP`, `SSL`, ...)
-and `isNetwork()`.
-
-```java
-// planned
-try (GitObject commit = repo.revparseSingle(commitId + "^{commit}")) {
-    repo.setHeadDetached(commit.id());
-} catch (GitException e) {
-    if (e.code() == ErrorCode.NOT_FOUND) {
-        // fetch it first
-    }
-}
-```
+Unchecked. Thrown for every negative libgit2 return, built from
+`git_error_last()` read immediately after the failing call (see
+[Errors]({{ site.baseurl }}{% link introduction.md %}#errors)). Carries
+`ErrorCode`, `ErrorClass`, `isCancelled()` and `isNetwork()`, which is true for
+`NET`, `HTTP` and `SSL` failures, timeouts, unexpected EOF and refused
+connections, and false for rejected credentials, certificates and
+cancellation.
