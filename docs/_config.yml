@@ -1,0 +1,47 @@
+title: libgit4j
+description: >-
+  Java 25 bindings for libgit2 through the Foreign Function & Memory API, with an API modelled on git2-rs.
+url: "https://marvinformatics.github.io"
+baseurl: "/libgit4j"
+
+remote_theme: just-the-docs/just-the-docs@b20811368535305f269faa5cbcdd98a2550c8372 # v0.10.0
+
+group_id: "com.marvinformatics.libgit4j"
+
+permalink: pretty
+
+back_to_top: true
+back_to_top_text: "Back to top"
+
+aux_links:
+  GitHub:
+    - "https://github.com/marvinformatics/libgit4j"
+
+aux_links_new_tab: true
+
+nav_external_links:
+  - title: "API reference (coming with v1)"
+    url: "/api/"
+
+gh_edit_link: true
+gh_edit_link_text: "Edit this page on GitHub"
+gh_edit_repository: "https://github.com/marvinformatics/libgit4j"
+gh_edit_branch: "main"
+gh_edit_source: "docs"
+gh_edit_view_mode: "edit"
+
+footer_content: >-
+  Distributed under the
+  <a href="https://github.com/marvinformatics/libgit4j/blob/main/LICENSE">Apache License 2.0</a>.
+  libgit2 binaries ship with libgit2's own license.
+
+callouts:
+  warning:
+    title: Warning
+    color: red
+  note:
+    title: Note
+    color: blue
+  planned:
+    title: Planned
+    color: purple

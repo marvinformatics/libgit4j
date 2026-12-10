@@ -1,0 +1,71 @@
+---
+layout: default
+title: Home
+nav_order: 1
+---
+
+# libgit4j
+{: .fs-9 }
+
+Git for Java 25 on libgit2, with SHA-1 and SHA-256 repositories.
+{: .fs-6 .fw-300 }
+
+[Read the design]({{ site.baseurl }}{% link introduction.md %}){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[View on GitHub](https://github.com/marvinformatics/libgit4j){: .btn .fs-5 .mb-4 .mb-md-0 }
+
+---
+
+{: .warning }
+> libgit4j is pre-release. The API is under design and nothing is published to
+> Maven yet. These pages describe the plan; every API shown is planned, not
+> available.
+
+## What it is
+
+libgit4j is a Java 25 library that calls [libgit2](https://libgit2.org) through
+the Foreign Function & Memory API (FFM). There is no JNI: bindings are generated
+by jextract during the Maven build. The public API follows
+[git2-rs](https://github.com/rust-lang/git2-rs), the Rust binding of libgit2,
+with a few conveniences inspired by
+[LibGit2Sharp](https://github.com/libgit2/libgit2sharp).
+
+libgit2 ships inside per-platform native jars, so no system git or libgit2
+installation is needed.
+
+## Why
+
+GitHub serves SHA-256 repositories, in
+[public preview since 2026-12-03](https://github.blog/changelog/2026-12-03-sha-256-git-repositories-are-now-in-public-preview/),
+and JGit, the standard pure-Java git
+library, cannot read them: as of JGit 8.0.0 its `ObjectId` is still fixed at 20
+bytes. SHA-256 support is a long-open request,
+[eclipse-jgit/jgit#73](https://github.com/eclipse-jgit/jgit/issues/73).
+
+libgit2 2.x supports SHA-256 (it was experimental in 1.9.x behind a CMake flag).
+libgit4j targets libgit2 2.x so Java code can clone and fetch both SHA-1 and
+SHA-256 repositories. A planned `libgit4j-jgit` module, being built on its own
+branch, will offer a JGit-compatible porcelain subset in the `org.eclipse.jgit`
+packages; it replaces JGit and must not be on the classpath together with it.
+
+## Status
+
+| Stage | State |
+|:------|:------|
+| [Spike]({{ site.baseurl }}{% link roadmap.md %}#spike) | In progress |
+| [v1 API]({{ site.baseurl }}{% link planned-api.md %}) | Planned |
+| [Maven Central releases]({{ site.baseurl }}{% link releasing.md %}) | Planned |
+
+## Planned coordinates
+
+- groupId and Java package root: `{{ site.group_id }}`
+- Native libgit2, one classifier jar per platform:
+  `{{ site.group_id }}:libgit4j-native:<version>:<classifier>`, one per
+  [platform]({{ site.baseurl }}{% link architecture.md %}#platforms)
+- Published to Maven Central from GitHub releases
+
+The API artifact name is not decided yet.
+
+## License
+
+libgit4j is licensed under the Apache License 2.0. Native jars include libgit2's
+own `COPYING` alongside its binaries.
