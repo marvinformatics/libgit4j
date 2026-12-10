@@ -36,8 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          on_central=false
-          curl -sfIL -o /dev/null "https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/${VERSION}/libgit4j-libgit2-${VERSION}.pom" && on_central=true
+          on_central="$(.github/scripts/libgit2-on-central.sh "${VERSION}")"
           released=false
           gh release view "libgit2-v${VERSION}" > /dev/null 2>&1 && released=true
           bumped=false
