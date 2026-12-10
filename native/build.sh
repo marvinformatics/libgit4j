@@ -54,8 +54,8 @@ build_macos() {
 
 build_windows() {
   local classifier arch
-  case "${PROCESSOR_ARCHITECTURE:-}" in
-    AMD64) classifier=windows-x86_64 arch=x64 ;;
+  case "${RUNNER_ARCH:-${PROCESSOR_ARCHITECTURE:-}}" in
+    X64 | AMD64) classifier=windows-x86_64 arch=x64 ;;
     ARM64) classifier=windows-aarch64 arch=ARM64 ;;
     *) usage ;;
   esac
