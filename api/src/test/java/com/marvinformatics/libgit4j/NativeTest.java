@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Checks that {@link Native#check} passes non-negative results and turns negative ones into a {@link GitException}. */
 class NativeTest {
@@ -48,8 +50,18 @@ class NativeTest {
     assertThat(Native.withSafeDirectoryHint("some other message")).isEqualTo("some other message");
   }
 
-  @Test
-  void ownershipFailuresHaveTheirOwnCode() {
-    assertThat(ErrorCode.fromReturnCodeOrGeneric(Native.git2().GIT_EOWNER())).isEqualTo(ErrorCode.OWNER);
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '"',
+      value = {
+        "/home/me/my repo      | '/home/me/my repo'",
+        "/srv/it's             | '/srv/it'\\''s'",
+        "/srv/wow!             | '/srv/wow'\\!''",
+        "C:/Users/me/repo      | C:/Users/me/repo"
+      })
+  void quotesThePathInTheHintLikeGitWhenItNeedsIt(String path, String quoted) {
+    assertThat(Native.withSafeDirectoryHint("repository path '" + path + "' is not owned by current user"))
+        .endsWith("safe.directory " + quoted);
   }
 }

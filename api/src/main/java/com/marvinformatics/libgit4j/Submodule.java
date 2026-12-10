@@ -73,8 +73,8 @@ public final class Submodule {
   /**
    * {@code git submodule update --init}, without recursing. Credentials go only to the origin of the
    * parent's {@code origin} remote, and nowhere without one. With a {@link FetchOptions#depth}, like
-   * {@code git submodule update --depth}, it fetches the recorded commit by id at that depth, so a
-   * commit behind the default branch's tip is still checked out. Before a retry, and when the update fails
+   * {@code git submodule update --depth}, it fetches the branches at that depth, then the recorded
+   * commit by id only if it is still missing. Before a retry, and when the update fails
    * for good, whatever it created in the submodule's path and in {@code .git/modules/<path>} is
    * removed.
    *
@@ -108,8 +108,7 @@ public final class Submodule {
     }
     String submoduleUrl = url();
     if (submoduleUrl == null) {
-      throw new GitException(
-          ErrorCode.NOT_FOUND, ErrorClass.SUBMODULE, "no URL found for " + this + " at path '" + path + "'", false);
+      throw noUrlFound();
     }
     boolean relative = submoduleUrl.startsWith("./") || submoduleUrl.startsWith("../");
     boolean local = relative ? credentialUrl == null || Urls.isLocal(credentialUrl) : Urls.isLocal(submoduleUrl);
@@ -148,11 +147,13 @@ public final class Submodule {
     Oid recorded = Native.toOidOrNull(git2().git_submodule_head_id(submodule));
     boolean fetchRecordedCommitFirst = options.depth() > 0 && recorded != null;
     if (fetchRecordedCommitFirst) {
-      try (Repository submoduleRepository = openOrInitialize(submodule, workTree, gitdir)) {
+      try (Repository submoduleRepository = openOrInitialize(submodule, workTree, gitdir);
+          Remote origin = submoduleRepository.findRemote("origin")) {
         if (!contains(submoduleRepository, recorded)) {
-          try (Remote origin = submoduleRepository.findRemote("origin")) {
-            origin.fetchOnce(List.of(recorded.toString()), options, runner, credentialUrl);
-          }
+          origin.fetchOnce(List.of(), options, runner, credentialUrl);
+        }
+        if (!contains(submoduleRepository, recorded)) {
+          origin.fetchOnce(List.of(recorded.toString()), options, runner, credentialUrl);
         }
       }
     }
@@ -175,7 +176,7 @@ public final class Submodule {
         Native.check(git2().git_submodule_init(submodule, 0));
         String originUrl;
         try (Config config = repository.config()) {
-          originUrl = config.get("submodule." + name + ".url").orElseThrow();
+          originUrl = config.get("submodule." + name + ".url").orElseThrow(this::noUrlFound);
         }
         MemorySegment initOptions =
             new InitOptions().objectFormat(repository.objectFormat()).toNative(arena);
@@ -205,14 +206,21 @@ public final class Submodule {
     return updateOptions;
   }
 
-  private static boolean contains(Repository repository, Oid commit) {
-    try (GitObject object = repository.revParse(commit.toString())) {
-      return true;
-    } catch (GitException e) {
-      if (e.code() == ErrorCode.NOT_FOUND) {
-        return false;
+  private GitException noUrlFound() {
+    return new GitException(
+        ErrorCode.NOT_FOUND, ErrorClass.SUBMODULE, "no URL found for " + this + " at path '" + path() + "'", false);
+  }
+
+  private static boolean contains(Repository repository, Oid object) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_repository_odb(out, repository.requireOpenPointer()));
+      MemorySegment odb = Native.readPointer(out);
+      try {
+        return git2().git_odb_exists(odb, Native.allocateNativeOid(arena, object)) == 1;
+      } finally {
+        git2().git_odb_free(odb);
       }
-      throw e;
     }
   }
 

@@ -17,7 +17,8 @@ import org.junit.jupiter.params.Parameter;
 
 /**
  * Starts libgit2 from an entry point whose first native call is not {@code git_libgit2_init}, in a
- * fresh JVM so nothing else has started it before, not even {@link IsolatedGitConfig}.
+ * fresh JVM so nothing else has started it before, not even {@link IsolatedGitConfig}; only its
+ * environment isolates the global and xdg config, and it still reads the system config.
  */
 @BothFormats
 class FirstLibgit2CallIT {
@@ -42,7 +43,7 @@ class FirstLibgit2CallIT {
   @Test
   void aShallowCloneOfAFullRevisionIdCanBeTheFirstCallInTheProcess() throws Exception {
     String middle = fixture.history(format).middle();
-    Process process =
+    ProcessBuilder clone =
         new ProcessBuilder(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "--enable-native-access=ALL-UNNAMED",
@@ -52,8 +53,11 @@ class FirstLibgit2CallIT {
                 fixture.url(Fixture.permissiveRepositoryName(format)),
                 middle,
                 target.toString())
-            .redirectErrorStream(true)
-            .start();
+            .redirectErrorStream(true);
+    clone.environment().put("HOME", IsolatedGitConfig.HOME.toString());
+    clone.environment().put("XDG_CONFIG_HOME", IsolatedGitConfig.HOME.resolve(".config").toString());
+    clone.environment().put("USERPROFILE", IsolatedGitConfig.HOME.toString());
+    Process process = clone.start();
     List<String> output = new String(process.getInputStream().readAllBytes()).lines().toList();
 
     assertThat(process.waitFor()).as(String.join("\n", output)).isZero();

@@ -459,9 +459,9 @@ class CloneIT {
     Operation expectedCloneOperation = new Operation.Clone(url, middleRevisionId, 1);
     assertThat(logger.startedOperations).containsExactly(expectedCloneOperation);
     assertThat(logger.endedOperations).containsExactly(expectedCloneOperation);
-    boolean sha1LengthIdFirstAsksTheRemoteFormat = middleRevisionId.length() == 40;
+    boolean fortyHexIdFirstAsksTheRemoteFormat = format == ObjectFormat.SHA1;
     assertThat(logger.credentialUsernames)
-        .hasSize(sha1LengthIdFirstAsksTheRemoteFormat ? 2 : 1)
+        .hasSize(fortyHexIdFirstAsksTheRemoteFormat ? 2 : 1)
         .containsOnly(Fixture.USERNAME);
     assertThat(logger.transferProgressReports).isNotEmpty();
     assertThat(logger.remoteMessages).isNotEmpty();
