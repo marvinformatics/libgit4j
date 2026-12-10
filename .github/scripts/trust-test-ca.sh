@@ -34,9 +34,6 @@ if [[ ! -f "${directory}/ca.cn" ]]; then
 fi
 common_name="$(cat "${directory}/ca.cn")"
 case "$(uname -s)" in
-  Darwin)
-    sudo security remove-trusted-cert -d "${pem}"
-    sudo security delete-certificate -c "${common_name}" /Library/Keychains/System.keychain
-    ;;
+  Darwin) sudo security delete-certificate -c "${common_name}" /Library/Keychains/System.keychain ;;
   MINGW* | MSYS*) certutil -delstore Root "${common_name}" ;;
 esac
