@@ -87,7 +87,7 @@ jobs:
           - { classifier: macos-aarch64, runner: macos-15, container: '' }
           - { classifier: macos-x86_64, runner: macos-15-intel, container: '' }
           - { classifier: windows-x86_64, runner: windows-2025, container: '' }
-          - { classifier: windows-aarch64, runner: windows-11-arm, container: '' }
+          - { classifier: windows-aarch64, runner: windows-11-arm, container: '', jdk: microsoft }
     defaults:
       run:
         shell: bash
@@ -103,7 +103,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: matrix.container == ''
         with:
-          distribution: temurin
+          distribution: ${{ matrix.jdk || 'temurin' }}
           java-version: 25
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
