@@ -22,7 +22,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          current="$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
+          current="v$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
           releases="$(gh api repos/libgit2/libgit2/releases --paginate --jq '[.[] | select(.draft | not)]' | jq -s 'add')"
           latest="$(jq -r 'sort_by(.published_at) | last | .tag_name' <<<"${releases}")"
           current_published="$(jq -r --arg tag "${current}" 'map(select(.tag_name == $tag)) | first | .published_at // ""' <<<"${releases}")"
@@ -37,7 +37,7 @@ jobs:
             } >> "${GITHUB_OUTPUT}"
           fi
 
-      - name: Move the submodule and libgit2.version
+      - name: Move the submodule and libgit2.version, and restart libgit2.build at 1
         if: steps.release.outputs.bump == 'true'
         env:
           CURRENT: ${{ steps.release.outputs.current }}
@@ -45,7 +45,10 @@ jobs:
         run: |
           git -C native/libgit2 fetch --depth 1 origin tag "${LATEST}"
           git -C native/libgit2 checkout --detach "${LATEST}"
-          sed -i "s|<libgit2.version>${CURRENT}</libgit2.version>|<libgit2.version>${LATEST}</libgit2.version>|" pom.xml
+          sed -i \
+            -e "s|<libgit2.version>${CURRENT#v}</libgit2.version>|<libgit2.version>${LATEST#v}</libgit2.version>|" \
+            -e "s|<libgit2.build>[0-9]*</libgit2.build>|<libgit2.build>1</libgit2.build>|" \
+            pom.xml
           {
             echo "Bumps [libgit2](https://github.com/libgit2/libgit2) from ${CURRENT} to ${LATEST}."
             echo

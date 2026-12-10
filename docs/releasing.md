@@ -19,10 +19,12 @@ nav_order: 7
 A GitHub release drives every publication:
 
 1. A maintainer publishes a GitHub release.
-2. The CI [platform matrix]({{ site.baseurl }}{% link architecture.md %}#platforms) builds
-   libgit2 on each platform's runner and runs the integration tests there.
-3. The release job collects every native classifier jar with the API and
-   bindings, signs all of them, and publishes them to Maven Central.
+2. The CI [platform matrix]({{ site.baseurl }}{% link architecture.md %}#platforms) runs
+   the integration tests on each platform's runner against the pinned libgit2
+   release (see [Building]({{ site.baseurl }}{% link building.md %}#prebuilt-libgit2)).
+3. The release job packages every native classifier jar from that libgit2
+   release with the API and bindings, signs all of them, and publishes them to
+   Maven Central.
 4. The documentation site and the release's Javadoc are published.
 
 A release is not published unless every platform in the matrix passed.

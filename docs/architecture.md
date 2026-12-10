@@ -19,7 +19,7 @@ nav_order: 3
 ```
 libgit4j/
   pom.xml        parent: Java 25, versions as properties
-  native/        builds libgit2 per platform into classifier jars
+  native/        packages the prebuilt libgit2 release into classifier jars
     libgit2/     git submodule pinned at a libgit2 release tag
   bindings/      jextract output, generated at build time
   api/           the public git2-rs-shaped API
@@ -40,7 +40,8 @@ must not be on the classpath together with JGit.
 
 ## Native library
 
-libgit2 is built from the submodule with CMake:
+libgit2 is built from the submodule with CMake, once per
+[libgit2 release]({{ site.baseurl }}{% link building.md %}#prebuilt-libgit2):
 
 - zlib and PCRE linked statically
 - HTTPS through OpenSSL, linked statically, on Linux

@@ -57,7 +57,16 @@
     <maven.compiler.release>25</maven.compiler.release>
     <argLine>--enable-native-access=ALL-UNNAMED</argLine>
 
-    <libgit2.version>v2.0.0-rc.1</libgit2.version>
+    <libgit2.version>2.0.0-rc.1</libgit2.version>
+    <libgit2.build>1</libgit2.build>
+    <libgit2.release>libgit2-${libgit2.version}-${libgit2.build}</libgit2.release>
+    <libgit2.url.base>https://github.com/marvinformatics/libgit4j/releases/download/${libgit2.release}</libgit2.url.base>
+    <libgit2.sha256.linux-x86_64>unpinned</libgit2.sha256.linux-x86_64>
+    <libgit2.sha256.linux-aarch64>unpinned</libgit2.sha256.linux-aarch64>
+    <libgit2.sha256.macos-x86_64>unpinned</libgit2.sha256.macos-x86_64>
+    <libgit2.sha256.macos-aarch64>unpinned</libgit2.sha256.macos-aarch64>
+    <libgit2.sha256.windows-x86_64>unpinned</libgit2.sha256.windows-x86_64>
+    <libgit2.sha256.windows-aarch64>unpinned</libgit2.sha256.windows-aarch64>
 
     <jextract.version>25</jextract.version>
     <jextract.build>2-4</jextract.build>
@@ -77,6 +86,7 @@
     <deploy-plugin.version>3.2.0</deploy-plugin.version>
     <download-plugin.version>1.13.0</download-plugin.version>
     <enforcer-plugin.version>3.7.0</enforcer-plugin.version>
+    <exec-plugin.version>3.8.0</exec-plugin.version>
     <failsafe-plugin.version>3.6.1</failsafe-plugin.version>
     <gpg-plugin.version>3.2.8</gpg-plugin.version>
     <install-plugin.version>3.2.0</install-plugin.version>
@@ -178,6 +188,11 @@
           <groupId>io.github.coffeelibs</groupId>
           <artifactId>jextract-maven-plugin</artifactId>
           <version>${jextract-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>exec-maven-plugin</artifactId>
+          <version>${exec-plugin.version}</version>
         </plugin>
         <plugin>
           <groupId>org.sonatype.central</groupId>

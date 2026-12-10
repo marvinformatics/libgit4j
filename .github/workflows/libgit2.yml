@@ -1,0 +1,109 @@
+name: libgit2
+
+on:
+  workflow_call:
+    outputs:
+      tag:
+        value: ${{ jobs.release.outputs.tag }}
+      released:
+        value: ${{ jobs.release.outputs.released }}
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: libgit2 release
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      released: ${{ steps.tag.outputs.released }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Find the release for the current inputs
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(native/release-tag.sh)"
+          if gh release view "${tag}" --json tagName > /dev/null 2>&1; then
+            released=true
+          else
+            released=false
+          fi
+          echo "${tag}: released=${released}"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "released=${released}" >> "${GITHUB_OUTPUT}"
+
+      - name: Require a new release when the libgit2 inputs change
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git fetch -q --depth 1 origin "${BASE_REF}"
+          changed="$(git diff --name-only FETCH_HEAD HEAD -- native/Dockerfile native/build.sh native/libgit2)"
+          git show FETCH_HEAD:pom.xml > "${RUNNER_TEMP}/base-pom.xml" 2> /dev/null || true
+          base_tag="$(native/release-tag.sh "${RUNNER_TEMP}/base-pom.xml")"
+          if [[ -n "${changed}" && "${base_tag}" == "${TAG}" ]]; then
+            echo "::error::These libgit2 inputs changed, but ${TAG} is already the release tag: ${changed//$'\n'/, }. Increment <libgit2.build> in pom.xml."
+            exit 1
+          fi
+
+  native:
+    name: native ${{ matrix.classifier }}
+    needs: release
+    if: needs.release.outputs.released == 'false'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { classifier: linux-x86_64, runner: ubuntu-24.04 }
+          - { classifier: linux-aarch64, runner: ubuntu-24.04-arm }
+          - { classifier: macos-aarch64, runner: macos-15 }
+          - { classifier: macos-x86_64, runner: macos-15-intel }
+          - { classifier: windows-x86_64, runner: windows-2025 }
+          - { classifier: windows-aarch64, runner: windows-11-arm }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+
+      - name: Check the submodule matches libgit2.version
+        run: |
+          expected="v$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
+          git -C native/libgit2 fetch -q --depth 1 origin tag "${expected}"
+          tagged="$(git -C native/libgit2 rev-parse "${expected}^{commit}")"
+          actual="$(git -C native/libgit2 rev-parse HEAD)"
+          echo "pom: ${expected} (${tagged}), submodule: ${actual}"
+          test "${tagged}" = "${actual}"
+
+      - name: Build libgit2
+        run: native/build.sh
+
+      - name: Inspect libgit2
+        run: |
+          ls -l "native/build/${{ matrix.classifier }}"
+          case "${RUNNER_OS}" in
+            Linux)
+              ldd native/build/${{ matrix.classifier }}/libgit2.so
+              objdump -T native/build/${{ matrix.classifier }}/libgit2.so | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
+              ;;
+            macOS)
+              otool -L native/build/${{ matrix.classifier }}/libgit2.dylib
+              ;;
+            Windows)
+              file native/build/${{ matrix.classifier }}/git2.dll
+              ;;
+          esac
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-${{ matrix.classifier }}
+          path: native/build/${{ matrix.classifier }}
+          if-no-files-found: error

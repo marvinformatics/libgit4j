@@ -7,7 +7,8 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 
 ## Modules
 
-- `native/` (`libgit4j-native`): libgit2 submodule pinned at `<libgit2.version>`, built by `native/build.sh` into `native/build/<os>-<arch>/`. The main jar holds every platform built; each classifier jar (`linux-x86_64`, `macos-aarch64`, ...) holds one.
+- `native/` (`libgit4j-native`): downloads the six libgit2 archives of the `libgit2-<libgit2.version>-<libgit2.build>` GitHub release (sha256 pinned in the parent pom). The main jar holds every platform; each classifier jar (`linux-x86_64`, `macos-aarch64`, ...) holds one. `-Plibgit2-build` builds the host's libgit2 from the submodule with `native/build.sh` instead.
+- libgit2 releases: `libgit2-publish.yml` builds and releases them on `main` only when the release for the current tag is missing, then opens a PR pinning the sha256s. Any change to `native/Dockerfile`, `native/build.sh` or the submodule must increment `<libgit2.build>` (a libgit2 bump resets it to 1); CI enforces it.
 - `bindings/` (`libgit4j-bindings`): only the pom. It downloads jextract (pinned sha256) and generates the allow-listed bindings into `target/`. No handwritten code.
 - `api/` (`libgit4j-api`): the public API and the native loader.
 - `tests/` (`libgit4j-tests`): integration tests against real SHA-1 and SHA-256 repositories served by `git http-backend`; never published.
@@ -15,7 +16,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 ## Build and test
 
 - Maven 4 through the wrapper, JDK 25: `JAVA_HOME=~/.sdkman/candidates/java/25.0.4-tem /home/velo/libgit4j/mvnw -f /home/velo/libgit4j/pom.xml test`
-- Build libgit2 for the host first: `/home/velo/libgit4j/native/build.sh`. Linux builds run in a pinned manylinux container (no local cmake); macOS and Windows builds run on pinned runner images and toolchains.
+- Normal builds need neither cmake nor docker. Until the current release is pinned, add `-Plibgit2-build`: Linux builds run in a pinned manylinux container, macOS and Windows with the host toolchain.
 - Unit tests: `mvnw test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvnw clean install -Pdev`, never with `mvnw test`.
 - Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`.

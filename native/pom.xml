@@ -8,17 +8,141 @@
 
   <artifactId>libgit4j-native</artifactId>
   <name>libgit4j native</name>
-  <description>libgit2 shared libraries; the main jar holds every platform built, each classifier jar holds one</description>
+  <description>libgit2 shared libraries; the main jar holds every platform, each classifier jar holds one</description>
+
+  <properties>
+    <libgit2.directory>${project.build.directory}/libgit2</libgit2.directory>
+    <libgit2.skipDownload>false</libgit2.skipDownload>
+  </properties>
 
   <build>
     <resources>
       <resource>
-        <directory>build</directory>
+        <directory>${libgit2.directory}</directory>
         <targetPath>com/marvinformatics/libgit4j/native</targetPath>
       </resource>
     </resources>
 
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>libgit2-pinned</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <skip>${libgit2.skipDownload}</skip>
+              <rules>
+                <requireProperty>
+                  <property>libgit2.sha256.linux-x86_64</property>
+                  <regex>[0-9a-f]{64}</regex>
+                  <regexMessage>The ${libgit2.release} binaries are not pinned yet; build libgit2 from source with -Plibgit2-build</regexMessage>
+                </requireProperty>
+                <requireProperty>
+                  <property>libgit2.sha256.linux-aarch64</property>
+                  <regex>[0-9a-f]{64}</regex>
+                </requireProperty>
+                <requireProperty>
+                  <property>libgit2.sha256.macos-x86_64</property>
+                  <regex>[0-9a-f]{64}</regex>
+                </requireProperty>
+                <requireProperty>
+                  <property>libgit2.sha256.macos-aarch64</property>
+                  <regex>[0-9a-f]{64}</regex>
+                </requireProperty>
+                <requireProperty>
+                  <property>libgit2.sha256.windows-x86_64</property>
+                  <regex>[0-9a-f]{64}</regex>
+                </requireProperty>
+                <requireProperty>
+                  <property>libgit2.sha256.windows-aarch64</property>
+                  <regex>[0-9a-f]{64}</regex>
+                </requireProperty>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>com.googlecode.maven-download-plugin</groupId>
+        <artifactId>download-maven-plugin</artifactId>
+        <configuration>
+          <skip>${libgit2.skipDownload}</skip>
+          <unpack>true</unpack>
+          <outputDirectory>${libgit2.directory}</outputDirectory>
+        </configuration>
+        <executions>
+          <execution>
+            <id>linux-x86_64</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>wget</goal>
+            </goals>
+            <configuration>
+              <uri>${libgit2.url.base}/libgit2-linux-x86_64.tar.gz</uri>
+              <sha256>${libgit2.sha256.linux-x86_64}</sha256>
+            </configuration>
+          </execution>
+          <execution>
+            <id>linux-aarch64</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>wget</goal>
+            </goals>
+            <configuration>
+              <uri>${libgit2.url.base}/libgit2-linux-aarch64.tar.gz</uri>
+              <sha256>${libgit2.sha256.linux-aarch64}</sha256>
+            </configuration>
+          </execution>
+          <execution>
+            <id>macos-x86_64</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>wget</goal>
+            </goals>
+            <configuration>
+              <uri>${libgit2.url.base}/libgit2-macos-x86_64.tar.gz</uri>
+              <sha256>${libgit2.sha256.macos-x86_64}</sha256>
+            </configuration>
+          </execution>
+          <execution>
+            <id>macos-aarch64</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>wget</goal>
+            </goals>
+            <configuration>
+              <uri>${libgit2.url.base}/libgit2-macos-aarch64.tar.gz</uri>
+              <sha256>${libgit2.sha256.macos-aarch64}</sha256>
+            </configuration>
+          </execution>
+          <execution>
+            <id>windows-x86_64</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>wget</goal>
+            </goals>
+            <configuration>
+              <uri>${libgit2.url.base}/libgit2-windows-x86_64.tar.gz</uri>
+              <sha256>${libgit2.sha256.windows-x86_64}</sha256>
+            </configuration>
+          </execution>
+          <execution>
+            <id>windows-aarch64</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>wget</goal>
+            </goals>
+            <configuration>
+              <uri>${libgit2.url.base}/libgit2-windows-aarch64.tar.gz</uri>
+              <sha256>${libgit2.sha256.windows-aarch64}</sha256>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
@@ -101,6 +225,36 @@
   </build>
 
   <profiles>
+    <profile>
+      <id>libgit2-build</id>
+      <properties>
+        <libgit2.directory>${project.basedir}/build</libgit2.directory>
+        <libgit2.skipDownload>true</libgit2.skipDownload>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>build-libgit2</id>
+                <phase>generate-resources</phase>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <configuration>
+                  <executable>bash</executable>
+                  <arguments>
+                    <argument>${project.basedir}/build.sh</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
     <profile>
       <id>release</id>
       <build>

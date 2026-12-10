@@ -14,64 +14,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  native:
-    name: native ${{ matrix.classifier }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { classifier: linux-x86_64, runner: ubuntu-24.04 }
-          - { classifier: linux-aarch64, runner: ubuntu-24.04-arm }
-          - { classifier: macos-aarch64, runner: macos-15 }
-          - { classifier: macos-x86_64, runner: macos-15-intel }
-          - { classifier: windows-x86_64, runner: windows-2025 }
-          - { classifier: windows-aarch64, runner: windows-11-arm }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
-
-      - name: Check the submodule matches libgit2.version
-        run: |
-          expected="$(sed -n 's:.*<libgit2.version>\(.*\)</libgit2.version>.*:\1:p' pom.xml)"
-          git -C native/libgit2 fetch -q --depth 1 origin tag "${expected}"
-          tagged="$(git -C native/libgit2 rev-parse "${expected}^{commit}")"
-          actual="$(git -C native/libgit2 rev-parse HEAD)"
-          echo "pom: ${expected} (${tagged}), submodule: ${actual}"
-          test "${tagged}" = "${actual}"
-
-      - name: Build libgit2
-        run: native/build.sh
-
-      - name: Inspect libgit2
-        run: |
-          ls -l "native/build/${{ matrix.classifier }}"
-          case "${RUNNER_OS}" in
-            Linux)
-              ldd native/build/${{ matrix.classifier }}/libgit2.so
-              objdump -T native/build/${{ matrix.classifier }}/libgit2.so | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
-              ;;
-            macOS)
-              otool -L native/build/${{ matrix.classifier }}/libgit2.dylib
-              ;;
-            Windows)
-              file native/build/${{ matrix.classifier }}/git2.dll
-              ;;
-          esac
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-${{ matrix.classifier }}
-          path: native/build/${{ matrix.classifier }}
-          if-no-files-found: error
+  libgit2:
+    uses: ./.github/workflows/libgit2.yml
 
   test:
     name: test ${{ matrix.classifier }}
-    needs: native
+    needs: libgit2
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.container }}
     strategy:
@@ -81,24 +29,26 @@ jobs:
           - classifier: linux-x86_64
             runner: ubuntu-24.04
             container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
+            mvnw: ./mvnw
           - classifier: linux-aarch64
             runner: ubuntu-24.04-arm
             container: eclipse-temurin:25@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75
-          - { classifier: macos-aarch64, runner: macos-15, container: '' }
-          - { classifier: macos-x86_64, runner: macos-15-intel, container: '' }
-          - { classifier: windows-x86_64, runner: windows-2025, container: '' }
-          - { classifier: windows-aarch64, runner: windows-11-arm, container: '', jdk: microsoft }
+            mvnw: ./mvnw
+          - { classifier: macos-aarch64, runner: macos-15, container: '', mvnw: ./mvnw }
+          - { classifier: macos-x86_64, runner: macos-15-intel, container: '', mvnw: ./mvnw }
+          - { classifier: windows-x86_64, runner: windows-2025, container: '', mvnw: ./mvnw.cmd }
+          - { classifier: windows-aarch64, runner: windows-11-arm, container: '', mvnw: ./mvnw.cmd, jdk: microsoft }
     defaults:
       run:
         shell: bash
+    env:
+      LIBGIT2_RELEASED: ${{ needs.libgit2.outputs.released }}
     steps:
       - name: Install git, unzip and C headers in the temurin container
         if: matrix.container != ''
         run: apt-get update -qq && apt-get install -y -qq git unzip libc6-dev
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: matrix.container == ''
@@ -113,6 +63,7 @@ jobs:
           restore-keys: maven-${{ matrix.classifier }}-
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.LIBGIT2_RELEASED == 'false'
         with:
           name: native-${{ matrix.classifier }}
           path: native/build/${{ matrix.classifier }}
@@ -122,9 +73,15 @@ jobs:
           uname -a
           java -version
           git --version
+          echo "${{ needs.libgit2.outputs.tag }} released: ${LIBGIT2_RELEASED}"
 
       - name: Build and run all tests
-        run: ./mvnw -B -ntp clean install -Pdev
+        run: |
+          if [[ "${LIBGIT2_RELEASED}" == "true" ]]; then
+            ${{ matrix.mvnw }} -B -ntp clean install -Pdev
+          else
+            ${{ matrix.mvnw }} -B -ntp clean install -Pdev -Plibgit2-build -Dexec.skip
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
