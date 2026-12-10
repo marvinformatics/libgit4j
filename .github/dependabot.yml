@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: daily
+      time: "02:00"
+      timezone: America/Sao_Paulo
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+      time: "02:00"
+      timezone: America/Sao_Paulo
+
+  - package-ecosystem: docker
+    directory: /native
+    schedule:
+      interval: daily
+      time: "02:00"
+      timezone: America/Sao_Paulo
