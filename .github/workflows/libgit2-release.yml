@@ -53,9 +53,14 @@ jobs:
           {
             echo "Bumps [libgit2](https://github.com/libgit2/libgit2) from ${CURRENT} to ${LATEST}, released as libgit4j-libgit2 ${LATEST#v}-1."
             echo
-            echo "If \`BindingsCoverageTest\` fails, libgit2 added or removed public symbols: add each one it lists to"
-            echo "\`libgit2/src/jextract/includes.txt\` to bind it, or to \`libgit2/src/jextract/not-bound.txt\` with a reason,"
-            echo "as described in docs/building.md."
+            echo "libgit4j-libgit2 binds every libgit2 symbol. Before merging, an agent reviews the new headers:"
+            echo
+            echo "- [ ] Every symbol \`BindingsCoverageTest\` lists is added to \`libgit2/src/jextract/includes.txt\`"
+            echo "- [ ] \`libgit2/src/jextract/not-bound.txt\` holds only symbols libgit2 does not export, opaque structs"
+            echo "  and types of dependencies libgit4j does not build"
+            echo "- [ ] A follow-up api PR wraps each new capability in the git2-rs shape"
+            echo
+            echo "See docs/building.md."
             echo
             echo "## Release notes"
             echo
