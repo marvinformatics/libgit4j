@@ -1,0 +1,134 @@
+---
+title: Coming from JGit
+nav_order: 2.6
+---
+
+# Coming from JGit
+{: .no_toc }
+
+1. TOC
+{:toc}
+
+---
+
+libgit4j is not a drop-in replacement for JGit: its API follows git2-rs and the
+git command line, and it covers what a clone-and-checkout consumer needs. This
+page maps the JGit calls for the tasks it covers; each libgit4j side has a
+tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
+
+## Mapping
+
+| Task | JGit | libgit4j |
+|------|------|----------|
+| Init | `Git.init().setDirectory(dir).call()` | `Repository.init(path)` |
+| Init bare, SHA-256, initial branch | `Git.init().setBare(true).setInitialBranch("trunk")` | `Repository.init(path, new InitOptions().bare(true).objectFormat(ObjectFormat.SHA256).initialBranch("trunk"))` |
+| Open | `Git.open(dir)`, `new FileRepositoryBuilder().setGitDir(...).build()` | `Repository.open(path)` |
+| Clone | `Git.cloneRepository().setURI(url).setDirectory(dir).call()` | `Repository.clone(url, path)` |
+| Clone a branch | `.setBranch("feature")` | `new CloneBuilder().branch("feature")` |
+| Clone one commit | `.setDepth(1)`, then check out the commit | `new CloneBuilder().revision(id).fetchOptions(new FetchOptions().depth(1))` |
+| Clone bare | `.setBare(true)` | `new CloneBuilder().bare(true)` |
+| Clone SHA-256 | not supported | nothing to set; detected from the server |
+| Credentials | `.setCredentialsProvider(new UsernamePasswordCredentialsProvider(user, password))` | `new FetchOptions().credentials(user, password)` |
+| Progress | `.setProgressMonitor(monitor)` | `new FetchOptions().logger(logger)` |
+| Timeouts | `.setTimeout(seconds)` per command | `Libgit4j.setServerConnectTimeout(...)`, `Libgit4j.setServerTimeout(...)`, process-wide |
+| Retries | none | `new FetchOptions().retryer(new Retryer.Default(...))` |
+| Resolve a revision | `repository.resolve("HEAD~1")`, `null` if missing | `repository.revParse("HEAD~1")`, `NOT_FOUND` if missing |
+| Read a commit | `repository.parseCommit(id).getFullMessage()`, `getShortMessage()` | `gitObject.peelToCommit().message()`, `summary()` |
+| HEAD | `repository.exactRef("HEAD")`, `repository.getFullBranch()` | `repository.head().name()` |
+| Read config | `repository.getConfig().getString("remote", "origin", "url")` | `repository.config().get("remote.origin.url")` |
+| Write config | `config.setString(...)`, then `config.save()` | `config.set("core.autocrlf", "false")`, written at once |
+| Read a config file | `new FileBasedConfig(file, FS.DETECTED)`, then `load()` | `Config.open(path)` |
+| Ignore the user's config | a custom `SystemReader` | `Libgit4j.ignoreSystemConfig()`, `Libgit4j.setConfigSearchPath(...)` |
+| Add a remote | `git.remoteAdd().setName("origin").setUri(new URIish(url)).call()` | `repository.addRemote("origin", url)` |
+| Look up a remote | `new RemoteConfig(config, "origin")` | `repository.findRemote("origin")` |
+| Fetch | `git.fetch().setRemote("origin").call()` | `remote.fetch()` |
+| Fetch refspecs, no tags | `.setRefSpecs(...).setTagOpt(TagOpt.NO_TAGS)` | `remote.fetch(refspecs, new FetchOptions().tags(Tags.NONE))` |
+| Shallow fetch | `.setDepth(1)` | `remote.fetch(refspecs, new FetchOptions().depth(1))` |
+| Check out a commit, detached | `git.checkout().setName(id).call()` | `repository.checkoutTree(object)`, then `repository.setHeadDetached(object.id())` |
+| List submodules | `git.submoduleStatus().call()` | `repository.submodules()` |
+| Update submodules | `git.submoduleInit().call()`, then `git.submoduleUpdate().call()` | `submodule.update()` for each |
+| Shallow submodule update | not supported | `submodule.update(new FetchOptions().depth(1))` |
+| Errors | `RepositoryNotFoundException`, `TransportException`, `RefNotFoundException`, ... | `GitException` with `code()`, `errorClass()`, `isTransientNetworkFailure()` |
+
+## Behaviour differences
+
+- **Repository ownership.** Like git, opening a repository owned by another
+  user fails with `OWNER` ("detected dubious ownership"); add it to
+  `safe.directory` in the git config to allow it.
+- **Symlinked `.gitmodules`.** Like git, a checkout refuses a tree whose
+  `.gitmodules` is a symlink: the clone fails with "invalid path
+  '.gitmodules'".
+- **Local submodule URLs.** Like git since 2.38.1, a submodule update from a
+  local path or a `file://` URL fails with `NOT_SUPPORTED` unless
+  `FetchOptions.allowFileProtocol(true)` is set.
+- **One exception type.** Every failure is an unchecked `GitException`.
+  Instead of JGit's exception types, check `code()`: a missing repository,
+  revision or remote is `NOT_FOUND`. A missing config key is an empty
+  `Optional`.
+- **Handles hold native memory.** `Repository`, `Reference`, `GitObject`,
+  `Commit`, `Remote` and `Config` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
+  free them in time, and a leak is only logged.
+- **Native access.** libgit4j calls libgit2 through the Foreign Function &
+  Memory API, so the JVM needs `--enable-native-access` (see
+  [Introduction]({{ site.baseurl }}{% link introduction.md %})). JGit is pure
+  Java and needs none.
+- **One `Repository` per thread.** Do not share a `Repository` between
+  threads.
+
+## Not supported yet
+
+The JGit tasks below have no libgit4j API yet:
+
+- Clone into memory (an in-memory repository)
+- SSH transport and keys
+- Look up any ref by name, other than through `revParse`
+- List branches
+- Create, delete and rename branches
+- Set up upstream tracking for a branch
+- Ahead/behind count against the upstream
+- List tags
+- Create and delete tags
+- Read an annotated tag object
+- List tags reachable from a branch
+- Describe a commit
+- Add files to the index
+- Remove files from the index
+- Commit
+- Working tree status
+- Check out a branch, or create one on checkout
+- Discard local changes to paths
+- Reset (soft, mixed, hard)
+- Clean untracked files
+- Inspect or update index entries
+- Log and revision walks, including ranges, all refs and path filters
+- A commit's author, committer and parents
+- Merge base, and whether a commit is merged into a branch
+- Children of a commit, and history graphs
+- Read trees and walk them
+- Read a file's contents at a commit
+- List the files of a commit or tag
+- File modes of tree entries
+- Show an object
+- Diff (working tree, index, commits, branches, one file, renames)
+- External diff and merge tools
+- Blame
+- List remotes, remove a remote or change its URL
+- ls-remote
+- Fetch with prune
+- Pull
+- Push
+- Merge
+- Rebase
+- Revert
+- Cherry-pick
+- Apply a patch
+- Stash
+- Notes
+- Reflog
+- Submodule add, deinit and sync
+- Archive
+- Garbage collection and pack-refs
+- Signed commits and signature verification
+- name-rev
+- LFS
+- Serve repositories (daemon, smart HTTP, upload-pack, receive-pack)

@@ -85,7 +85,14 @@ public final class Remote extends NativeHandle {
                 MemorySegment.NULL));
   }
 
-  Optional<String> fetchDefaultBranchElseConfiguredOnce(
+  /**
+   * Fetches, over one connection, only the remote's default branch, or the configured branches when
+   * the remote's HEAD names no branch.
+   *
+   * @return the default branch's refspec if that is what it fetched, empty if it fetched the
+   *     configured branches
+   */
+  Optional<String> fetchDefaultBranchElseConfiguredReturningRefspec(
       FetchOptions options, NetworkOperationRunner runner, String credentialUrl) {
     String[] singleBranch = new String[1];
     NetworkCall.run(

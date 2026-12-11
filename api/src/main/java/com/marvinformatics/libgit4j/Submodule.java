@@ -73,11 +73,11 @@ public final class Submodule {
   /**
    * {@code git submodule update --init}, without recursing. Credentials go only to the origin of the
    * parent's {@code origin} remote, and nowhere without one. With a {@link FetchOptions#depth}, like
-   * {@code git submodule update --depth}, it fetches at that depth only the remote's default branch
-   * into a submodule it clones, as {@code git clone --single-branch} does, over the connection that
-   * finds that branch; the configured branches when the remote's HEAD names no branch, or into a
-   * submodule already cloned. Then it fetches the recorded commit by id only if it is still
-   * missing. Before a retry, and when the update fails for good, whatever it created in the
+   * {@code git submodule update --depth}, a fresh clone fetches at that depth only the remote's
+   * default branch, as {@code git clone --single-branch} does, and narrows {@code
+   * remote.origin.fetch} to it. A remote whose HEAD names no branch fetches the configured branches.
+   * An already-cloned submodule fetches its configured branches. Then it fetches the recorded commit
+   * by id only if it is still missing. Before a retry, and when the update fails for good, whatever it created in the
    * submodule's path and in {@code .git/modules/<path>} is removed.
    *
    * @throws IllegalStateException if the submodule's path would put its git directory outside the
@@ -156,7 +156,7 @@ public final class Submodule {
           try (Remote origin = submoduleRepository.findRemote("origin")) {
             if (cloning) {
               origin
-                  .fetchDefaultBranchElseConfiguredOnce(options, runner, credentialUrl)
+                  .fetchDefaultBranchElseConfiguredReturningRefspec(options, runner, credentialUrl)
                   .ifPresent(singleBranch -> setFetchRefspec(submoduleRepository, singleBranch));
             } else {
               origin.fetchOnce(List.of(), options, runner, credentialUrl);

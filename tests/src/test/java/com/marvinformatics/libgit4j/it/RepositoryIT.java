@@ -21,7 +21,9 @@ import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Retryer;
 import com.marvinformatics.libgit4j.Submodule;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -449,6 +451,31 @@ class RepositoryIT {
           .isInstanceOf(GitException.class)
           .hasMessageContaining("without a working tree");
     }
+  }
+
+  @Test
+  void aCloneRefusesToCheckOutASymlinkedGitmodules(@TempDir Path scratch) throws IOException {
+    Path workTree = scratch.resolve("work");
+    git(scratch, "init", "-q", "--object-format=" + format, "-b", "main", workTree.toString());
+    Files.writeString(workTree.resolve("modules"), "[submodule \"lib\"]\n\tpath = lib\n");
+    Files.writeString(workTree.resolve("link"), "modules");
+    ByteArrayOutputStream tree = new ByteArrayOutputStream();
+    tree.writeBytes("120000 .gitmodules\0".getBytes(StandardCharsets.UTF_8));
+    tree.writeBytes(Oid.fromString(git(workTree, "hash-object", "-w", "link")).toBytes());
+    tree.writeBytes("100644 modules\0".getBytes(StandardCharsets.UTF_8));
+    tree.writeBytes(Oid.fromString(git(workTree, "hash-object", "-w", "modules")).toBytes());
+    Files.write(workTree.resolve("tree"), tree.toByteArray());
+    String treeId = git(workTree, "hash-object", "-w", "-t", "tree", "--literally", "tree");
+    String commit = git(workTree, "commit-tree", treeId, "-m", "symlinked .gitmodules");
+    git(workTree, "update-ref", "refs/heads/main", commit);
+    String served = format + "-symlinked-gitmodules.git";
+    git(scratch, "clone", "-q", "--bare", "--no-local", workTree.toString(),
+        root.resolve("served").resolve(served).toString());
+
+    assertThatThrownBy(() -> Repository.clone(fixture.url(served), target))
+        .isInstanceOfSatisfying(
+            GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.GENERIC))
+        .hasMessageContaining("invalid path '.gitmodules'");
   }
 
   private static Submodule submodule(Repository superproject, String name) {

@@ -1,0 +1,339 @@
+---
+title: Examples
+nav_order: 2.5
+---
+
+# Examples
+{: .no_toc }
+
+1. TOC
+{:toc}
+
+---
+
+Each example is the body of a test in
+[`DocsExamplesIT`](https://github.com/marvinformatics/libgit4j/blob/main/tests/src/test/java/com/marvinformatics/libgit4j/it/DocsExamplesIT.java),
+run against SHA-1 and SHA-256 repositories served over HTTP, and
+`DocsExamplesTest` fails when a block here differs from its test. The
+assertions show what each call returns. In them:
+
+- `url` is a repository with three commits on `main` (`one`, `two`, `three`)
+  and a `feature` branch; `commitId` is the id of `two`;
+- `privateUrl` is the same repository behind HTTP basic auth;
+- `superprojectUrl` is a repository with one submodule, `lib`;
+- `directory` and `home` are empty directories; `format` is the
+  `ObjectFormat` the server uses.
+
+Every handle (`Repository`, `Reference`, `GitObject`, `Commit`, `Remote`,
+`Config`) owns native memory: open it in try-with-resources.
+
+## Init and open
+
+<!-- DocsExamplesIT#initARepository -->
+```java
+try (Repository repository = Repository.init(directory)) {
+  assertThat(repository.isBare()).isFalse();
+  assertThat(repository.workTree()).contains(directory);
+}
+```
+
+<!-- DocsExamplesIT#initABareSha256RepositoryOnItsOwnBranch -->
+```java
+InitOptions options =
+    new InitOptions().bare(true).objectFormat(ObjectFormat.SHA256).initialBranch("trunk");
+
+try (Repository repository = Repository.init(directory, options)) {
+  assertThat(repository.isBare()).isTrue();
+  assertThat(repository.objectFormat()).isEqualTo(ObjectFormat.SHA256);
+  assertThat(Files.readString(repository.gitDir().resolve("HEAD")))
+      .isEqualTo("ref: refs/heads/trunk\n");
+}
+```
+
+<!-- DocsExamplesIT#openARepository -->
+```java
+Repository.init(directory).close();
+
+try (Repository repository = Repository.open(directory)) {
+  assertThat(repository.gitDir()).isEqualTo(directory.resolve(".git"));
+}
+```
+
+## Clone
+
+<!-- DocsExamplesIT#cloneARepository -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    Reference head = repository.head();
+    Commit commit = head.peelToCommit()) {
+  assertThat(head.name()).isEqualTo("refs/heads/main");
+  assertThat(commit.summary()).isEqualTo("three");
+}
+```
+
+The object format is detected from the server; there is nothing to declare
+for SHA-256.
+
+<!-- DocsExamplesIT#cloneTheObjectFormatTheServerUses -->
+```java
+try (Repository repository = Repository.clone(url, directory)) {
+  assertThat(repository.objectFormat()).isEqualTo(format);
+}
+```
+
+<!-- DocsExamplesIT#cloneABranch -->
+```java
+try (Repository repository = new CloneBuilder().branch("feature").clone(url, directory);
+    Reference head = repository.head()) {
+  assertThat(head.name()).isEqualTo("refs/heads/feature");
+}
+```
+
+A revision and a depth clone one commit, with HEAD detached at it.
+
+<!-- DocsExamplesIT#cloneOneCommitShallow -->
+```java
+try (Repository repository =
+        new CloneBuilder()
+            .revision(commitId)
+            .fetchOptions(new FetchOptions().depth(1))
+            .clone(url, directory);
+    GitObject head = repository.revParse("HEAD")) {
+  assertThat(head.id()).hasToString(commitId);
+  assertThat(repository.isShallow()).isTrue();
+}
+```
+
+<!-- DocsExamplesIT#cloneBare -->
+```java
+try (Repository repository = new CloneBuilder().bare(true).clone(url, directory)) {
+  assertThat(repository.isBare()).isTrue();
+  assertThat(repository.workTree()).isEmpty();
+}
+```
+
+## Credentials, retries, logging and timeouts
+
+Credentials are sent only to the origin (scheme, host and port) of the URL
+being cloned or fetched.
+
+<!-- DocsExamplesIT#cloneWithCredentials -->
+```java
+FetchOptions options = new FetchOptions().credentials("x-access-token", token);
+
+try (Repository repository =
+    new CloneBuilder().fetchOptions(options).clone(privateUrl, directory)) {
+  assertThat(repository.isShallow()).isFalse();
+}
+```
+
+A `Retryer` retries a clone or fetch that failed with a transient network
+error; see `GitException.isTransientNetworkFailure()`.
+
+<!-- DocsExamplesIT#retryTransientNetworkFailures -->
+```java
+Retryer retryer = new Retryer.Default(3, Duration.ofSeconds(1), Duration.ofSeconds(30));
+FetchOptions options = new FetchOptions().retryer(retryer);
+
+try (Repository repository = new CloneBuilder().fetchOptions(options).clone(url, directory)) {
+  assertThat(repository.isShallow()).isFalse();
+}
+```
+
+By default operations are reported to `System.Logger`; a `Logger` subclass
+sends them elsewhere.
+
+<!-- DocsExamplesIT#logProgressToYourOwnLogger -->
+```java
+List<String> lines = new ArrayList<>();
+Logger logger =
+    new Logger() {
+      @Override
+      protected void log(Operation operation, String template, Object... args) {
+        lines.add(template.formatted(args));
+      }
+    };
+
+new CloneBuilder()
+    .fetchOptions(new FetchOptions().logger(logger).logLevel(Logger.Level.BASIC))
+    .clone(url, directory)
+    .close();
+
+assertThat(lines).anyMatch(line -> line.startsWith("HEAD is now at "));
+```
+
+Server timeouts are process-wide.
+
+<!-- DocsExamplesIT#setServerTimeouts -->
+```java
+Libgit4j.setServerConnectTimeout(Duration.ofSeconds(10));
+Libgit4j.setServerTimeout(Duration.ofMinutes(2));
+
+Repository.clone(url, directory).close();
+```
+
+## Revisions
+
+<!-- DocsExamplesIT#resolveARevision -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    GitObject parent = repository.revParse("HEAD~1");
+    Commit commit = parent.peelToCommit()) {
+  assertThat(parent.type()).isEqualTo(ObjectType.COMMIT);
+  assertThat(parent.id()).isEqualTo(Oid.fromString(commitId));
+  assertThat(commit.message()).isEqualTo("two\n");
+}
+```
+
+## Config
+
+<!-- DocsExamplesIT#readAndWriteConfig -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    Config config = repository.config()) {
+  assertThat(config.get("remote.origin.url")).contains(url);
+
+  config.set("core.autocrlf", "false");
+
+  assertThat(config.get("core.autocrlf")).contains("false");
+}
+```
+
+<!-- DocsExamplesIT#readAConfigFile -->
+```java
+Path file = Files.writeString(directory.resolve("settings"), "[user]\n\tname = Ada\n");
+
+try (Config config = Config.open(file)) {
+  assertThat(config.get("user.name")).contains("Ada");
+}
+```
+
+The config search path is process-wide, like the timeouts.
+
+<!-- DocsExamplesIT#ignoreTheSystemAndUserGitConfig -->
+```java
+Libgit4j.ignoreSystemConfig();
+Libgit4j.setConfigSearchPath(ConfigLevel.GLOBAL, List.of(home));
+Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of());
+
+assertThat(Libgit4j.configSearchPath(ConfigLevel.SYSTEM)).isEmpty();
+```
+
+## Fetch
+
+<!-- DocsExamplesIT#addARemoteAndFetch -->
+```java
+try (Repository repository = Repository.init(directory, new InitOptions().objectFormat(format));
+    Remote origin = repository.addRemote("origin", url)) {
+  origin.fetch(new FetchOptions().tags(Tags.NONE));
+
+  try (GitObject main = repository.revParse("refs/remotes/origin/main")) {
+    assertThat(main.type()).isEqualTo(ObjectType.COMMIT);
+  }
+}
+```
+
+<!-- DocsExamplesIT#fetchOneCommitShallow -->
+```java
+try (Repository repository = Repository.init(directory, new InitOptions().objectFormat(format));
+    Remote origin = repository.addRemote("origin", url)) {
+  origin.fetch(List.of(commitId + ":refs/remotes/origin/pinned"), new FetchOptions().depth(1));
+
+  assertThat(repository.isShallow()).isTrue();
+}
+```
+
+## Checkout
+
+A custom refspec fetches any ref, such as a pull request's head, which can
+then be checked out.
+
+<!-- DocsExamplesIT#fetchACustomRefspecAndCheckItOut -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    Remote origin = repository.findRemote("origin")) {
+  origin.fetch(List.of("+refs/heads/feature:refs/remotes/origin/review"));
+
+  try (GitObject review = repository.revParse("refs/remotes/origin/review")) {
+    repository.checkoutTree(review);
+    repository.setHeadDetached(review.id());
+  }
+}
+assertThat(directory.resolve("feature")).exists();
+```
+
+<!-- DocsExamplesIT#checkOutACommitDetached -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    GitObject commit = repository.revParse(commitId)) {
+  repository.checkoutTree(commit);
+  repository.setHeadDetached(commit.id());
+
+  try (Reference head = repository.head()) {
+    assertThat(head.name()).isEqualTo("HEAD");
+  }
+}
+assertThat(directory.resolve("three")).doesNotExist();
+```
+
+## Submodules
+
+<!-- DocsExamplesIT#updateSubmodules -->
+```java
+try (Repository superproject = Repository.clone(superprojectUrl, directory)) {
+  for (Submodule submodule : superproject.submodules()) {
+    submodule.update();
+
+    assertThat(submodule.workTreeId()).isEqualTo(submodule.headId());
+  }
+}
+```
+
+<!-- DocsExamplesIT#updateASubmoduleShallow -->
+```java
+try (Repository superproject = Repository.clone(superprojectUrl, directory)) {
+  Submodule lib = superproject.submodules().getFirst();
+
+  lib.update(new FetchOptions().depth(1));
+
+  try (Repository submodule = Repository.open(directory.resolve(lib.path()))) {
+    assertThat(submodule.isShallow()).isTrue();
+  }
+}
+```
+
+Like git since 2.38.1, a submodule from a local path or a `file://` URL needs
+an opt-in.
+
+<!-- DocsExamplesIT#allowASubmoduleFromALocalPath -->
+```java
+try (Repository superproject = Repository.clone(superprojectUrl, directory);
+    Config config = superproject.config()) {
+  config.set("submodule.lib.url", localSubmodule.toString());
+  Submodule lib = superproject.submodules().getFirst();
+
+  lib.update(new FetchOptions().allowFileProtocol(true));
+
+  assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+}
+```
+
+## Errors and version
+
+Every failure is an unchecked `GitException` with an `ErrorCode`.
+
+<!-- DocsExamplesIT#handleErrors -->
+```java
+Path missing = directory.resolve("missing");
+
+assertThatThrownBy(() -> Repository.open(missing))
+    .isInstanceOfSatisfying(
+        GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+```
+
+<!-- DocsExamplesIT#readTheLibgit2Version -->
+```java
+Libgit4j.Version version = Libgit4j.version();
+
+assertThat(version.major()).isGreaterThanOrEqualTo(2);
+```
