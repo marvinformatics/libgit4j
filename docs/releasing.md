@@ -29,10 +29,20 @@ libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<pa
 2. The CI [platform matrix]({{ site.baseurl }}{% link architecture.md %}#platforms) runs
    every test on each platform's runner against the libgit4j-libgit2 in
    `<libgit4j-libgit2.version>`.
-3. The deploy job signs the API with `-Drevision=<version>`, publishes it to
-   Maven Central and attaches the jars to the release.
+3. The deploy job builds the api jar, its sources and Javadoc jars and its
+   consumer POM with `-Drevision=<version>`.
+   `.github/scripts/publish-to-central.sh`, the script that also publishes
+   libgit4j-libgit2, signs them, uploads them through the Central Publisher API
+   and waits until Maven Central has published them; it fails on any other
+   outcome. Only then does the job attach the jars to the release.
 
 A release is not published unless every platform in the matrix passed.
+
+To publish an existing release again, for example after Central rejected an
+upload, run the Release workflow by hand with the release's tag. It skips the
+platform matrix, so it first requires the tag's GitHub release and a
+successful `ci` check on the tag's commit, then runs the same deploy job from that tag. A version already on
+Central is left as it is.
 
 ## Documentation
 
