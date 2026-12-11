@@ -149,6 +149,8 @@ jobs:
       SOURCE: ${{ needs.state.outputs.source }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.state.outputs.source == 'build'
@@ -176,15 +178,19 @@ jobs:
           done
           cp "${jar}" "${RUNNER_TEMP}/release/"
           (cd "${RUNNER_TEMP}/release" && sha256sum -- * > SHA256SUMS)
+          built_from="${GITHUB_SHA}"
+          if [[ "${SOURCE}" != build ]]; then
+            built_from="$(git log -1 --format=%H -G '<libgit2\.(version|build)>' -- pom.xml)"
+          fi
           {
-            echo "libgit4j-libgit2 ${VERSION}: libgit2 v${VERSION%-*}, build ${VERSION##*-}, from ${GITHUB_SHA}."
+            echo "libgit4j-libgit2 ${VERSION}: libgit2 v${VERSION%-*}, build ${VERSION##*-}, from ${built_from}."
             echo
             echo "Linux images and bundled dependencies:"
             echo '```'
             grep -E '^(FROM|ARG)' libgit2/Dockerfile
             echo '```'
           } > "${RUNNER_TEMP}/notes.md"
-          gh release create "libgit2-v${VERSION}" "${RUNNER_TEMP}"/release/* --target "${GITHUB_SHA}" \
+          gh release create "libgit2-v${VERSION}" "${RUNNER_TEMP}"/release/* --target "${built_from}" \
             --title "libgit4j-libgit2 ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md" --latest=false
 
   bump-libgit4j:

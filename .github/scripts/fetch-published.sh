@@ -39,7 +39,8 @@ for suffix in .jar -sources.jar -javadoc.jar .pom; do
   if [[ "${registry}" == central ]]; then
     signature="${signatures}/${artifact}-${version}${suffix}.asc"
     curl -sfL --retry 3 -o "${signature}" "${base}${suffix}.asc"
-    if ! gpg --batch --status-fd 1 --verify "${signature}" "${file}" 2> /dev/null | grep -q "^\[GNUPG:\] VALIDSIG ${signing_key} "; then
+    if ! gpg --batch --status-fd 1 --verify "${signature}" "${file}" 2> /dev/null \
+        | awk -v key="${signing_key}" '$2 == "VALIDSIG" && $NF == key { found = 1 } END { exit !found }'; then
       echo "::error::${artifact}-${version}${suffix} on Maven Central has no valid signature by ${signing_key}." >&2
       exit 1
     fi

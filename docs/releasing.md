@@ -38,7 +38,9 @@ its files, never a rebuild: `.github/scripts/fetch-published.sh` downloads
 them, from Central only with a valid `.asc` signature by the release key for
 each. Only a version neither registry has is published from the build, and
 then both jobs publish that one build. Neither workflow runs twice at once, so
-no other build can land in between.
+no other build can land in between. The `libgit2-v<version>` release targets
+the commit that built its files: the run's own commit for a fresh build, else
+the last commit that changed `<libgit2.version>` or `<libgit2.build>`.
 
 libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<patch>`:
 

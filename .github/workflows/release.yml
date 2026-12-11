@@ -102,11 +102,19 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
+      - name: Build nothing when a registry already has the version, as every job then takes its files
+        if: needs.version.outputs.source != 'build'
+        env:
+          SOURCE: ${{ needs.version.outputs.source }}
+        run: echo "libgit4j-api ${VERSION} comes from ${SOURCE}"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.version.outputs.source == 'build'
         with:
           ref: refs/tags/${{ needs.version.outputs.tag }}
 
       - name: Read the JDK version from the tag, or from this workflow's commit when the tag predates .java-version
+        if: needs.version.outputs.source == 'build'
         run: |
           if [[ -f .java-version ]]; then
             cp .java-version "${RUNNER_TEMP}/.java-version"
@@ -116,11 +124,13 @@ jobs:
           fi
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: needs.version.outputs.source == 'build'
         with:
           distribution: temurin
           java-version-file: ${{ runner.temp }}/.java-version
 
       - name: Build the api jar, its sources and Javadoc, and its consumer POM
+        if: needs.version.outputs.source == 'build'
         run: |
           ./mvnw -B -ntp install -Prelease -DskipTests -Dgpg.skip -Drevision="${VERSION}" -pl api -am
           files="${RUNNER_TEMP}/libgit4j-api"
@@ -129,6 +139,7 @@ jobs:
           cp "${HOME}/.m2/repository/com/marvinformatics/libgit4j/libgit4j-api/${VERSION}/libgit4j-api-${VERSION}.pom" "${files}/"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.version.outputs.source == 'build'
         with:
           name: libgit4j-api
           path: ${{ runner.temp }}/libgit4j-api
