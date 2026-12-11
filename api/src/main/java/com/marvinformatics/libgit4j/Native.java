@@ -6,6 +6,7 @@ import com.marvinformatics.libgit4j.internal.ffi.Git2;
 import com.marvinformatics.libgit4j.internal.ffi.Git2Loader;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Matcher;
@@ -118,6 +119,20 @@ final class Native {
     git2().git_strarray$strings(gitStrarray, stringPointers);
     git2().git_strarray$count(gitStrarray, elements.size());
     return gitStrarray;
+  }
+
+  static List<String> readAndDisposeGitStrarray(MemorySegment gitStrarray) {
+    try {
+      long count = git2().git_strarray$count(gitStrarray);
+      MemorySegment strings = git2().git_strarray$strings(gitStrarray).reinterpret(count * ADDRESS.byteSize());
+      List<String> elements = new ArrayList<>();
+      for (long i = 0; i < count; i++) {
+        elements.add(readCStringOrNull(strings.getAtIndex(ADDRESS, i)));
+      }
+      return List.copyOf(elements);
+    } finally {
+      git2().git_strarray_dispose(gitStrarray);
+    }
   }
 
   static MemorySegment allocateNativeOid(Arena arena, Oid oid) {

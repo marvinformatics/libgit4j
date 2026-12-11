@@ -37,6 +37,13 @@ class OidTest {
     assertThat(Oid.fromString(SHA256_HEX).toBytes()).hasSize(32);
   }
 
+  @Test
+  void isZeroOnlyForAllZeroIds() {
+    assertThat(Oid.fromString("0".repeat(40)).isZero()).isTrue();
+    assertThat(Oid.fromString("0".repeat(64)).isZero()).isTrue();
+    assertThat(Oid.fromString("0".repeat(39) + "1").isZero()).isFalse();
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {SHA1_HEX, SHA256_HEX, "ABCDEF0123456789ABCDEF0123456789ABCDEF01"})
   void isFullObjectIdAcceptsSha1AndSha256IdsInEitherCase(String fullHexId) {

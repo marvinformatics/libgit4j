@@ -105,7 +105,7 @@ default.
 
 - Every native handle is owned by exactly one Java object, which frees it in
   `close()`. Every handle type (`Repository`, `Remote`, `GitObject`, `Commit`,
-  `Reference`, `Config`, `Index`, `TreeBuilder`) is `AutoCloseable` and is meant for
+  `Reference`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `Diff`, `Blame`) is `AutoCloseable` and is meant for
   try-with-resources: `close()` throws no checked exception, and calling it
   again does nothing. Every method that returns a handle hands it straight to
   the caller to scope, and the repository holds each child strongly until the

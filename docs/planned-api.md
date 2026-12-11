@@ -81,6 +81,13 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `blob(bytes)`, `treeBuilder()` | `git hash-object -w`, `git mktree` | Write blobs and trees without an index; see `TreeBuilder` |
 | `remoteAnonymous(url)` | `git push <url>` | A remote that is not saved in the config |
 | `addSubmodule(url, path)`, `addSubmodule(url, path, FetchOptions)` | `git submodule add` | Clone a submodule and stage it with `.gitmodules` |
+| `statuses()`, `statuses(StatusOptions)` | `git status --porcelain` | One `StatusEntry` per changed path; see `StatusOptions` |
+| `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
+| `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
+| `diffTreeToTree(old, new, DiffOptions)`, `diffTreeToIndex(tree, DiffOptions)`, `diffIndexToWorkTree(DiffOptions)`, `diffTreeToWorkTreeWithIndex(tree, DiffOptions)`, `diffTreeToWorkTree(tree, DiffOptions)` | `git diff <old> <new>`, `git diff --cached <tree>`, `git diff`, `git diff <tree>` | A `Diff`; a `null` tree is the empty tree. `diffTreeToWorkTree` ignores the index |
+| `blameFile(path)`, `blameFile(path, BlameOptions)` | `git blame -- <path>` | A `Blame` of the committed file |
+| `describe(oid, DescribeOptions)`, `describeWorkTree(DescribeOptions)` | `git describe [--dirty]` | The nearest tag; see `DescribeOptions` |
+| `note(ref, author, committer, target, message, force)`, `findNote(ref, target)`, `notes(ref)`, `noteDelete(ref, author, committer, target)`, `noteDefaultRef()` | `git notes add/show/list/remove/get-ref` | A `null` ref is `core.notesRef`, else `refs/notes/commits`; a missing note or notes ref reads as empty |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
 ```java
@@ -130,10 +137,8 @@ try (Repository repo = new CloneBuilder()
 
 `push(refspecs)`, `push(refspecs, FetchOptions)`, like
 `git push <remote> <refspec>...`, with full reference names as destinations.
-It pushes to `pushUrl()` (`remote.<name>.pushurl`) when set, else to `url()`.
-A local push URL other than `url()` fails with `NOT_SUPPORTED`, because
-libgit2's local transport would push to `url()`; push through
-`remoteAnonymous(pushUrl)` instead.
+It pushes to `pushUrl()` (`remote.<name>.pushurl`) when set, else to `url()`,
+with `pushRefspecs()` (`remote.<name>.push`) when no refspec is given.
 Of the options, the credentials, retryer and logger apply. A reference the
 remote rejects fails the push with `GENERIC`, naming the reference and the
 remote's reason; one that is not a fast-forward fails with `NOT_FAST_FORWARD`
@@ -144,8 +149,9 @@ SHA-256 repository pushes only to a local path or a `file://` URL.
 
 ## Index
 
-`addPath(path)` (`git add <path>`), `addAll(pathspecs)` (`git add -A`, the
-whole work tree for an empty list), `removePath(path)` (`git rm --cached`),
+`addPath(path)` (`git add <path>`), `addAll()` (`git add -A`),
+`addAll(pathspecs)` (`git add -A <pathspec>...`, the whole work tree for an
+empty list), `removePath(path)` (`git rm --cached`),
 `write()`, which saves `.git/index`, and `writeTree()` (`git write-tree`),
 which returns the root tree's `Oid` for `Repository.commit`. Symlinks are
 staged as links, mode `120000`, where `core.symlinks` is true. Like git, it
@@ -155,6 +161,60 @@ refuses paths a checkout would refuse, such as a symlink named `.gitmodules`.
 
 A record of `name`, `email` and `when`, an `OffsetDateTime` truncated to whole
 seconds. `Signature.now(name, email)` uses the current time.
+
+## Commit
+
+`message()`, `summary()`, `author()`, `committer()`, `parentIds()` (empty for
+a root commit) and `treeId()`, like `git log -1 --format=%B/%s/%an/%cn/%P/%T`.
+
+## StatusOptions
+
+By default `statuses()` reports like `git status --untracked-files=all`:
+every untracked file, no ignored ones and no rename detection, as git2-rs,
+pygit2 and Rugged do. `includeUntracked(false)`, `includeIgnored(true)`,
+`detectRenames(true)` (`StatusEntry.oldPath()` then names the old path) and
+`pathspecs(list)` deviate. A bare repository fails with `BARE_REPO`.
+
+## Diff
+
+`AutoCloseable`. `deltas()` lists a `DiffDelta` per file (a `Delta` status,
+the old and new `DiffFile` with path, id, size and `FileMode`, and the rename
+similarity); `stats()` is `--shortstat`; `toText(DiffFormat)` prints `PATCH`,
+`PATCH_HEADER`, `RAW`, `NAME_ONLY`, `NAME_STATUS` or `PATCH_ID`.
+`findSimilar()` and `findSimilar(DiffFindOptions)` turn deletes and adds into
+renames and copies (`-M`, `-C`, `-B`), following `diff.renames` when nothing
+is set; `merge(other)` appends another diff. `DiffOptions` sets pathspecs,
+context, untracked and ignored files, `-R`, whitespace and submodule handling;
+by default it is `git diff`.
+
+## Blame
+
+`AutoCloseable`. `hunks()` lists `BlameHunk`s in line order, each with its
+line range, the final and original commit ids, signatures and path, the
+summary and the boundary flag; `hunkByLine(n)` finds one, `lines()` reads the
+blamed text. `blameBuffer(bytes)` blames edited content on top, like
+`git blame --contents`, with uncommitted lines on an all-zero id
+(`Oid.isZero()`); its `lines()` are the given content's, and an empty buffer
+is refused. `BlameOptions` sets `newestCommit`, `oldestCommit`,
+`lines(min, max)`, `firstParent`, `ignoreWhitespace` and `useMailmap`.
+
+## DescribeOptions
+
+By default `git describe`: annotated tags only, 7-character ids. `tags`,
+`all`, `pattern`, `firstParentOnly`, `showCommitIdAsFallback` (`--always`),
+`abbreviatedSize`, `alwaysUseLongFormat` (`--long`) and `dirtySuffix`
+(`--dirty`) deviate. With no tag to use it fails with `errorClass()`
+`DESCRIBE`.
+
+## Revwalk
+
+`AutoCloseable` and `Iterable<Oid>`, like `git rev-list`. `pushHead()`,
+`push(oid)`, `pushReference(name)`, `pushGlob(glob)` and `pushRange("a..b")`
+pick the starting commits; `hide(oid)`, `hideHead()`, `hideReference(name)`
+and `hideGlob(glob)` leave commits and their ancestors out. `sorting(Set<Sort>)`
+takes `TOPOLOGICAL`, `TIME` and `REVERSE`; `firstParentOnly()` is
+`--first-parent`; `reset()` clears the pushed and hidden commits and the
+sorting. A missing reference fails with `errorClass()` `REFERENCE`.
 
 ## TreeBuilder
 

@@ -212,6 +212,354 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** {@code git status --porcelain --untracked-files=all}; see {@link #statuses(StatusOptions)}. */
+  public List<StatusEntry> statuses() {
+    return statuses(new StatusOptions());
+  }
+
+  /**
+   * {@code git status --porcelain}: every path that differs between {@code HEAD}, the index and the
+   * working tree, sorted by path.
+   *
+   * @throws GitException {@link ErrorCode#BARE_REPO} in a bare repository
+   */
+  public List<StatusEntry> statuses(StatusOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_status_list_new(out, requireOpenPointer(), options.toNative(arena)));
+      MemorySegment list = Native.readPointer(out);
+      try {
+        long count = git2().git_status_list_entrycount(list);
+        List<StatusEntry> entries = new ArrayList<>();
+        for (long i = 0; i < count; i++) {
+          entries.add(StatusEntry.fromNative(git2().git_status_byindex(list, i)));
+        }
+        return List.copyOf(entries);
+      } finally {
+        git2().git_status_list_free(list);
+      }
+    }
+  }
+
+  /**
+   * The status of one file, empty when it is unchanged ({@code git_status_file}, git2-rs {@code
+   * status_file}).
+   *
+   * @param path relative to the working tree, with {@code /} as separator
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if the file is in none of {@code HEAD}, the
+   *     index and the working tree; {@link ErrorCode#AMBIGUOUS} if {@code path} is a directory
+   */
+  public Set<Status> statusFile(String path) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment flags = arena.allocate(ValueLayout.JAVA_INT);
+      Native.check(git2().git_status_file(flags, requireOpenPointer(), arena.allocateFrom(path)));
+      return Status.fromLibgit2(flags.get(ValueLayout.JAVA_INT, 0));
+    }
+  }
+
+  /**
+   * {@code git check-ignore -q --no-index <path>}: whether the ignore rules would leave {@code path}
+   * untracked, whether or not it exists ({@code git_status_should_ignore}, git2-rs {@code
+   * status_should_ignore}).
+   *
+   * @param path relative to the working tree, with {@code /} as separator
+   */
+  public boolean statusShouldIgnore(String path) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment ignored = arena.allocate(ValueLayout.JAVA_INT);
+      Native.check(git2().git_status_should_ignore(ignored, requireOpenPointer(), arena.allocateFrom(path)));
+      return ignored.get(ValueLayout.JAVA_INT, 0) != 0;
+    }
+  }
+
+  /**
+   * {@code git describe <commit>}: the nearest tag reachable from {@code commit}, such as {@code
+   * v1.0-2-g1a2b3c4} ({@code git_describe_commit}, git2-rs {@code Object::describe}).
+   *
+   * @throws GitException of {@link ErrorClass#DESCRIBE} if no tag is reachable and {@link
+   *     DescribeOptions#showCommitIdAsFallback} is off
+   */
+  public String describe(Oid commit, DescribeOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_describe_commit(
+              out, lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value()), options.toNative(arena)));
+      return formatAndFree(arena, Native.readPointer(out), options);
+    }
+  }
+
+  /**
+   * {@code git describe [--dirty]}: describes {@code HEAD}, adding {@link
+   * DescribeOptions#dirtySuffix} when the working tree differs ({@code git_describe_workdir}, git2-rs
+   * {@code Repository::describe}).
+   *
+   * @throws GitException of {@link ErrorClass#DESCRIBE} if no tag is reachable and {@link
+   *     DescribeOptions#showCommitIdAsFallback} is off
+   */
+  public String describeWorkTree(DescribeOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_describe_workdir(out, requireOpenPointer(), options.toNative(arena)));
+      return formatAndFree(arena, Native.readPointer(out), options);
+    }
+  }
+
+  private static String formatAndFree(Arena arena, MemorySegment result, DescribeOptions options) {
+    MemorySegment buffer = git2().git_buf$allocate(arena);
+    try {
+      Native.check(git2().git_describe_format(buffer, result, options.toNativeFormat(arena)));
+      return Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+    } finally {
+      git2().git_buf_dispose(buffer);
+      git2().git_describe_result_free(result);
+    }
+  }
+
+  /**
+   * {@code git notes add [-f] -m <message> <target>}: attaches a note to {@code target}, committing
+   * it to {@code notesRef} ({@code git_note_create}, git2-rs {@code note}).
+   *
+   * @param notesRef such as {@code refs/notes/review}; {@code null} for {@link #noteDefaultRef()}
+   * @param force replaces an existing note instead of failing with {@link ErrorCode#EXISTS}
+   * @return the note's blob id
+   */
+  public Oid note(String notesRef, Signature author, Signature committer, Oid target, String message, boolean force) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = git2().git_oid$allocate(arena);
+      Native.check(
+          git2().git_note_create(
+              out,
+              requireOpenPointer(),
+              allocateOrNull(arena, notesRef),
+              author.toNativeFreedWith(arena),
+              committer.toNativeFreedWith(arena),
+              Native.allocateNativeOid(arena, target),
+              arena.allocateFrom(message),
+              force ? 1 : 0));
+      return Native.toOidOrNull(out);
+    }
+  }
+
+  /**
+   * {@code git notes show <target>}: the note attached to {@code target}, empty if there is none
+   * ({@code git_note_read}, git2-rs {@code find_note}).
+   *
+   * @param notesRef {@code null} for {@link #noteDefaultRef()}
+   */
+  public Optional<Note> findNote(String notesRef, Oid target) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      int result =
+          git2().git_note_read(
+              out, requireOpenPointer(), allocateOrNull(arena, notesRef), Native.allocateNativeOid(arena, target));
+      if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
+        return Optional.empty();
+      }
+      Native.check(result);
+      MemorySegment note = Native.readPointer(out);
+      try {
+        return Optional.of(Note.fromNative(note));
+      } finally {
+        git2().git_note_free(note);
+      }
+    }
+  }
+
+  /**
+   * {@code git notes remove <target>}: commits the removal of {@code target}'s note ({@code
+   * git_note_remove}, git2-rs {@code note_delete}).
+   *
+   * @param notesRef {@code null} for {@link #noteDefaultRef()}
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if {@code target} has no note
+   */
+  public void noteDelete(String notesRef, Signature author, Signature committer, Oid target) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_note_remove(
+              requireOpenPointer(),
+              allocateOrNull(arena, notesRef),
+              author.toNativeFreedWith(arena),
+              committer.toNativeFreedWith(arena),
+              Native.allocateNativeOid(arena, target)));
+    }
+  }
+
+  /**
+   * {@code git notes list}: every note in {@code notesRef}, empty if that reference does not exist
+   * ({@code git_note_iterator_new}, git2-rs {@code notes}).
+   *
+   * @param notesRef {@code null} for {@link #noteDefaultRef()}
+   */
+  public List<NoteEntry> notes(String notesRef) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      int result = git2().git_note_iterator_new(out, requireOpenPointer(), allocateOrNull(arena, notesRef));
+      if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
+        return List.of();
+      }
+      Native.check(result);
+      MemorySegment iterator = Native.readPointer(out);
+      try {
+        MemorySegment noteId = git2().git_oid$allocate(arena);
+        MemorySegment annotatedId = git2().git_oid$allocate(arena);
+        List<NoteEntry> entries = new ArrayList<>();
+        int next;
+        while ((next = git2().git_note_next(noteId, annotatedId, iterator)) == 0) {
+          entries.add(new NoteEntry(Native.toOidOrNull(noteId), Native.toOidOrNull(annotatedId)));
+        }
+        if (next != git2().GIT_ITEROVER()) {
+          Native.check(next);
+        }
+        return List.copyOf(entries);
+      } finally {
+        git2().git_note_iterator_free(iterator);
+      }
+    }
+  }
+
+  /** {@code git notes get-ref}: {@code core.notesRef}, else {@code refs/notes/commits}. */
+  public String noteDefaultRef() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      try {
+        Native.check(git2().git_note_default_ref(buffer, requireOpenPointer()));
+        return Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+      } finally {
+        git2().git_buf_dispose(buffer);
+      }
+    }
+  }
+
+  private static MemorySegment allocateOrNull(Arena arena, String text) {
+    return text == null ? MemorySegment.NULL : arena.allocateFrom(text);
+  }
+
+  /**
+   * {@code git diff <old> <new>}: the changes from one tree to another ({@code
+   * git_diff_tree_to_tree}, git2-rs {@code diff_tree_to_tree}).
+   *
+   * @param oldTree {@code null} for the empty tree, so every file is added
+   * @param newTree {@code null} for the empty tree, so every file is deleted
+   */
+  public Diff diffTreeToTree(Oid oldTree, Oid newTree, DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_tree_to_tree(
+              out, requireOpenPointer(), treeOrNull(arena, oldTree), treeOrNull(arena, newTree), options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git diff --cached <tree>}: the changes staged in the index since {@code tree} ({@code
+   * git_diff_tree_to_index}, git2-rs {@code diff_tree_to_index}).
+   *
+   * @param tree {@code null} for the empty tree, as on an unborn branch
+   */
+  public Diff diffTreeToIndex(Oid tree, DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_tree_to_index(
+              out, requireOpenPointer(), treeOrNull(arena, tree), MemorySegment.NULL, options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git diff}: the changes in the working tree not staged in the index ({@code
+   * git_diff_index_to_workdir}, git2-rs {@code diff_index_to_workdir}).
+   */
+  public Diff diffIndexToWorkTree(DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_index_to_workdir(out, requireOpenPointer(), MemorySegment.NULL, options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * The working tree against {@code tree} file by file, ignoring the index, so a file deleted from
+   * the index but still on disk shows as unchanged ({@code git_diff_tree_to_workdir}, git2-rs {@code
+   * diff_tree_to_workdir}). {@link #diffTreeToWorkTreeWithIndex} is {@code git diff <tree>}.
+   *
+   * @param tree {@code null} for the empty tree
+   */
+  public Diff diffTreeToWorkTree(Oid tree, DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_tree_to_workdir(out, requireOpenPointer(), treeOrNull(arena, tree), options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git diff <tree>}: the changes in the working tree, staged or not, since {@code tree}
+   * ({@code git_diff_tree_to_workdir_with_index}, git2-rs {@code diff_tree_to_workdir_with_index}).
+   *
+   * @param tree {@code null} for the empty tree
+   */
+  public Diff diffTreeToWorkTreeWithIndex(Oid tree, DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_tree_to_workdir_with_index(
+              out, requireOpenPointer(), treeOrNull(arena, tree), options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  private MemorySegment treeOrNull(Arena arena, Oid tree) {
+    return tree == null ? MemorySegment.NULL : lookupFreedWith(arena, tree, ObjectType.TREE.libgit2Value());
+  }
+
+  /** {@code git blame HEAD -- <path>}; see {@link #blameFile(String, BlameOptions)}. */
+  public Blame blameFile(String path) {
+    return blameFile(path, new BlameOptions());
+  }
+
+  /**
+   * {@code git blame -- <path>}: the commit that last changed each line of the committed file
+   * ({@code git_blame_file}, git2-rs {@code blame_file}). Blame uncommitted edits with {@link
+   * Blame#blameBuffer}.
+   *
+   * @param path relative to the working tree, with {@code /} as separator
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if the file is not in the blamed commit
+   */
+  public Blame blameFile(String path, BlameOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_blame_file(out, requireOpenPointer(), arena.allocateFrom(path), options.toNative(arena)));
+      return new Blame(Native.readPointer(out), this);
+    }
+  }
+
+  /** An empty {@link Revwalk}; push at least one commit, such as with {@link Revwalk#pushHead()}. */
+  public Revwalk revwalk() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_revwalk_new(out, requireOpenPointer()));
+      return new Revwalk(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git show -s <id>}: the commit with that id.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such commit
+   */
+  public Commit findCommit(Oid id) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_commit_lookup(out, requireOpenPointer(), Native.allocateNativeOid(arena, id)));
+      return new Commit(Native.readPointer(out), this);
+    }
+  }
+
   /**
    * {@code git commit-tree} plus {@code git update-ref}: writes a commit of {@code tree} and, unless
    * {@code updateRef} is {@code null}, points that reference at it. {@code "HEAD"} updates the
@@ -240,7 +588,7 @@ public final class Repository extends NativeHandle {
           git2().git_commit_create(
               id,
               requireOpenPointer(),
-              updateRef == null ? MemorySegment.NULL : arena.allocateFrom(updateRef),
+              allocateOrNull(arena, updateRef),
               author.toNativeFreedWith(arena),
               committer.toNativeFreedWith(arena),
               MemorySegment.NULL,
@@ -291,7 +639,7 @@ public final class Repository extends NativeHandle {
               arena.allocateFrom(name),
               Native.allocateNativeOid(arena, target),
               force ? 1 : 0,
-              logMessage == null ? MemorySegment.NULL : arena.allocateFrom(logMessage)));
+              allocateOrNull(arena, logMessage)));
       return new Reference(Native.readPointer(out), this);
     }
   }

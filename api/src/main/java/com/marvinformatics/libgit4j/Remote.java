@@ -104,28 +104,17 @@ public final class Remote extends NativeHandle {
    * #pushUrl()} when set, else to {@link #url()}. Of the options, the credentials, which go only to
    * the origin of that URL, the retryer and the logger apply; the depth and tags do not. A SHA-256
    * repository pushes only to a local path or {@code file://} URL: libgit2 does not tell a git
-   * server the object format, and the server then refuses the push. A push URL that is a local path
-   * or {@code file://} URL is refused unless it equals the URL, because libgit2's local transport
-   * would push to the URL instead.
+   * server the object format, and the server then refuses the push.
    *
    * @throws GitException {@link ErrorCode#NOT_FAST_FORWARD} if a destination is not an ancestor of
    *     its source and the refspec has no {@code +}; {@link ErrorCode#GENERIC} if the remote rejected
    *     a reference, naming it and the remote's reason; {@link ErrorCode#NOT_SUPPORTED} for a SHA-256
-   *     repository and a URL that is not local, or for a local push URL other than the URL; {@link
-   *     ErrorCode#AUTH} if credentials are rejected;
+   *     repository and a URL that is not local; {@link ErrorCode#AUTH} if credentials are rejected;
    *     see {@link GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
    */
   public void push(List<String> refspecs, FetchOptions options) {
     String url = url();
     String pushUrl = pushUrl();
-    if (pushUrl != null && Urls.isLocal(pushUrl) && !pushUrl.equals(url)) {
-      throw new GitException(
-          ErrorCode.NOT_SUPPORTED,
-          ErrorClass.NET,
-          "libgit2 pushes to the URL " + Urls.redact(url) + ", not to the local push URL " + pushUrl
-              + "; push through Repository.remoteAnonymous(pushUrl)",
-          false);
-    }
     String destination = pushUrl != null ? pushUrl : url;
     if (owner().objectFormat() == ObjectFormat.SHA256 && !Urls.isLocal(destination)) {
       throw new GitException(
@@ -135,6 +124,41 @@ public final class Remote extends NativeHandle {
               + "; push to a local path or file:// URL",
           false);
     }
+    boolean localTransportWouldUseTheUrl = pushUrl != null && Urls.isLocal(pushUrl) && !pushUrl.equals(url);
+    if (localTransportWouldUseTheUrl) {
+      try (Remote pushingToThePushUrl = duplicateWithUrl(pushUrl)) {
+        pushingToThePushUrl.pushTo(destination, refspecs, options);
+      }
+    } else {
+      pushTo(destination, refspecs, options);
+    }
+  }
+
+  private Remote duplicateWithUrl(String instanceUrl) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_remote_dup(out, requireOpenPointer()));
+      Remote duplicate = new Remote(Native.readPointer(out), owner());
+      try {
+        Native.check(git2().git_remote_set_instance_url(duplicate.requireOpenPointer(), arena.allocateFrom(instanceUrl)));
+      } catch (GitException e) {
+        duplicate.close();
+        throw e;
+      }
+      return duplicate;
+    }
+  }
+
+  /** The configured {@code remote.<name>.push} refspecs; empty when none are set. */
+  public List<String> pushRefspecs() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment refspecs = git2().git_strarray$allocate(arena);
+      Native.check(git2().git_remote_get_push_refspecs(refspecs, requireOpenPointer()));
+      return Native.readAndDisposeGitStrarray(refspecs);
+    }
+  }
+
+  private void pushTo(String destination, List<String> refspecs, FetchOptions options) {
     NetworkOperationRunner.runWithRetriesAndLogging(
         new Operation.Push(destination, refspecs),
         options,
@@ -225,6 +249,7 @@ public final class Remote extends NativeHandle {
   @Override
   String describeOpen() {
     String name = name();
-    return name == null ? Urls.redact(url()) : name + " " + Urls.redact(url());
+    String url = Urls.redact(url() != null ? url() : pushUrl());
+    return name == null ? url : name + " " + url;
   }
 }

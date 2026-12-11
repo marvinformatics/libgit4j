@@ -292,7 +292,7 @@ Signature author = new Signature("Jane Doe", "jane@example.com", OffsetDateTime.
 try (Repository repository = Repository.init(directory, options);
     Index index = repository.index()) {
   Files.writeString(directory.resolve("README.md"), "# Hello\n");
-  index.addAll(List.of());
+  index.addAll();
   index.write();
 
   Oid commit = repository.commit("HEAD", author, author, "Add README", index.writeTree(), List.of());
@@ -340,6 +340,58 @@ try (Repository repository = Repository.init(directory, new InitOptions().bare(t
   try (Reference head = repository.head()) {
     assertThat(head.target()).contains(commit);
   }
+}
+```
+
+## Status and history
+
+`Repository.statuses` lists what `git status --porcelain --untracked-files=all`
+lists, one `StatusEntry` per path; `StatusOptions` adds ignored files, rename
+detection or pathspecs.
+
+<!-- DocsExamplesIT#readTheStatus -->
+```java
+try (Repository repository = Repository.clone(url, directory)) {
+  Files.writeString(directory.resolve("notes.txt"), "draft\n");
+
+  assertThat(repository.statuses()).containsExactly(new StatusEntry("notes.txt", null, Set.of(Status.WORKTREE_NEW)));
+  assertThat(repository.statusFile("notes.txt")).containsExactly(Status.WORKTREE_NEW);
+}
+```
+
+A `Revwalk` is `git rev-list`: push the commits to start from, hide the ones
+to leave out, pick a `Sort`, then iterate the ids.
+
+<!-- DocsExamplesIT#walkTheHistory -->
+```java
+List<String> log = new ArrayList<>();
+
+try (Repository repository = Repository.clone(url, directory);
+    Revwalk walk = repository.revwalk().pushHead().sorting(EnumSet.of(Sort.TOPOLOGICAL))) {
+  for (Oid id : walk) {
+    try (Commit commit = repository.findCommit(id)) {
+      log.add(commit.summary() + " by " + commit.author().name() + ", " + commit.parentIds().size() + " parent(s)");
+    }
+  }
+}
+
+assertThat(log).containsExactly("three by libgit4j, 1 parent(s)", "two by libgit4j, 1 parent(s)", "one by libgit4j, 0 parent(s)");
+```
+
+A `Diff` compares two trees, a tree and the index, or the index and the work
+tree. `findSimilar()` pairs renames as `git diff` does; `toText` prints it in
+any of `git diff`'s formats.
+
+<!-- DocsExamplesIT#diffTwoCommits -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    GitObject head = repository.revParse("HEAD");
+    Commit newer = head.peelToCommit();
+    Commit older = repository.findCommit(newer.parentIds().getFirst());
+    Diff diff = repository.diffTreeToTree(older.treeId(), newer.treeId(), new DiffOptions()).findSimilar()) {
+  assertThat(diff.toText(DiffFormat.NAME_STATUS)).isEqualTo("A\tthree\n");
+  assertThat(diff.stats()).isEqualTo(new DiffStats(1, 1, 0));
+  assertThat(diff.toText(DiffFormat.PATCH)).contains("+three\n");
 }
 ```
 

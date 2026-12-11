@@ -7,6 +7,10 @@ import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.Config;
 import com.marvinformatics.libgit4j.ConfigLevel;
+import com.marvinformatics.libgit4j.Diff;
+import com.marvinformatics.libgit4j.DiffFormat;
+import com.marvinformatics.libgit4j.DiffOptions;
+import com.marvinformatics.libgit4j.DiffStats;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.FileMode;
@@ -24,7 +28,11 @@ import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Retryer;
+import com.marvinformatics.libgit4j.Revwalk;
 import com.marvinformatics.libgit4j.Signature;
+import com.marvinformatics.libgit4j.Sort;
+import com.marvinformatics.libgit4j.Status;
+import com.marvinformatics.libgit4j.StatusEntry;
 import com.marvinformatics.libgit4j.Submodule;
 import com.marvinformatics.libgit4j.Tags;
 import com.marvinformatics.libgit4j.TreeBuilder;
@@ -35,7 +43,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -357,7 +367,7 @@ class DocsExamplesIT {
     try (Repository repository = Repository.init(directory, options);
         Index index = repository.index()) {
       Files.writeString(directory.resolve("README.md"), "# Hello\n");
-      index.addAll(List.of());
+      index.addAll();
       index.write();
 
       Oid commit = repository.commit("HEAD", author, author, "Add README", index.writeTree(), List.of());
@@ -401,6 +411,45 @@ class DocsExamplesIT {
       try (Reference head = repository.head()) {
         assertThat(head.target()).contains(commit);
       }
+    }
+  }
+
+  @Test
+  void readTheStatus() throws IOException {
+    try (Repository repository = Repository.clone(url, directory)) {
+      Files.writeString(directory.resolve("notes.txt"), "draft\n");
+
+      assertThat(repository.statuses()).containsExactly(new StatusEntry("notes.txt", null, Set.of(Status.WORKTREE_NEW)));
+      assertThat(repository.statusFile("notes.txt")).containsExactly(Status.WORKTREE_NEW);
+    }
+  }
+
+  @Test
+  void walkTheHistory() {
+    List<String> log = new ArrayList<>();
+
+    try (Repository repository = Repository.clone(url, directory);
+        Revwalk walk = repository.revwalk().pushHead().sorting(EnumSet.of(Sort.TOPOLOGICAL))) {
+      for (Oid id : walk) {
+        try (Commit commit = repository.findCommit(id)) {
+          log.add(commit.summary() + " by " + commit.author().name() + ", " + commit.parentIds().size() + " parent(s)");
+        }
+      }
+    }
+
+    assertThat(log).containsExactly("three by libgit4j, 1 parent(s)", "two by libgit4j, 1 parent(s)", "one by libgit4j, 0 parent(s)");
+  }
+
+  @Test
+  void diffTwoCommits() {
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject head = repository.revParse("HEAD");
+        Commit newer = head.peelToCommit();
+        Commit older = repository.findCommit(newer.parentIds().getFirst());
+        Diff diff = repository.diffTreeToTree(older.treeId(), newer.treeId(), new DiffOptions()).findSimilar()) {
+      assertThat(diff.toText(DiffFormat.NAME_STATUS)).isEqualTo("A\tthree\n");
+      assertThat(diff.stats()).isEqualTo(new DiffStats(1, 1, 0));
+      assertThat(diff.toText(DiffFormat.PATCH)).contains("+three\n");
     }
   }
 
