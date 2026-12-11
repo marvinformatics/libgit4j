@@ -21,9 +21,12 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      packages: read
       pull-requests: read
     outputs:
-      on-central: ${{ steps.state.outputs.on-central }}
+      on-central: ${{ steps.registries.outputs.on-central }}
+      on-github-packages: ${{ steps.registries.outputs.on-github-packages }}
+      source: ${{ steps.registries.outputs.source }}
       released: ${{ steps.state.outputs.released }}
       bumped: ${{ steps.state.outputs.bumped }}
     env:
@@ -31,21 +34,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Find what is already on Maven Central, released on GitHub, and depended on or proposed for the api
+      - name: Find which registries have it, and so where every publication takes its files from
+        id: registries
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .github/scripts/published-files-source.sh com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
+
+      - name: Find what is released on GitHub, and depended on or proposed for the api
         id: state
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          on_central="$(.github/scripts/libgit2-on-central.sh "${VERSION}")"
           released="$(.github/scripts/libgit2-released.sh "${VERSION}")"
           bumped=false
           open_bump_prs="$(gh pr list --head "libgit4j/libgit4j-libgit2-${VERSION}" --state open --json number --jq length)"
           if [[ "$(.github/scripts/pom-property.sh libgit4j-libgit2.version)" == "${VERSION}" || "${open_bump_prs}" != 0 ]]; then
             bumped=true
           fi
-          echo "libgit4j-libgit2 ${VERSION}: on Maven Central: ${on_central}, GitHub release: ${released}, api moved or PR open: ${bumped}"
+          echo "libgit4j-libgit2 ${VERSION}: GitHub release: ${released}, api moved or PR open: ${bumped}"
           {
-            echo "on-central=${on_central}"
             echo "released=${released}"
             echo "bumped=${bumped}"
           } >> "${GITHUB_OUTPUT}"
@@ -58,15 +65,24 @@ jobs:
     environment: central
     permissions:
       contents: read
+      packages: read
     env:
       VERSION: ${{ needs.build.outputs.version }}
+      SOURCE: ${{ needs.state.outputs.source }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.state.outputs.source == 'build'
         with:
           name: libgit4j-libgit2
           path: ${{ runner.temp }}/libgit4j-libgit2
+
+      - name: Fetch the files GitHub Packages already has, so both registries hold the same bytes
+        if: needs.state.outputs.source != 'build'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .github/scripts/fetch-published.sh "${SOURCE}" "${RUNNER_TEMP}/libgit4j-libgit2" com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -75,7 +91,7 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
 
-      - name: Publish the tested jar to Maven Central
+      - name: Publish the jar to Maven Central
         env:
           CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
@@ -85,75 +101,29 @@ jobs:
   github-packages:
     name: publish libgit4j-libgit2 to GitHub Packages
     needs: [build, state]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    if: needs.state.outputs.on-github-packages == 'false'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
     env:
       VERSION: ${{ needs.build.outputs.version }}
+      SOURCE: ${{ needs.state.outputs.source }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Require the release state, which says where the files come from
-        env:
-          RELEASED: ${{ needs.state.outputs.released }}
-        run: |
-          if [[ -z "${RELEASED}" ]]; then
-            echo "::error::The state job failed, so whether libgit4j-libgit2 ${VERSION} is released, and where its files come from, is unknown; re-run the failed jobs."
-            exit 1
-          fi
-
-      - name: Find whether GitHub Packages already has it
-        id: registry
-        run: |
-          has_it="$(.github/scripts/on-github-packages.sh com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}")"
-          echo "has-it=${has_it}" >> "${GITHUB_OUTPUT}"
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: steps.registry.outputs.has-it == 'false' && needs.state.outputs.released == 'false'
+        if: needs.state.outputs.source == 'build'
         with:
           name: libgit4j-libgit2
           path: ${{ runner.temp }}/libgit4j-libgit2
 
-      - name: Require the GitHub Packages jar to be the released one
-        if: steps.registry.outputs.has-it == 'true' && needs.state.outputs.released == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          dir="${RUNNER_TEMP}/github-packages"
-          mkdir -p "${dir}"
-          curl -sfL --retry 3 -u "token:${GITHUB_TOKEN}" -o "${dir}/libgit4j-libgit2-${VERSION}.jar" \
-            "https://maven.pkg.github.com/${GITHUB_REPOSITORY}/com/marvinformatics/libgit4j/libgit4j-libgit2/${VERSION}/libgit4j-libgit2-${VERSION}.jar"
-          gh release download "libgit2-v${VERSION}" -p SHA256SUMS -D "${RUNNER_TEMP}"
-          if ! grep -F "  libgit4j-libgit2-${VERSION}.jar" "${RUNNER_TEMP}/SHA256SUMS" | (cd "${dir}" && sha256sum -c -); then
-            echo "::error::GitHub Packages serves a libgit4j-libgit2 ${VERSION} jar other than the one released as libgit2-v${VERSION}; delete that version from the package and run again."
-            exit 1
-          fi
-
-      - name: Fetch the released files from Maven Central, as the build assembles no jar once the version is released
-        if: steps.registry.outputs.has-it == 'false' && needs.state.outputs.released == 'true'
-        env:
-          SIGNING_KEY: B1EA4447FF33A22FCB78025A1CF2EDF989937CEA
-        run: |
-          base="https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/${VERSION}/libgit4j-libgit2-${VERSION}"
-          dir="${RUNNER_TEMP}/libgit4j-libgit2"
-          mkdir -p "${dir}" "${RUNNER_TEMP}/signatures"
-          export GNUPGHOME="${RUNNER_TEMP}/gnupg"
-          install -d -m 700 "${GNUPGHOME}"
-          gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys "${SIGNING_KEY}"
-          for suffix in .jar -sources.jar -javadoc.jar .pom; do
-            file="${dir}/libgit4j-libgit2-${VERSION}${suffix}"
-            curl -sfL --retry 3 -o "${file}" "${base}${suffix}"
-            signature="${RUNNER_TEMP}/signatures/libgit4j-libgit2-${VERSION}${suffix}.asc"
-            curl -sfL --retry 3 -o "${signature}" "${base}${suffix}.asc"
-            status="$(gpg --batch --status-fd 1 --verify "${signature}" "${file}")"
-            grep -q "^\[GNUPG:\] VALIDSIG ${SIGNING_KEY} " <<< "${status}"
-          done
+      - name: Fetch the files Maven Central already has, so both registries hold the same bytes
+        if: needs.state.outputs.source != 'build'
+        run: .github/scripts/fetch-published.sh "${SOURCE}" "${RUNNER_TEMP}/libgit4j-libgit2" com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: steps.registry.outputs.has-it == 'false'
         with:
           distribution: temurin
           java-version-file: .java-version
@@ -162,7 +132,6 @@ jobs:
           server-password: GITHUB_TOKEN
 
       - name: Publish the jar to GitHub Packages
-        if: steps.registry.outputs.has-it == 'false'
         run: .github/scripts/publish-to-github-packages.sh "${RUNNER_TEMP}/libgit4j-libgit2" com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
 
   release:
@@ -174,25 +143,24 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      packages: read
     env:
       VERSION: ${{ needs.build.outputs.version }}
+      SOURCE: ${{ needs.state.outputs.source }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.state.outputs.on-central == 'false'
+        if: needs.state.outputs.source == 'build'
         with:
           name: libgit4j-libgit2
           path: ${{ runner.temp }}/libgit4j-libgit2
 
-      - name: Fetch the published jar from Maven Central
-        if: needs.state.outputs.on-central == 'true'
-        run: |
-          url="https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/${VERSION}/libgit4j-libgit2-${VERSION}.jar"
-          mkdir -p "${RUNNER_TEMP}/libgit4j-libgit2"
-          jar="${RUNNER_TEMP}/libgit4j-libgit2/libgit4j-libgit2-${VERSION}.jar"
-          curl -sfL -o "${jar}" "${url}"
-          echo "$(curl -sfL "${url}.sha1")  ${jar}" | sha1sum -c -
+      - name: Fetch the published files, which Maven Central now has too
+        if: needs.state.outputs.source != 'build'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .github/scripts/fetch-published.sh "${SOURCE}" "${RUNNER_TEMP}/libgit4j-libgit2" com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
 
       - name: Create the libgit2-v${{ needs.build.outputs.version }} GitHub release from the published jar
         env:

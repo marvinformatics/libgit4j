@@ -57,11 +57,11 @@ run; see [Secrets](#secrets):
 2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
    which builds libgit2 and its bindings on all six platforms once, tests
    them and assembles one jar. Two independent jobs publish exactly that jar,
-   one to Maven Central and one to GitHub Packages; once the version is
-   released, GitHub Packages gets the files from Central instead, each one
-   checked against its `.asc` signature by the release key; if GitHub Packages
-   already has the version, its jar must match the release's `SHA256SUMS`.
-   Once Central has the jar, it
+   one to Maven Central and one to GitHub Packages, each only where the
+   version is missing. Once either registry has the version, the other one and
+   the GitHub release get that registry's files instead, never a rebuild, so
+   all of them hold the same bytes; files from Central are each checked
+   against their `.asc` signature by the release key. Once Central has the jar, it
    creates the GitHub release `libgit2-v<version>`: one archive per platform,
    the jar and `SHA256SUMS`. That release is what CI and `release.yml` take as
    "on Central", so they never ask Central, which rate-limits CI runners.

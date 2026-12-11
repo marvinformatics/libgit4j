@@ -26,12 +26,19 @@ and open a pull request that moves libgit4j to the new version and to its next
 patch version, because the api build resolves libgit4j-libgit2 from Central
 and that release marks it as there. A Central failure, such as the monthly
 size limit, fails its own job and shows in the run, but does not block GitHub
-Packages; the next push to `main` builds the jar again and retries Central.
-The two registries are written separately, so a rebuild could leave them
-holding different builds of one version. Once the version is released,
-`main.yml` closes that gap: it copies Central's files to GitHub Packages only
-after verifying each one's signature, and it fails if GitHub Packages already
-serves a jar other than the one in the release's `SHA256SUMS`.
+Packages; the next push to `main` retries Central.
+
+Both registries and the GitHub release hold the same bytes of a version by
+construction. Before publishing, `.github/scripts/published-files-source.sh`
+probes both registries once and picks where every job takes the four files
+from: Maven Central if it has the version, else GitHub Packages if it has it,
+else this run's build. A registry that already has the version is skipped. So
+once either registry has a version, the other one and the GitHub release get
+its files, never a rebuild: `.github/scripts/fetch-published.sh` downloads
+them, from Central only with a valid `.asc` signature by the release key for
+each. Only a version neither registry has is published from the build, and
+then both jobs publish that one build. Neither workflow runs twice at once, so
+no other build can land in between.
 
 libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<patch>`:
 
@@ -40,20 +47,20 @@ libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<pa
    every test on each platform's runner against the libgit4j-libgit2 in
    `<libgit4j-libgit2.version>`.
 3. The `package` job builds the api jar, its sources and Javadoc jars and its
-   consumer POM once with `-Drevision=<version>`, and two independent jobs
-   publish those files; one failing does not stop the other:
+   consumer POM once with `-Drevision=<version>`. Two independent jobs publish
+   the files from the source picked as above, each only to a registry that
+   lacks the version; one failing does not stop the other:
    - `central`: `.github/scripts/publish-to-central.sh`, the script that also
      publishes libgit4j-libgit2, signs them, uploads them through the Central
      Publisher API and waits until Maven Central has published them; it fails
      on any other outcome.
    - `github-packages`: `.github/scripts/publish-to-github-packages.sh`, also
-     shared with libgit4j-libgit2, first probes the repository's GitHub
-     Packages Maven registry for all four files: all present skips the upload,
-     only some present fails and names the missing ones. Otherwise it uploads
-     them with `deploy:deploy-file`; if that fails, it probes again and
-     succeeds only if all four are now there, as after a concurrent upload.
+     shared with libgit4j-libgit2, uploads them with `deploy:deploy-file`. The
+     probe before it fails if the registry has only some of the four files,
+     naming the missing ones; delete that package version and run again.
 
-   Once either succeeds, the `attach` job attaches the jars to the release.
+   Once either succeeds, or a registry already had the version, the `attach`
+   job attaches the jars from that same source to the release.
 
 A release is not published unless every platform in the matrix passed.
 
@@ -63,7 +70,8 @@ platform matrix, so it first requires the tag's GitHub release and a
 successful `ci` check on the tag's commit, then runs the same two jobs from
 that tag, with the JDK version in the tag's `.java-version`, or in the
 workflow's own for a tag that predates it. A version
-already on Central or on GitHub Packages is left as it is.
+already on Central or on GitHub Packages is left as it is, and the registry
+that lacks it gets the other one's files, not this run's build.
 
 ### Using a release from GitHub Packages
 
