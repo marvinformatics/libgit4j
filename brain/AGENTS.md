@@ -51,7 +51,9 @@ help. Owner quotes are cited as `owner <date and time>`.
 
 Links between docs are the relationships: a decision links the concepts it
 shapes and the master-plan area it serves; a concept links the decisions behind
-it. Links are relative and must resolve.
+it. Use only inline markdown links (the target in parentheses right after the
+text), never reference-style links: `BrainTest` checks only inline ones.
+Relative links must resolve.
 
 ## Pages
 
@@ -75,6 +77,8 @@ it. Links are relative and must resolve.
 The brain agent gets every owner message and dialog answer verbatim. For each:
 
 1. Drop anything about other projects, and tell the manager it was dropped.
+   The session already strips such mentions before forwarding; this step is
+   the backstop.
 2. Check it against the brain and the root AGENTS.md. If it conflicts with a
    recorded decision or rule, stop: tell the manager at once, quoting both
    sides with dates, and add an entry to `conflicts.md` marked

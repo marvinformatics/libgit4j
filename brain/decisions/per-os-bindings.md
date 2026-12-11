@@ -6,6 +6,7 @@ sources:
   - owner 2026-12-10T09:34
   - owner dialog 2026-12-10 on size_t
   - owner 2026-12-10T11:47
+  - owner dialog 2026-12-11 on how libgit2 gets into Java
   - https://github.com/marvinformatics/libgit4j/pull/2
 ---
 
@@ -20,6 +21,14 @@ sources:
   inconsistency on the libgit2 sources? Should we raise an issue to the
   upstream project?", then "Per-OS bindings".
 - 2026-12-10T11:47: "25MB is fine, go ahead with merge pr-2"
+- Dialog, 2026-12-11, asked whether `libgit2/` met the jextract-module ask:
+  "I don't care that much how libgit2 ends inside java. As long it does, and
+  it's a reproducible process, I'm happy"
+
+## Principle
+
+A reproducible process is what matters; the mechanism is free. The
+jextract-module ask is satisfied.
 
 ## How it is applied
 

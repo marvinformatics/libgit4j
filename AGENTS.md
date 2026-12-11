@@ -8,8 +8,8 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 ## Brain
 
 - `brain/` is libgit4j's OKF brain: the owner's decisions, the master plan of features, and conflicting orders. [brain/AGENTS.md](brain/AGENTS.md) says how it works.
-- Every new session and every agent reads `brain/index.md` and `brain/plan/master-plan.md` before working.
-- Every session launches a dedicated brain agent at its start and keeps it running for the whole session. The session forwards it every owner message and dialog answer verbatim; the agent records decisions and keeps the master plan current.
+- Every new session and every agent reads `brain/index.md` and `brain/plan/master-plan.md` before working. Code reviewers are the exception: they get only the PR number and open the brain only to check a change against recorded decisions, never as context about the PR.
+- Every session launches a dedicated brain agent at its start and keeps it running for the whole session. The session forwards it every owner message and dialog answer verbatim, after removing any mention of other projects; the agent records decisions and keeps the master plan current.
 - The brain agent is libgit4j-only: it is never told about, and never records, any other project.
 - A new owner order that conflicts with the brain or this file goes to the owner, quoting both sides, before anyone acts on it.
 - Brain changes go through a PR like everything else; `BrainTest` validates the folder.
@@ -60,7 +60,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Javadoc on the public API and one class-level Javadoc per class are required; they don't count toward the comment-ratio rule, which covers implementation comments.
 - Never use `containsAnyOf` or `satisfiesAnyOf` in assertions.
 - Two try-with-resources in a row become one `try (A a = ...; B b = ...)`, whether one is nested as the other's whole body or one follows right after the other, as long as statement order and close order stay the same. Keep them apart only when the inner one has its own `catch` or `finally`, or when statements must run between opening the two resources.
-- No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism.
+- No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism. The one exception is runner capacity: a macOS job that GitHub never gives a runner may wait longer and be re-run automatically.
 - Files end with a newline; no trailing spaces.
 - Refer to downstream users as "the first consumer"; never name them.
 

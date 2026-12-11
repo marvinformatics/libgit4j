@@ -1,0 +1,35 @@
+---
+type: decision
+title: macOS jobs may wait longer and re-run when GitHub has no runner
+updated: 2026-12-11
+sources:
+  - owner dialog 2026-12-10 on macOS runner capacity
+  - owner dialog 2026-12-11 "Allow longer mac waits"
+---
+
+# macOS jobs may wait longer and re-run when GitHub has no runner
+
+## Orders
+
+- Dialog, 2026-12-10. GitHub's macOS arm64 runners were short of capacity
+  (actions/runner-images#15291), and about half the macOS test jobs never got
+  a machine and were cancelled: "rerun now, can we give mac 2 hours to run?"
+- Dialog, 2026-12-11, asked how that squares with "No retries, `@Disabled` or
+  timeout bumps for flaky tests": "Allow longer mac waits".
+
+## Decision
+
+A narrow exception for runner capacity: a macOS job that GitHub never gives a
+runner may wait longer and be re-run automatically. Flaky tests still get
+their mechanism fixed, never retries or longer timeouts. The exception is in
+the root AGENTS.md, Code style.
+
+## Status
+
+Planned: no workflow implements the longer wait or the automatic re-run yet.
+See the [master plan](../plan/master-plan.md) and
+[CI and caching](../concepts/ci-and-caching.md).
+
+## Replaced
+
+The open conflict in [conflicts.md](../conflicts.md).

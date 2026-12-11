@@ -13,20 +13,36 @@ they came from; typed messages carry their time (UTC).
 
 ## Open, needs the owner
 
-### Give macOS CI two hours, or no timeout bumps
+### Wrap every libgit2 capability, or stop at JGit parity
+
+- 2026-12-11T15:32: "libgit4j must be feature complete, covering what libgit2
+  offers." The root AGENTS.md (API rules) says "The public API wraps every
+  libgit2 capability", and `ApiCoverageTest` tracks every bound function.
+- Dialog, 2026-12-11, asked whether the yardstick is everything libgit2 offers
+  or JGit's task list: "for libgit4j if it is feature compatible with jgit
+  examples that is fine."
+
+The brain now records JGit parity as the bar for the API (see
+[feature complete](decisions/feature-complete.md)). **Open, needs the
+owner:** does the AGENTS.md API rule stay as written, so functions beyond
+JGit parity are still wrapped, only not before 0.2.0? Or should the rule and
+`not-wrapped.txt` change to say that they are not required?
+
+## Resolved
+
+### Give macOS CI more time, or no timeout bumps
 
 - AGENTS.md (Code style): "No retries, `@Disabled` or timeout bumps for flaky
   tests; fix the mechanism."
 - Dialog, 2026-12-10, on macOS arm64 runners short of capacity
   (actions/runner-images#15291) cancelling about half the macOS test jobs:
   "rerun now, can we give mac 2 hours to run?"
+- Dialog, 2026-12-11, asked about the conflict: "Allow longer mac waits".
 
-The cause there was runner capacity, not a flaky test, so the rule may not
-apply. No workflow sets a two-hour macOS limit today. **Open, needs the
-owner:** is a longer macOS queue or job limit allowed, and does the
-no-timeout-bumps rule cover CI runner capacity?
-
-## Resolved
+**Resolution (owner, 2026-12-11):** a narrow exception for runner capacity.
+A macOS job that GitHub never gives a runner may wait longer and be re-run
+automatically. The flaky-test rule stands. See
+[macOS runner capacity](decisions/macos-runner-capacity.md).
 
 ### JGit drop-in module, then no JGit support
 

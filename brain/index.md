@@ -14,7 +14,8 @@ How the brain works: [AGENTS.md](AGENTS.md).
 
 ### Scope and API
 
-- [Bind every libgit2 symbol and wrap every capability](decisions/bind-and-wrap-everything.md)
+- [The API is feature complete when every JGit example libgit2 can do works](decisions/feature-complete.md)
+- [Bind every libgit2 symbol at all times](decisions/bind-and-wrap-everything.md)
 - [git2-rs-shaped core with LibGit2Sharp sugar on top](decisions/git2-rs-core.md)
 - [Follow the consensus of git2-rs, LibGit2Sharp, pygit2 and Rugged](decisions/follow-other-bindings.md)
 - [No JGit-compatible module](decisions/jgit-compat-dropped.md)
@@ -43,6 +44,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 
 - [A public multi-module project with heavy CI from day zero](decisions/project-setup.md)
 - [CI on the most vanilla GitHub-hosted runners](decisions/vanilla-runners.md)
+- [macOS jobs may wait longer and re-run when GitHub has no runner](decisions/macos-runner-capacity.md)
 - [Publish to Maven Central and GitHub Packages in parallel](decisions/central-and-github-packages.md)
 - [0.1.0, then the full API as one big 0.2.0](decisions/one-big-release.md)
 - [Bump PRs come from the marvinformatics GitHub App](decisions/org-bot.md)

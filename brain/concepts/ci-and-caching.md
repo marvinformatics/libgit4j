@@ -48,7 +48,10 @@ build on Windows arm64).
 ## Gate
 
 The `ci` job needs the warm-up and every row and is the one required check;
-see [protect main](../decisions/protect-main.md).
+see [protect main](../decisions/protect-main.md). macOS jobs that GitHub
+never gives a runner may wait longer and re-run
+([macOS runner capacity](../decisions/macos-runner-capacity.md)); not
+implemented yet.
 
 Every action, image and download is pinned by SHA, digest or sha256 (root
 AGENTS.md, Build and test).

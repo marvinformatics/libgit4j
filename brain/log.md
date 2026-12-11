@@ -10,3 +10,15 @@ Append-only. One entry per ingest, newest last.
 - Wrote the [master plan](plan/master-plan.md), 29 decision pages, 7 concept
   pages and [conflicts.md](conflicts.md): five resolved conflicts, one open
   (macOS CI time limit against the no-timeout-bumps rule).
+- Folded in three owner dialog answers:
+  - "Allow longer mac waits" resolves the macOS conflict as a narrow
+    runner-capacity exception, now also in the root AGENTS.md.
+  - "it's a reproducible process, I'm happy" marks the jextract-module ask
+    satisfied.
+  - "feature compatible with jgit examples", plus "expose the kitchen sink"
+    for the bindings, sets the API's bar and closes the "80 examples"
+    question. This opens a new conflict with the AGENTS.md rule "The public
+    API wraps every libgit2 capability".
+- Applied the review's should-fixes: reviewers are exempt from reading the
+  brain as context, the session strips other projects before forwarding, the
+  HTTPS row cites #2, and only inline links are allowed.

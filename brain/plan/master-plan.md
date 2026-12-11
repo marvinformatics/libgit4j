@@ -17,9 +17,12 @@ and pages.
 
 ## Goals and principles
 
-- **Feature complete with libgit2.** "libgit4j must be feature complete,
-  covering what libgit2 offers." Bind every libgit2 symbol and wrap every
-  capability; see [bind and wrap everything](../decisions/bind-and-wrap-everything.md).
+- **Feature complete.** The API is complete when every JGit example that
+  libgit2 can do works ("for libgit4j if it is feature compatible with jgit
+  examples that is fine"); see [feature complete](../decisions/feature-complete.md).
+- **Bindings: the kitchen sink.** libgit4j-libgit2 binds every exported
+  libgit2 symbol at all times; no release adds a symbol that could have been
+  bound before. See [bind and wrap everything](../decisions/bind-and-wrap-everything.md).
 - **git2-rs-shaped core**, with thin LibGit2Sharp-style sugar only when a real
   caller needs it; see [git2-rs core](../decisions/git2-rs-core.md).
 - **Zero-config.** Convention over configuration in the API, the build and CI:
@@ -50,7 +53,7 @@ wrapped yet" of 878 bound on 2026-12-11), which `ApiCoverageTest` keeps honest.
 | Native loading: cache, temp fallback, `LIBGIT4J_LIBRARY_PATH` | done | [#7](https://github.com/marvinformatics/libgit4j/pull/7), [native loading](../concepts/native-loading.md) |
 | Handle ownership, `GitException` from `git_error_last()` | done | [#6](https://github.com/marvinformatics/libgit4j/pull/6), [handle ownership](../concepts/handle-ownership.md) |
 | `ApiCoverageTest` and `not-wrapped.txt` | done | [#23](https://github.com/marvinformatics/libgit4j/pull/23) |
-| HTTPS: OpenSSL on Linux, SecureTransport on macOS, WinHTTP on Windows | done | [#22](https://github.com/marvinformatics/libgit4j/pull/22) table, [follow the other bindings](../decisions/follow-other-bindings.md) |
+| HTTPS: OpenSSL on Linux, SecureTransport on macOS, WinHTTP on Windows | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [follow the other bindings](../decisions/follow-other-bindings.md) |
 | SSH through the system `ssh` (`USE_SSH=exec`) | in progress | [#22](https://github.com/marvinformatics/libgit4j/pull/22), [SSH exec](../decisions/ssh-exec.md) |
 | `java.io.File` removed from api and tests | in progress | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
 
@@ -70,27 +73,33 @@ wrapped yet" of 878 bound on 2026-12-11), which `ApiCoverageTest` keeps honest.
 
 ### API still to wrap (0.2.0)
 
-Grouped by libgit2 area, with the functions left.
+Grouped by libgit2 area, with the functions left. "JGit tasks" names the
+tasks from `docs/coming-from-jgit.md` ("Not supported yet") that need the
+area; those make the 0.2.0 bar. The mapping is a first cut, to refine as
+each area is wrapped.
 
-| Area | Left | Status |
-|:-----|-----:|:-------|
-| References, branches, reflog, refdb, transactions: list, look up, delete, rename, upstream | 77 | planned |
-| Reading objects: commit, tree, blob and tag accessors, tree walks, `git_object`, `git_oid` | 124 | planned |
-| Object database and packing: `git_odb`, packbuilder, indexer | 62 | planned |
-| History: revwalk, graph (ahead/behind), merge base, describe | 27 | planned |
-| Index details | 43 | planned |
-| Config details (iterate, multivars, levels) | 39 | planned |
-| Remotes: list, delete, rename, set URL, ls-remote, prune, refspecs | 44 | planned |
-| Submodule details (sync, status, set URL) | 18 | planned |
-| Status, diff, patch, apply, blame, pathspec | 84 | planned |
-| Checkout of branches and paths, reset | 5 | planned |
-| Merge, rebase, cherry-pick, revert, annotated commits | 45 | planned |
-| Stash, notes, worktrees | 40 | planned |
-| Attributes, ignore, filters, mailmap | 31 | planned |
-| Repository details (discover, state, namespaces, hashing files) | 32 | planned |
-| Credential callbacks, SSH keys, certificate checks, proxy | 12 | planned |
-| Messages, email, signatures, tree builder, rev-parse, tracing, errors, options, arrays | 29 | planned |
-| libgit2's deprecated aliases (`deprecated.h`, 67) | | won't do |
+| Area | Left | JGit tasks | Status |
+|:-----|-----:|:-----------|:-------|
+| References, branches, reflog, refdb, transactions | 77 | look up refs, list, delete and rename branches, upstream, list and delete tags, reflog | planned |
+| Reading objects: commit, tree, blob and tag accessors, `git_object`, `git_oid` | 124 | author, committer and parents, read and walk trees, file at a commit, file modes, annotated tags, show | planned |
+| Object database and packing: `git_odb`, packbuilder, indexer | 62 | none directly (gc is not in libgit2) | planned |
+| History: revwalk, graph, describe | 27 | log and ranges, ahead/behind, children, describe | planned |
+| Index details | 43 | inspect or update index entries | planned |
+| Config details (iterate, multivars, levels) | 39 | none listed | planned |
+| Remotes: list, delete, rename, set URL, ls-remote, prune, refspecs | 44 | list, remove and change remotes, ls-remote, fetch with prune | planned |
+| Submodule details (sync, status, set URL) | 18 | submodule sync | planned |
+| Status, diff, patch, apply, blame, pathspec | 84 | status, diff, blame, apply a patch | planned |
+| Checkout of branches and paths, reset | 5 | check out a branch, discard changes, reset | planned |
+| Merge, rebase, cherry-pick, revert, annotated commits | 45 | merge, merge base, pull, rebase, revert, cherry-pick | planned |
+| Stash, notes, worktrees | 40 | stash, notes | planned |
+| Attributes, ignore, filters, mailmap | 31 | none listed | planned |
+| Repository details (discover, state, namespaces, hashing files) | 32 | none listed | planned |
+| Credential callbacks, SSH keys, certificate checks, proxy | 12 | SSH transport and keys | planned |
+| Messages, email, signatures, tree builder, rev-parse, tracing, errors, options, arrays | 29 | signed commits, amend | planned |
+| libgit2's deprecated aliases (`deprecated.h`, 67) | | | won't do |
+
+Areas with no JGit task are not needed for 0.2.0. Whether they are wrapped
+later is open; see [conflicts.md](../conflicts.md).
 
 ### Delivery
 
@@ -101,6 +110,7 @@ Grouped by libgit2 area, with the functions left.
 | Docs refresh: `index.md`, `roadmap.md` and `architecture.md` still show the spike as in progress and a `libgit4j-jgit` module as planned | planned | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
 | Aggregated Javadoc at `/libgit4j/api/` | planned | `docs/releasing.md` |
 | Vanilla GitHub-hosted runners, cached JDK, wrapper and repository | done | [#16](https://github.com/marvinformatics/libgit4j/pull/16), [#18](https://github.com/marvinformatics/libgit4j/pull/18), [CI and caching](../concepts/ci-and-caching.md) |
+| Longer waits and automatic re-runs for macOS jobs GitHub never gives a runner | planned | [macOS runner capacity](../decisions/macos-runner-capacity.md) |
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
 | Publish to GitHub Packages in parallel with Central | in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
 | JGit drop-in replacement module | won't do | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
@@ -113,7 +123,7 @@ Grouped by libgit2 area, with the functions left.
 | libgit4j-libgit2 2.0.0-rc.1-2 (native loading fallback, [#7](https://github.com/marvinformatics/libgit4j/pull/7)) | on Central, 2026-12-11 |
 | libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)) | open PR; Central refuses uploads until 2027-01-01 (org release size limit), so it goes to GitHub Packages first ([#19](https://github.com/marvinformatics/libgit4j/pull/19)) |
 | libgit4j 0.1.0: clone-and-checkout API | done: GitHub release `v0.1.0` on 2026-12-11. Not on Central (usage limit until 2027-01-01); GitHub Packages waits on [#19](https://github.com/marvinformatics/libgit4j/pull/19) |
-| libgit4j 0.2.0: the full API, every area above | in progress on `main` (`0.2.0-SNAPSHOT`); one big release, see [one big release](../decisions/one-big-release.md) |
+| libgit4j 0.2.0: every JGit example libgit2 can do | in progress on `main` (`0.2.0-SNAPSHOT`); one big release, see [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 
 ## What libgit2 itself cannot do
 
@@ -155,6 +165,6 @@ URL.
 
 See [conflicts.md](../conflicts.md) for orders that still need the owner.
 
-- Are the JGit examples (68 tasks) the benchmark for "feature complete"? The
-  owner asked "are we now covering the 80 examples from jgit?" (2026-12-11);
-  today about a dozen are covered plus the write side.
+Closed on 2026-12-11: the JGit examples (68 tasks) are the bar for the API;
+see [feature complete](../decisions/feature-complete.md). About a dozen were
+covered at that point, plus the write side.
