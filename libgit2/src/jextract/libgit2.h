@@ -1,5 +1,6 @@
 #if defined(_WIN32) && !defined(__MINGW32__)
 #include <stddef.h>
+typedef unsigned short mode_t;
 typedef ptrdiff_t ssize_t;
 #endif
 
