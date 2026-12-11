@@ -28,7 +28,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Unit tests: `mvnw test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvnw clean install -Pdev`, never with `mvnw test`.
 - Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`.
-- CI test rows build offline (`-o`) from the Maven wrapper and repository caches that the `warm-up` job fills through `.github/actions/setup-build`; only the warm-up talks to Maven Central.
+- CI test rows build offline (`-o`) from the Maven wrapper and repository caches that the `warm-up` job fills through `.github/actions/setup-build`; only the warm-up talks to Maven Central, and only for what the saved caches lack. Only `main` saves caches; elsewhere the warm-up packs what it fetched into a run artifact for the test rows.
 
 ## API rules
 
@@ -52,7 +52,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Never use `containsAnyOf` or `satisfiesAnyOf` in assertions.
 - Never use `java.io.File` (nor `File.separator`, `File.pathSeparator`, `.toFile()` or `deleteOnExit`); use `Path` and `java.nio.file`. The only exception is a JDK API that accepts nothing but a `File`, such as `ProcessBuilder.directory` or `Redirect.appendTo`, converted with `.toFile()` at the call site.
 - Two try-with-resources in a row become one `try (A a = ...; B b = ...)`, whether one is nested as the other's whole body or one follows right after the other, as long as statement order and close order stay the same. Keep them apart only when the inner one has its own `catch` or `finally`, or when statements must run between opening the two resources.
-- No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism.
+- No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism. The one exception is runner capacity: `macos-runner-retry.yml` re-runs a macOS job that never got a runner, never a job that ran.
 - Files end with a newline; no trailing spaces.
 - Refer to downstream users as "the first consumer"; never name them.
 
