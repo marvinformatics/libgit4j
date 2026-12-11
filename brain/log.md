@@ -59,3 +59,9 @@ Append-only. One entry per ingest, newest last.
   "Brain changes go through a PR" and the "Protect main" ruleset. Asked in
   the dialog, the owner answered "Keep it as it is", so brain PRs keep the
   fresh review and the manager's merge. Recorded in [conflicts.md](conflicts.md).
+- Owner: "macos-latest it is". The macos-15 arm64 pool kept failing to give
+  jobs a runner. Every Apple Silicon row (tests and the libgit2 native build)
+  moves to `macos-latest` in #22; Intel stays on `macos-15-intel`, and the
+  library's minimum macOS is pinned in the build. New page:
+  [macos-latest](decisions/macos-latest.md). Also noted that aarch64 and
+  arm64 are the same architecture.

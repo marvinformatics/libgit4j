@@ -45,6 +45,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [A public multi-module project with heavy CI from day zero](decisions/project-setup.md)
 - [CI on the most vanilla GitHub-hosted runners](decisions/vanilla-runners.md)
 - [macOS jobs may wait longer, re-run, or be merged past when GitHub has no runner](decisions/macos-runner-capacity.md)
+- [Apple Silicon CI rows run on macos-latest](decisions/macos-latest.md)
 - [Publish to Maven Central and GitHub Packages in parallel](decisions/central-and-github-packages.md)
 - [0.1.0, then the full API as one big 0.2.0](decisions/one-big-release.md)
 - [Bump PRs come from the marvinformatics GitHub App](decisions/org-bot.md)

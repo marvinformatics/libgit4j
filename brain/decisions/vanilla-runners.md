@@ -28,7 +28,8 @@ sources:
 
 - api and test jobs run directly on `ubuntu-24.04`, `ubuntu-24.04-arm`,
   `macos-15`, `macos-15-intel`, `windows-2025`, `windows-11-arm`: no
-  `container:`, no package installs, the runner's own git (#16).
+  `container:`, no package installs, the runner's own git (#16). Apple
+  Silicon rows move to `macos-latest` in #22 ([macos-latest](macos-latest.md)).
 - The JDK, the Maven wrapper and the Maven repository are cached; a warm
   warm-up runs no Maven and takes 7 to 11 s (#16). The JDK version lives in
   `.java-version` (#18).
