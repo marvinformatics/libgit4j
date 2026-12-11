@@ -55,11 +55,16 @@ jobs:
             exit 1
           fi
 
-      - name: Require a passed build of the tag's commit, when publishing again by hand
+      - name: Require the tag's GitHub release and a passed build of its commit, when publishing again by hand
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
+          if ! gh release view "${TAG}" > /dev/null; then
+            echo "::error::${TAG} has no GitHub release; publish a GitHub release instead of running this by hand"
+            exit 1
+          fi
           commit="$(git rev-parse HEAD)"
           passed="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${commit}/check-runs?per_page=100" \
             --jq '[.check_runs[] | select((.name == "ci" or .name == "build / ci") and .conclusion == "success")] | length')"
@@ -95,7 +100,7 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
 
       - name: Build the api jar, its sources and Javadoc, and its consumer POM
-        run: ./mvnw -B -ntp install -Prelease -DskipTests -Drevision="${VERSION}" -pl api -am
+        run: ./mvnw -B -ntp install -Prelease -DskipTests -Dgpg.skip -Drevision="${VERSION}" -pl api -am
 
       - name: Sign and publish them through the Central Publisher API, and wait until Maven Central has published them
         env:
@@ -108,19 +113,6 @@ jobs:
           cp api/target/libgit4j-api-"${VERSION}"{.jar,-sources.jar,-javadoc.jar} "${files}/"
           cp "${HOME}/.m2/repository/com/marvinformatics/libgit4j/libgit4j-api/${VERSION}/libgit4j-api-${VERSION}.pom" "${files}/"
           .github/scripts/publish-to-central.sh "${files}" com.marvinformatics.libgit4j libgit4j-api "${VERSION}"
-
-      - name: Fail unless Maven Central reports libgit4j-api as published
-        env:
-          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
-          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
-        run: |
-          auth="Authorization: Bearer $(printf '%s:%s' "${CENTRAL_TOKEN_USERNAME}" "${CENTRAL_TOKEN_PASSWORD}" | base64 -w0)"
-          published="$(curl -sS --fail-with-body -H "${auth}" \
-            "https://central.sonatype.com/api/v1/publisher/published?namespace=com.marvinformatics.libgit4j&name=libgit4j-api&version=${VERSION}" | jq -r .published)"
-          if [[ "${published}" != true ]]; then
-            echo "::error::libgit4j-api ${VERSION} is not published on Maven Central"
-            exit 1
-          fi
 
       - name: Attach jars to the GitHub release
         env:
