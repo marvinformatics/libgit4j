@@ -35,7 +35,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Normal builds need neither cmake, docker nor jextract: the api uses the libgit4j-libgit2 in `<libgit4j-libgit2.version>` from Maven Central. Only to change or test the `libgit2/` module, add `-Plibgit2`; it builds the host's libgit2 with `libgit2/build.sh` (Linux in a pinned manylinux container, macOS and Windows with the host toolchain), or reuses `libgit2/build/` with `-Dlibgit2.native.skip`.
 - Unit tests: `mvnw test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvnw clean install -Pdev`, never with `mvnw test`.
-- Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`.
+- Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`. The one exception, by the owner's decision: the Apple Silicon macOS rows run on `macos-latest`, while `libgit2/build.sh` pins the dylib's minimum macOS with `CMAKE_OSX_DEPLOYMENT_TARGET`.
 - CI test rows build offline (`-o`) from the Maven wrapper and repository caches that the `warm-up` job fills through `.github/actions/setup-build`; only the warm-up talks to Maven Central, and only for what the saved caches lack. Only `main` saves caches; elsewhere the warm-up packs what it fetched into a run artifact for the test rows.
 
 ## API rules

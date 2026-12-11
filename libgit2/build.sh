@@ -49,6 +49,10 @@ build_macos() {
     -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
     -DUSE_HTTPS=SecureTransport
   cmake --build "${work_dir}" --config Release --parallel
+  local build_version
+  build_version="$(vtool -show-build "${work_dir}/libgit2.dylib")"
+  echo "${build_version}"
+  grep -q 'minos 11\.0$' <<< "${build_version}" || { echo "libgit2.dylib does not target macOS 11.0" >&2; exit 1; }
   install_output "${classifier}" "${work_dir}/libgit2.dylib" libgit2.dylib
 }
 

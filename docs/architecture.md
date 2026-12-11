@@ -84,10 +84,14 @@ number the builds of one release differently.
 |:---------|:-----------|:-------|
 | Linux x86_64 | `linux-x86_64` | `ubuntu-24.04` |
 | Linux aarch64 | `linux-aarch64` | `ubuntu-24.04-arm` |
-| macOS aarch64 | `macos-aarch64` | `macos-15` |
+| macOS aarch64 | `macos-aarch64` | `macos-latest` |
 | macOS x86_64 | `macos-x86_64` | `macos-15-intel` |
 | Windows x86_64 | `windows-x86_64` | `windows-2025` |
 | Windows aarch64 | `windows-aarch64` | `windows-11-arm` |
+
+The macOS aarch64 rows follow `macos-latest`; the libgit2 they build still
+runs on macOS 11 and later, because `libgit2/build.sh` pins
+`CMAKE_OSX_DEPLOYMENT_TARGET=11.0`.
 
 No CI row runs on a RHEL-family host. `CertificateAuthoritiesTest` covers how
 libgit4j picks the distribution bundle there.
