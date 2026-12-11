@@ -56,18 +56,25 @@ run; see [Secrets](#secrets):
    secrets; fork pull requests get no secrets and are skipped.
 2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
    which builds libgit2 and its bindings on all six platforms once, tests
-   them and assembles one jar, and publishes exactly that jar to Maven
-   Central. It creates the GitHub release `libgit2-v<version>` from the jar
-   on Central: one archive per platform, the jar and `SHA256SUMS`.
-3. It then opens a pull request that sets `<libgit4j-libgit2.version>` to the
-   new version and `<revision>` to the next libgit4j patch version.
+   them and assembles one jar. Two independent jobs publish exactly that jar,
+   one to Maven Central and one to GitHub Packages, each only where the
+   version is missing. Once either registry has the version, the other one and
+   the GitHub release get that registry's files instead, never a rebuild, so
+   all of them hold the same bytes; files from Central are each checked
+   against their `.asc` signature by the release key. Once Central has the jar, it
+   creates the GitHub release `libgit2-v<version>`: one archive per platform,
+   the jar and `SHA256SUMS`. That release is what CI and `release.yml` take as
+   "on Central", so they never ask Central, which rate-limits CI runners.
+3. Once that release exists, it opens a pull request that sets
+   `<libgit4j-libgit2.version>` to the new version and `<revision>` to the
+   next libgit4j patch version.
 4. After that merges, publishing the GitHub release `v<version>` releases
    libgit4j; see [Releasing]({{ site.baseurl }}{% link releasing.md %}).
    The release fails at once if `<libgit4j-libgit2.version>` is not on Maven
    Central yet.
 
-Steps 2 and 3 are skipped when already done: the upload when Central has
-the version, the release when it exists, the pull request when one is open or
+Steps 2 and 3 are skipped when already done: each upload when its registry
+has the version, the release when it exists, the pull request when one is open or
 the api already depends on the version. A failed run is therefore fixed by
 re-running it.
 
