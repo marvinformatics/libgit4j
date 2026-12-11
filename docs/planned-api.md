@@ -84,6 +84,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `statuses()`, `statuses(StatusOptions)` | `git status --porcelain` | One `StatusEntry` per changed path; see `StatusOptions` |
 | `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
 | `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
+| `diffTreeToTree(old, new, DiffOptions)`, `diffTreeToIndex(tree, DiffOptions)`, `diffIndexToWorkTree(DiffOptions)`, `diffTreeToWorkTreeWithIndex(tree, DiffOptions)`, `diffTreeToWorkTree(tree, DiffOptions)` | `git diff <old> <new>`, `git diff --cached <tree>`, `git diff`, `git diff <tree>` | A `Diff`; a `null` tree is the empty tree. `diffTreeToWorkTree` ignores the index |
 | `describe(oid, DescribeOptions)`, `describeWorkTree(DescribeOptions)` | `git describe [--dirty]` | The nearest tag; see `DescribeOptions` |
 | `note(ref, author, committer, target, message, force)`, `findNote(ref, target)`, `notes(ref)`, `noteDelete(ref, author, committer, target)`, `noteDefaultRef()` | `git notes add/show/list/remove/get-ref` | A `null` ref is `core.notesRef`, else `refs/notes/commits`; a missing note or notes ref reads as empty |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
@@ -172,6 +173,18 @@ every untracked file, no ignored ones and no rename detection, as git2-rs,
 pygit2 and Rugged do. `includeUntracked(false)`, `includeIgnored(true)`,
 `detectRenames(true)` (`StatusEntry.oldPath()` then names the old path) and
 `pathspecs(list)` deviate. A bare repository fails with `BARE_REPO`.
+
+## Diff
+
+`AutoCloseable`. `deltas()` lists a `DiffDelta` per file (a `Delta` status,
+the old and new `DiffFile` with path, id, size and `FileMode`, and the rename
+similarity); `stats()` is `--shortstat`; `toText(DiffFormat)` prints `PATCH`,
+`PATCH_HEADER`, `RAW`, `NAME_ONLY`, `NAME_STATUS` or `PATCH_ID`.
+`findSimilar()` and `findSimilar(DiffFindOptions)` turn deletes and adds into
+renames and copies (`-M`, `-C`, `-B`), following `diff.renames` when nothing
+is set; `merge(other)` appends another diff. `DiffOptions` sets pathspecs,
+context, untracked and ignored files, `-R`, whitespace and submodule handling;
+by default it is `git diff`.
 
 ## DescribeOptions
 

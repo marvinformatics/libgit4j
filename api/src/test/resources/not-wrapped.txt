@@ -183,39 +183,21 @@ git_diff_blob_to_buffer # not wrapped yet
 git_diff_buffers # not wrapped yet
 git_diff_commit_as_email # deprecated in libgit2 (deprecated.h)
 git_diff_find_init_options # deprecated in libgit2 (deprecated.h)
-git_diff_find_options_init # not wrapped yet
-git_diff_find_similar # not wrapped yet
 git_diff_foreach # not wrapped yet
 git_diff_format_email # deprecated in libgit2 (deprecated.h)
 git_diff_format_email_init_options # deprecated in libgit2 (deprecated.h)
 git_diff_format_email_options_init # deprecated in libgit2 (deprecated.h)
-git_diff_free # not wrapped yet
 git_diff_from_buffer # not wrapped yet
 git_diff_from_buffer_ext # not wrapped yet
-git_diff_get_delta # not wrapped yet
-git_diff_get_stats # not wrapped yet
 git_diff_index_to_index # not wrapped yet
-git_diff_index_to_workdir # not wrapped yet
 git_diff_init_options # deprecated in libgit2 (deprecated.h)
 git_diff_is_sorted_icase # not wrapped yet
-git_diff_merge # not wrapped yet
-git_diff_num_deltas # not wrapped yet
 git_diff_num_deltas_of_type # not wrapped yet
-git_diff_options_init # not wrapped yet
 git_diff_patchid # not wrapped yet
 git_diff_patchid_options_init # not wrapped yet
-git_diff_print # not wrapped yet
-git_diff_stats_deletions # not wrapped yet
-git_diff_stats_files_changed # not wrapped yet
-git_diff_stats_free # not wrapped yet
-git_diff_stats_insertions # not wrapped yet
+git_diff_print # not wrapped yet; Diff.toText returns the same text in one piece
 git_diff_stats_to_buf # not wrapped yet
 git_diff_status_char # not wrapped yet
-git_diff_to_buf # not wrapped yet
-git_diff_tree_to_index # not wrapped yet
-git_diff_tree_to_tree # not wrapped yet
-git_diff_tree_to_workdir # not wrapped yet
-git_diff_tree_to_workdir_with_index # not wrapped yet
 git_email_create_from_commit # not wrapped yet
 git_email_create_options_init # not wrapped yet
 git_error_clear # not wrapped yet

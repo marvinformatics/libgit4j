@@ -435,6 +435,88 @@ public final class Repository extends NativeHandle {
     return text == null ? MemorySegment.NULL : arena.allocateFrom(text);
   }
 
+  /**
+   * {@code git diff <old> <new>}: the changes from one tree to another ({@code
+   * git_diff_tree_to_tree}, git2-rs {@code diff_tree_to_tree}).
+   *
+   * @param oldTree {@code null} for the empty tree, so every file is added
+   * @param newTree {@code null} for the empty tree, so every file is deleted
+   */
+  public Diff diffTreeToTree(Oid oldTree, Oid newTree, DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_tree_to_tree(
+              out, requireOpenPointer(), treeOrNull(arena, oldTree), treeOrNull(arena, newTree), options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git diff --cached <tree>}: the changes staged in the index since {@code tree} ({@code
+   * git_diff_tree_to_index}, git2-rs {@code diff_tree_to_index}).
+   *
+   * @param tree {@code null} for the empty tree, as on an unborn branch
+   */
+  public Diff diffTreeToIndex(Oid tree, DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_tree_to_index(
+              out, requireOpenPointer(), treeOrNull(arena, tree), MemorySegment.NULL, options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git diff}: the changes in the working tree not staged in the index ({@code
+   * git_diff_index_to_workdir}, git2-rs {@code diff_index_to_workdir}).
+   */
+  public Diff diffIndexToWorkTree(DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_index_to_workdir(out, requireOpenPointer(), MemorySegment.NULL, options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * The working tree against {@code tree} file by file, ignoring the index, so a file deleted from
+   * the index but still on disk shows as unchanged ({@code git_diff_tree_to_workdir}, git2-rs {@code
+   * diff_tree_to_workdir}). {@link #diffTreeToWorkTreeWithIndex} is {@code git diff <tree>}.
+   *
+   * @param tree {@code null} for the empty tree
+   */
+  public Diff diffTreeToWorkTree(Oid tree, DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_tree_to_workdir(out, requireOpenPointer(), treeOrNull(arena, tree), options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git diff <tree>}: the changes in the working tree, staged or not, since {@code tree}
+   * ({@code git_diff_tree_to_workdir_with_index}, git2-rs {@code diff_tree_to_workdir_with_index}).
+   *
+   * @param tree {@code null} for the empty tree
+   */
+  public Diff diffTreeToWorkTreeWithIndex(Oid tree, DiffOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_diff_tree_to_workdir_with_index(
+              out, requireOpenPointer(), treeOrNull(arena, tree), options.toNative(arena)));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  private MemorySegment treeOrNull(Arena arena, Oid tree) {
+    return tree == null ? MemorySegment.NULL : lookupFreedWith(arena, tree, ObjectType.TREE.libgit2Value());
+  }
+
   /** An empty {@link Revwalk}; push at least one commit, such as with {@link Revwalk#pushHead()}. */
   public Revwalk revwalk() {
     try (Arena arena = Arena.ofConfined()) {

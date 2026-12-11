@@ -13,7 +13,9 @@ public enum FileMode {
   /** {@code 120000}, a symbolic link whose blob holds the target path. */
   LINK,
   /** {@code 160000}, a submodule's commit. */
-  COMMIT;
+  COMMIT,
+  /** {@code 000000}, no file, such as the old side of an added file in a diff. */
+  UNREADABLE;
 
   int libgit2Value() {
     return switch (this) {
@@ -22,6 +24,16 @@ public enum FileMode {
       case BLOB_EXECUTABLE -> git2().GIT_FILEMODE_BLOB_EXECUTABLE();
       case LINK -> git2().GIT_FILEMODE_LINK();
       case COMMIT -> git2().GIT_FILEMODE_COMMIT();
+      case UNREADABLE -> git2().GIT_FILEMODE_UNREADABLE();
     };
+  }
+
+  static FileMode fromLibgit2(int mode) {
+    for (FileMode fileMode : values()) {
+      if (fileMode.libgit2Value() == mode) {
+        return fileMode;
+      }
+    }
+    return BLOB;
   }
 }

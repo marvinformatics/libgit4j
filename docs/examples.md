@@ -378,6 +378,23 @@ try (Repository repository = Repository.clone(url, directory);
 assertThat(log).containsExactly("three by libgit4j, 1 parent(s)", "two by libgit4j, 1 parent(s)", "one by libgit4j, 0 parent(s)");
 ```
 
+A `Diff` compares two trees, a tree and the index, or the index and the work
+tree. `findSimilar()` pairs renames as `git diff` does; `toText` prints it in
+any of `git diff`'s formats.
+
+<!-- DocsExamplesIT#diffTwoCommits -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    GitObject head = repository.revParse("HEAD");
+    Commit newer = head.peelToCommit();
+    Commit older = repository.findCommit(newer.parentIds().getFirst());
+    Diff diff = repository.diffTreeToTree(older.treeId(), newer.treeId(), new DiffOptions()).findSimilar()) {
+  assertThat(diff.toText(DiffFormat.NAME_STATUS)).isEqualTo("A\tthree\n");
+  assertThat(diff.stats()).isEqualTo(new DiffStats(1, 1, 0));
+  assertThat(diff.toText(DiffFormat.PATCH)).contains("+three\n");
+}
+```
+
 ## Push
 
 A push destination is a full reference name. A SHA-256 repository pushes

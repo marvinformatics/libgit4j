@@ -7,6 +7,10 @@ import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.Config;
 import com.marvinformatics.libgit4j.ConfigLevel;
+import com.marvinformatics.libgit4j.Diff;
+import com.marvinformatics.libgit4j.DiffFormat;
+import com.marvinformatics.libgit4j.DiffOptions;
+import com.marvinformatics.libgit4j.DiffStats;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.FileMode;
@@ -434,6 +438,19 @@ class DocsExamplesIT {
     }
 
     assertThat(log).containsExactly("three by libgit4j, 1 parent(s)", "two by libgit4j, 1 parent(s)", "one by libgit4j, 0 parent(s)");
+  }
+
+  @Test
+  void diffTwoCommits() {
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject head = repository.revParse("HEAD");
+        Commit newer = head.peelToCommit();
+        Commit older = repository.findCommit(newer.parentIds().getFirst());
+        Diff diff = repository.diffTreeToTree(older.treeId(), newer.treeId(), new DiffOptions()).findSimilar()) {
+      assertThat(diff.toText(DiffFormat.NAME_STATUS)).isEqualTo("A\tthree\n");
+      assertThat(diff.stats()).isEqualTo(new DiffStats(1, 1, 0));
+      assertThat(diff.toText(DiffFormat.PATCH)).contains("+three\n");
+    }
   }
 
   @Test

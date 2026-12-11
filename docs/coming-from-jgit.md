@@ -39,6 +39,9 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
 | Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
 | Notes | `git.notesAdd().setObjectId(commit).setMessage(m).call()`, `notesShow()`, `notesList()`, `notesRemove()` | `repository.note(null, author, committer, id, m, false)`, `findNote`, `notes`, `noteDelete` |
+| Diff two commits | `git.diff().setOldTree(oldIter).setNewTree(newIter).call()`, `DiffFormatter` | `repository.diffTreeToTree(old.treeId(), new.treeId(), options).deltas()`, `toText(DiffFormat.PATCH)` |
+| Diff the work tree | `git.diff().call()`, `.setCached(true)` | `repository.diffIndexToWorkTree(options)`, `diffTreeToIndex(tree, options)` |
+| Renames in a diff | `RenameDetector` | `diff.findSimilar()` |
 | Is a path ignored | `git.status().call().getIgnoredNotInIndex()` | `repository.statusShouldIgnore(path)` |
 | HEAD | `repository.exactRef("HEAD")`, `repository.getFullBranch()` | `repository.head().name()` |
 | Read config | `repository.getConfig().getString("remote", "origin", "url")` | `repository.config().get("remote.origin.url")` |
@@ -88,7 +91,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   revision or remote is `NOT_FOUND`. A missing config key is an empty
   `Optional`.
 - **Handles hold native memory.** `Repository`, `Reference`, `GitObject`,
-  `Commit`, `Remote`, `Config`, `Index`, `TreeBuilder` and `Revwalk` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
+  `Commit`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk` and `Diff` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
   free them in time, and a leak is only logged.
 - **Native access.** libgit4j calls libgit2 through the Foreign Function &
   Memory API, so the JVM needs `--enable-native-access` (see
@@ -126,7 +129,7 @@ The JGit tasks below have no libgit4j API yet:
 - List the files of a commit or tag
 - File modes of tree entries
 - Show an object
-- Diff (working tree, index, commits, branches, one file, renames)
+- Diff hunks and lines one by one, and diffs of two blobs or buffers
 - External diff and merge tools
 - Blame
 - List remotes, remove a remote or change its URL
