@@ -106,6 +106,8 @@ class BlameIT {
       assertThat(added.finalCommitId().isZero()).isTrue();
       assertThat(added.finalSignature()).isNull();
       assertThat(edited.hunkByLine(2).orElseThrow().finalCommitId()).isEqualTo(second);
+      assertThat(edited.lines()).containsExactly("one", "TWO", "three", "four");
+      assertThatThrownBy(() -> committed.blameBuffer(new byte[0])).isInstanceOf(IllegalArgumentException.class);
     }
   }
 

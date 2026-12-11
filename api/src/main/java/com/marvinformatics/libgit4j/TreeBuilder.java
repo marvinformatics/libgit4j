@@ -24,8 +24,13 @@ public final class TreeBuilder extends NativeHandle {
    * @throws GitException {@link ErrorCode#GENERIC} if {@code filename} is empty, holds {@code /}, is
    *     {@code .}, {@code ..} or {@code .git}, or {@code id} is missing or not of the type {@code
    *     mode} needs
+   * @throws IllegalArgumentException if {@code mode} is {@link FileMode#UNREADABLE}, which no tree
+   *     entry has
    */
   public TreeBuilder insert(String filename, Oid id, FileMode mode) {
+    if (mode == FileMode.UNREADABLE) {
+      throw new IllegalArgumentException("A tree entry cannot have FileMode.UNREADABLE: " + filename);
+    }
     try (Arena arena = Arena.ofConfined()) {
       Native.check(
           git2().git_treebuilder_insert(

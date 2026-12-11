@@ -194,7 +194,8 @@ line range, the final and original commit ids, signatures and path, the
 summary and the boundary flag; `hunkByLine(n)` finds one, `lines()` reads the
 blamed text. `blameBuffer(bytes)` blames edited content on top, like
 `git blame --contents`, with uncommitted lines on an all-zero id
-(`Oid.isZero()`). `BlameOptions` sets `newestCommit`, `oldestCommit`,
+(`Oid.isZero()`); its `lines()` are the given content's, and an empty buffer
+is refused. `BlameOptions` sets `newestCommit`, `oldestCommit`,
 `lines(min, max)`, `firstParent`, `ignoreWhitespace` and `useMailmap`.
 
 ## DescribeOptions

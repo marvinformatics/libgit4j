@@ -12,7 +12,8 @@ import java.util.Set;
  *
  * @param path relative to the working tree, with {@code /} as separator; the new path of a rename
  * @param oldPath the path before a rename found by {@link StatusOptions#detectRenames}, else {@code
- *     null}
+ *     null}; when the file was renamed both in the index and again in the working tree, the path
+ *     before the index rename, the one {@code HEAD} has
  * @param status never empty
  */
 public record StatusEntry(String path, String oldPath, Set<Status> status) {

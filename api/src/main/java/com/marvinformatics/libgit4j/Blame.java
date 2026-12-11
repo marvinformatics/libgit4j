@@ -16,8 +16,15 @@ import java.util.Optional;
  */
 public final class Blame extends NativeHandle {
 
+  private final byte[] contents;
+
   Blame(MemorySegment pointer, Repository owner) {
+    this(pointer, owner, null);
+  }
+
+  private Blame(MemorySegment pointer, Repository owner, byte[] contents) {
     super(pointer, owner, ptr -> git2().git_blame_free(ptr));
+    this.contents = contents;
   }
 
   /** The hunks in line order, together covering every blamed line. */
@@ -38,6 +45,10 @@ public final class Blame extends NativeHandle {
 
   /** The blamed file's lines, decoded as UTF-8, each without its {@code \n}. */
   public List<String> lines() {
+    requireOpenPointer();
+    if (contents != null) {
+      return linesOf(contents);
+    }
     long countWithSentinel = git2().git_blame_linecount(requireOpenPointer());
     List<String> lines = new ArrayList<>();
     for (long i = 1; i <= countWithSentinel; i++) {
@@ -53,18 +64,40 @@ public final class Blame extends NativeHandle {
     return List.copyOf(lines);
   }
 
+  private static List<String> linesOf(byte[] contents) {
+    List<String> lines = new ArrayList<>();
+    int start = 0;
+    for (int i = 0; i < contents.length; i++) {
+      if (contents[i] == '\n') {
+        lines.add(new String(contents, start, i - start, StandardCharsets.UTF_8));
+        start = i + 1;
+      }
+    }
+    if (start < contents.length) {
+      lines.add(new String(contents, start, contents.length - start, StandardCharsets.UTF_8));
+    }
+    return List.copyOf(lines);
+  }
+
   /**
    * {@code git blame --contents <file>}: blames {@code contents}, such as the file as edited in the
    * working tree, on top of this blame; lines it changes have an all-zero {@link
    * BlameHunk#finalCommitId} ({@code git_blame_buffer}, git2-rs {@code blame_buffer}).
+   *
+   * @param contents at least one byte; libgit2 cannot blame an empty buffer
+   * @throws IllegalArgumentException if {@code contents} is empty
    */
   public Blame blameBuffer(byte[] contents) {
+    if (contents.length == 0) {
+      throw new IllegalArgumentException("libgit2 cannot blame an empty buffer");
+    }
+    byte[] copy = contents.clone();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(
           git2().git_blame_buffer(
-              out, requireOpenPointer(), arena.allocateFrom(ValueLayout.JAVA_BYTE, contents), contents.length));
-      return new Blame(Native.readPointer(out), owner());
+              out, requireOpenPointer(), arena.allocateFrom(ValueLayout.JAVA_BYTE, copy), copy.length));
+      return new Blame(Native.readPointer(out), owner(), copy);
     }
   }
 

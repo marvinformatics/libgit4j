@@ -126,12 +126,26 @@ public final class Remote extends NativeHandle {
     }
     boolean localTransportWouldUseTheUrl = pushUrl != null && Urls.isLocal(pushUrl) && !pushUrl.equals(url);
     if (localTransportWouldUseTheUrl) {
-      List<String> effectiveRefspecs = refspecs.isEmpty() ? pushRefspecs() : refspecs;
-      try (Remote pushUrlRemote = owner().remoteAnonymous(pushUrl)) {
-        pushUrlRemote.pushTo(destination, effectiveRefspecs, options);
+      try (Remote pushingToThePushUrl = duplicateWithUrl(pushUrl)) {
+        pushingToThePushUrl.pushTo(destination, refspecs, options);
       }
     } else {
       pushTo(destination, refspecs, options);
+    }
+  }
+
+  private Remote duplicateWithUrl(String instanceUrl) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_remote_dup(out, requireOpenPointer()));
+      Remote duplicate = new Remote(Native.readPointer(out), owner());
+      try {
+        Native.check(git2().git_remote_set_instance_url(duplicate.requireOpenPointer(), arena.allocateFrom(instanceUrl)));
+      } catch (GitException e) {
+        duplicate.close();
+        throw e;
+      }
+      return duplicate;
     }
   }
 

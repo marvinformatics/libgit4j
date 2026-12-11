@@ -262,17 +262,18 @@ class WriteIT {
     try (Repository repository = init(workTree)) {
       git(workTree, "remote", "add", "origin", fetchedFrom.toString());
       git(workTree, "remote", "set-url", "--push", "origin", pushedTo.toString());
-      git(workTree, "config", "remote.origin.push", "refs/heads/main:refs/heads/pushed");
+      git(workTree, "config", "remote.origin.push", "refs/heads/main:refs/heads/main");
       Files.writeString(workTree.resolve("file"), "pushed\n");
       commit = commitWorkTree(repository, "pushed", List.of());
 
       try (Remote remote = repository.findRemote("origin")) {
         assertThat(remote.pushUrl()).isEqualTo(pushedTo.toString());
-        assertThat(remote.pushRefspecs()).containsExactly("refs/heads/main:refs/heads/pushed");
-        remote.push(configuredRefspecs ? List.of() : List.of("refs/heads/main:refs/heads/pushed"));
+        assertThat(remote.pushRefspecs()).containsExactly("refs/heads/main:refs/heads/main");
+        remote.push(configuredRefspecs ? List.of() : List.of("refs/heads/main:refs/heads/main"));
       }
     }
-    assertThat(git(pushedTo, "rev-parse", "refs/heads/pushed")).isEqualTo(commit.toString());
+    assertThat(mainOf(pushedTo)).isEqualTo(commit);
+    assertThat(git(workTree, "rev-parse", "refs/remotes/origin/main")).isEqualTo(commit.toString());
     assertThat(git(fetchedFrom, "for-each-ref")).isEmpty();
   }
 

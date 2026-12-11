@@ -522,7 +522,6 @@ git_remote_create_with_fetchspec # not wrapped yet
 git_remote_create_with_opts # not wrapped yet
 git_remote_delete # not wrapped yet
 git_remote_download # not wrapped yet
-git_remote_dup # not wrapped yet
 git_remote_get_fetch_refspecs # not wrapped yet
 git_remote_get_refspec # not wrapped yet
 git_remote_init_callbacks # not wrapped yet
@@ -537,7 +536,6 @@ git_remote_refspec_count # not wrapped yet
 git_remote_rename # not wrapped yet
 git_remote_set_autotag # not wrapped yet
 git_remote_set_instance_pushurl # not wrapped yet
-git_remote_set_instance_url # not wrapped yet
 git_remote_set_pushurl # not wrapped yet
 git_remote_set_url # not wrapped yet
 git_remote_stats # not wrapped yet

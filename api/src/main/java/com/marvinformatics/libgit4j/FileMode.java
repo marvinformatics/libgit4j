@@ -28,12 +28,17 @@ public enum FileMode {
     };
   }
 
+  private static final int GROUP_WRITABLE_BLOB = 0100664;
+
   static FileMode fromLibgit2(int mode) {
+    if (mode == GROUP_WRITABLE_BLOB) {
+      return BLOB;
+    }
     for (FileMode fileMode : values()) {
       if (fileMode.libgit2Value() == mode) {
         return fileMode;
       }
     }
-    return BLOB;
+    throw new IllegalArgumentException("unknown git_filemode_t 0" + Integer.toOctalString(mode));
   }
 }
