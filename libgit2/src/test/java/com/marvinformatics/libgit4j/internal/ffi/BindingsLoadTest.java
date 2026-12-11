@@ -33,6 +33,13 @@ class BindingsLoadTest {
   }
 
   @Test
+  void supportsSshThroughTheSystemSsh() {
+    assertThat(git2.git_libgit2_features() & git2.GIT_FEATURE_SSH()).isNotZero();
+    MemorySegment backend = git2.git_libgit2_feature_backend(git2.GIT_FEATURE_SSH());
+    assertThat(backend.reinterpret(Long.MAX_VALUE).getString(0)).isEqualTo("exec");
+  }
+
+  @Test
   void loadsTheBindingsOfThisOsFamily() {
     assertThat(git2.getClass().getPackageName()).endsWith("." + System.getProperty("libgit2.os"));
   }

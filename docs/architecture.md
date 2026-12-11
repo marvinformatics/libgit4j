@@ -52,7 +52,9 @@ libgit2 is built from the submodule with CMake, once per
 
 - zlib and PCRE linked statically
 - HTTPS through OpenSSL, linked statically, on Linux
-- no libssh2, so SSH transport is not supported
+- SSH through libgit2's exec mode (`USE_SSH=exec`), which runs the system's
+  `ssh`, or `GIT_SSH_COMMAND`, `GIT_SSH` or `core.sshCommand`, so there is
+  no libssh2
 - `BUILD_TESTS=OFF`, `BUILD_CLI=OFF`
 - SHA-256 enabled
 
