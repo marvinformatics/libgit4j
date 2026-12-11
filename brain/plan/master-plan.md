@@ -50,7 +50,7 @@ wrapped yet" after #26), which `ApiCoverageTest` keeps honest.
 | Area | Status | Where |
 |:-----|:-------|:------|
 | libgit2 2.0.0-rc.1 built for six platforms, one jar | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [libgit2 module](../concepts/libgit2-module.md) |
-| Every libgit2 symbol bound, `BindingsCoverageTest` | in progress: on `main` the library exports 989 `git_` functions and 111 of them, all in `git2/sys/*.h`, are neither bound nor listed. #22 binds them and tests against the real export table | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [#21](https://github.com/marvinformatics/libgit4j/pull/21), [#22](https://github.com/marvinformatics/libgit4j/pull/22) |
+| Every libgit2 symbol bound, `BindingsCoverageTest` | in progress, see [#22](https://github.com/marvinformatics/libgit4j/pull/22) and [the gap](../decisions/bind-and-wrap-everything.md) | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [#21](https://github.com/marvinformatics/libgit4j/pull/21), [#22](https://github.com/marvinformatics/libgit4j/pull/22) |
 | Native loading: cache, temp fallback, `LIBGIT4J_LIBRARY_PATH` | done | [#7](https://github.com/marvinformatics/libgit4j/pull/7), [native loading](../concepts/native-loading.md) |
 | Handle ownership, `GitException` from `git_error_last()` | done | [#6](https://github.com/marvinformatics/libgit4j/pull/6), [handle ownership](../concepts/handle-ownership.md) |
 | `ApiCoverageTest` and `not-wrapped.txt` | done | [#23](https://github.com/marvinformatics/libgit4j/pull/23) |
@@ -125,7 +125,7 @@ direction and stay on the tracking list.
 |:----------|:------|
 | libgit4j-libgit2 2.0.0-rc.1-1 | on Central, 2026-12-10 |
 | libgit4j-libgit2 2.0.0-rc.1-2 (native loading fallback, [#7](https://github.com/marvinformatics/libgit4j/pull/7)) | on Central, 2026-12-11 |
-| libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): must expose everything libgit2 offers, the first release that truly binds every exported symbol | open PR; Central refuses uploads until 2027-01-01 (org release size limit), so it goes to GitHub Packages first ([#19](https://github.com/marvinformatics/libgit4j/pull/19)) |
+| libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): must expose everything libgit2 offers; meant to be the first release that truly binds every exported symbol | open PR; Central refuses uploads until 2027-01-01 (org release size limit), so it goes to GitHub Packages first ([#19](https://github.com/marvinformatics/libgit4j/pull/19)) |
 | libgit4j 0.1.0: clone-and-checkout API | done: GitHub release `v0.1.0` on 2026-12-11, on GitHub Packages. Not on Central (usage limit until 2027-01-01) |
 | libgit4j 0.2.0: every JGit example libgit2 can do | in progress on `main` (`0.2.0-SNAPSHOT`); one big release, see [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 

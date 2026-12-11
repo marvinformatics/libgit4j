@@ -10,6 +10,7 @@ sources:
   - owner dialog 2026-12-11 on which order wins
   - https://github.com/marvinformatics/libgit4j/pull/21
   - https://github.com/marvinformatics/libgit4j/pull/23
+  - https://github.com/marvinformatics/libgit4j/pull/22
 ---
 
 # Bind every libgit2 symbol at all times, and track what the API wraps
@@ -34,8 +35,8 @@ sources:
 ## Decision
 
 - libgit4j-libgit2 exposes everything libgit2 offers and binds every exported
-  symbol at all times, starting with `2.0.0-rc.1-3` (#22, which also builds
-  SSH). A release must never add a symbol that an earlier one could already
+  symbol at all times. `2.0.0-rc.1-3` (#22, which also builds SSH) is meant to
+  be the first release that does. A release must never add a symbol that an earlier one could already
   have bound; only a new libgit2 version brings new symbols.
 - The API's current bar is JGit parity, and wrapping the rest is the
   longer-term direction; see [feature complete](feature-complete.md).
@@ -46,8 +47,8 @@ The rule was not met on `main`, as a check of the library's export table
 found (not an owner input). The built library exports 989 `git_` functions,
 and 111 are neither bound nor listed. They live in `git2/sys/*.h` headers that
 jextract and `BindingsCoverageTest` never scanned. #22 is extended to bind all
-of them and to test against the real export table. `2.0.0-rc.1-3` is the
-first release that truly binds everything.
+of them and to test against the real export table. `2.0.0-rc.1-3` is meant
+to be the first release that truly binds everything.
 
 ## How it is applied
 

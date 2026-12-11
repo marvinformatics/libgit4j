@@ -45,3 +45,12 @@ Append-only. One entry per ingest, newest last.
 - #19 merged as 468d019: every registry and the GitHub release take a
   version's files from whichever registry already has it. The first GitHub
   Packages run was in progress.
+- #28 merged as 3b5dd1a.
+- Corrections to the entries above, from the manager's review of #28:
+  - the writing rule on how to refer to the owner came from the manager, not
+    the owner;
+  - until #22 merges, rc.1-3 is meant to be, not is, the first release that
+    binds everything.
+  - The 989/111 gap now lives only in
+    [bind and wrap everything](decisions/bind-and-wrap-everything.md), which
+    also lists #22 as a source; the other pages link to it.
