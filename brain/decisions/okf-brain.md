@@ -27,7 +27,10 @@ The owner also said this brain is independent of any other knowledge base.
 
 ## What it means
 
-- `brain/` at the repo root, committed and changed through PRs.
+- `brain/` at the repo root, committed and changed through PRs, each with a
+  fresh review and merged by the manager. The owner first allowed brain
+  changes straight to `main`, then kept PRs when told that would need a
+  ruleset bypass ([conflicts.md](../conflicts.md)).
 - Every session and agent reads [index.md](../index.md) and the
   [master plan](../plan/master-plan.md) first.
 - Every session starts a brain agent and forwards it every owner message and

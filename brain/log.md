@@ -54,3 +54,8 @@ Append-only. One entry per ingest, newest last.
   - The 989/111 gap now lives only in
     [bind and wrap everything](decisions/bind-and-wrap-everything.md), which
     also lists #22 as a source; the other pages link to it.
+- Owner: "the brain builder agent is allowed to do whatever changes it want
+  to brain straight to main". This conflicts with "Never push to `main`",
+  "Brain changes go through a PR" and the "Protect main" ruleset. Asked in
+  the dialog, the owner answered "Keep it as it is", so brain PRs keep the
+  fresh review and the manager's merge. Recorded in [conflicts.md](conflicts.md).

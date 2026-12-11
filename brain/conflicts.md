@@ -17,6 +17,22 @@ None.
 
 ## Resolved
 
+### Brain changes straight to main, or through PRs
+
+- 2026-12-11: "the brain builder agent is allowed to do whatever changes it
+  want to brain straight to main"
+- AGENTS.md (Git): "Never push to `main`; work on a branch and open a PR." AGENTS.md
+  (Brain): "Brain changes go through a PR like everything else." The
+  "Protect main" ruleset lets `main` change only through squash-merged PRs
+  with green CI. A direct push would need a ruleset bypass for the account
+  every agent pushes as, which would switch off protection for all code.
+- Dialog, 2026-12-11, asked how the brain agent should land its changes:
+  "Keep it as it is"
+
+**Resolution (owner, 2026-12-11):** no change. Brain changes go through PRs,
+each with a fresh review and merged by the manager. See
+[the OKF brain](decisions/okf-brain.md).
+
 ### Wrap every libgit2 capability, or stop at JGit parity
 
 - 2026-12-11T15:32: "libgit4j must be feature complete, covering what libgit2
