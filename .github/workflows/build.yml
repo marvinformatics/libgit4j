@@ -41,7 +41,7 @@ jobs:
         run: |
           git init -q .
           git remote add origin "${REPOSITORY}"
-          git sparse-checkout set --no-cone '**/pom.xml' '.mvn/' '.github/actions/'
+          git sparse-checkout set --no-cone '**/pom.xml' '.mvn/' '.github/actions/' '.java-version'
           git fetch -q --depth 1 --filter=blob:none origin "${SHA}"
           git checkout -q FETCH_HEAD
 
@@ -93,12 +93,15 @@ jobs:
           name: libgit4j-libgit2
           path: ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.libgit2.outputs.version }}
 
-      - name: Environment, and the runner's git, which must be 2.29 or newer for SHA-256 repositories
+      - name: Environment
         run: |
           uname -a
           java -version
           git --version
           echo "libgit4j-libgit2 ${{ needs.libgit2.outputs.version }} published: ${{ needs.libgit2.outputs.published }}; api tested against the assembled jar: ${{ needs.libgit2.outputs.dependency-assembled }}"
+
+      - name: Require git 2.29 or newer, for SHA-256 repositories
+        run: |
           version="$(git --version | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)"
           if [[ "$(printf '%s\n' 2.29 "${version}" | sort -V | head -1)" != 2.29 ]]; then
             echo "::error::The runner's git ${version} is older than 2.29, which the tests need for SHA-256 repositories"

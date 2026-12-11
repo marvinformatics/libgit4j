@@ -66,8 +66,12 @@ jobs:
             exit 1
           fi
           commit="$(git rev-parse HEAD)"
-          passed="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${commit}/check-runs?per_page=100" \
-            --jq '[.check_runs[] | select((.name == "ci" or .name == "build / ci") and .conclusion == "success")] | length')"
+          passed=0
+          for check in ci "build / ci"; do
+            count="$(gh api -X GET "repos/${GITHUB_REPOSITORY}/commits/${commit}/check-runs" -f check_name="${check}" \
+              --jq '[.check_runs[] | select(.conclusion == "success")] | length')"
+            passed=$((passed + count))
+          done
           if [[ "${passed}" == 0 ]]; then
             echo "::error::${commit} has no successful ci check, so every platform has not passed on it; publish a new release instead"
             exit 1
@@ -80,7 +84,7 @@ jobs:
 
   deploy:
     needs: [version, build]
-    if: always() && needs.version.result == 'success' && (needs.build.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped'))
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.build.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     environment: central
     permissions:
@@ -93,10 +97,15 @@ jobs:
         with:
           ref: refs/tags/${{ needs.version.outputs.tag }}
 
+      - name: Read the JDK version from this workflow's commit, which an older tag may predate
+        run: |
+          git fetch -q --depth 1 origin "${GITHUB_WORKFLOW_SHA}"
+          git show "${GITHUB_WORKFLOW_SHA}:.java-version" > "${RUNNER_TEMP}/.java-version"
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 25
+          java-version-file: ${{ runner.temp }}/.java-version
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
 
       - name: Build the api jar, its sources and Javadoc, and its consumer POM

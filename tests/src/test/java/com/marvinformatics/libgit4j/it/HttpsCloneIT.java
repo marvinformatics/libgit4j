@@ -8,7 +8,6 @@ import com.marvinformatics.libgit4j.Repository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterAll;
@@ -26,9 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
  * <p>How the trusted clone trusts the CA:
  *
  * <ul>
- *   <li>Linux: through {@code SSL_CERT_FILE}, or, when {@code LIBGIT4J_IT_SYSTEM_CA_BUNDLE} names the
- *       distribution's bundle as on the AlmaLinux 8 CI row, by appending the CA to that bundle for
- *       the test, so the trust comes from the bundle libgit4j finds on its own;
+ *   <li>Linux: through {@code SSL_CERT_FILE};
  *   <li>macOS and Windows: only when {@code LIBGIT4J_IT_TRUSTED_CA_DIR} names a CA that {@code
  *       .github/scripts/trust-test-ca.sh} put in the machine's trust store, which CI does; otherwise
  *       that test is skipped.
@@ -36,7 +33,6 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class HttpsCloneIT {
 
-  private static final Optional<Path> SYSTEM_CA_BUNDLE = pathFromEnvironment("LIBGIT4J_IT_SYSTEM_CA_BUNDLE");
   private static final Optional<Path> TRUSTED_CA_DIR = pathFromEnvironment("LIBGIT4J_IT_TRUSTED_CA_DIR");
 
   @TempDir static Path root;
@@ -65,20 +61,8 @@ class HttpsCloneIT {
     }
     TestCertificateAuthority authority = TestCertificateAuthority.create(tls);
     ProcessBuilder clone = cloneInFreshJvm(authority);
-    if (SYSTEM_CA_BUNDLE.isEmpty()) {
-      clone.environment().put("SSL_CERT_FILE", authority.certificatePem().toString());
-      assertClonesAndPrintsTheTip(clone);
-      return;
-    }
-    clone.environment().remove("SSL_CERT_FILE");
-    Path bundle = SYSTEM_CA_BUNDLE.get();
-    byte[] originalBundle = Files.readAllBytes(bundle);
-    try {
-      Files.write(bundle, Files.readAllBytes(authority.certificatePem()), StandardOpenOption.APPEND);
-      assertClonesAndPrintsTheTip(clone);
-    } finally {
-      Files.write(bundle, originalBundle);
-    }
+    clone.environment().put("SSL_CERT_FILE", authority.certificatePem().toString());
+    assertClonesAndPrintsTheTip(clone);
   }
 
   @Test

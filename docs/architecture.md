@@ -57,8 +57,9 @@ libgit2 is built from the submodule with CMake, once per
 - SHA-256 enabled
 
 The result is one shared library per platform with no runtime dependency beyond
-the system C library. Linux builds run in an old-glibc (manylinux-style) image so
-the library loads on any distribution with glibc 2.28 or newer.
+the system C library. Linux builds run in the manylinux_2_28 image, so the
+library is built against glibc 2.28; CI does not test loading it on a host
+with a glibc that old.
 
 The statically linked OpenSSL looks for trusted certificate authorities only
 in `/etc/ssl`. Where `/etc/ssl/cert.pem` is missing and `SSL_CERT_FILE` is not
@@ -71,8 +72,11 @@ bundle it finds, such as `/etc/pki/tls/certs/ca-bundle.crt`, through
 The CI matrix builds libgit2 and runs the integration tests on each target
 platform's own runner before anything is released. Every job runs directly on
 a standard GitHub-hosted runner, with no container, and uses the git it ships.
-Every row sets up the same JDK through `actions/setup-java`: Temurin 25, or
-Microsoft's OpenJDK 25 on Windows aarch64, where Temurin 25 has no build.
+Every row sets up the same JDK through `actions/setup-java`, at the version in
+`.java-version`, the one place a JDK bump changes: Temurin, or Microsoft's
+OpenJDK on Windows aarch64, where Temurin 25 has no build. The file holds
+`<major>.<minor>.<patch>` without a build number, because the two vendors
+number the builds of one release differently.
 
 | Platform | Classifier | Runner |
 |:---------|:-----------|:-------|
@@ -90,10 +94,7 @@ libgit4j picks the distribution bundle there.
 throwaway ECDSA P-256 test CA signed. How the test trusts that CA depends on
 the platform:
 
-- Linux: through `SSL_CERT_FILE`. When `LIBGIT4J_IT_SYSTEM_CA_BUNDLE` names
-  the distribution's bundle, as on a RHEL-family host, it instead appends the
-  CA to that bundle and restores it afterwards, so the trust comes from the
-  bundle libgit4j finds by itself.
+- Linux: through `SSL_CERT_FILE`.
 - macOS and Windows: CI only. `.github/scripts/trust-test-ca.sh` creates the
   CA and adds it to the System keychain or the LocalMachine Root store, then
   removes it again at the end of the job. Locally the trusted-CA test runs
@@ -106,7 +107,7 @@ Test rows never download from Maven Central. A `warm-up` job runs once per
 cache family before them: Linux (shared by both Linux rows), macOS, Windows
 x86_64 and Windows aarch64. It fills and saves three caches through
 `.github/actions/setup-build`: the JDK setup-java installs, keyed by
-distribution, version 25, OS and architecture; the Maven wrapper distribution,
+distribution, `.java-version`, OS and architecture; the Maven wrapper distribution,
 keyed by `maven-wrapper.properties`; and the Maven repository, keyed by every
 `pom.xml`, `.mvn/maven.config`, the wrapper properties and the action itself.
 The warm-up first only looks the three up; when all exist it sets up nothing
