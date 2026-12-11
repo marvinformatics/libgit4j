@@ -9,8 +9,10 @@ import com.marvinformatics.libgit4j.Config;
 import com.marvinformatics.libgit4j.ConfigLevel;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
+import com.marvinformatics.libgit4j.FileMode;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitObject;
+import com.marvinformatics.libgit4j.Index;
 import com.marvinformatics.libgit4j.InitOptions;
 import com.marvinformatics.libgit4j.Libgit4j;
 import com.marvinformatics.libgit4j.Logger;
@@ -22,12 +24,16 @@ import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Retryer;
+import com.marvinformatics.libgit4j.Signature;
 import com.marvinformatics.libgit4j.Submodule;
 import com.marvinformatics.libgit4j.Tags;
+import com.marvinformatics.libgit4j.TreeBuilder;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
@@ -327,6 +333,90 @@ class DocsExamplesIT {
       lib.update(new FetchOptions().allowFileProtocol(true));
 
       assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+    }
+  }
+
+  @Test
+  void addASubmoduleAndCommitIt() {
+    try (Repository superproject = Repository.init(directory, new InitOptions().objectFormat(format));
+        Index index = superproject.index()) {
+      Submodule lib = superproject.addSubmodule(url, "lib");
+      Signature author = Signature.now("Jane Doe", "jane@example.com");
+
+      superproject.commit("HEAD", author, author, "Add lib", index.writeTree(), List.of());
+
+      assertThat(lib.headId()).isEqualTo(lib.workTreeId());
+    }
+  }
+
+  @Test
+  void stageAndCommit() throws IOException {
+    InitOptions options = new InitOptions().objectFormat(format).initialBranch("main");
+    Signature author = new Signature("Jane Doe", "jane@example.com", OffsetDateTime.parse("2026-01-02T03:04:05Z"));
+
+    try (Repository repository = Repository.init(directory, options);
+        Index index = repository.index()) {
+      Files.writeString(directory.resolve("README.md"), "# Hello\n");
+      index.addAll(List.of());
+      index.write();
+
+      Oid commit = repository.commit("HEAD", author, author, "Add README", index.writeTree(), List.of());
+
+      try (Reference head = repository.head()) {
+        assertThat(head.name()).isEqualTo("refs/heads/main");
+        assertThat(head.target()).contains(commit);
+      }
+    }
+  }
+
+  @Test
+  void createABranchAndTags() {
+    Signature tagger = Signature.now("Jane Doe", "jane@example.com");
+
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject tip = repository.revParse("HEAD");
+        Reference branch = repository.branch("release", tip.id(), false)) {
+      repository.tagLightweight("latest", tip.id(), true);
+      Oid tag = repository.tag("release-1.0", tip.id(), tagger, "Release 1.0\n", false);
+
+      assertThat(branch.name()).isEqualTo("refs/heads/release");
+      try (GitObject annotated = repository.revParse("release-1.0")) {
+        assertThat(annotated.id()).isEqualTo(tag);
+        assertThat(annotated.type()).isEqualTo(ObjectType.TAG);
+      }
+    }
+  }
+
+  @Test
+  void commitATreeWithoutAWorkTree() {
+    Signature author = Signature.now("Jane Doe", "jane@example.com");
+
+    try (Repository repository = Repository.init(directory, new InitOptions().bare(true).objectFormat(format));
+        TreeBuilder tree = repository.treeBuilder()) {
+      Oid readme = repository.blob("# Hello\n".getBytes(StandardCharsets.UTF_8));
+      tree.insert("README.md", readme, FileMode.BLOB);
+
+      Oid commit = repository.commit("HEAD", author, author, "Add README", tree.write(), List.of());
+
+      try (Reference head = repository.head()) {
+        assertThat(head.target()).contains(commit);
+      }
+    }
+  }
+
+  @Test
+  void forcePushToALocalBareRepository() {
+    Path origin = directory.resolve("origin.git");
+
+    try (Repository bare = Repository.init(origin, new InitOptions().bare(true).objectFormat(format));
+        Repository repository = Repository.clone(url, directory.resolve("work"));
+        Remote remote = repository.remoteAnonymous(origin.toString())) {
+      remote.push(List.of("+refs/heads/main:refs/heads/main"));
+
+      try (GitObject pushed = bare.revParse("main");
+          GitObject local = repository.revParse("main")) {
+        assertThat(pushed.id()).isEqualTo(local.id());
+      }
     }
   }
 

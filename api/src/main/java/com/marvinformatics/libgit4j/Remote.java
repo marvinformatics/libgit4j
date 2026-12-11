@@ -1,7 +1,6 @@
 package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
-import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import java.lang.foreign.Arena;
@@ -80,9 +79,55 @@ public final class Remote extends NativeHandle {
         (arena, callbacks) ->
             git2().git_remote_fetch(
                 requireOpenPointer(),
-                allocateGitStrarrayOrNull(arena, refspecs),
+                Native.allocateGitStrarrayOrNull(arena, refspecs),
                 callbacks.fetchOptions(git2().git_fetch_options$allocate(arena)),
                 MemorySegment.NULL));
+  }
+
+  /** {@code git push <name> <refspec>...}; see {@link #push(List, FetchOptions)}. */
+  public void push(List<String> refspecs) {
+    push(refspecs, new FetchOptions());
+  }
+
+  /**
+   * {@code git push <name> <refspec>...}, or the configured push refspecs when {@code refspecs} is
+   * empty. Each destination is a full reference name: {@code +refs/heads/main:refs/heads/main}
+   * force-pushes {@code main}, where git would also take {@code +main:main}. Of the options, the
+   * credentials, which go only to the origin of this remote's URL, the retryer and the logger apply;
+   * the depth and tags do not. A SHA-256 repository pushes only to a local path or {@code file://}
+   * URL: libgit2 does not tell a git server the object format, and the server then refuses the push.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FAST_FORWARD} if a destination is not an ancestor of
+   *     its source and the refspec has no {@code +}; {@link ErrorCode#GENERIC} if the remote rejected
+   *     a reference, naming it and the remote's reason; {@link ErrorCode#NOT_SUPPORTED} for a SHA-256
+   *     repository and a URL that is not local; {@link ErrorCode#AUTH} if credentials are rejected;
+   *     see {@link GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
+   */
+  public void push(List<String> refspecs, FetchOptions options) {
+    if (owner().objectFormat() == ObjectFormat.SHA256 && !Urls.isLocal(url())) {
+      throw new GitException(
+          ErrorCode.NOT_SUPPORTED,
+          ErrorClass.NET,
+          "libgit2 cannot push a SHA-256 repository to " + Urls.redact(url())
+              + "; push to a local path or file:// URL",
+          false);
+    }
+    NetworkOperationRunner.runWithRetriesAndLogging(
+        new Operation.Push(url(), refspecs),
+        options,
+        runner -> {
+          NetworkCall.run(
+              options,
+              runner,
+              url(),
+              (arena, callbacks) ->
+                  git2().git_remote_push(
+                      requireOpenPointer(),
+                      Native.allocateGitStrarrayOrNull(arena, refspecs),
+                      callbacks.pushOptions(git2().git_push_options$allocate(arena))));
+          return null;
+        },
+        () -> {});
   }
 
   /**
@@ -111,7 +156,7 @@ public final class Remote extends NativeHandle {
             singleBranch[0] = singleBranchRefspecOrNull(arena);
             List<String> refspecs = singleBranch[0] == null ? List.of() : List.of(singleBranch[0]);
             return git2().git_remote_fetch(
-                requireOpenPointer(), allocateGitStrarrayOrNull(arena, refspecs), fetchOptions, MemorySegment.NULL);
+                requireOpenPointer(), Native.allocateGitStrarrayOrNull(arena, refspecs), fetchOptions, MemorySegment.NULL);
           } finally {
             git2().git_remote_disconnect(requireOpenPointer());
           }
@@ -152,20 +197,6 @@ public final class Remote extends NativeHandle {
     }
     MemorySegment valid = arena.allocate(JAVA_INT);
     return git2().git_reference_name_is_valid(valid, arena.allocateFrom(name)) == 0 && valid.get(JAVA_INT, 0) == 1;
-  }
-
-  private static MemorySegment allocateGitStrarrayOrNull(Arena arena, List<String> elements) {
-    if (elements.isEmpty()) {
-      return MemorySegment.NULL;
-    }
-    MemorySegment gitStrarray = git2().git_strarray$allocate(arena);
-    MemorySegment stringPointers = arena.allocate(ADDRESS, elements.size());
-    for (int i = 0; i < elements.size(); i++) {
-      stringPointers.setAtIndex(ADDRESS, i, arena.allocateFrom(elements.get(i)));
-    }
-    git2().git_strarray$strings(gitStrarray, stringPointers);
-    git2().git_strarray$count(gitStrarray, elements.size());
-    return gitStrarray;
   }
 
   @Override

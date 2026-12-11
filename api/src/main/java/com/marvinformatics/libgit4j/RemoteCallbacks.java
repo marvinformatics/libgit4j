@@ -6,6 +6,8 @@ import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
@@ -15,6 +17,7 @@ final class RemoteCallbacks {
   private final FetchOptions options;
   private final String credentialUrl;
   private final StringBuilder remoteLine = new StringBuilder();
+  private final List<String> rejectedReferences = new ArrayList<>();
   private int credentialAttempts;
   private String rejectedUrl;
   private String refusedUrl;
@@ -36,7 +39,28 @@ final class RemoteCallbacks {
         git2().git_fetch_options_init(fetchOptions, git2().GIT_FETCH_OPTIONS_VERSION()));
     git2().git_fetch_options$depth(fetchOptions, options.depth());
     git2().git_fetch_options$download_tags(fetchOptions, options.tags().libgit2Value());
-    MemorySegment callbacks = git2().git_fetch_options$callbacks(fetchOptions);
+    installCallbacks(git2().git_fetch_options$callbacks(fetchOptions));
+    // TODO: libgit2's Windows transport follows only redirects to https://; libgit4j may follow
+    // plain-http redirects there in a future version.
+    if (options.username() != null) {
+      git2().git_fetch_options$follow_redirects(fetchOptions, git2().GIT_REMOTE_REDIRECT_NONE());
+    }
+    return fetchOptions;
+  }
+
+  MemorySegment pushOptions(MemorySegment pushOptions) {
+    Native.check(git2().git_push_options_init(pushOptions, git2().GIT_PUSH_OPTIONS_VERSION()));
+    MemorySegment callbacks = git2().git_push_options$callbacks(pushOptions);
+    installCallbacks(callbacks);
+    git2().git_remote_callbacks$push_update_reference(
+        callbacks, git2().git_push_update_reference_cb$allocate(this::recordRejectedReference, arena));
+    if (options.username() != null) {
+      git2().git_push_options$follow_redirects(pushOptions, git2().GIT_REMOTE_REDIRECT_NONE());
+    }
+    return pushOptions;
+  }
+
+  private void installCallbacks(MemorySegment callbacks) {
     git2().git_remote_callbacks$remote_ready(
         callbacks, git2().git_remote_ready_cb$allocate(this::remoteReady, arena));
     git2().git_remote_callbacks$transfer_progress(
@@ -44,14 +68,10 @@ final class RemoteCallbacks {
         git2().git_indexer_progress_cb$allocate(this::reportTransferProgressOrCancel, arena));
     git2().git_remote_callbacks$sideband_progress(
         callbacks, git2().git_transport_message_cb$allocate(this::reportSidebandLines, arena));
-    // TODO: libgit2's Windows transport follows only redirects to https://; libgit4j may follow
-    // plain-http redirects there in a future version.
     if (options.username() != null) {
-      git2().git_fetch_options$follow_redirects(fetchOptions, git2().GIT_REMOTE_REDIRECT_NONE());
       git2().git_remote_callbacks$credentials(
           callbacks, git2().git_credential_acquire_cb$allocate(this::acquireCredentialOnce, arena));
     }
-    return fetchOptions;
   }
 
   void installCheckoutProgress(MemorySegment checkoutOptions) {
@@ -70,8 +90,15 @@ final class RemoteCallbacks {
     if (failure != null) {
       throw new GitException(ErrorCode.USER, ErrorClass.CALLBACK, "a callback failed: " + failure, failure);
     }
-    if (result >= 0) {
+    if (result >= 0 && rejectedReferences.isEmpty()) {
       return;
+    }
+    if (result >= 0) {
+      throw new GitException(
+          ErrorCode.GENERIC,
+          ErrorClass.REFERENCE,
+          "the remote rejected " + String.join(", ", rejectedReferences),
+          false);
     }
     if (refusedUrl != null) {
       String origin = Urls.origin(credentialUrl);
@@ -144,6 +171,13 @@ final class RemoteCallbacks {
       failure = e;
       return git2().GIT_EUSER();
     }
+  }
+
+  private int recordRejectedReference(MemorySegment name, MemorySegment status, MemorySegment payload) {
+    if (!status.equals(MemorySegment.NULL)) {
+      rejectedReferences.add(Native.readCStringOrNull(name) + " (" + Native.readCStringOrNull(status) + ")");
+    }
+    return 0;
   }
 
   private void reportCheckoutProgress(

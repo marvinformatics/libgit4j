@@ -3,7 +3,8 @@ package com.marvinformatics.libgit4j;
 import java.util.Objects;
 
 /**
- * Options for {@link Remote#fetch}, {@link CloneBuilder#clone} and {@link Submodule#update}
+ * Options for {@link Remote#fetch}, {@link Remote#push}, {@link CloneBuilder#clone}, {@link
+ * Submodule#update} and {@link Repository#addSubmodule}
  * ({@code git_fetch_options} plus git2-rs {@code RemoteCallbacks}). By default: full history, git's
  * tag following, no credentials, no retries, and git-CLI-style reports to {@link System.Logger}.
  *

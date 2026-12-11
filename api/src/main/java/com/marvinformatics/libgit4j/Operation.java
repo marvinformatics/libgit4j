@@ -65,6 +65,37 @@ public sealed interface Operation {
     }
   }
 
+  /**
+   * {@code git push <url> [<refspec>...]}; {@code refspecs} is empty for the remote's configured
+   * push refspecs.
+   */
+  record Push(String url, List<String> refspecs) implements Operation {
+    public Push {
+      refspecs = List.copyOf(Objects.requireNonNull(refspecs, "refspecs"));
+    }
+
+    /** {@code 0}: a push has no depth. */
+    @Override
+    public int depth() {
+      return 0;
+    }
+
+    @Override
+    public String toString() {
+      StringBuilder command = new StringBuilder("git push ").append(redactedUrl());
+      refspecs.forEach(refspec -> command.append(' ').append(refspec));
+      return command.toString();
+    }
+  }
+
+  /** {@code git submodule add [--depth <depth>] <url> <path>}. */
+  record SubmoduleAdd(String url, String path, int depth) implements Operation {
+    @Override
+    public String toString() {
+      return "git submodule add" + depthOption(depth) + " " + redactedUrl() + " " + path;
+    }
+  }
+
   private static String depthOption(int depth) {
     return depth > 0 ? " --depth " + depth : "";
   }
