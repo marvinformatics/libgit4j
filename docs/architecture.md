@@ -58,7 +58,7 @@ libgit2 is built from the submodule with CMake, once per
 
 The result is one shared library per platform with no runtime dependency beyond
 the system C library. Linux builds run in an old-glibc (manylinux-style) image so
-the library loads on `eclipse-temurin:25`.
+the library loads on any distribution with glibc 2.28 or newer.
 
 The statically linked OpenSSL looks for trusted certificate authorities only
 in `/etc/ssl`. Where `/etc/ssl/cert.pem` is missing and `SSL_CERT_FILE` is not
@@ -69,28 +69,31 @@ bundle it finds, such as `/etc/pki/tls/certs/ca-bundle.crt`, through
 ## Platforms
 
 The CI matrix builds libgit2 and runs the integration tests on each target
-platform's own runner before anything is released.
+platform's own runner before anything is released. Every job runs directly on
+a standard GitHub-hosted runner, with no container, and uses the git it ships.
+Every row sets up the same JDK through `actions/setup-java`: Temurin 25, or
+Microsoft's OpenJDK 25 on Windows aarch64, where Temurin 25 has no build.
 
-| Platform | Classifier |
-|:---------|:-----------|
-| Linux x86_64 | `linux-x86_64` |
-| Linux aarch64 | `linux-aarch64` |
-| macOS aarch64 | `macos-aarch64` |
-| macOS x86_64 | `macos-x86_64` |
-| Windows x86_64 | `windows-x86_64` |
-| Windows aarch64 | `windows-aarch64` |
+| Platform | Classifier | Runner |
+|:---------|:-----------|:-------|
+| Linux x86_64 | `linux-x86_64` | `ubuntu-24.04` |
+| Linux aarch64 | `linux-aarch64` | `ubuntu-24.04-arm` |
+| macOS aarch64 | `macos-aarch64` | `macos-15` |
+| macOS x86_64 | `macos-x86_64` | `macos-15-intel` |
+| Windows x86_64 | `windows-x86_64` | `windows-2025` |
+| Windows aarch64 | `windows-aarch64` | `windows-11-arm` |
 
-The tests also run on Linux x86_64 inside AlmaLinux 8, pinned by digest, a
-RHEL-family host whose certificate authorities are not where OpenSSL looks by
-default.
+No CI row runs on a RHEL-family host. `CertificateAuthoritiesTest` covers how
+libgit4j picks the distribution bundle there.
 
 `HttpsCloneIT` clones over HTTPS from a local server whose certificate a
 throwaway ECDSA P-256 test CA signed. How the test trusts that CA depends on
 the platform:
 
-- Linux: through `SSL_CERT_FILE`. On the AlmaLinux 8 row it instead appends
-  the CA to the distribution's bundle and restores the bundle afterwards, so
-  the trust comes from the bundle libgit4j finds by itself.
+- Linux: through `SSL_CERT_FILE`. When `LIBGIT4J_IT_SYSTEM_CA_BUNDLE` names
+  the distribution's bundle, as on a RHEL-family host, it instead appends the
+  CA to that bundle and restores it afterwards, so the trust comes from the
+  bundle libgit4j finds by itself.
 - macOS and Windows: CI only. `.github/scripts/trust-test-ca.sh` creates the
   CA and adds it to the System keychain or the LocalMachine Root store, then
   removes it again at the end of the job. Locally the trusted-CA test runs
@@ -100,16 +103,20 @@ Every platform also checks that a certificate from an untrusted CA fails with
 `CERTIFICATE`.
 
 Test rows never download from Maven Central. A `warm-up` job runs once per
-cache family before them: Linux (in the same container image, shared by every
-Linux row), macOS, Windows x86_64 and Windows aarch64. It fills and saves two
-caches through `.github/actions/setup-build`: the Maven wrapper distribution,
-keyed by `maven-wrapper.properties`, and the Maven repository, keyed by every
+cache family before them: Linux (shared by both Linux rows), macOS, Windows
+x86_64 and Windows aarch64. It fills and saves three caches through
+`.github/actions/setup-build`: the JDK setup-java installs, keyed by
+distribution, version 25, OS and architecture; the Maven wrapper distribution,
+keyed by `maven-wrapper.properties`; and the Maven repository, keyed by every
 `pom.xml`, `.mvn/maven.config`, the wrapper properties and the action itself.
+The warm-up first only looks the three up; when all exist it sets up nothing
+and runs no Maven, so it finishes in seconds.
 The repository cache is filled by the go-offline plugin plus an `install`
 that runs one unit test and one integration test, so the test plugins resolve
 too, and the project's own SNAPSHOTs are dropped before saving. A failed
-warm-up saves nothing. Test rows restore both with `cache: require`, so a miss
-fails rather than downloading, and build with `-o`. A 429 from Maven Central
+warm-up saves no Maven cache. Test rows restore the JDK, and the wrapper and
+repository with `cache: require`, so a Maven cache miss fails rather than
+downloading, and build with `-o`. A 429 from Maven Central
 can only hit the warm-up, once per change to those files. The `ci` job needs
 the warm-up and every test row, and is the one required check.
 

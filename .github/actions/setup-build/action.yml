@@ -14,9 +14,6 @@ inputs:
   mvnw:
     description: The Maven wrapper to run
     default: ./mvnw
-  setup-java:
-    description: Install a JDK; false when the container image already has one
-    default: "true"
   jdk:
     description: The setup-java distribution
     default: temurin
@@ -27,14 +24,70 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Look up the cached JDK
+      id: jdk-lookup
+      if: inputs.cache == 'warm-up'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
+        key: jdk-${{ inputs.jdk }}-25-${{ runner.os }}-${{ runner.arch }}
+        lookup-only: true
+
+    - name: Look up the cached Maven wrapper distribution
+      id: wrapper-lookup
+      if: inputs.cache == 'warm-up'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/wrapper
+        key: mvnw-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+        lookup-only: true
+
+    - name: Look up the cached Maven dependencies
+      id: deps-lookup
+      if: inputs.cache == 'warm-up'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository
+        key: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
+        lookup-only: true
+
+    - name: Decide whether anything is left to set up
+      id: needed
+      shell: bash
+      env:
+        WARM: ${{ inputs.cache == 'warm-up' && steps.jdk-lookup.outputs.cache-hit == 'true' && steps.wrapper-lookup.outputs.cache-hit == 'true' && steps.deps-lookup.outputs.cache-hit == 'true' }}
+      run: |
+        if [[ "${WARM}" == true ]]; then
+          echo "Every cache is already saved; nothing to warm up"
+          echo "setup=false" >> "${GITHUB_OUTPUT}"
+        else
+          echo "setup=true" >> "${GITHUB_OUTPUT}"
+        fi
+
+    - name: Restore the JDK
+      id: jdk
+      if: steps.needed.outputs.setup == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
+        key: jdk-${{ inputs.jdk }}-25-${{ runner.os }}-${{ runner.arch }}
+
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-      if: inputs.setup-java == 'true'
+      if: steps.needed.outputs.setup == 'true'
       with:
         distribution: ${{ inputs.jdk }}
         java-version: 25
 
+    - name: Save the JDK
+      if: steps.needed.outputs.setup == 'true' && steps.jdk.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
+        key: ${{ steps.jdk.outputs.cache-primary-key }}
+
     - name: Restore the Maven wrapper distribution
       id: wrapper
+      if: steps.needed.outputs.setup == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/wrapper
@@ -43,27 +96,27 @@ runs:
 
     - name: Restore the Maven dependencies
       id: deps
+      if: inputs.cache != 'warm-up'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository
         key: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
-        lookup-only: ${{ inputs.cache == 'warm-up' }}
         fail-on-cache-miss: ${{ inputs.cache == 'require' }}
 
     - name: Download the Maven wrapper distribution
-      if: inputs.cache == 'warm-up' && steps.wrapper.outputs.cache-hit != 'true'
+      if: inputs.cache == 'warm-up' && steps.needed.outputs.setup == 'true' && steps.wrapper.outputs.cache-hit != 'true'
       shell: bash
       run: ${{ inputs.mvnw }} -B --version
 
     - name: Save the Maven wrapper distribution
-      if: inputs.cache == 'warm-up' && steps.wrapper.outputs.cache-hit != 'true'
+      if: inputs.cache == 'warm-up' && steps.needed.outputs.setup == 'true' && steps.wrapper.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/wrapper
         key: ${{ steps.wrapper.outputs.cache-primary-key }}
 
     - name: Download every dependency and plugin the api test jobs use
-      if: inputs.cache == 'warm-up' && inputs.module == 'api' && steps.deps.outputs.cache-hit != 'true'
+      if: inputs.cache == 'warm-up' && inputs.module == 'api' && steps.deps-lookup.outputs.cache-hit != 'true'
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
@@ -90,7 +143,7 @@ runs:
         fi
 
     - name: Download every dependency, plugin and the jextract the libgit2 jobs use
-      if: inputs.cache == 'warm-up' && inputs.module == 'libgit2' && steps.deps.outputs.cache-hit != 'true'
+      if: inputs.cache == 'warm-up' && inputs.module == 'libgit2' && steps.deps-lookup.outputs.cache-hit != 'true'
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
@@ -101,8 +154,8 @@ runs:
         rm -rf "${HOME}/.m2/repository/com/marvinformatics/libgit4j"
 
     - name: Save the Maven dependencies
-      if: inputs.cache == 'warm-up' && steps.deps.outputs.cache-hit != 'true'
+      if: inputs.cache == 'warm-up' && steps.deps-lookup.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository
-        key: ${{ steps.deps.outputs.cache-primary-key }}
+        key: ${{ steps.deps-lookup.outputs.cache-primary-key }}

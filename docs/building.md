@@ -185,11 +185,9 @@ Every image and download in the build is pinned:
 jextract, for example, is downloaded by the build from jdk.java.net at a fixed
 version, and its sha256 in the pom is verified before it is unpacked.
 
-The Linux test rows pin the git CLI the tests check against. In the Ubuntu
-container, `build.yml` downloads the git and git-man packages of one version
-from Launchpad, whose file URLs never change, and checks their sha256. The
-AlmaLinux 8 row does the same with the git-core package from
-repo.almalinux.org, which keeps every build of the release.
+CI installs nothing on its runners: the test rows use the git, curl and unzip
+that ship on each GitHub-hosted runner, and fail with a clear error if that git
+is older than 2.29.
 
 ## libgit2 updates
 
