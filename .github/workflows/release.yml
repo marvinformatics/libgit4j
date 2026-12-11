@@ -3,6 +3,12 @@ name: Release
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The existing release tag to publish again, e.g. v1.2.3, whose commit already passed the build
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -14,13 +20,17 @@ concurrency:
 jobs:
   version:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Accept only libgit4j versions
         id: version
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           version="${TAG#v}"
           if [[ "${TAG}" != v* || ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -28,8 +38,11 @@ jobs:
             exit 1
           fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
 
       - name: Require the libgit4j-libgit2 the api depends on to be published, by its GitHub release
         env:
@@ -42,39 +55,74 @@ jobs:
             exit 1
           fi
 
+      - name: Require a passed build of the tag's commit, when publishing again by hand
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit="$(git rev-parse HEAD)"
+          passed="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${commit}/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select((.name == "ci" or .name == "build / ci") and .conclusion == "success")] | length')"
+          if [[ "${passed}" == 0 ]]; then
+            echo "::error::${commit} has no successful ci check, so every platform has not passed on it; publish a new release instead"
+            exit 1
+          fi
+
   build:
     needs: version
+    if: github.event_name == 'release'
     uses: ./.github/workflows/build.yml
 
   deploy:
     needs: [version, build]
+    if: always() && needs.version.result == 'success' && (needs.build.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped'))
     runs-on: ubuntu-24.04
     environment: central
     permissions:
       contents: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
-          server-id: central
-          server-username: CENTRAL_TOKEN_USERNAME
-          server-password: CENTRAL_TOKEN_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
-      - name: Deploy to Maven Central
+      - name: Build the api jar, its sources and Javadoc, and its consumer POM
+        run: ./mvnw -B -ntp install -Prelease -DskipTests -Drevision="${VERSION}" -pl api -am
+
+      - name: Sign and publish them through the Central Publisher API, and wait until Maven Central has published them
         env:
           CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: ./mvnw -B -ntp deploy -Prelease -DskipTests -Drevision="${VERSION}"
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          files="${RUNNER_TEMP}/libgit4j-api"
+          mkdir -p "${files}"
+          cp api/target/libgit4j-api-"${VERSION}"{.jar,-sources.jar,-javadoc.jar} "${files}/"
+          cp "${HOME}/.m2/repository/com/marvinformatics/libgit4j/libgit4j-api/${VERSION}/libgit4j-api-${VERSION}.pom" "${files}/"
+          .github/scripts/publish-to-central.sh "${files}" com.marvinformatics.libgit4j libgit4j-api "${VERSION}"
+
+      - name: Fail unless Maven Central reports libgit4j-api as published
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+        run: |
+          auth="Authorization: Bearer $(printf '%s:%s' "${CENTRAL_TOKEN_USERNAME}" "${CENTRAL_TOKEN_PASSWORD}" | base64 -w0)"
+          published="$(curl -sS --fail-with-body -H "${auth}" \
+            "https://central.sonatype.com/api/v1/publisher/published?namespace=com.marvinformatics.libgit4j&name=libgit4j-api&version=${VERSION}" | jq -r .published)"
+          if [[ "${published}" != true ]]; then
+            echo "::error::libgit4j-api ${VERSION} is not published on Maven Central"
+            exit 1
+          fi
 
       - name: Attach jars to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "v${VERSION}" --clobber api/target/*.jar
+        run: gh release upload "${TAG}" --clobber api/target/*.jar

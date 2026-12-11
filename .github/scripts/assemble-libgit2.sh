@@ -22,7 +22,7 @@ for dir in "${artifacts}"/bindings-*; do
   cp -R "${dir}/." "${module}/target/bindings/${os}/"
 done
 
-"${root}/mvnw" -B -ntp -f "${root}/pom.xml" -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip -Dgpg.skip
+"${root}/mvnw" -B -ntp -f "${root}/pom.xml" -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip
 
 version="$("${root}/.github/scripts/pom-property.sh" libgit2.version "${root}/pom.xml")-$("${root}/.github/scripts/pom-property.sh" libgit2.build "${root}/pom.xml")"
 jar="${module}/target/libgit4j-libgit2-${version}.jar"

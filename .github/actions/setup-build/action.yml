@@ -154,7 +154,7 @@ runs:
         MVNW: ${{ inputs.mvnw }}
       run: |
         "${MVNW}" -B -ntp -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -B -ntp -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip -Dgpg.skip \
+        "${MVNW}" -B -ntp -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip \
           -Dtest=NativeLibraryTest -Dsurefire.failIfNoSpecifiedTests=false
         rm -rf "${HOME}/.m2/repository/com/marvinformatics/libgit4j"
 
