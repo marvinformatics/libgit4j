@@ -64,6 +64,11 @@ runs:
           echo "setup=true" >> "${GITHUB_OUTPUT}"
         fi
 
+    - name: Check out the whole tree, if the warm-up fetched only the files the cache keys hash
+      if: inputs.cache == 'warm-up' && steps.needed.outputs.setup == 'true'
+      shell: bash
+      run: git sparse-checkout disable
+
     - name: Restore the JDK
       id: jdk
       if: steps.needed.outputs.setup == 'true'

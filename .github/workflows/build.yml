@@ -34,7 +34,16 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch only the files the cache keys hash; setup-build checks out the rest if a cache is missing
+        env:
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "${REPOSITORY}"
+          git sparse-checkout set --no-cone '**/pom.xml' '/.mvn/' '/.github/actions/'
+          git fetch -q --depth 1 --filter=blob:none origin "${SHA}"
+          git checkout -q FETCH_HEAD
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.libgit2.outputs.dependency-assembled == 'true'
