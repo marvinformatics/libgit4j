@@ -82,13 +82,13 @@ jobs:
     if: github.event_name == 'release'
     uses: ./.github/workflows/build.yml
 
-  deploy:
+  central:
     needs: [version, build]
     if: ${{ !cancelled() && needs.version.result == 'success' && (needs.build.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     environment: central
     permissions:
-      contents: write
+      contents: read
     env:
       VERSION: ${{ needs.version.outputs.version }}
       TAG: ${{ needs.version.outputs.tag }}
@@ -122,6 +122,55 @@ jobs:
           cp api/target/libgit4j-api-"${VERSION}"{.jar,-sources.jar,-javadoc.jar} "${files}/"
           cp "${HOME}/.m2/repository/com/marvinformatics/libgit4j/libgit4j-api/${VERSION}/libgit4j-api-${VERSION}.pom" "${files}/"
           .github/scripts/publish-to-central.sh "${files}" com.marvinformatics.libgit4j libgit4j-api "${VERSION}"
+
+  github-packages:
+    needs: [version, build]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.build.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+
+      - name: Read the JDK version from this workflow's commit, which an older tag may predate
+        run: |
+          git fetch -q --depth 1 origin "${GITHUB_WORKFLOW_SHA}"
+          git show "${GITHUB_WORKFLOW_SHA}:.java-version" > "${RUNNER_TEMP}/.java-version"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: ${{ runner.temp }}/.java-version
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      - name: Build the api jar, its sources and Javadoc, and its consumer POM
+        run: ./mvnw -B -ntp install -Prelease -DskipTests -Dgpg.skip -Drevision="${VERSION}" -pl api -am
+
+      - name: Publish them to GitHub Packages, unless this version is already there
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          owner="${GITHUB_REPOSITORY%%/*}"
+          if gh api "orgs/${owner}/packages/maven/com.marvinformatics.libgit4j.libgit4j-api/versions" --paginate --jq '.[].name' 2> /dev/null \
+              | grep -qxF "${VERSION}"; then
+            echo "libgit4j-api ${VERSION} is already on GitHub Packages"
+            exit 0
+          fi
+          ./mvnw -B -ntp -N deploy:deploy-file -DrepositoryId=github \
+            -Durl="https://maven.pkg.github.com/${GITHUB_REPOSITORY}" \
+            -Dfile="api/target/libgit4j-api-${VERSION}.jar" \
+            -Dsources="api/target/libgit4j-api-${VERSION}-sources.jar" \
+            -Djavadoc="api/target/libgit4j-api-${VERSION}-javadoc.jar" \
+            -DpomFile="${HOME}/.m2/repository/com/marvinformatics/libgit4j/libgit4j-api/${VERSION}/libgit4j-api-${VERSION}.pom"
 
       - name: Attach jars to the GitHub release
         env:
