@@ -25,7 +25,8 @@ assertions show what each call returns. In them:
   `ObjectFormat` the server uses.
 
 Every handle (`Repository`, `Reference`, `GitObject`, `Commit`, `Remote`,
-`Config`) owns native memory: open it in try-with-resources.
+`Config`, `Index`, `TreeBuilder`) owns native memory: open it in
+try-with-resources.
 
 ## Init and open
 
@@ -276,6 +277,94 @@ try (Repository repository = Repository.clone(url, directory);
 assertThat(directory.resolve("three")).doesNotExist();
 ```
 
+## Commit, branch and tag
+
+`Repository.commit` names its author and committer: it reads no `user.*`
+config, runs no hooks and signs nothing, so the same files, signatures and
+message give the same commit id. `"HEAD"` moves the branch HEAD names,
+creating it on an unborn branch; `null` moves no reference.
+
+<!-- DocsExamplesIT#stageAndCommit -->
+```java
+InitOptions options = new InitOptions().objectFormat(format).initialBranch("main");
+Signature author = new Signature("Jane Doe", "jane@example.com", OffsetDateTime.parse("2026-01-02T03:04:05Z"));
+
+try (Repository repository = Repository.init(directory, options);
+    Index index = repository.index()) {
+  Files.writeString(directory.resolve("README.md"), "# Hello\n");
+  index.addAll(List.of());
+  index.write();
+
+  Oid commit = repository.commit("HEAD", author, author, "Add README", index.writeTree(), List.of());
+
+  try (Reference head = repository.head()) {
+    assertThat(head.name()).isEqualTo("refs/heads/main");
+    assertThat(head.target()).contains(commit);
+  }
+}
+```
+
+<!-- DocsExamplesIT#createABranchAndTags -->
+```java
+Signature tagger = Signature.now("Jane Doe", "jane@example.com");
+
+try (Repository repository = Repository.clone(url, directory);
+    GitObject tip = repository.revParse("HEAD");
+    Reference branch = repository.branch("release", tip.id(), false)) {
+  repository.tagLightweight("latest", tip.id(), true);
+  Oid tag = repository.tag("release-1.0", tip.id(), tagger, "Release 1.0\n", false);
+
+  assertThat(branch.name()).isEqualTo("refs/heads/release");
+  try (GitObject annotated = repository.revParse("release-1.0")) {
+    assertThat(annotated.id()).isEqualTo(tag);
+    assertThat(annotated.type()).isEqualTo(ObjectType.TAG);
+  }
+}
+```
+
+A `TreeBuilder` writes a tree from blobs without an index or a work tree, as
+in a bare repository. It also writes entries the index refuses, such as a
+symlink named `.gitmodules`.
+
+<!-- DocsExamplesIT#commitATreeWithoutAWorkTree -->
+```java
+Signature author = Signature.now("Jane Doe", "jane@example.com");
+
+try (Repository repository = Repository.init(directory, new InitOptions().bare(true).objectFormat(format));
+    TreeBuilder tree = repository.treeBuilder()) {
+  Oid readme = repository.blob("# Hello\n".getBytes(StandardCharsets.UTF_8));
+  tree.insert("README.md", readme, FileMode.BLOB);
+
+  Oid commit = repository.commit("HEAD", author, author, "Add README", tree.write(), List.of());
+
+  try (Reference head = repository.head()) {
+    assertThat(head.target()).contains(commit);
+  }
+}
+```
+
+## Push
+
+A push destination is a full reference name. A SHA-256 repository pushes
+only to a local path or a `file://` URL: libgit2 does not tell a git server the
+object format, so libgit4j fails with `NOT_SUPPORTED` before connecting.
+
+<!-- DocsExamplesIT#forcePushToALocalBareRepository -->
+```java
+Path origin = directory.resolve("origin.git");
+
+try (Repository bare = Repository.init(origin, new InitOptions().bare(true).objectFormat(format));
+    Repository repository = Repository.clone(url, directory.resolve("work"));
+    Remote remote = repository.remoteAnonymous(origin.toString())) {
+  remote.push(List.of("+refs/heads/main:refs/heads/main"));
+
+  try (GitObject pushed = bare.revParse("main");
+      GitObject local = repository.revParse("main")) {
+    assertThat(pushed.id()).isEqualTo(local.id());
+  }
+}
+```
+
 ## Submodules
 
 <!-- DocsExamplesIT#updateSubmodules -->
@@ -315,6 +404,23 @@ try (Repository superproject = Repository.clone(superprojectUrl, directory);
   lib.update(new FetchOptions().allowFileProtocol(true));
 
   assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+}
+```
+
+`addSubmodule` clones the submodule and stages it with `.gitmodules`, like
+`git submodule add`; a commit records it. The same opt-in applies to a local
+URL.
+
+<!-- DocsExamplesIT#addASubmoduleAndCommitIt -->
+```java
+try (Repository superproject = Repository.init(directory, new InitOptions().objectFormat(format));
+    Index index = superproject.index()) {
+  Submodule lib = superproject.addSubmodule(url, "lib");
+  Signature author = Signature.now("Jane Doe", "jane@example.com");
+
+  superproject.commit("HEAD", author, author, "Add lib", index.writeTree(), List.of());
+
+  assertThat(lib.headId()).isEqualTo(lib.workTreeId());
 }
 ```
 

@@ -48,6 +48,16 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | List submodules | `git.submoduleStatus().call()` | `repository.submodules()` |
 | Update submodules | `git.submoduleInit().call()`, then `git.submoduleUpdate().call()` | `submodule.update()` for each |
 | Shallow submodule update | not supported | `submodule.update(new FetchOptions().depth(1))` |
+| Add a submodule | `git.submoduleAdd().setPath("lib").setURI(url).call()` | `repository.addSubmodule(url, "lib")`, then commit |
+| Stage files | `git.add().addFilepattern(".").call()` | `index.addAll(List.of())`, then `index.write()` |
+| Unstage a file | `git.rm().setCached(true).addFilepattern(path).call()` | `index.removePath(path)` |
+| Identity | `new PersonIdent(name, email, instant, zone)` | `new Signature(name, email, offsetDateTime)`, `Signature.now(name, email)` |
+| Commit | `git.commit().setMessage(m).setAuthor(p).setCommitter(p).call()` | `repository.commit("HEAD", author, committer, m, index.writeTree(), parents)` |
+| Write a tree without the index | `ObjectInserter`, `TreeFormatter` | `repository.blob(bytes)`, `repository.treeBuilder()` |
+| Create a branch | `git.branchCreate().setName("feature").setStartPoint(id).call()` | `repository.branch("feature", id, false)` |
+| Update a ref | `repository.updateRef("refs/heads/main").update()` | `repository.reference("refs/heads/main", id, true, null)` |
+| Create a tag | `git.tag().setName("v1").setObjectId(commit).call()` | `repository.tag("v1", id, tagger, message, false)`, `repository.tagLightweight("v1", id, false)` |
+| Push | `git.push().setRemote(url).setRefSpecs(new RefSpec("+main:main")).call()` | `repository.remoteAnonymous(url).push(List.of("+refs/heads/main:refs/heads/main"))` |
 | Errors | `RepositoryNotFoundException`, `TransportException`, `RefNotFoundException`, ... | `GitException` with `code()`, `errorClass()`, `isTransientNetworkFailure()` |
 
 ## Behaviour differences
@@ -61,12 +71,18 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 - **Local submodule URLs.** Like git since 2.38.1, a submodule update from a
   local path or a `file://` URL fails with `NOT_SUPPORTED` unless
   `FetchOptions.allowFileProtocol(true)` is set.
+- **Commits need no git config.** `Repository.commit` takes its author and
+  committer and never reads `user.*`, runs no hooks and signs nothing, so it
+  needs none of JGit's `setSign(false)` or `setNoVerify(true)`.
+- **Push destinations.** A push refspec's destination is a full reference
+  name, such as `+refs/heads/main:refs/heads/main`; `+main:main` fails. A
+  SHA-256 repository pushes only to a local path or a `file://` URL.
 - **One exception type.** Every failure is an unchecked `GitException`.
   Instead of JGit's exception types, check `code()`: a missing repository,
   revision or remote is `NOT_FOUND`. A missing config key is an empty
   `Optional`.
 - **Handles hold native memory.** `Repository`, `Reference`, `GitObject`,
-  `Commit`, `Remote` and `Config` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
+  `Commit`, `Remote`, `Config`, `Index` and `TreeBuilder` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
   free them in time, and a leak is only logged.
 - **Native access.** libgit4j calls libgit2 through the Foreign Function &
   Memory API, so the JVM needs `--enable-native-access` (see
@@ -83,17 +99,15 @@ The JGit tasks below have no libgit4j API yet:
 - SSH transport and keys
 - Look up any ref by name, other than through `revParse`
 - List branches
-- Create, delete and rename branches
+- Delete and rename branches
 - Set up upstream tracking for a branch
 - Ahead/behind count against the upstream
 - List tags
-- Create and delete tags
+- Delete tags
 - Read an annotated tag object
 - List tags reachable from a branch
 - Describe a commit
-- Add files to the index
-- Remove files from the index
-- Commit
+- Amend a commit
 - Working tree status
 - Check out a branch, or create one on checkout
 - Discard local changes to paths
@@ -116,7 +130,7 @@ The JGit tasks below have no libgit4j API yet:
 - ls-remote
 - Fetch with prune
 - Pull
-- Push
+- Push a SHA-256 repository over HTTP or SSH
 - Merge
 - Rebase
 - Revert
@@ -125,7 +139,7 @@ The JGit tasks below have no libgit4j API yet:
 - Stash
 - Notes
 - Reflog
-- Submodule add, deinit and sync
+- Submodule deinit and sync
 - Archive
 - Garbage collection and pack-refs
 - Signed commits and signature verification

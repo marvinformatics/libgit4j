@@ -11,6 +11,7 @@ import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitObject;
+import com.marvinformatics.libgit4j.Index;
 import com.marvinformatics.libgit4j.InitOptions;
 import com.marvinformatics.libgit4j.Logger;
 import com.marvinformatics.libgit4j.ObjectFormat;
@@ -20,7 +21,9 @@ import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Retryer;
+import com.marvinformatics.libgit4j.Signature;
 import com.marvinformatics.libgit4j.Submodule;
+import com.marvinformatics.libgit4j.TreeBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,8 +41,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Exercises {@link Repository}, {@link Remote}, {@link Config} and {@link Submodule} against SHA-1
- * and SHA-256 repositories through the public API: fetching ids, remotes, config, handle lifetime,
- * and submodule updates with origin-bound credentials and retries.
+ * and SHA-256 repositories through the public API: fetching ids, remotes, pushing over HTTP, config,
+ * handle lifetime, and submodule updates with origin-bound credentials and retries.
  */
 @BothFormats
 class RepositoryIT {
@@ -167,20 +170,28 @@ class RepositoryIT {
     Reference head;
     GitObject object;
     Commit commit;
+    Index index;
+    TreeBuilder treeBuilder;
     try (Repository repository =
         Repository.clone(fixture.url(Fixture.submoduleRepositoryName(format)), target)) {
       head = repository.head();
       object = repository.revParse("HEAD");
       commit = object.peelToCommit();
+      index = repository.index();
+      treeBuilder = repository.treeBuilder();
 
       assertThat(head).hasToString("refs/heads/main");
       assertThat(object).hasToString("commit " + tip);
       assertThat(commit).hasToString("commit " + tip);
+      assertThat(index).hasToString("index");
+      assertThat(treeBuilder).hasToString("tree builder");
     }
 
     assertThat(head).hasToString("Reference (closed)");
     assertThat(object).hasToString("GitObject (closed)");
     assertThat(commit).hasToString("Commit (closed)");
+    assertThat(index).hasToString("Index (closed)");
+    assertThat(treeBuilder).hasToString("TreeBuilder (closed)");
   }
 
   @Test
@@ -476,6 +487,33 @@ class RepositoryIT {
         .isInstanceOfSatisfying(
             GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.GENERIC))
         .hasMessageContaining("invalid path '.gitmodules'");
+  }
+
+  @Test
+  void pushesOverHttpUnlessTheRepositoryIsSha256() throws IOException {
+    String served = format + "-push-target.git";
+    Path origin = fixture.localPath(served);
+    git(root, "init", "-q", "--bare", "--object-format=" + format, origin.toString());
+    git(origin, "config", "http.receivepack", "true");
+    Signature author = Signature.now("libgit4j", "libgit4j@example.invalid");
+
+    try (Repository repository = Repository.init(target, new InitOptions().objectFormat(format));
+        Index index = repository.index();
+        Remote remote = repository.remoteAnonymous(fixture.url(served))) {
+      Files.writeString(target.resolve("file"), "pushed\n");
+      index.addAll(List.of());
+      Oid commit = repository.commit("refs/heads/main", author, author, "pushed", index.writeTree(), List.of());
+      List<String> refspecs = List.of("refs/heads/main:refs/heads/main");
+
+      if (format == ObjectFormat.SHA256) {
+        assertThatThrownBy(() -> remote.push(refspecs))
+            .isInstanceOfSatisfying(
+                GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
+      } else {
+        remote.push(refspecs);
+        assertThat(git(origin, "rev-parse", "refs/heads/main")).isEqualTo(commit.toString());
+      }
+    }
   }
 
   private static Submodule submodule(Repository superproject, String name) {

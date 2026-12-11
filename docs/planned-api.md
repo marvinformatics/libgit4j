@@ -73,6 +73,14 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
 | `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
 | `workTree()` | `git rev-parse --show-toplevel` | The work tree; empty when bare |
+| `index()` | | The staging area; see `Index` |
+| `commit(updateRef, author, committer, message, tree, parents)` | `git commit-tree`, `git update-ref` | Write a commit, returning its `Oid`; no hooks, signing or `user.*` config |
+| `branch(name, commit, force)` | `git branch [--force]` | Create a branch at a commit |
+| `tag(name, target, tagger, message, force)`, `tagLightweight(name, target, force)` | `git tag -a`, `git tag` | Create an annotated or a lightweight tag |
+| `reference(name, target, force, logMessage)` | `git update-ref` | Create or move a direct reference |
+| `blob(bytes)`, `treeBuilder()` | `git hash-object -w`, `git mktree` | Write blobs and trees without an index; see `TreeBuilder` |
+| `remoteAnonymous(url)` | `git push <url>` | A remote that is not saved in the config |
+| `addSubmodule(url, path)`, `addSubmodule(url, path, FetchOptions)` | `git submodule add` | Clone a submodule and stage it with `.gitmodules` |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
 ```java
@@ -119,6 +127,38 @@ try (Repository repo = new CloneBuilder()
 
 `fetch()`, `fetch(refspecs)`, `fetch(FetchOptions)`,
 `fetch(refspecs, FetchOptions)`, like `git fetch <remote> [<refspec>...]`.
+
+`push(refspecs)`, `push(refspecs, FetchOptions)`, like
+`git push <remote> <refspec>...`, with full reference names as destinations.
+Of the options, the credentials, retryer and logger apply. A reference the
+remote rejects fails the push with `GENERIC`, naming the reference and the
+remote's reason; one that is not a fast-forward fails with `NOT_FAST_FORWARD`
+unless its refspec starts with `+`. libgit2 does not send git's
+`object-format` capability, so `git receive-pack` refuses a SHA-256 push over
+HTTP or SSH; libgit4j fails it with `NOT_SUPPORTED` before connecting, and a
+SHA-256 repository pushes only to a local path or a `file://` URL.
+
+## Index
+
+`addPath(path)` (`git add <path>`), `addAll(pathspecs)` (`git add -A`, the
+whole work tree for an empty list), `removePath(path)` (`git rm --cached`),
+`write()`, which saves `.git/index`, and `writeTree()` (`git write-tree`),
+which returns the root tree's `Oid` for `Repository.commit`. Symlinks are
+staged as links, mode `120000`, where `core.symlinks` is true. Like git, it
+refuses paths a checkout would refuse, such as a symlink named `.gitmodules`.
+
+## Signature
+
+A record of `name`, `email` and `when`, an `OffsetDateTime` truncated to whole
+seconds. `Signature.now(name, email)` uses the current time.
+
+## TreeBuilder
+
+`insert(filename, oid, FileMode)` adds one entry of one tree level and
+`write()` returns the tree's `Oid`; nested trees are built bottom-up.
+`FileMode` is `TREE`, `BLOB`, `BLOB_EXECUTABLE`, `LINK` or `COMMIT`. It skips
+the index's path checks, so it can write a tree a checkout refuses, as tests of
+that refusal need.
 
 ## FetchOptions
 
@@ -231,9 +271,10 @@ a failure to remove what the operation created.
 
 ### Operation
 
-Every event names its `Operation`, a sealed interface with three records:
-`Operation.Clone(url, revision, depth)`, `Operation.Fetch(url, refspecs, depth)`
-and `Operation.SubmoduleUpdate(name, url, commit, depth)`. `toString()` is the
+Every event names its `Operation`, a sealed interface with five records:
+`Operation.Clone(url, revision, depth)`, `Operation.Fetch(url, refspecs, depth)`,
+`Operation.Push(url, refspecs)`, `Operation.SubmoduleUpdate(name, url, commit, depth)`
+and `Operation.SubmoduleAdd(url, path, depth)`. `toString()` is the
 equivalent git command with the URL redacted, for example
 `git clone --revision <id> --depth 1 https://***@host/repo`.
 

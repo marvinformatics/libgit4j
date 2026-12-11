@@ -4,6 +4,7 @@ import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -15,7 +16,8 @@ import java.util.Set;
  * A git repository opened through libgit2 ({@code git_repository}, git2-rs {@code Repository}).
  *
  * <p>Closing it also frees every handle created from it that is still open ({@link Remote}, {@link
- * GitObject}, {@link Commit}, {@link Reference}, {@link Config}); close handles yourself to free
+ * GitObject}, {@link Commit}, {@link Reference}, {@link Config}, {@link Index}, {@link
+ * TreeBuilder}); close handles yourself to free
  * memory sooner. Use a repository and its handles from one thread at a time. The object format is
  * detected on open and clone; only {@link InitOptions#objectFormat} chooses it.
  */
@@ -179,6 +181,239 @@ public final class Repository extends NativeHandle {
       Native.check(git2().git_repository_config(out, requireOpenPointer()));
       return new Config(Native.readPointer(out), this);
     }
+  }
+
+  /** The staging area, for {@code git add} and {@code git write-tree}. */
+  public Index index() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_repository_index(out, requireOpenPointer()));
+      return new Index(Native.readPointer(out), this);
+    }
+  }
+
+  /** {@code git hash-object -w --stdin}: writes {@code content} as a blob. */
+  public Oid blob(byte[] content) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment id = git2().git_oid$allocate(arena);
+      Native.check(
+          git2().git_blob_create_from_buffer(
+              id, requireOpenPointer(), arena.allocateFrom(ValueLayout.JAVA_BYTE, content), content.length));
+      return Native.toOidOrNull(id);
+    }
+  }
+
+  /** An empty {@link TreeBuilder}, for trees the index would refuse or that need no working tree. */
+  public TreeBuilder treeBuilder() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_treebuilder_new(out, requireOpenPointer(), MemorySegment.NULL));
+      return new TreeBuilder(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git commit-tree} plus {@code git update-ref}: writes a commit of {@code tree} and, unless
+   * {@code updateRef} is {@code null}, points that reference at it. {@code "HEAD"} updates the
+   * branch HEAD names, creating it on an unborn branch. Unlike {@code git commit} it runs no hooks,
+   * signs nothing and reads no {@code user.*} config, so the same inputs give the same id.
+   *
+   * @param updateRef such as {@code HEAD} or {@code refs/heads/main}, or {@code null}
+   * @param tree such as {@link Index#writeTree()} returns
+   * @param parents none for a root commit; the first is the current tip of {@code updateRef}
+   * @return the new commit's id
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if {@code tree} is not a tree or a parent not
+   *     a commit of this repository, {@link ErrorCode#MODIFIED} if {@code updateRef} exists and its
+   *     target is not the first parent, {@link ErrorCode#GENERIC} if a signature's name is empty or
+   *     a name or email holds {@code <} or {@code >}
+   */
+  public Oid commit(
+      String updateRef, Signature author, Signature committer, String message, Oid tree, List<Oid> parents) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment parentPointers = arena.allocate(ValueLayout.ADDRESS, parents.size());
+      for (int i = 0; i < parents.size(); i++) {
+        parentPointers.setAtIndex(
+            ValueLayout.ADDRESS, i, lookupFreedWith(arena, parents.get(i), ObjectType.COMMIT.libgit2Value()));
+      }
+      MemorySegment id = git2().git_oid$allocate(arena);
+      Native.check(
+          git2().git_commit_create(
+              id,
+              requireOpenPointer(),
+              updateRef == null ? MemorySegment.NULL : arena.allocateFrom(updateRef),
+              author.toNativeFreedWith(arena),
+              committer.toNativeFreedWith(arena),
+              MemorySegment.NULL,
+              arena.allocateFrom(message),
+              lookupFreedWith(arena, tree, ObjectType.TREE.libgit2Value()),
+              parents.size(),
+              parentPointers));
+      return Native.toOidOrNull(id);
+    }
+  }
+
+  /**
+   * {@code git branch [--force] <name> <commit>}.
+   *
+   * @param name such as {@code feature}, without {@code refs/heads/}
+   * @throws GitException {@link ErrorCode#EXISTS} if the branch exists and {@code force} is false,
+   *     {@link ErrorCode#INVALID_SPEC} if the name is not valid
+   */
+  public Reference branch(String name, Oid commit, boolean force) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_branch_create(
+              out,
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value()),
+              force ? 1 : 0));
+      return new Reference(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git update-ref <name> <target>}: creates or, with {@code force}, moves a direct reference.
+   *
+   * @param name a full name, such as {@code refs/heads/main}
+   * @param logMessage the reflog message, or {@code null} for none
+   * @throws GitException {@link ErrorCode#EXISTS} if the reference exists and {@code force} is false,
+   *     {@link ErrorCode#INVALID_SPEC} if the name is not valid
+   */
+  public Reference reference(String name, Oid target, boolean force, String logMessage) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_reference_create(
+              out,
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              Native.allocateNativeOid(arena, target),
+              force ? 1 : 0,
+              logMessage == null ? MemorySegment.NULL : arena.allocateFrom(logMessage)));
+      return new Reference(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git tag [--force] -a <name> -m <message> <target>}: an annotated tag.
+   *
+   * @param name such as {@code v1.0}, without {@code refs/tags/}
+   * @return the id of the tag object
+   * @throws GitException {@link ErrorCode#EXISTS} if the tag exists and {@code force} is false
+   */
+  public Oid tag(String name, Oid target, Signature tagger, String message, boolean force) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment id = git2().git_oid$allocate(arena);
+      Native.check(
+          git2().git_tag_create(
+              id,
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              lookupFreedWith(arena, target, git2().GIT_OBJECT_ANY()),
+              tagger.toNativeFreedWith(arena),
+              arena.allocateFrom(message),
+              force ? 1 : 0));
+      return Native.toOidOrNull(id);
+    }
+  }
+
+  /**
+   * {@code git tag [--force] <name> <target>}: a lightweight tag, a reference straight to {@code
+   * target}.
+   *
+   * @return {@code target}
+   * @throws GitException {@link ErrorCode#EXISTS} if the tag exists and {@code force} is false
+   */
+  public Oid tagLightweight(String name, Oid target, boolean force) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment id = git2().git_oid$allocate(arena);
+      Native.check(
+          git2().git_tag_create_lightweight(
+              id,
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              lookupFreedWith(arena, target, git2().GIT_OBJECT_ANY()),
+              force ? 1 : 0));
+      return Native.toOidOrNull(id);
+    }
+  }
+
+  /**
+   * A remote for {@code url} that is not saved in the config, to fetch from or push to a URL once,
+   * as {@code git push <url>} does. Its {@link Remote#name()} is {@code null}.
+   */
+  public Remote remoteAnonymous(String url) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_remote_create_anonymous(out, requireOpenPointer(), arena.allocateFrom(url)));
+      return new Remote(Native.readPointer(out), this);
+    }
+  }
+
+  /** {@link #addSubmodule(String, String, FetchOptions)} with default options. */
+  public Submodule addSubmodule(String url, String path) {
+    return addSubmodule(url, path, new FetchOptions());
+  }
+
+  /**
+   * {@code git submodule add <url> <path>}: records the submodule in {@code .gitmodules} and the
+   * config, clones it into {@code path} with its git directory in {@code .git/modules/<path>}, and
+   * stages {@code .gitmodules} and the submodule's HEAD, writing the index; commit to record them.
+   * Like git, a URL starting with {@code ./} or {@code ../} is relative to the parent's {@code
+   * origin}, or to its working tree without one. Credentials go only to the origin of the parent's
+   * {@code origin} remote, as in {@link Submodule#update}. If the clone fails for good, the entry in
+   * {@code .gitmodules} and the config stays, and so does the empty repository in {@code path}.
+   *
+   * @param path relative to the working tree, with {@code /} as separator
+   * @throws GitException {@link ErrorCode#EXISTS} if {@code path} is in the index or {@code
+   *     .gitmodules} already, or is a non-empty directory; {@link ErrorCode#NOT_SUPPORTED} if the URL
+   *     is local and {@link FetchOptions#allowFileProtocol} is not set; {@link ErrorCode#AUTH} if
+   *     credentials are rejected; see {@link GitException#isTransientNetworkFailure()} and {@link
+   *     GitException#isCancelled()}
+   */
+  public Submodule addSubmodule(String url, String path, FetchOptions options) {
+    String credentialUrl;
+    try (Config config = config()) {
+      credentialUrl = config.get("remote.origin.url").orElse(null);
+    }
+    Submodule.requireFileProtocolAllowedIfLocal(url, credentialUrl, options, "submodule " + path);
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_submodule_add_setup(
+              out, requireOpenPointer(), arena.allocateFrom(url), arena.allocateFrom(path), 1));
+      MemorySegment submodule = Native.readPointer(out);
+      try {
+        NetworkOperationRunner.runWithRetriesAndLogging(
+            new Operation.SubmoduleAdd(url, path, options.depth()),
+            options,
+            runner -> {
+              NetworkCall.run(
+                  options,
+                  runner,
+                  credentialUrl,
+                  (callArena, callbacks) ->
+                      git2().git_submodule_clone(
+                          MemorySegment.NULL, submodule, Submodule.updateOptions(callArena, callbacks)));
+              return null;
+            },
+            () -> {});
+        Native.check(git2().git_submodule_add_finalize(submodule));
+        return new Submodule(this, Native.readCStringOrNull(git2().git_submodule_name(submodule)));
+      } finally {
+        git2().git_submodule_free(submodule);
+      }
+    }
+  }
+
+  private MemorySegment lookupFreedWith(Arena arena, Oid id, int libgit2ObjectType) {
+    MemorySegment out = Native.allocateOutPointer(arena);
+    Native.check(
+        git2().git_object_lookup(
+            out, requireOpenPointer(), Native.allocateNativeOid(arena, id), libgit2ObjectType));
+    return Native.readPointer(out).reinterpret(arena, object -> git2().git_object_free(object));
   }
 
   /**

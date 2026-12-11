@@ -30,7 +30,16 @@ class RepositoryHandlesTest {
 
   @ParameterizedTest
   @ValueSource(
-      classes = {Repository.class, Remote.class, GitObject.class, Commit.class, Reference.class, Config.class})
+      classes = {
+        Repository.class,
+        Remote.class,
+        GitObject.class,
+        Commit.class,
+        Reference.class,
+        Config.class,
+        Index.class,
+        TreeBuilder.class
+      })
   void everyHandleClosesInTryWithResourcesWithoutCheckedExceptions(Class<?> handleType)
       throws NoSuchMethodException {
     assertThat(AutoCloseable.class).isAssignableFrom(handleType);

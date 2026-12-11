@@ -41,5 +41,9 @@ class OperationTest {
         .hasToString("git fetch https://x-access-token:***@host/repo.git main v1");
     assertThat(new Operation.SubmoduleUpdate("lib", url, null, 2))
         .hasToString("git submodule update --init --depth 2 -- lib");
+    assertThat(new Operation.Push(url, List.of("+refs/heads/main:refs/heads/main")))
+        .hasToString("git push https://x-access-token:***@host/repo.git +refs/heads/main:refs/heads/main");
+    assertThat(new Operation.SubmoduleAdd(url, "lib", 1))
+        .hasToString("git submodule add --depth 1 https://x-access-token:***@host/repo.git lib");
   }
 }

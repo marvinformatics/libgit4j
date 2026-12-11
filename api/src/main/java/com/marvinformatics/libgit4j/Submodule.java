@@ -112,16 +112,7 @@ public final class Submodule {
     if (submoduleUrl == null) {
       throw noUrlFound();
     }
-    boolean relative = submoduleUrl.startsWith("./") || submoduleUrl.startsWith("../");
-    boolean local = relative ? credentialUrl == null || Urls.isLocal(credentialUrl) : Urls.isLocal(submoduleUrl);
-    if (local && !options.allowFileProtocol()) {
-      throw new GitException(
-          ErrorCode.NOT_SUPPORTED,
-          ErrorClass.SUBMODULE,
-          "transport 'file' not allowed for " + this + " at " + Urls.redact(submoduleUrl)
-              + "; allow it with FetchOptions.allowFileProtocol(true), like git -c protocol.file.allow=always",
-          false);
-    }
+    requireFileProtocolAllowedIfLocal(submoduleUrl, credentialUrl, options, toString());
     Runnable removeWhatThisUpdateCreated =
         () -> {
           if (!alreadyCloned) {
@@ -137,6 +128,20 @@ public final class Submodule {
         runner ->
             withLookedUpSubmodule(sm -> updateOnce(sm, workTree, gitdir, options, runner, credentialUrl)),
         removeWhatThisUpdateCreated);
+  }
+
+  static void requireFileProtocolAllowedIfLocal(
+      String submoduleUrl, String parentOriginUrl, FetchOptions options, String submodule) {
+    boolean relative = submoduleUrl.startsWith("./") || submoduleUrl.startsWith("../");
+    boolean local = relative ? parentOriginUrl == null || Urls.isLocal(parentOriginUrl) : Urls.isLocal(submoduleUrl);
+    if (local && !options.allowFileProtocol()) {
+      throw new GitException(
+          ErrorCode.NOT_SUPPORTED,
+          ErrorClass.SUBMODULE,
+          "transport 'file' not allowed for " + submodule + " at " + Urls.redact(submoduleUrl)
+              + "; allow it with FetchOptions.allowFileProtocol(true), like git -c protocol.file.allow=always",
+          false);
+    }
   }
 
   private Void updateOnce(
@@ -210,7 +215,7 @@ public final class Submodule {
     }
   }
 
-  private static MemorySegment updateOptions(Arena arena, RemoteCallbacks callbacks) {
+  static MemorySegment updateOptions(Arena arena, RemoteCallbacks callbacks) {
     MemorySegment updateOptions = git2().git_submodule_update_options$allocate(arena);
     Native.check(
         git2()
