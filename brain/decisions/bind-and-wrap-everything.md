@@ -7,6 +7,7 @@ sources:
   - owner 2026-12-11T15:32
   - owner dialog 2026-12-11 on SSH
   - owner dialog 2026-12-11 on the feature-complete yardstick
+  - owner dialog 2026-12-11 on which order wins
   - https://github.com/marvinformatics/libgit4j/pull/21
   - https://github.com/marvinformatics/libgit4j/pull/23
 ---
@@ -26,13 +27,18 @@ sources:
   `libgit4j-libgit2 2.0.0-rc.1-X` to expose a function that could have been
   exposed yesterday."
 
+- Dialog, 2026-12-11: "`libgit4j-libgit2 2.0.0-rc.1-3` must expose
+  everything libgit2 offers. libgit4j for now, is good enough with jgit
+  feature parity"
+
 ## Decision
 
-- libgit4j-libgit2 binds every exported libgit2 symbol, at all times. A new
-  libgit4j-libgit2 release must never add a symbol that could already have
-  been bound in an earlier one; only a new libgit2 version brings new
-  symbols.
-- The API's bar is JGit parity; see [feature complete](feature-complete.md).
+- libgit4j-libgit2 exposes everything libgit2 offers and binds every exported
+  symbol at all times, starting with `2.0.0-rc.1-3` (#22, which also builds
+  SSH). A release must never add a symbol that an earlier one could already
+  have bound; only a new libgit2 version brings new symbols.
+- The API's current bar is JGit parity, and wrapping the rest is the
+  longer-term direction; see [feature complete](feature-complete.md).
 
 ## How it is applied
 

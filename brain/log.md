@@ -19,6 +19,10 @@ Append-only. One entry per ingest, newest last.
     for the bindings, sets the API's bar and closes the "80 examples"
     question. This opens a new conflict with the AGENTS.md rule "The public
     API wraps every libgit2 capability".
+- Resolved the API-scope conflict with the owner's answer: "`libgit4j-libgit2
+  2.0.0-rc.1-3` must expose everything libgit2 offers. libgit4j for now, is
+  good enough with jgit feature parity". The root AGENTS.md now says this,
+  and no conflict is open.
 - Applied the review's should-fixes: reviewers are exempt from reading the
   brain as context, the session strips other projects before forwarding, the
   HTTPS row cites #2, and only inline links are allowed.

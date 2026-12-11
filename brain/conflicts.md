@@ -13,22 +13,26 @@ they came from; typed messages carry their time (UTC).
 
 ## Open, needs the owner
 
+None.
+
+## Resolved
+
 ### Wrap every libgit2 capability, or stop at JGit parity
 
 - 2026-12-11T15:32: "libgit4j must be feature complete, covering what libgit2
-  offers." The root AGENTS.md (API rules) says "The public API wraps every
-  libgit2 capability", and `ApiCoverageTest` tracks every bound function.
-- Dialog, 2026-12-11, asked whether the yardstick is everything libgit2 offers
-  or JGit's task list: "for libgit4j if it is feature compatible with jgit
+  offers." The root AGENTS.md (API rules) then said "The public API wraps
+  every libgit2 capability".
+- Dialog, 2026-12-11: "for libgit4j if it is feature compatible with jgit
   examples that is fine."
+- Dialog, 2026-12-11, asked which one wins: "`libgit4j-libgit2
+  2.0.0-rc.1-3` must expose everything libgit2 offers. libgit4j for now, is
+  good enough with jgit feature parity"
 
-The brain now records JGit parity as the bar for the API (see
-[feature complete](decisions/feature-complete.md)). **Open, needs the
-owner:** does the AGENTS.md API rule stay as written, so functions beyond
-JGit parity are still wrapped, only not before 0.2.0? Or should the rule and
-`not-wrapped.txt` change to say that they are not required?
-
-## Resolved
+**Resolution (owner, 2026-12-11):** the API's current bar is JGit feature
+parity, and wrapping the rest of libgit2 is the longer-term direction.
+`ApiCoverageTest` and `not-wrapped.txt` stay as the tracking list.
+libgit4j-libgit2 exposes everything, starting with rc.1-3 (#22). See
+[feature complete](decisions/feature-complete.md).
 
 ### Give macOS CI more time, or no timeout bumps
 

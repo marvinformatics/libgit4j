@@ -17,12 +17,13 @@ and pages.
 
 ## Goals and principles
 
-- **Feature complete.** The API is complete when every JGit example that
-  libgit2 can do works ("for libgit4j if it is feature compatible with jgit
-  examples that is fine"); see [feature complete](../decisions/feature-complete.md).
-- **Bindings: the kitchen sink.** libgit4j-libgit2 binds every exported
-  libgit2 symbol at all times; no release adds a symbol that could have been
-  bound before. See [bind and wrap everything](../decisions/bind-and-wrap-everything.md).
+- **API: JGit feature parity for now.** "libgit4j for now, is good enough with
+  jgit feature parity": every JGit example libgit2 can do works. Wrapping the
+  rest of libgit2 is the longer-term direction, tracked by `ApiCoverageTest`.
+  See [feature complete](../decisions/feature-complete.md).
+- **Bindings: everything.** "`libgit4j-libgit2 2.0.0-rc.1-3` must expose
+  everything libgit2 offers"; from then on no release adds a symbol that could
+  have been bound before. See [bind and wrap everything](../decisions/bind-and-wrap-everything.md).
 - **git2-rs-shaped core**, with thin LibGit2Sharp-style sugar only when a real
   caller needs it; see [git2-rs core](../decisions/git2-rs-core.md).
 - **Zero-config.** Convention over configuration in the API, the build and CI:
@@ -98,8 +99,8 @@ each area is wrapped.
 | Messages, email, signatures, tree builder, rev-parse, tracing, errors, options, arrays | 29 | signed commits, amend | planned |
 | libgit2's deprecated aliases (`deprecated.h`, 67) | | | won't do |
 
-Areas with no JGit task are not needed for 0.2.0. Whether they are wrapped
-later is open; see [conflicts.md](../conflicts.md).
+Areas with no JGit task are not needed for 0.2.0. They are the longer-term
+direction and stay on the tracking list.
 
 ### Delivery
 
@@ -121,7 +122,7 @@ later is open; see [conflicts.md](../conflicts.md).
 |:----------|:------|
 | libgit4j-libgit2 2.0.0-rc.1-1 | on Central, 2026-12-10 |
 | libgit4j-libgit2 2.0.0-rc.1-2 (native loading fallback, [#7](https://github.com/marvinformatics/libgit4j/pull/7)) | on Central, 2026-12-11 |
-| libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)) | open PR; Central refuses uploads until 2027-01-01 (org release size limit), so it goes to GitHub Packages first ([#19](https://github.com/marvinformatics/libgit4j/pull/19)) |
+| libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): must expose everything libgit2 offers | open PR; Central refuses uploads until 2027-01-01 (org release size limit), so it goes to GitHub Packages first ([#19](https://github.com/marvinformatics/libgit4j/pull/19)) |
 | libgit4j 0.1.0: clone-and-checkout API | done: GitHub release `v0.1.0` on 2026-12-11. Not on Central (usage limit until 2027-01-01); GitHub Packages waits on [#19](https://github.com/marvinformatics/libgit4j/pull/19) |
 | libgit4j 0.2.0: every JGit example libgit2 can do | in progress on `main` (`0.2.0-SNAPSHOT`); one big release, see [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 

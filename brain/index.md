@@ -14,7 +14,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 
 ### Scope and API
 
-- [The API is feature complete when every JGit example libgit2 can do works](decisions/feature-complete.md)
+- [The API's bar is JGit feature parity for now; the bindings expose everything](decisions/feature-complete.md)
 - [Bind every libgit2 symbol at all times](decisions/bind-and-wrap-everything.md)
 - [git2-rs-shaped core with LibGit2Sharp sugar on top](decisions/git2-rs-core.md)
 - [Follow the consensus of git2-rs, LibGit2Sharp, pygit2 and Rugged](decisions/follow-other-bindings.md)
