@@ -1,0 +1,67 @@
+# libgit4j brain
+
+What the owner decided for libgit4j, why, and where it is going. Read this
+page and the master plan before any work; open the rest only as the task needs.
+How the brain works: [AGENTS.md](AGENTS.md).
+
+## Start here
+
+- [Master plan](plan/master-plan.md): goals, feature areas with status, milestones, what libgit2 cannot do
+- [Conflicts](conflicts.md): owner orders that conflict or were reversed, and the open ones
+- [Log](log.md): history of ingests
+
+## Decisions
+
+### Scope and API
+
+- [Bind every libgit2 symbol and wrap every capability](decisions/bind-and-wrap-everything.md)
+- [git2-rs-shaped core with LibGit2Sharp sugar on top](decisions/git2-rs-core.md)
+- [Follow the consensus of git2-rs, LibGit2Sharp, pygit2 and Rugged](decisions/follow-other-bindings.md)
+- [No JGit-compatible module](decisions/jgit-compat-dropped.md)
+- [Server timeouts are process-wide only](decisions/global-timeouts.md)
+- [Config search paths are public API](decisions/config-search-path.md)
+- [Handles are strong references, scoped with try-with-resources](decisions/strong-handles.md)
+- [Redirects behave as libgit2 does](decisions/redirects-follow-libgit2.md)
+- [Safety defaults the owner accepted](decisions/accepted-safety-defaults.md)
+
+### libgit2 build
+
+- [Build libgit2 once per version, in its own PR](decisions/build-libgit2-once.md)
+- [libgit4j-libgit2 copies libgit2's version plus a build number](decisions/libgit2-versioning.md)
+- [One jar with libgit2 for six platforms and per-OS bindings](decisions/per-os-bindings.md)
+- [SSH through the system ssh binary](decisions/ssh-exec.md)
+
+### Code and tests
+
+- [Test real git on SHA-1 and SHA-256](decisions/both-object-formats.md)
+- [No java.io.File](decisions/nio-path-only.md)
+- [Combine two try-with-resources in a row](decisions/combine-try-with-resources.md)
+- [Public Javadoc and the comment ratio](decisions/javadoc-and-comment-ratio.md)
+- [HTTPS tests trust a throwaway CA on CI only](decisions/https-test-ca-on-ci.md)
+
+### CI, release and repository
+
+- [A public multi-module project with heavy CI from day zero](decisions/project-setup.md)
+- [CI on the most vanilla GitHub-hosted runners](decisions/vanilla-runners.md)
+- [Publish to Maven Central and GitHub Packages in parallel](decisions/central-and-github-packages.md)
+- [0.1.0, then the full API as one big 0.2.0](decisions/one-big-release.md)
+- [Bump PRs come from the marvinformatics GitHub App](decisions/org-bot.md)
+- [Squash-only merges, and no rewrite of main](decisions/squash-only.md)
+- [Protect main](decisions/protect-main.md)
+
+### Docs and process
+
+- [A published docs site](decisions/docs-site.md)
+- [Document by examples, each backed by a test](decisions/docs-by-tested-examples.md)
+- [How sessions work with the owner](decisions/working-with-the-owner.md)
+- [libgit4j keeps an OKF brain](decisions/okf-brain.md)
+
+## Concepts
+
+- [The libgit2 module](concepts/libgit2-module.md)
+- [Loading the native library](concepts/native-loading.md)
+- [Handles, errors and threads](concepts/handle-ownership.md)
+- [Network operations](concepts/network-operations.md)
+- [How libgit4j is tested](concepts/testing.md)
+- [CI and caching](concepts/ci-and-caching.md)
+- [Releasing and publishing](concepts/release-and-publish.md)

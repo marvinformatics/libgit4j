@@ -181,6 +181,9 @@ The failure lists each new symbol as a ready-to-paste line with its header:
   `api/src/test/resources/not-wrapped.txt` with a reason. Remove each
   function from the list in the PR that wraps it; the test also fails on a
   listed function the api calls. libgit2's deprecated aliases stay listed.
+- `BrainTest` fails unless every page under `brain/`, except `index.md` and
+  `log.md`, has frontmatter with a `type` and a `title`, every relative link
+  resolves, and `brain/index.md` lists every page.
 
 ## Pinned downloads
 

@@ -5,6 +5,15 @@ groupId and package root: `com.marvinformatics.libgit4j`; generated bindings liv
 
 Convention over configuration: defaults that just work everywhere (API, build, CI); options and configuration exist only to deviate from them.
 
+## Brain
+
+- `brain/` is libgit4j's OKF brain: the owner's decisions, the master plan of features, and conflicting orders. [brain/AGENTS.md](brain/AGENTS.md) says how it works.
+- Every new session and every agent reads `brain/index.md` and `brain/plan/master-plan.md` before working.
+- Every session launches a dedicated brain agent at its start and keeps it running for the whole session. The session forwards it every owner message and dialog answer verbatim; the agent records decisions and keeps the master plan current.
+- The brain agent is libgit4j-only: it is never told about, and never records, any other project.
+- A new owner order that conflicts with the brain or this file goes to the owner, quoting both sides, before anyone acts on it.
+- Brain changes go through a PR like everything else; `BrainTest` validates the folder.
+
 ## Modules
 
 - `libgit2/` (`libgit4j-libgit2`, JPMS `com.marvinformatics.libgit4j.libgit2`): one jar with libgit2 for all six platforms and the jextract bindings of each OS family, behind the generated OS-neutral `Git2` interface that `Git2Loader.git2()` returns. Built only with `-Plibgit2`; otherwise the api uses the published jar.
