@@ -10,9 +10,6 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.DosFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributeView;
-import java.nio.file.attribute.PosixFilePermission;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.stream.Stream;
 
 /** Guards and cleans the directories a network operation writes to. */
@@ -94,13 +91,7 @@ final class Directories {
   }
 
   private static void makeWritable(Path file) throws IOException {
-    PosixFileAttributeView posix =
-        Files.getFileAttributeView(file, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
-    if (posix != null) {
-      Set<PosixFilePermission> permissions = new HashSet<>(posix.readAttributes().permissions());
-      if (permissions.add(PosixFilePermission.OWNER_WRITE)) {
-        posix.setPermissions(permissions);
-      }
+    if (Files.getFileAttributeView(file, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS) != null) {
       return;
     }
     DosFileAttributeView dos = Files.getFileAttributeView(file, DosFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);

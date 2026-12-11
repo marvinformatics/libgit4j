@@ -42,8 +42,7 @@ final class GitCli {
   private static void deleteIfExists(Path file) {
     try {
       Files.deleteIfExists(file);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+    } catch (IOException bestEffortAtExit) {
     }
   }
 

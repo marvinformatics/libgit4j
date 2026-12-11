@@ -23,7 +23,7 @@ final class CertificateAuthorities {
   private CertificateAuthorities() {}
 
   static Optional<Path> bundleToAdd() {
-    return bundleToAdd(System.getProperty("os.name"), System.getenv(), path -> Files.isRegularFile(path));
+    return bundleToAdd(System.getProperty("os.name"), System.getenv(), Files::isRegularFile);
   }
 
   static Optional<Path> bundleToAdd(String osName, Map<String, String> env, Predicate<Path> isFile) {
