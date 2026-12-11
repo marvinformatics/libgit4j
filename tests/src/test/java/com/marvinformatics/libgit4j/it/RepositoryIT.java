@@ -524,7 +524,7 @@ class RepositoryIT {
         Index index = repository.index();
         Remote remote = repository.remoteAnonymous(fixture.url(served))) {
       Files.writeString(target.resolve("file"), "pushed\n");
-      index.addAll(List.of());
+      index.addAll();
       Oid commit = repository.commit("refs/heads/main", author, author, "pushed", index.writeTree(), List.of());
       List<String> refspecs = List.of("refs/heads/main:refs/heads/main");
 
@@ -556,7 +556,7 @@ class RepositoryIT {
       git(target, "remote", "add", "origin", root.resolve("never-pushed-to.git").toString());
       git(target, "remote", "set-url", "--push", "origin", pushUrl);
       Files.writeString(target.resolve("file"), "pushed\n");
-      index.addAll(List.of());
+      index.addAll();
       Oid commit = repository.commit("refs/heads/main", author, author, "pushed", index.writeTree(), List.of());
 
       try (Remote remote = repository.findRemote("origin")) {

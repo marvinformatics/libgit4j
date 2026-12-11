@@ -144,8 +144,9 @@ SHA-256 repository pushes only to a local path or a `file://` URL.
 
 ## Index
 
-`addPath(path)` (`git add <path>`), `addAll(pathspecs)` (`git add -A`, the
-whole work tree for an empty list), `removePath(path)` (`git rm --cached`),
+`addPath(path)` (`git add <path>`), `addAll()` (`git add -A`),
+`addAll(pathspecs)` (`git add -A <pathspec>...`, the whole work tree for an
+empty list), `removePath(path)` (`git rm --cached`),
 `write()`, which saves `.git/index`, and `writeTree()` (`git write-tree`),
 which returns the root tree's `Oid` for `Repository.commit`. Symlinks are
 staged as links, mode `120000`, where `core.symlinks` is true. Like git, it

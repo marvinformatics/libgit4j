@@ -77,6 +77,21 @@ class WriteIT {
   }
 
   @Test
+  void stagesOnlyWhatThePathspecsMatch() throws IOException {
+    Path workTree = scratch.resolve("work");
+    try (Repository repository = init(workTree);
+        Index index = repository.index()) {
+      Files.createDirectories(workTree.resolve("dir"));
+      Files.writeString(workTree.resolve("dir").resolve("staged.txt"), "staged\n");
+      Files.writeString(workTree.resolve("left.txt"), "left\n");
+
+      index.addAll(List.of("dir"));
+      index.write();
+    }
+    assertThat(git(workTree, "status", "--porcelain")).isEqualTo("A  dir/staged.txt\n?? left.txt");
+  }
+
+  @Test
   void theSameFilesSignatureAndMessageGiveTheSameCommitId() throws IOException {
     Path one = scratch.resolve("one");
     Path two = scratch.resolve("two");
@@ -234,30 +249,51 @@ class WriteIT {
     assertThat(mainOf(origin)).isEqualTo(unrelated);
   }
 
-  @Test
-  void refusesALocalPushUrlThatLibgit2WouldIgnoreForTheUrl() throws IOException {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void pushesToALocalPushUrlRatherThanTheUrl(boolean configuredRefspecs) throws IOException {
     Path fetchedFrom = scratch.resolve("fetched-from.git");
     Path pushedTo = scratch.resolve("pushed-to.git");
     Path workTree = scratch.resolve("work");
     for (Path bare : List.of(fetchedFrom, pushedTo)) {
       Repository.init(bare, new InitOptions().bare(true).objectFormat(format).initialBranch("main")).close();
     }
+    Oid commit;
     try (Repository repository = init(workTree)) {
       git(workTree, "remote", "add", "origin", fetchedFrom.toString());
       git(workTree, "remote", "set-url", "--push", "origin", pushedTo.toString());
+      git(workTree, "config", "remote.origin.push", "refs/heads/main:refs/heads/pushed");
       Files.writeString(workTree.resolve("file"), "pushed\n");
-      commitWorkTree(repository, "pushed", List.of());
+      commit = commitWorkTree(repository, "pushed", List.of());
 
       try (Remote remote = repository.findRemote("origin")) {
         assertThat(remote.pushUrl()).isEqualTo(pushedTo.toString());
-        assertThatThrownBy(() -> remote.push(List.of("refs/heads/main:refs/heads/main")))
-            .isInstanceOfSatisfying(
-                GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED))
-            .hasMessageContaining("remoteAnonymous");
+        assertThat(remote.pushRefspecs()).containsExactly("refs/heads/main:refs/heads/pushed");
+        remote.push(configuredRefspecs ? List.of() : List.of("refs/heads/main:refs/heads/pushed"));
       }
     }
+    assertThat(git(pushedTo, "rev-parse", "refs/heads/pushed")).isEqualTo(commit.toString());
     assertThat(git(fetchedFrom, "for-each-ref")).isEmpty();
-    assertThat(git(pushedTo, "for-each-ref")).isEmpty();
+  }
+
+  @Test
+  void pushesThroughARemoteThatHasOnlyAPushUrl() throws IOException {
+    Path pushedTo = scratch.resolve("pushed-to.git");
+    Path workTree = scratch.resolve("work");
+    Repository.init(pushedTo, new InitOptions().bare(true).objectFormat(format).initialBranch("main")).close();
+    Oid commit;
+    try (Repository repository = init(workTree)) {
+      git(workTree, "config", "remote.backup.pushurl", pushedTo.toString());
+      Files.writeString(workTree.resolve("file"), "pushed\n");
+      commit = commitWorkTree(repository, "pushed", List.of());
+
+      try (Remote remote = repository.findRemote("backup")) {
+        assertThat(remote.url()).isNull();
+        assertThat(remote).hasToString("backup " + pushedTo);
+        remote.push(List.of("refs/heads/main:refs/heads/main"));
+      }
+    }
+    assertThat(mainOf(pushedTo)).isEqualTo(commit);
   }
 
   @Test
@@ -305,7 +341,7 @@ class WriteIT {
 
   private static Oid commitWorkTree(Repository repository, String message, List<Oid> parents) {
     try (Index index = repository.index()) {
-      index.addAll(List.of());
+      index.addAll();
       index.write();
       return repository.commit("HEAD", AUTHOR, AUTHOR, message, index.writeTree(), parents);
     }

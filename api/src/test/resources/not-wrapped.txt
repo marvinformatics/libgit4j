@@ -575,7 +575,6 @@ git_remote_delete # not wrapped yet
 git_remote_download # not wrapped yet
 git_remote_dup # not wrapped yet
 git_remote_get_fetch_refspecs # not wrapped yet
-git_remote_get_push_refspecs # not wrapped yet
 git_remote_get_refspec # not wrapped yet
 git_remote_init_callbacks # not wrapped yet
 git_remote_is_valid_name # deprecated in libgit2 (deprecated.h)
@@ -681,7 +680,6 @@ git_status_list_new # not wrapped yet
 git_status_options_init # not wrapped yet
 git_status_should_ignore # not wrapped yet
 git_strarray_copy # deprecated in libgit2 (deprecated.h)
-git_strarray_dispose # not wrapped yet
 git_strarray_free # deprecated in libgit2 (deprecated.h)
 git_submodule_add_to_index # not wrapped yet
 git_submodule_branch # not wrapped yet

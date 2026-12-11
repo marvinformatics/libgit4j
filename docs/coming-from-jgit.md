@@ -49,7 +49,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Update submodules | `git.submoduleInit().call()`, then `git.submoduleUpdate().call()` | `submodule.update()` for each |
 | Shallow submodule update | not supported | `submodule.update(new FetchOptions().depth(1))` |
 | Add a submodule | `git.submoduleAdd().setPath("lib").setURI(url).call()` | `repository.addSubmodule(url, "lib")`, then commit |
-| Stage files | `git.add().addFilepattern(".").call()` | `index.addAll(List.of())`, then `index.write()` |
+| Stage files | `git.add().addFilepattern(".").call()` | `index.addAll()`, or `index.addAll(pathspecs)`, then `index.write()` |
 | Unstage a file | `git.rm().setCached(true).addFilepattern(path).call()` | `index.removePath(path)` |
 | Identity | `new PersonIdent(name, email, instant, zone)` | `new Signature(name, email, offsetDateTime)`, `Signature.now(name, email)` |
 | Commit | `git.commit().setMessage(m).setAuthor(p).setCommitter(p).call()` | `repository.commit("HEAD", author, committer, m, index.writeTree(), parents)` |

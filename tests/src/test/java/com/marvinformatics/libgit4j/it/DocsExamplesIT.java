@@ -357,7 +357,7 @@ class DocsExamplesIT {
     try (Repository repository = Repository.init(directory, options);
         Index index = repository.index()) {
       Files.writeString(directory.resolve("README.md"), "# Hello\n");
-      index.addAll(List.of());
+      index.addAll();
       index.write();
 
       Oid commit = repository.commit("HEAD", author, author, "Add README", index.writeTree(), List.of());
