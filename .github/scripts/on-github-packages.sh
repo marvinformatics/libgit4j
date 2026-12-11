@@ -1,25 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 2 ]]; then
-  echo "usage: $0 <package, e.g. com.marvinformatics.libgit4j.libgit4j-api> <version>" >&2
-  echo "  prints true if GitHub Packages has that version of the repository owner's Maven package," >&2
-  echo "  false if it has not or the package does not exist; fails on any other answer" >&2
+if [[ $# -ne 3 ]]; then
+  echo "usage: $0 <groupId> <artifactId> <version>" >&2
+  echo "  prints true if this repository's GitHub Packages Maven registry serves that version's POM," >&2
+  echo "  false if it answers 404; fails on any other answer; needs GITHUB_TOKEN and GITHUB_REPOSITORY" >&2
   exit 2
 fi
 
-errors="$(mktemp)"
-trap 'rm -f "${errors}"' EXIT
-if ! versions="$(gh api --paginate "orgs/${GITHUB_REPOSITORY_OWNER}/packages/maven/$1/versions" --jq '.[].name' 2> "${errors}")"; then
-  if grep -q 'HTTP 404' "${errors}"; then
-    echo false
-    exit 0
-  fi
-  echo "::error::GitHub Packages did not answer for $1 $2, so whether it is published is unknown: $(cat "${errors}")" >&2
-  exit 1
-fi
-if grep -qxF "$2" <<< "${versions}"; then
-  echo true
-else
-  echo false
-fi
+group="$1" artifact="$2" version="$3"
+: "${GITHUB_TOKEN:?}" "${GITHUB_REPOSITORY:?}"
+url="https://maven.pkg.github.com/${GITHUB_REPOSITORY}/${group//.//}/${artifact}/${version}/${artifact}-${version}.pom"
+status="$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 -u "token:${GITHUB_TOKEN}" "${url}")"
+case "${status}" in
+  200) echo true ;;
+  404) echo false ;;
+  *)
+    echo "::error::GitHub Packages answered HTTP ${status} for ${group}:${artifact}:${version}, so whether it is published is unknown." >&2
+    exit 1
+    ;;
+esac

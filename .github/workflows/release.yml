@@ -178,16 +178,8 @@ jobs:
 
       - name: Publish them to GitHub Packages, unless this version is already there
         env:
-          GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          if [[ "$(.github/scripts/on-github-packages.sh com.marvinformatics.libgit4j.libgit4j-api "${VERSION}")" == true ]]; then
-            echo "libgit4j-api ${VERSION} is already on GitHub Packages"
-            exit 0
-          fi
-          files="${RUNNER_TEMP}/libgit4j-api/libgit4j-api-${VERSION}"
-          ./mvnw -B -ntp -N deploy:deploy-file -DrepositoryId=github -Durl="https://maven.pkg.github.com/${GITHUB_REPOSITORY}" \
-            -Dfile="${files}.jar" -Dsources="${files}-sources.jar" -Djavadoc="${files}-javadoc.jar" -DpomFile="${files}.pom"
+        run: .github/scripts/publish-to-github-packages.sh "${RUNNER_TEMP}/libgit4j-api" com.marvinformatics.libgit4j libgit4j-api "${VERSION}"
 
   attach:
     needs: [version, package, central, github-packages]

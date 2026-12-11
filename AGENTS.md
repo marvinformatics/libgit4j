@@ -19,7 +19,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
   - `src/build/Git2Generator.java` generates `Git2`, `Git2Callbacks` and each OS family's `Git2Impl` from the jextract output.
 - `api/` (`libgit4j-api`, JPMS `com.marvinformatics.libgit4j`): the public API; exports only `com.marvinformatics.libgit4j`.
 - `tests/` (`libgit4j-tests`): integration tests against real SHA-1 and SHA-256 repositories served by `git http-backend`; never published; public API only.
-- Release cycles: merging a new libgit4j-libgit2 version into `main` publishes it from `main.yml` (GitHub release `libgit2-v<version>`) and opens a PR moving the api to it and to the next libgit4j patch; libgit4j releases on its own `v*` GitHub releases. Bump PRs are opened by the `marvinformatics` GitHub App as `marvinformatics[bot]` (`BOT_APP_ID`, `BOT_PRIVATE_KEY`) so their checks run.
+- Release cycles: merging a new libgit4j-libgit2 version into `main` publishes it from `main.yml` (GitHub release `libgit2-v<version>`) and opens a PR moving the api to it and to the next libgit4j patch; libgit4j releases on its own `v*` GitHub releases. Both are published to Maven Central and GitHub Packages from independent jobs; the `libgit2-v<version>` GitHub release is created only once Central has that version, so CI reads it as "on Central". Bump PRs are opened by the `marvinformatics` GitHub App as `marvinformatics[bot]` (`BOT_APP_ID`, `BOT_PRIVATE_KEY`) so their checks run.
 
 ## Build and test
 

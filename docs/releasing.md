@@ -41,8 +41,10 @@ libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<pa
      publishes libgit4j-libgit2, signs them, uploads them through the Central
      Publisher API and waits until Maven Central has published them; it fails
      on any other outcome.
-   - `github-packages`: `deploy:deploy-file` uploads them to the repository's
-     GitHub Packages Maven registry.
+   - `github-packages`: `.github/scripts/publish-to-github-packages.sh`, also
+     shared with libgit4j-libgit2, uploads them with `deploy:deploy-file` to
+     the repository's GitHub Packages Maven registry, unless the registry
+     already serves the version's POM or answers the upload with 409.
 
    Once either succeeds, the `attach` job attaches the jars to the release.
 
