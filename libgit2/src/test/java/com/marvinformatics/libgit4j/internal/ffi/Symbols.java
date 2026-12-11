@@ -17,7 +17,8 @@ final class Symbols {
 
   private static final Pattern LINE =
       Pattern.compile("^--include-(\\w+)\\s+(\\S+)\\s*(?:#\\s*(?:header:\\s*)?(.*))?$");
-  private static final Pattern LIBGIT2_HEADER = Pattern.compile(".*[/\\\\]include[/\\\\]git2([/\\\\].*|\\.h)$");
+  private static final Pattern LIBGIT2_HEADER =
+      Pattern.compile(".*[/\\\\](include[/\\\\]git2([/\\\\].*|\\.h)|src[/\\\\]jextract[/\\\\]libgit2\\.h)$");
 
   private Symbols() {}
 

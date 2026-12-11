@@ -205,9 +205,11 @@ Bindings are generated during the libgit2 build by
 [jextract](https://jdk.java.net/jextract/), downloaded from jdk.java.net at a
 pinned version and verified against its sha256:
 
+- jextract reads `libgit2/src/jextract/libgit2.h`, which includes `git2.h`
+  and every `git2/sys/*.h`, the backend and transport API included.
 - `libgit2/src/jextract/includes.txt` lists the bound functions, structs,
   typedefs, unions and constants; `not-bound.txt` lists the rest of libgit2's
-  public symbols with a reason.
+  symbols with a reason.
 - jextract runs on each OS family because its output differs: on Windows C
   `long` is 32 bits, so `size_t` maps to `long long`.
 - `Git2Generator` checks the families agree and generates `Git2`, an interface

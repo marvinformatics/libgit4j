@@ -1,5 +1,8 @@
 --include-function git_blame_file_from_buffer          # declared but not exported by libgit2
 --include-function git_diff_patchid_init_options       # declared in deprecated.h but not exported by libgit2
+--include-function git_stdalloc_init_allocator         # declared in sys/alloc.h but not exported by libgit2
+--include-function git_transport_dummy                 # declared in sys/transport.h but not exported by libgit2
+--include-function git_win32_crtdbg_init_allocator     # declared in sys/alloc.h but not exported by libgit2
 --include-struct _LIBSSH2_SESSION                     # libssh2 type; SSH runs the system ssh, libssh2 is not built
 --include-struct _LIBSSH2_USERAUTH_KBDINT_PROMPT       # libssh2 type; SSH runs the system ssh, libssh2 is not built
 --include-struct _LIBSSH2_USERAUTH_KBDINT_RESPONSE     # libssh2 type; SSH runs the system ssh, libssh2 is not built
@@ -12,24 +15,23 @@
 --include-struct git_commit_graph_writer               # opaque: handled through pointers only
 --include-struct git_commitbuilder                     # opaque: handled through pointers only
 --include-struct git_config                            # opaque: handled through pointers only
---include-struct git_config_backend                    # opaque: handled through pointers only
---include-struct git_config_iterator                   # opaque: handled through pointers only
 --include-struct git_describe_result                   # opaque: handled through pointers only
 --include-struct git_diff                              # opaque: handled through pointers only
 --include-struct git_diff_stats                        # opaque: handled through pointers only
---include-struct git_filter                            # opaque: handled through pointers only
 --include-struct git_filter_list                       # opaque: handled through pointers only
+--include-struct git_filter_source                     # opaque: handled through pointers only
+--include-struct git_hashsig                           # opaque: handled through pointers only
 --include-struct git_index                             # opaque: handled through pointers only
 --include-struct git_index_conflict_iterator           # opaque: handled through pointers only
 --include-struct git_index_iterator                    # opaque: handled through pointers only
 --include-struct git_indexer                           # opaque: handled through pointers only
 --include-struct git_iterator                          # opaque: handled through pointers only
 --include-struct git_mailmap                           # opaque: handled through pointers only
+--include-struct git_merge_driver_source               # opaque: handled through pointers only
 --include-struct git_midx_writer                       # opaque: handled through pointers only
 --include-struct git_note                              # opaque: handled through pointers only
 --include-struct git_object                            # opaque: handled through pointers only
 --include-struct git_odb                               # opaque: handled through pointers only
---include-struct git_odb_backend                       # opaque: handled through pointers only
 --include-struct git_odb_object                        # opaque: handled through pointers only
 --include-struct git_oid_shorten                       # opaque: handled through pointers only
 --include-struct git_packbuilder                       # opaque: handled through pointers only
@@ -39,9 +41,7 @@
 --include-struct git_push                              # opaque: handled through pointers only
 --include-struct git_rebase                            # opaque: handled through pointers only
 --include-struct git_refdb                             # opaque: handled through pointers only
---include-struct git_refdb_backend                     # opaque: handled through pointers only
 --include-struct git_reference                         # opaque: handled through pointers only
---include-struct git_reference_iterator                # opaque: handled through pointers only
 --include-struct git_reflog                            # opaque: handled through pointers only
 --include-struct git_reflog_entry                      # opaque: handled through pointers only
 --include-struct git_refspec                           # opaque: handled through pointers only
@@ -52,7 +52,6 @@
 --include-struct git_submodule                         # opaque: handled through pointers only
 --include-struct git_tag                               # opaque: handled through pointers only
 --include-struct git_transaction                       # opaque: handled through pointers only
---include-struct git_transport                         # opaque: handled through pointers only
 --include-struct git_tree                              # opaque: handled through pointers only
 --include-struct git_tree_entry                        # opaque: handled through pointers only
 --include-struct git_treebuilder                       # opaque: handled through pointers only

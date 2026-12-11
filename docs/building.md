@@ -132,10 +132,14 @@ from the `native-*` and `bindings-*` artifacts of a CI run, for example after
 `mvnw test` with `-Plibgit2` runs, on each of the six CI runners:
 
 - `BindingsCoverageTest`: every function, struct, typedef, union and constant
-  that libgit2's public headers declare, as jextract's `--dump-includes`
-  lists them, is in `libgit2/src/jextract/includes.txt` (bound) or in
-  `libgit2/src/jextract/not-bound.txt` (left out, with a reason), never both,
-  and neither list names a symbol libgit2 no longer declares.
+  that libgit2's headers declare, `git2.h` and every `git2/sys/*.h` as
+  `libgit2/src/jextract/libgit2.h` includes them and jextract's
+  `--dump-includes` lists them, is in `libgit2/src/jextract/includes.txt`
+  (bound) or in `libgit2/src/jextract/not-bound.txt` (left out, with a
+  reason), never both, and neither list names a symbol libgit2 no longer
+  declares. It also reads the export table of the libgit2 library it loads
+  (ELF, Mach-O or PE) and fails on any exported `git_` symbol in neither list,
+  so a symbol in a header `libgit2.h` misses still fails the build.
 - `BindingsParityTest`: every bound function, constant and struct exists in
   the bindings of each OS family in the build, and `Git2` maps every function,
   constant and struct accessor of each family. `Git2Generator` also fails when
@@ -165,6 +169,9 @@ The failure lists each new symbol as a ready-to-paste line with its header:
    - declarations libgit2 does not export;
    - types of dependencies libgit4j does not build.
 2. Remove any symbol the stale-symbol test lists from both files.
+3. When the export-table test lists a symbol, include its header in
+   `libgit2/src/jextract/libgit2.h`, or declare it there when libgit2 exports
+   it from an internal header only, then bind it as in step 1.
 3. Run `./mvnw clean install -Plibgit2` again; the parity and load tests then
    check the new bindings on every OS family in CI.
 
