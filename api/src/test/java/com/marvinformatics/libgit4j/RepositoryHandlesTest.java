@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** Checks that every handle works in try-with-resources and a repository frees the ones still open. */
 class RepositoryHandlesTest {
@@ -28,18 +28,12 @@ class RepositoryHandlesTest {
     }
   }
 
+  static Class<?>[] handleTypes() {
+    return NativeHandle.class.getPermittedSubclasses();
+  }
+
   @ParameterizedTest
-  @ValueSource(
-      classes = {
-        Repository.class,
-        Remote.class,
-        GitObject.class,
-        Commit.class,
-        Reference.class,
-        Config.class,
-        Index.class,
-        TreeBuilder.class
-      })
+  @MethodSource("handleTypes")
   void everyHandleClosesInTryWithResourcesWithoutCheckedExceptions(Class<?> handleType)
       throws NoSuchMethodException {
     assertThat(AutoCloseable.class).isAssignableFrom(handleType);
