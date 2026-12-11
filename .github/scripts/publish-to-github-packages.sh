@@ -21,14 +21,11 @@ for suffix in .jar -sources.jar -javadoc.jar .pom; do
   test -f "${base}${suffix}" || { echo "missing ${base}${suffix}" >&2; exit 1; }
 done
 
-log="$(mktemp)"
-trap 'rm -f "${log}"' EXIT
 if ./mvnw -B -ntp -N deploy:deploy-file -DrepositoryId=github -Durl="https://maven.pkg.github.com/${GITHUB_REPOSITORY}" \
-    -Dfile="${base}.jar" -Dsources="${base}-sources.jar" -Djavadoc="${base}-javadoc.jar" -DpomFile="${base}.pom" \
-    2>&1 | tee "${log}"; then
+    -Dfile="${base}.jar" -Dsources="${base}-sources.jar" -Djavadoc="${base}-javadoc.jar" -DpomFile="${base}.pom"; then
   exit 0
 fi
-if grep -q 'HTTP Status: 409' "${log}"; then
+if [[ "$("${script_dir}/on-github-packages.sh" "${group}" "${artifact}" "${version}")" == true ]]; then
   echo "${group}:${artifact}:${version} was published to GitHub Packages meanwhile"
   exit 0
 fi
