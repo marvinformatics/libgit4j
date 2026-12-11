@@ -74,7 +74,7 @@ jobs:
         if: needs.state.outputs.on-central == 'false'
         with:
           distribution: temurin
-          java-version: 25
+          java-version-file: .java-version
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
 

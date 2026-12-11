@@ -24,13 +24,30 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Compute the JDK directory and the cache keys
+      id: keys
+      shell: bash
+      env:
+        JDK: ${{ inputs.jdk }}
+        JDK_DIRECTORY: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
+        WRAPPER_KEY: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+        DEPS_KEY: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
+      run: |
+        jdk_version="$(tr -d '\r\n' < .java-version)"
+        {
+          echo "jdk-directory=${JDK_DIRECTORY}"
+          echo "jdk-key=jdk-${JDK}-${jdk_version}-${RUNNER_OS}-${RUNNER_ARCH}"
+          echo "wrapper-key=${WRAPPER_KEY}"
+          echo "deps-key=${DEPS_KEY}"
+        } >> "${GITHUB_OUTPUT}"
+
     - name: Look up the cached JDK
       id: jdk-lookup
       if: inputs.cache == 'warm-up'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
-        key: jdk-${{ inputs.jdk }}-25-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ steps.keys.outputs.jdk-directory }}
+        key: ${{ steps.keys.outputs.jdk-key }}
         lookup-only: true
 
     - name: Look up the cached Maven wrapper distribution
@@ -39,7 +56,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/wrapper
-        key: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+        key: ${{ steps.keys.outputs.wrapper-key }}
         lookup-only: true
 
     - name: Look up the cached Maven dependencies
@@ -48,7 +65,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository
-        key: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
+        key: ${{ steps.keys.outputs.deps-key }}
         lookup-only: true
 
     - name: Decide whether anything is left to set up
@@ -74,21 +91,21 @@ runs:
       if: steps.needed.outputs.setup == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
-        key: jdk-${{ inputs.jdk }}-25-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ steps.keys.outputs.jdk-directory }}
+        key: ${{ steps.keys.outputs.jdk-key }}
 
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       if: steps.needed.outputs.setup == 'true'
       with:
         distribution: ${{ inputs.jdk }}
-        java-version: 25
+        java-version-file: .java-version
 
     - name: Save the JDK
       if: steps.needed.outputs.setup == 'true' && steps.jdk.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
-        key: ${{ steps.jdk.outputs.cache-primary-key }}
+        path: ${{ steps.keys.outputs.jdk-directory }}
+        key: ${{ steps.keys.outputs.jdk-key }}
 
     - name: Restore the Maven wrapper distribution
       id: wrapper
@@ -96,7 +113,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/wrapper
-        key: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+        key: ${{ steps.keys.outputs.wrapper-key }}
         fail-on-cache-miss: ${{ inputs.cache == 'require' }}
 
     - name: Restore the Maven dependencies
@@ -105,7 +122,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository
-        key: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
+        key: ${{ steps.keys.outputs.deps-key }}
         fail-on-cache-miss: ${{ inputs.cache == 'require' }}
 
     - name: Download the Maven wrapper distribution
@@ -118,7 +135,7 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/wrapper
-        key: ${{ steps.wrapper.outputs.cache-primary-key }}
+        key: ${{ steps.keys.outputs.wrapper-key }}
 
     - name: Download every dependency and plugin the api test jobs use
       if: inputs.cache == 'warm-up' && inputs.module == 'api' && steps.deps-lookup.outputs.cache-hit != 'true'
@@ -163,4 +180,4 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository
-        key: ${{ steps.deps-lookup.outputs.cache-primary-key }}
+        key: ${{ steps.keys.outputs.deps-key }}
