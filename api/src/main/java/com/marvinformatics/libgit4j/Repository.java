@@ -517,6 +517,27 @@ public final class Repository extends NativeHandle {
     return tree == null ? MemorySegment.NULL : lookupFreedWith(arena, tree, ObjectType.TREE.libgit2Value());
   }
 
+  /** {@code git blame HEAD -- <path>}; see {@link #blameFile(String, BlameOptions)}. */
+  public Blame blameFile(String path) {
+    return blameFile(path, new BlameOptions());
+  }
+
+  /**
+   * {@code git blame -- <path>}: the commit that last changed each line of the committed file
+   * ({@code git_blame_file}, git2-rs {@code blame_file}). Blame uncommitted edits with {@link
+   * Blame#blameBuffer}.
+   *
+   * @param path relative to the working tree, with {@code /} as separator
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if the file is not in the blamed commit
+   */
+  public Blame blameFile(String path, BlameOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_blame_file(out, requireOpenPointer(), arena.allocateFrom(path), options.toNative(arena)));
+      return new Blame(Native.readPointer(out), this);
+    }
+  }
+
   /** An empty {@link Revwalk}; push at least one commit, such as with {@link Revwalk#pushHead()}. */
   public Revwalk revwalk() {
     try (Arena arena = Arena.ofConfined()) {

@@ -85,6 +85,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
 | `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
 | `diffTreeToTree(old, new, DiffOptions)`, `diffTreeToIndex(tree, DiffOptions)`, `diffIndexToWorkTree(DiffOptions)`, `diffTreeToWorkTreeWithIndex(tree, DiffOptions)`, `diffTreeToWorkTree(tree, DiffOptions)` | `git diff <old> <new>`, `git diff --cached <tree>`, `git diff`, `git diff <tree>` | A `Diff`; a `null` tree is the empty tree. `diffTreeToWorkTree` ignores the index |
+| `blameFile(path)`, `blameFile(path, BlameOptions)` | `git blame -- <path>` | A `Blame` of the committed file |
 | `describe(oid, DescribeOptions)`, `describeWorkTree(DescribeOptions)` | `git describe [--dirty]` | The nearest tag; see `DescribeOptions` |
 | `note(ref, author, committer, target, message, force)`, `findNote(ref, target)`, `notes(ref)`, `noteDelete(ref, author, committer, target)`, `noteDefaultRef()` | `git notes add/show/list/remove/get-ref` | A `null` ref is `core.notesRef`, else `refs/notes/commits`; a missing note or notes ref reads as empty |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
@@ -185,6 +186,16 @@ renames and copies (`-M`, `-C`, `-B`), following `diff.renames` when nothing
 is set; `merge(other)` appends another diff. `DiffOptions` sets pathspecs,
 context, untracked and ignored files, `-R`, whitespace and submodule handling;
 by default it is `git diff`.
+
+## Blame
+
+`AutoCloseable`. `hunks()` lists `BlameHunk`s in line order, each with its
+line range, the final and original commit ids, signatures and path, the
+summary and the boundary flag; `hunkByLine(n)` finds one, `lines()` reads the
+blamed text. `blameBuffer(bytes)` blames edited content on top, like
+`git blame --contents`, with uncommitted lines on an all-zero id
+(`Oid.isZero()`). `BlameOptions` sets `newestCommit`, `oldestCommit`,
+`lines(min, max)`, `firstParent`, `ignoreWhitespace` and `useMailmap`.
 
 ## DescribeOptions
 

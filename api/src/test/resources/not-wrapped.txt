@@ -18,19 +18,10 @@ git_attr_get_many # not wrapped yet
 git_attr_get_many_ext # not wrapped yet
 git_attr_options_init # not wrapped yet
 git_attr_value # not wrapped yet
-git_blame_buffer # not wrapped yet
-git_blame_file # not wrapped yet
-git_blame_free # not wrapped yet
-git_blame_get_hunk_byindex # not wrapped yet
-git_blame_get_hunk_byline # not wrapped yet
-git_blame_get_hunk_count # not wrapped yet
-git_blame_hunk_byindex # not wrapped yet
-git_blame_hunk_byline # not wrapped yet
-git_blame_hunkcount # not wrapped yet
+git_blame_get_hunk_byindex # older name of git_blame_hunk_byindex, which the api calls
+git_blame_get_hunk_byline # older name of git_blame_hunk_byline, which the api calls
+git_blame_get_hunk_count # older name of git_blame_hunkcount, which the api calls
 git_blame_init_options # deprecated in libgit2 (deprecated.h)
-git_blame_line_byindex # not wrapped yet
-git_blame_linecount # not wrapped yet
-git_blame_options_init # not wrapped yet
 git_blob_create_frombuffer # deprecated in libgit2 (deprecated.h)
 git_blob_create_from_disk # not wrapped yet
 git_blob_create_fromdisk # deprecated in libgit2 (deprecated.h)
