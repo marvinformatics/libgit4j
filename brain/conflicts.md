@@ -129,7 +129,7 @@ These extend or adjust an earlier order without contradicting it.
 - **Green CI to merge, then a temporary macOS exception.** AGENTS.md: "Merge
   when the review is `APPROVE` and every CI check is green." 2026-12-11: "For
   now, feel free to merge if Mac failed due to lack of runners". This is a
-  narrow, temporary exception the owner set on his own rule; see
+  narrow, temporary exception the owner set on their own rule; see
   [macOS runner capacity](decisions/macos-runner-capacity.md).
 - **Org ruleset, then per repo.** Dialog: "Try the ruleset (Recommended)";
   the free plan refused it, then 2026-12-10T14:51: "per repo it is".
