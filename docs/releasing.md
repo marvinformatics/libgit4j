@@ -27,6 +27,11 @@ patch version, because the api build resolves libgit4j-libgit2 from Central
 and that release marks it as there. A Central failure, such as the monthly
 size limit, fails its own job and shows in the run, but does not block GitHub
 Packages; the next push to `main` builds the jar again and retries Central.
+The two registries are written separately, so a rebuild could leave them
+holding different builds of one version. Once the version is released,
+`main.yml` closes that gap: it copies Central's files to GitHub Packages only
+after verifying each one's signature, and it fails if GitHub Packages already
+serves a jar other than the one in the release's `SHA256SUMS`.
 
 libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<patch>`:
 
@@ -42,9 +47,11 @@ libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<pa
      Publisher API and waits until Maven Central has published them; it fails
      on any other outcome.
    - `github-packages`: `.github/scripts/publish-to-github-packages.sh`, also
-     shared with libgit4j-libgit2, uploads them with `deploy:deploy-file` to
-     the repository's GitHub Packages Maven registry, unless the registry
-     already serves the version's POM or answers the upload with 409.
+     shared with libgit4j-libgit2, first probes the repository's GitHub
+     Packages Maven registry for all four files: all present skips the upload,
+     only some present fails and names the missing ones. Otherwise it uploads
+     them with `deploy:deploy-file`; if that fails, it probes again and
+     succeeds only if all four are now there, as after a concurrent upload.
 
    Once either succeeds, the `attach` job attaches the jars to the release.
 

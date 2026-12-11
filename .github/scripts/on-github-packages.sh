@@ -5,7 +5,7 @@ if [[ $# -ne 3 ]]; then
   echo "usage: $0 <groupId> <artifactId> <version>" >&2
   echo "  prints true if this repository's GitHub Packages Maven registry serves that version's jar, POM," >&2
   echo "  sources and javadoc, false if it serves none of them; fails if it serves only some, or on any" >&2
-  echo "  answer but 200 and 404; needs GITHUB_TOKEN and GITHUB_REPOSITORY" >&2
+  echo "  answer but 200, 302 (a redirect to the stored file) and 404; needs GITHUB_TOKEN and GITHUB_REPOSITORY" >&2
   exit 2
 fi
 
@@ -17,7 +17,7 @@ for suffix in .jar .pom -sources.jar -javadoc.jar; do
   file="${artifact}-${version}${suffix}"
   status="$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 -u "token:${GITHUB_TOKEN}" "${base}${suffix}")"
   case "${status}" in
-    200) present+=("${file}") ;;
+    200 | 302) present+=("${file}") ;;
     404) missing+=("${file}") ;;
     *)
       echo "::error::GitHub Packages answered HTTP ${status} for ${file}, so whether it is published is unknown." >&2

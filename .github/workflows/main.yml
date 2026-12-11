@@ -117,25 +117,35 @@ jobs:
           name: libgit4j-libgit2
           path: ${{ runner.temp }}/libgit4j-libgit2
 
+      - name: Require the GitHub Packages jar to be the released one
+        if: steps.registry.outputs.has-it == 'true' && needs.state.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="${RUNNER_TEMP}/github-packages"
+          mkdir -p "${dir}"
+          curl -sfL --retry 3 -u "token:${GITHUB_TOKEN}" -o "${dir}/libgit4j-libgit2-${VERSION}.jar" \
+            "https://maven.pkg.github.com/${GITHUB_REPOSITORY}/com/marvinformatics/libgit4j/libgit4j-libgit2/${VERSION}/libgit4j-libgit2-${VERSION}.jar"
+          gh release download "libgit2-v${VERSION}" -p SHA256SUMS -D "${RUNNER_TEMP}"
+          if ! grep -F "  libgit4j-libgit2-${VERSION}.jar" "${RUNNER_TEMP}/SHA256SUMS" | (cd "${dir}" && sha256sum -c -); then
+            echo "::error::GitHub Packages serves a libgit4j-libgit2 ${VERSION} jar other than the one released as libgit2-v${VERSION}; delete that version from the package and run again."
+            exit 1
+          fi
+
       - name: Fetch the released files from Maven Central, as the build assembles no jar once the version is released
         if: steps.registry.outputs.has-it == 'false' && needs.state.outputs.released == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
           SIGNING_KEY: B1EA4447FF33A22FCB78025A1CF2EDF989937CEA
         run: |
           base="https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/${VERSION}/libgit4j-libgit2-${VERSION}"
           dir="${RUNNER_TEMP}/libgit4j-libgit2"
           mkdir -p "${dir}" "${RUNNER_TEMP}/signatures"
-          for suffix in .jar -sources.jar -javadoc.jar .pom; do
-            curl -sfL --retry 3 -o "${dir}/libgit4j-libgit2-${VERSION}${suffix}" "${base}${suffix}"
-          done
-          gh release download "libgit2-v${VERSION}" -p SHA256SUMS -D "${RUNNER_TEMP}"
-          grep -F "  libgit4j-libgit2-${VERSION}.jar" "${RUNNER_TEMP}/SHA256SUMS" | (cd "${dir}" && sha256sum -c -)
           export GNUPGHOME="${RUNNER_TEMP}/gnupg"
           install -d -m 700 "${GNUPGHOME}"
           gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys "${SIGNING_KEY}"
-          for suffix in -sources.jar -javadoc.jar .pom; do
+          for suffix in .jar -sources.jar -javadoc.jar .pom; do
             file="${dir}/libgit4j-libgit2-${VERSION}${suffix}"
+            curl -sfL --retry 3 -o "${file}" "${base}${suffix}"
             signature="${RUNNER_TEMP}/signatures/libgit4j-libgit2-${VERSION}${suffix}.asc"
             curl -sfL --retry 3 -o "${signature}" "${base}${suffix}.asc"
             status="$(gpg --batch --status-fd 1 --verify "${signature}" "${file}")"
