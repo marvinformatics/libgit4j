@@ -19,9 +19,14 @@ versions; see
 
 libgit4j-libgit2 is released by merging a new `<libgit2.version>` or
 `<libgit2.build>` into `main`: `.github/workflows/main.yml` builds and tests
-it on every platform, signs the jar it tested and publishes it to Maven
-Central, creates the `libgit2-v<version>` GitHub release, and opens a pull
-request that moves libgit4j to it and to its next patch version.
+it on every platform, and publishes the jar it tested from two independent
+jobs, one for Maven Central (signed) and one for GitHub Packages. Then it
+creates the `libgit2-v<version>` GitHub release once either has the jar. It
+opens a pull request that moves libgit4j to the new version and to its next
+patch version only once Maven Central has it, because the api build resolves
+libgit4j-libgit2 from Central. A Central failure, such as the
+monthly size limit, fails its own job and shows in the run, but blocks neither
+GitHub Packages nor the GitHub release.
 
 libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<patch>`:
 
@@ -64,7 +69,7 @@ the build, with the token in the `github` server of `settings.xml`:
 </repositories>
 ```
 
-libgit4j-libgit2 still comes from Maven Central.
+The same registry holds libgit4j-libgit2.
 
 ## Documentation
 

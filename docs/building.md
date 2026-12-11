@@ -56,18 +56,21 @@ run; see [Secrets](#secrets):
    secrets; fork pull requests get no secrets and are skipped.
 2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
    which builds libgit2 and its bindings on all six platforms once, tests
-   them and assembles one jar, and publishes exactly that jar to Maven
-   Central. It creates the GitHub release `libgit2-v<version>` from the jar
-   on Central: one archive per platform, the jar and `SHA256SUMS`.
-3. It then opens a pull request that sets `<libgit4j-libgit2.version>` to the
-   new version and `<revision>` to the next libgit4j patch version.
+   them and assembles one jar. Two independent jobs publish exactly that jar,
+   one to Maven Central and one to GitHub Packages. Once either succeeds, it
+   creates the GitHub release `libgit2-v<version>`: one archive per platform,
+   the jar and `SHA256SUMS`. The release uses the jar on Central when Central
+   already had it, else the tested jar.
+3. Once Maven Central has the version, it opens a pull request that sets
+   `<libgit4j-libgit2.version>` to the new version and `<revision>` to the
+   next libgit4j patch version.
 4. After that merges, publishing the GitHub release `v<version>` releases
    libgit4j; see [Releasing]({{ site.baseurl }}{% link releasing.md %}).
    The release fails at once if `<libgit4j-libgit2.version>` is not on Maven
    Central yet.
 
-Steps 2 and 3 are skipped when already done: the upload when Central has
-the version, the release when it exists, the pull request when one is open or
+Steps 2 and 3 are skipped when already done: each upload when its registry
+has the version, the release when it exists, the pull request when one is open or
 the api already depends on the version. A failed run is therefore fixed by
 re-running it.
 
