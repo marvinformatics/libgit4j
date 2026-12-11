@@ -84,6 +84,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `statuses()`, `statuses(StatusOptions)` | `git status --porcelain` | One `StatusEntry` per changed path; see `StatusOptions` |
 | `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
 | `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
+| `describe(oid, DescribeOptions)`, `describeWorkTree(DescribeOptions)` | `git describe [--dirty]` | The nearest tag; see `DescribeOptions` |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
 ```java
@@ -170,6 +171,14 @@ every untracked file, no ignored ones and no rename detection, as git2-rs,
 pygit2 and Rugged do. `includeUntracked(false)`, `includeIgnored(true)`,
 `detectRenames(true)` (`StatusEntry.oldPath()` then names the old path) and
 `pathspecs(list)` deviate. A bare repository fails with `BARE_REPO`.
+
+## DescribeOptions
+
+By default `git describe`: annotated tags only, 7-character ids. `tags`,
+`all`, `pattern`, `firstParentOnly`, `showCommitIdAsFallback` (`--always`),
+`abbreviatedSize`, `alwaysUseLongFormat` (`--long`) and `dirtySuffix`
+(`--dirty`) deviate. With no tag to use it fails with `errorClass()`
+`DESCRIBE`.
 
 ## Revwalk
 

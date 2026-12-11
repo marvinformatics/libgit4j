@@ -37,6 +37,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Author, committer, parents | `commit.getAuthorIdent()`, `getCommitterIdent()`, `getParents()` | `commit.author()`, `committer()`, `parentIds()` |
 | Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
+| Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
 | Is a path ignored | `git.status().call().getIgnoredNotInIndex()` | `repository.statusShouldIgnore(path)` |
 | HEAD | `repository.exactRef("HEAD")`, `repository.getFullBranch()` | `repository.head().name()` |
 | Read config | `repository.getConfig().getString("remote", "origin", "url")` | `repository.config().get("remote.origin.url")` |
@@ -110,7 +111,6 @@ The JGit tasks below have no libgit4j API yet:
 - Delete tags
 - Read an annotated tag object
 - List tags reachable from a branch
-- Describe a commit
 - Amend a commit
 - Check out a branch, or create one on checkout
 - Discard local changes to paths

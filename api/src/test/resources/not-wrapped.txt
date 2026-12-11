@@ -176,14 +176,8 @@ git_cred_ssh_key_new # deprecated in libgit2 (deprecated.h)
 git_cred_username_new # deprecated in libgit2 (deprecated.h)
 git_cred_userpass # deprecated in libgit2 (deprecated.h)
 git_cred_userpass_plaintext_new # deprecated in libgit2 (deprecated.h)
-git_describe_commit # not wrapped yet
-git_describe_format # not wrapped yet
-git_describe_format_options_init # not wrapped yet
 git_describe_init_format_options # deprecated in libgit2 (deprecated.h)
 git_describe_init_options # deprecated in libgit2 (deprecated.h)
-git_describe_options_init # not wrapped yet
-git_describe_result_free # not wrapped yet
-git_describe_workdir # not wrapped yet
 git_diff_blobs # not wrapped yet
 git_diff_blob_to_buffer # not wrapped yet
 git_diff_buffers # not wrapped yet

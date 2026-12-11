@@ -272,6 +272,50 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /**
+   * {@code git describe <commit>}: the nearest tag reachable from {@code commit}, such as {@code
+   * v1.0-2-g1a2b3c4} ({@code git_describe_commit}, git2-rs {@code Object::describe}).
+   *
+   * @throws GitException of {@link ErrorClass#DESCRIBE} if no tag is reachable and {@link
+   *     DescribeOptions#showCommitIdAsFallback} is off
+   */
+  public String describe(Oid commit, DescribeOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_describe_commit(
+              out, lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value()), options.toNative(arena)));
+      return formatAndFree(arena, Native.readPointer(out), options);
+    }
+  }
+
+  /**
+   * {@code git describe [--dirty]}: describes {@code HEAD}, adding {@link
+   * DescribeOptions#dirtySuffix} when the working tree differs ({@code git_describe_workdir}, git2-rs
+   * {@code Repository::describe}).
+   *
+   * @throws GitException of {@link ErrorClass#DESCRIBE} if no tag is reachable and {@link
+   *     DescribeOptions#showCommitIdAsFallback} is off
+   */
+  public String describeWorkTree(DescribeOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_describe_workdir(out, requireOpenPointer(), options.toNative(arena)));
+      return formatAndFree(arena, Native.readPointer(out), options);
+    }
+  }
+
+  private static String formatAndFree(Arena arena, MemorySegment result, DescribeOptions options) {
+    MemorySegment buffer = git2().git_buf$allocate(arena);
+    try {
+      Native.check(git2().git_describe_format(buffer, result, options.toNativeFormat(arena)));
+      return Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+    } finally {
+      git2().git_buf_dispose(buffer);
+      git2().git_describe_result_free(result);
+    }
+  }
+
   /** An empty {@link Revwalk}; push at least one commit, such as with {@link Revwalk#pushHead()}. */
   public Revwalk revwalk() {
     try (Arena arena = Arena.ofConfined()) {
