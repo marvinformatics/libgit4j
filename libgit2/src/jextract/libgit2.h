@@ -1,3 +1,8 @@
+#if defined(_WIN32) && !defined(__MINGW32__)
+#include <stddef.h>
+typedef ptrdiff_t ssize_t;
+#endif
+
 #include <git2.h>
 #include <git2/sys/alloc.h>
 #include <git2/sys/commit.h>

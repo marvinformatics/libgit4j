@@ -17,8 +17,8 @@ final class Symbols {
 
   private static final Pattern LINE =
       Pattern.compile("^--include-(\\w+)\\s+(\\S+)\\s*(?:#\\s*(?:header:\\s*)?(.*))?$");
-  private static final Pattern LIBGIT2_HEADER =
-      Pattern.compile(".*[/\\\\](include[/\\\\]git2([/\\\\].*|\\.h)|src[/\\\\]jextract[/\\\\]libgit2\\.h)$");
+  private static final Pattern LIBGIT2_HEADER = Pattern.compile(".*[/\\\\]include[/\\\\]git2([/\\\\].*|\\.h)$");
+  private static final Pattern WRAPPER_HEADER = Pattern.compile(".*[/\\\\]src[/\\\\]jextract[/\\\\]libgit2\\.h$");
 
   private Symbols() {}
 
@@ -43,7 +43,8 @@ final class Symbols {
     read(property("libgit2.headerSymbols"))
         .forEach(
             (symbol, header) -> {
-              if (LIBGIT2_HEADER.matcher(header).matches()) {
+              boolean declaredByHand = kind(symbol).equals(FUNCTION) && WRAPPER_HEADER.matcher(header).matches();
+              if (declaredByHand || LIBGIT2_HEADER.matcher(header).matches()) {
                 declared.put(symbol, header.replaceAll(".*[/\\\\]include[/\\\\]", ""));
               }
             });
