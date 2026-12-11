@@ -27,6 +27,14 @@ public final class Remote extends NativeHandle {
     return Native.readCStringOrNull(git2().git_remote_url(requireOpenPointer()));
   }
 
+  /**
+   * {@code git remote get-url --push <name>} when {@code remote.<name>.pushurl} is set: the URL
+   * pushes go to; {@code null} when pushes use {@link #url()}.
+   */
+  public String pushUrl() {
+    return Native.readCStringOrNull(git2().git_remote_pushurl(requireOpenPointer()));
+  }
+
   /** {@code git fetch <name>}; see {@link #fetch(List, FetchOptions)}. */
   public void fetch() {
     fetch(List.of(), new FetchOptions());
@@ -92,34 +100,49 @@ public final class Remote extends NativeHandle {
   /**
    * {@code git push <name> <refspec>...}, or the configured push refspecs when {@code refspecs} is
    * empty. Each destination is a full reference name: {@code +refs/heads/main:refs/heads/main}
-   * force-pushes {@code main}, where git would also take {@code +main:main}. Of the options, the
-   * credentials, which go only to the origin of this remote's URL, the retryer and the logger apply;
-   * the depth and tags do not. A SHA-256 repository pushes only to a local path or {@code file://}
-   * URL: libgit2 does not tell a git server the object format, and the server then refuses the push.
+   * force-pushes {@code main}, where git would also take {@code +main:main}. It pushes to {@link
+   * #pushUrl()} when set, else to {@link #url()}. Of the options, the credentials, which go only to
+   * the origin of that URL, the retryer and the logger apply; the depth and tags do not. A SHA-256
+   * repository pushes only to a local path or {@code file://} URL: libgit2 does not tell a git
+   * server the object format, and the server then refuses the push. A push URL that is a local path
+   * or {@code file://} URL is refused unless it equals the URL, because libgit2's local transport
+   * would push to the URL instead.
    *
    * @throws GitException {@link ErrorCode#NOT_FAST_FORWARD} if a destination is not an ancestor of
    *     its source and the refspec has no {@code +}; {@link ErrorCode#GENERIC} if the remote rejected
    *     a reference, naming it and the remote's reason; {@link ErrorCode#NOT_SUPPORTED} for a SHA-256
-   *     repository and a URL that is not local; {@link ErrorCode#AUTH} if credentials are rejected;
+   *     repository and a URL that is not local, or for a local push URL other than the URL; {@link
+   *     ErrorCode#AUTH} if credentials are rejected;
    *     see {@link GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
    */
   public void push(List<String> refspecs, FetchOptions options) {
-    if (owner().objectFormat() == ObjectFormat.SHA256 && !Urls.isLocal(url())) {
+    String url = url();
+    String pushUrl = pushUrl();
+    if (pushUrl != null && Urls.isLocal(pushUrl) && !pushUrl.equals(url)) {
       throw new GitException(
           ErrorCode.NOT_SUPPORTED,
           ErrorClass.NET,
-          "libgit2 cannot push a SHA-256 repository to " + Urls.redact(url())
+          "libgit2 pushes to the URL " + Urls.redact(url) + ", not to the local push URL " + pushUrl
+              + "; push through Repository.remoteAnonymous(pushUrl)",
+          false);
+    }
+    String destination = pushUrl != null ? pushUrl : url;
+    if (owner().objectFormat() == ObjectFormat.SHA256 && !Urls.isLocal(destination)) {
+      throw new GitException(
+          ErrorCode.NOT_SUPPORTED,
+          ErrorClass.NET,
+          "libgit2 cannot push a SHA-256 repository to " + Urls.redact(destination)
               + "; push to a local path or file:// URL",
           false);
     }
     NetworkOperationRunner.runWithRetriesAndLogging(
-        new Operation.Push(url(), refspecs),
+        new Operation.Push(destination, refspecs),
         options,
         runner -> {
           NetworkCall.run(
               options,
               runner,
-              url(),
+              destination,
               (arena, callbacks) ->
                   git2().git_remote_push(
                       requireOpenPointer(),
@@ -201,6 +224,7 @@ public final class Remote extends NativeHandle {
 
   @Override
   String describeOpen() {
-    return name() + " " + Urls.redact(url());
+    String name = name();
+    return name == null ? Urls.redact(url()) : name + " " + Urls.redact(url());
   }
 }

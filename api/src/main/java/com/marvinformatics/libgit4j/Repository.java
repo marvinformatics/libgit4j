@@ -17,9 +17,9 @@ import java.util.Set;
  *
  * <p>Closing it also frees every handle created from it that is still open ({@link Remote}, {@link
  * GitObject}, {@link Commit}, {@link Reference}, {@link Config}, {@link Index}, {@link
- * TreeBuilder}); close handles yourself to free
- * memory sooner. Use a repository and its handles from one thread at a time. The object format is
- * detected on open and clone; only {@link InitOptions#objectFormat} chooses it.
+ * TreeBuilder}); close handles yourself to free memory sooner. Use a repository and its handles
+ * from one thread at a time. The object format is detected on open and clone; only {@link
+ * InitOptions#objectFormat} chooses it.
  */
 public final class Repository extends NativeHandle {
 
@@ -363,8 +363,9 @@ public final class Repository extends NativeHandle {
    * stages {@code .gitmodules} and the submodule's HEAD, writing the index; commit to record them.
    * Like git, a URL starting with {@code ./} or {@code ../} is relative to the parent's {@code
    * origin}, or to its working tree without one. Credentials go only to the origin of the parent's
-   * {@code origin} remote, as in {@link Submodule#update}. If the clone fails for good, the entry in
-   * {@code .gitmodules} and the config stays, and so does the empty repository in {@code path}.
+   * {@code origin} remote, as in {@link Submodule#update}. Before a retry, and when the clone fails
+   * for good, the partial clone is replaced by the empty repository the add started from; the entry
+   * in {@code .gitmodules} and the config stays.
    *
    * @param path relative to the working tree, with {@code /} as separator
    * @throws GitException {@link ErrorCode#EXISTS} if {@code path} is in the index or {@code
@@ -399,12 +400,23 @@ public final class Repository extends NativeHandle {
                           MemorySegment.NULL, submodule, Submodule.updateOptions(callArena, callbacks)));
               return null;
             },
-            () -> {});
+            () -> replaceWithEmptySubmoduleRepository(submodule, path));
         Native.check(git2().git_submodule_add_finalize(submodule));
         return new Submodule(this, Native.readCStringOrNull(git2().git_submodule_name(submodule)));
       } finally {
         git2().git_submodule_free(submodule);
       }
+    }
+  }
+
+  private void replaceWithEmptySubmoduleRepository(MemorySegment submodule, String path) {
+    Path gitdir = Submodule.gitDirInModules(this, path);
+    Directories.deleteContents(workTree().orElseThrow().resolve(path));
+    Directories.removeWhatWasCreated(gitdir, false);
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_submodule_repo_init(out, submodule, 1));
+      git2().git_repository_free(Native.readPointer(out));
     }
   }
 

@@ -585,7 +585,6 @@ git_remote_name_is_valid # not wrapped yet
 git_remote_owner # not wrapped yet
 git_remote_prune # not wrapped yet
 git_remote_prune_refs # not wrapped yet
-git_remote_pushurl # not wrapped yet
 git_remote_refspec_count # not wrapped yet
 git_remote_rename # not wrapped yet
 git_remote_set_autotag # not wrapped yet
@@ -693,7 +692,6 @@ git_submodule_index_id # not wrapped yet
 git_submodule_location # not wrapped yet
 git_submodule_owner # not wrapped yet
 git_submodule_reload # not wrapped yet
-git_submodule_repo_init # not wrapped yet
 git_submodule_resolve_url # not wrapped yet
 git_submodule_set_branch # not wrapped yet
 git_submodule_set_fetch_recurse_submodules # not wrapped yet

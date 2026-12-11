@@ -130,6 +130,10 @@ try (Repository repo = new CloneBuilder()
 
 `push(refspecs)`, `push(refspecs, FetchOptions)`, like
 `git push <remote> <refspec>...`, with full reference names as destinations.
+It pushes to `pushUrl()` (`remote.<name>.pushurl`) when set, else to `url()`.
+A local push URL other than `url()` fails with `NOT_SUPPORTED`, because
+libgit2's local transport would push to `url()`; push through
+`remoteAnonymous(pushUrl)` instead.
 Of the options, the credentials, retryer and logger apply. A reference the
 remote rejects fails the push with `GENERIC`, naming the reference and the
 remote's reason; one that is not a fast-forward fails with `NOT_FAST_FORWARD`
@@ -162,7 +166,8 @@ that refusal need.
 
 ## FetchOptions
 
-Applies to clone, fetch and submodule update.
+Applies to clone, fetch, push, submodule update and submodule add. Push ignores
+`depth` and `tags`.
 
 | Option | Default |
 |:-------|:--------|

@@ -17,6 +17,7 @@ import com.marvinformatics.libgit4j.Logger;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.ObjectType;
 import com.marvinformatics.libgit4j.Oid;
+import com.marvinformatics.libgit4j.Operation;
 import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
@@ -172,6 +173,7 @@ class RepositoryIT {
     Commit commit;
     Index index;
     TreeBuilder treeBuilder;
+    Remote anonymous;
     try (Repository repository =
         Repository.clone(fixture.url(Fixture.submoduleRepositoryName(format)), target)) {
       head = repository.head();
@@ -179,12 +181,14 @@ class RepositoryIT {
       commit = object.peelToCommit();
       index = repository.index();
       treeBuilder = repository.treeBuilder();
+      anonymous = repository.remoteAnonymous("https://user:secret@host.invalid/repo.git");
 
       assertThat(head).hasToString("refs/heads/main");
       assertThat(object).hasToString("commit " + tip);
       assertThat(commit).hasToString("commit " + tip);
       assertThat(index).hasToString("index");
       assertThat(treeBuilder).hasToString("tree builder");
+      assertThat(anonymous).hasToString("https://user:***@host.invalid/repo.git");
     }
 
     assertThat(head).hasToString("Reference (closed)");
@@ -192,6 +196,7 @@ class RepositoryIT {
     assertThat(commit).hasToString("Commit (closed)");
     assertThat(index).hasToString("Index (closed)");
     assertThat(treeBuilder).hasToString("TreeBuilder (closed)");
+    assertThat(anonymous).hasToString("Remote (closed)");
   }
 
   @Test
@@ -334,6 +339,24 @@ class RepositoryIT {
       lib.update();
       assertThat(lib.workTreeId()).isEqualTo(lib.headId());
     }
+  }
+
+  @Test
+  void addingASubmoduleRetriesATransientFailureFromAFreshEmptyClone() {
+    String tip = fixture.history(format).tip();
+    FetchOptions retrying =
+        new FetchOptions()
+            .retryer(new Retryer.Default(2, Duration.ZERO, Duration.ZERO))
+            .logLevel(Logger.Level.NONE);
+
+    try (Repository parent = Repository.init(target, new InitOptions().objectFormat(format))) {
+      fixture.server().respondServiceUnavailableToNextRequests(1);
+
+      Submodule lib = parent.addSubmodule(fixture.url(Fixture.submoduleRepositoryName(format)), "lib", retrying);
+
+      assertThat(lib.workTreeId()).contains(Oid.fromString(tip));
+    }
+    assertThat(git(target, "ls-files", "--stage", "lib")).isEqualTo("160000 " + tip + " 0\tlib");
   }
 
   @Test
@@ -512,6 +535,42 @@ class RepositoryIT {
       } else {
         remote.push(refspecs);
         assertThat(git(origin, "rev-parse", "refs/heads/main")).isEqualTo(commit.toString());
+      }
+    }
+  }
+
+  @Test
+  void pushesToThePushUrlWhenTheRemoteHasOne() throws IOException {
+    String served = format + "-push-url-target.git";
+    Path origin = fixture.localPath(served);
+    git(root, "init", "-q", "--bare", "--object-format=" + format, origin.toString());
+    git(origin, "config", "http.receivepack", "true");
+    String pushUrl = fixture.url(served);
+    Signature author = Signature.now("libgit4j", "libgit4j@example.invalid");
+    List<String> refspecs = List.of("refs/heads/main:refs/heads/main");
+    RecordingLogger logger = new RecordingLogger();
+    FetchOptions options = new FetchOptions().logger(logger).logLevel(Logger.Level.BASIC);
+
+    try (Repository repository = Repository.init(target, new InitOptions().objectFormat(format));
+        Index index = repository.index()) {
+      git(target, "remote", "add", "origin", root.resolve("never-pushed-to.git").toString());
+      git(target, "remote", "set-url", "--push", "origin", pushUrl);
+      Files.writeString(target.resolve("file"), "pushed\n");
+      index.addAll(List.of());
+      Oid commit = repository.commit("refs/heads/main", author, author, "pushed", index.writeTree(), List.of());
+
+      try (Remote remote = repository.findRemote("origin")) {
+        assertThat(remote.pushUrl()).isEqualTo(pushUrl);
+        if (format == ObjectFormat.SHA256) {
+          assertThatThrownBy(() -> remote.push(refspecs, options))
+              .isInstanceOfSatisfying(
+                  GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED))
+              .hasMessageContaining(pushUrl);
+        } else {
+          remote.push(refspecs, options);
+          assertThat(git(origin, "rev-parse", "refs/heads/main")).isEqualTo(commit.toString());
+          assertThat(logger.startedOperations).containsExactly(new Operation.Push(pushUrl, refspecs));
+        }
       }
     }
   }

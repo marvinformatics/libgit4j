@@ -235,6 +235,32 @@ class WriteIT {
   }
 
   @Test
+  void refusesALocalPushUrlThatLibgit2WouldIgnoreForTheUrl() throws IOException {
+    Path fetchedFrom = scratch.resolve("fetched-from.git");
+    Path pushedTo = scratch.resolve("pushed-to.git");
+    Path workTree = scratch.resolve("work");
+    for (Path bare : List.of(fetchedFrom, pushedTo)) {
+      Repository.init(bare, new InitOptions().bare(true).objectFormat(format).initialBranch("main")).close();
+    }
+    try (Repository repository = init(workTree)) {
+      git(workTree, "remote", "add", "origin", fetchedFrom.toString());
+      git(workTree, "remote", "set-url", "--push", "origin", pushedTo.toString());
+      Files.writeString(workTree.resolve("file"), "pushed\n");
+      commitWorkTree(repository, "pushed", List.of());
+
+      try (Remote remote = repository.findRemote("origin")) {
+        assertThat(remote.pushUrl()).isEqualTo(pushedTo.toString());
+        assertThatThrownBy(() -> remote.push(List.of("refs/heads/main:refs/heads/main")))
+            .isInstanceOfSatisfying(
+                GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED))
+            .hasMessageContaining("remoteAnonymous");
+      }
+    }
+    assertThat(git(fetchedFrom, "for-each-ref")).isEmpty();
+    assertThat(git(pushedTo, "for-each-ref")).isEmpty();
+  }
+
+  @Test
   void aReferenceTheRemoteRejectsFailsThePushNamingIt() throws IOException {
     Path origin = scratch.resolve("origin.git");
     Path workTree = scratch.resolve("work");
