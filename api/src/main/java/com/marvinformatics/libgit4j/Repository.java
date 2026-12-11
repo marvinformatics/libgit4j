@@ -212,6 +212,28 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** An empty {@link Revwalk}; push at least one commit, such as with {@link Revwalk#pushHead()}. */
+  public Revwalk revwalk() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_revwalk_new(out, requireOpenPointer()));
+      return new Revwalk(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git show -s <id>}: the commit with that id.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such commit
+   */
+  public Commit findCommit(Oid id) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_commit_lookup(out, requireOpenPointer(), Native.allocateNativeOid(arena, id)));
+      return new Commit(Native.readPointer(out), this);
+    }
+  }
+
   /**
    * {@code git commit-tree} plus {@code git update-ref}: writes a commit of {@code tree} and, unless
    * {@code updateRef} is {@code null}, points that reference at it. {@code "HEAD"} updates the

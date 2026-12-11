@@ -4,7 +4,9 @@ import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
@@ -28,6 +30,17 @@ public record Signature(String name, String email, OffsetDateTime when) {
   /** The current time in the system's time zone. */
   public static Signature now(String name, String email) {
     return new Signature(name, email, OffsetDateTime.now());
+  }
+
+  static Signature fromNative(MemorySegment signature) {
+    MemorySegment fields = signature.reinterpret(git2().git_signature$sizeof());
+    MemorySegment when = git2().git_signature$when(fields);
+    return new Signature(
+        Native.readCStringOrNull(git2().git_signature$name(fields)),
+        Native.readCStringOrNull(git2().git_signature$email(fields)),
+        OffsetDateTime.ofInstant(
+            Instant.ofEpochSecond(git2().git_time$time(when)),
+            ZoneOffset.ofTotalSeconds(git2().git_time$offset(when) * 60)));
   }
 
   MemorySegment toNativeFreedWith(Arena arena) {

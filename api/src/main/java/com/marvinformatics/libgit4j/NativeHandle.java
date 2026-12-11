@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 /** Owns one libgit2 pointer and frees it exactly once. */
 abstract sealed class NativeHandle implements AutoCloseable
-    permits Repository, GitObject, Commit, Reference, Remote, Config, Index, TreeBuilder {
+    permits Repository, GitObject, Commit, Reference, Remote, Config, Index, TreeBuilder, Revwalk {
 
   private static final Cleaner CLEANER = Cleaner.create();
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
