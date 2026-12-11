@@ -40,6 +40,15 @@ sources:
 - The API's current bar is JGit parity, and wrapping the rest is the
   longer-term direction; see [feature complete](feature-complete.md).
 
+## Gap found
+
+The rule was not met on `main`, as a check of the library's export table
+found (not an owner input). The built library exports 989 `git_` functions,
+and 111 are neither bound nor listed. They live in `git2/sys/*.h` headers that
+jextract and `BindingsCoverageTest` never scanned. #22 is extended to bind all
+of them and to test against the real export table. `2.0.0-rc.1-3` is the
+first release that truly binds everything.
+
 ## How it is applied
 
 - `BindingsCoverageTest` fails until every header symbol is in

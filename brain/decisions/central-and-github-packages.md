@@ -32,9 +32,14 @@ sources:
 
 - Both artifacts publish to Central through `publish-to-central.sh` and the
   Central Publisher API; the Central Maven plugin is gone (#17).
-- #19 (open) adds GitHub Packages: one build makes the files, then `central`
-  and `github-packages` are sibling jobs, each skipping when its registry
-  already has the version, so either can be re-run alone.
+- #19 (merged as 468d019) adds GitHub Packages. `central` and
+  `github-packages` are sibling jobs, each running only when its registry
+  lacks the version, so either can be re-run alone.
+- Build once: every registry and the GitHub release take a version's files
+  from whichever registry already has it (Central first, then GitHub
+  Packages), and from this run's build only when neither has it. So both
+  registries hold the same bytes. Files from Central must carry a valid
+  signature by the release key.
 - The `libgit2-v<version>` GitHub release still means "on Central", because
   the api build resolves libgit4j-libgit2 from Central only.
 

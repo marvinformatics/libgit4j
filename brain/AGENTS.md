@@ -65,6 +65,7 @@ Relative links must resolve.
   behind it and the `docs/` page that covers it for users.
 - Write plain, short English. End every file with a newline, no trailing
   spaces.
+- Refer to the owner as "the owner" or "they", never "he" or "his".
 
 ## Reading the brain
 
