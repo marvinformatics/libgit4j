@@ -41,8 +41,9 @@ A release is not published unless every platform in the matrix passed.
 To publish an existing release again, for example after Central rejected an
 upload, run the Release workflow by hand with the release's tag. It skips the
 platform matrix, so it first requires the tag's GitHub release and a
-successful `ci` check on the tag's commit, then runs the same deploy job from that tag. A version already on
-Central is left as it is.
+successful `ci` check on the tag's commit, then runs the same deploy job from
+that tag, with the JDK version in the workflow's own `.java-version`. A version
+already on Central is left as it is.
 
 ## Documentation
 
