@@ -33,7 +33,11 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Timeouts | `.setTimeout(seconds)` per command | `Libgit4j.setServerConnectTimeout(...)`, `Libgit4j.setServerTimeout(...)`, process-wide |
 | Retries | none | `new FetchOptions().retryer(new Retryer.Default(...))` |
 | Resolve a revision | `repository.resolve("HEAD~1")`, `null` if missing | `repository.revParse("HEAD~1")`, `NOT_FOUND` if missing |
-| Read a commit | `repository.parseCommit(id).getFullMessage()`, `getShortMessage()` | `gitObject.peelToCommit().message()`, `summary()` |
+| Read a commit | `repository.parseCommit(id).getFullMessage()`, `getShortMessage()` | `repository.findCommit(id).message()`, `summary()` |
+| Author, committer, parents | `commit.getAuthorIdent()`, `getCommitterIdent()`, `getParents()` | `commit.author()`, `committer()`, `parentIds()` |
+| Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
+| Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
+| Is a path ignored | `git.status().call().getIgnoredNotInIndex()` | `repository.statusShouldIgnore(path)` |
 | HEAD | `repository.exactRef("HEAD")`, `repository.getFullBranch()` | `repository.head().name()` |
 | Read config | `repository.getConfig().getString("remote", "origin", "url")` | `repository.config().get("remote.origin.url")` |
 | Write config | `config.setString(...)`, then `config.save()` | `config.set("core.autocrlf", "false")`, written at once |
@@ -82,7 +86,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   revision or remote is `NOT_FOUND`. A missing config key is an empty
   `Optional`.
 - **Handles hold native memory.** `Repository`, `Reference`, `GitObject`,
-  `Commit`, `Remote`, `Config`, `Index` and `TreeBuilder` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
+  `Commit`, `Remote`, `Config`, `Index`, `TreeBuilder` and `Revwalk` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
   free them in time, and a leak is only logged.
 - **Native access.** libgit4j calls libgit2 through the Foreign Function &
   Memory API, so the JVM needs `--enable-native-access` (see
@@ -108,14 +112,12 @@ The JGit tasks below have no libgit4j API yet:
 - List tags reachable from a branch
 - Describe a commit
 - Amend a commit
-- Working tree status
 - Check out a branch, or create one on checkout
 - Discard local changes to paths
 - Reset (soft, mixed, hard)
 - Clean untracked files
 - Inspect or update index entries
-- Log and revision walks, including ranges, all refs and path filters
-- A commit's author, committer and parents
+- Log limited to paths
 - Merge base, and whether a commit is merged into a branch
 - Children of a commit, and history graphs
 - Read trees and walk them

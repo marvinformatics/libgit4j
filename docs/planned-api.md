@@ -81,6 +81,9 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `blob(bytes)`, `treeBuilder()` | `git hash-object -w`, `git mktree` | Write blobs and trees without an index; see `TreeBuilder` |
 | `remoteAnonymous(url)` | `git push <url>` | A remote that is not saved in the config |
 | `addSubmodule(url, path)`, `addSubmodule(url, path, FetchOptions)` | `git submodule add` | Clone a submodule and stage it with `.gitmodules` |
+| `statuses()`, `statuses(StatusOptions)` | `git status --porcelain` | One `StatusEntry` per changed path; see `StatusOptions` |
+| `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
+| `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
 ```java
@@ -130,10 +133,8 @@ try (Repository repo = new CloneBuilder()
 
 `push(refspecs)`, `push(refspecs, FetchOptions)`, like
 `git push <remote> <refspec>...`, with full reference names as destinations.
-It pushes to `pushUrl()` (`remote.<name>.pushurl`) when set, else to `url()`.
-A local push URL other than `url()` fails with `NOT_SUPPORTED`, because
-libgit2's local transport would push to `url()`; push through
-`remoteAnonymous(pushUrl)` instead.
+It pushes to `pushUrl()` (`remote.<name>.pushurl`) when set, else to `url()`,
+with `pushRefspecs()` (`remote.<name>.push`) when no refspec is given.
 Of the options, the credentials, retryer and logger apply. A reference the
 remote rejects fails the push with `GENERIC`, naming the reference and the
 remote's reason; one that is not a fast-forward fails with `NOT_FAST_FORWARD`
@@ -156,6 +157,29 @@ refuses paths a checkout would refuse, such as a symlink named `.gitmodules`.
 
 A record of `name`, `email` and `when`, an `OffsetDateTime` truncated to whole
 seconds. `Signature.now(name, email)` uses the current time.
+
+## Commit
+
+`message()`, `summary()`, `author()`, `committer()`, `parentIds()` (empty for
+a root commit) and `treeId()`, like `git log -1 --format=%B/%s/%an/%cn/%P/%T`.
+
+## StatusOptions
+
+By default `statuses()` reports like `git status --untracked-files=all`:
+every untracked file, no ignored ones and no rename detection, as git2-rs,
+pygit2 and Rugged do. `includeUntracked(false)`, `includeIgnored(true)`,
+`detectRenames(true)` (`StatusEntry.oldPath()` then names the old path) and
+`pathspecs(list)` deviate. A bare repository fails with `BARE_REPO`.
+
+## Revwalk
+
+`AutoCloseable` and `Iterable<Oid>`, like `git rev-list`. `pushHead()`,
+`push(oid)`, `pushReference(name)`, `pushGlob(glob)` and `pushRange("a..b")`
+pick the starting commits; `hide(oid)`, `hideHead()`, `hideReference(name)`
+and `hideGlob(glob)` leave commits and their ancestors out. `sorting(Set<Sort>)`
+takes `TOPOLOGICAL`, `TIME` and `REVERSE`; `firstParentOnly()` is
+`--first-parent`; `reset()` clears the pushed and hidden commits and the
+sorting. A missing reference fails with `errorClass()` `REFERENCE`.
 
 ## TreeBuilder
 

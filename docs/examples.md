@@ -343,6 +343,41 @@ try (Repository repository = Repository.init(directory, new InitOptions().bare(t
 }
 ```
 
+## Status and history
+
+`Repository.statuses` lists what `git status --porcelain --untracked-files=all`
+lists, one `StatusEntry` per path; `StatusOptions` adds ignored files, rename
+detection or pathspecs.
+
+<!-- DocsExamplesIT#readTheStatus -->
+```java
+try (Repository repository = Repository.clone(url, directory)) {
+  Files.writeString(directory.resolve("notes.txt"), "draft\n");
+
+  assertThat(repository.statuses()).containsExactly(new StatusEntry("notes.txt", null, Set.of(Status.WORKTREE_NEW)));
+  assertThat(repository.statusFile("notes.txt")).containsExactly(Status.WORKTREE_NEW);
+}
+```
+
+A `Revwalk` is `git rev-list`: push the commits to start from, hide the ones
+to leave out, pick a `Sort`, then iterate the ids.
+
+<!-- DocsExamplesIT#walkTheHistory -->
+```java
+List<String> log = new ArrayList<>();
+
+try (Repository repository = Repository.clone(url, directory);
+    Revwalk walk = repository.revwalk().pushHead().sorting(EnumSet.of(Sort.TOPOLOGICAL))) {
+  for (Oid id : walk) {
+    try (Commit commit = repository.findCommit(id)) {
+      log.add(commit.summary() + " by " + commit.author().name() + ", " + commit.parentIds().size() + " parent(s)");
+    }
+  }
+}
+
+assertThat(log).containsExactly("three by libgit4j, 1 parent(s)", "two by libgit4j, 1 parent(s)", "one by libgit4j, 0 parent(s)");
+```
+
 ## Push
 
 A push destination is a full reference name. A SHA-256 repository pushes

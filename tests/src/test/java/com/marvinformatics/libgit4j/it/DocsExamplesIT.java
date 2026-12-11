@@ -24,7 +24,11 @@ import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Retryer;
+import com.marvinformatics.libgit4j.Revwalk;
 import com.marvinformatics.libgit4j.Signature;
+import com.marvinformatics.libgit4j.Sort;
+import com.marvinformatics.libgit4j.Status;
+import com.marvinformatics.libgit4j.StatusEntry;
 import com.marvinformatics.libgit4j.Submodule;
 import com.marvinformatics.libgit4j.Tags;
 import com.marvinformatics.libgit4j.TreeBuilder;
@@ -35,7 +39,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -402,6 +408,32 @@ class DocsExamplesIT {
         assertThat(head.target()).contains(commit);
       }
     }
+  }
+
+  @Test
+  void readTheStatus() throws IOException {
+    try (Repository repository = Repository.clone(url, directory)) {
+      Files.writeString(directory.resolve("notes.txt"), "draft\n");
+
+      assertThat(repository.statuses()).containsExactly(new StatusEntry("notes.txt", null, Set.of(Status.WORKTREE_NEW)));
+      assertThat(repository.statusFile("notes.txt")).containsExactly(Status.WORKTREE_NEW);
+    }
+  }
+
+  @Test
+  void walkTheHistory() {
+    List<String> log = new ArrayList<>();
+
+    try (Repository repository = Repository.clone(url, directory);
+        Revwalk walk = repository.revwalk().pushHead().sorting(EnumSet.of(Sort.TOPOLOGICAL))) {
+      for (Oid id : walk) {
+        try (Commit commit = repository.findCommit(id)) {
+          log.add(commit.summary() + " by " + commit.author().name() + ", " + commit.parentIds().size() + " parent(s)");
+        }
+      }
+    }
+
+    assertThat(log).containsExactly("three by libgit4j, 1 parent(s)", "two by libgit4j, 1 parent(s)", "one by libgit4j, 0 parent(s)");
   }
 
   @Test
