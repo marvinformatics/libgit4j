@@ -56,6 +56,17 @@ class NativeLibraryTest {
   }
 
   @Test
+  void deletesThePrivateLibraryAndItsDirectory(@TempDir Path parent) throws IOException {
+    Path directory = Files.createDirectory(parent.resolve("libgit4j-private"));
+    Path target = Files.writeString(directory.resolve("libgit2.so"), "library");
+
+    NativeLibrary.deleteQuietly(target, directory);
+
+    assertThat(directory).doesNotExist();
+    NativeLibrary.deleteQuietly(target, directory);
+  }
+
+  @Test
   void reusesTheExtractedLibraryAcrossRuns(@TempDir Path cache) throws IOException {
     byte[] library = {1, 2, 3};
 

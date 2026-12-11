@@ -190,7 +190,7 @@ final class NativeLibrary {
     try {
       Path directory = Files.createTempDirectory("libgit4j-");
       Path target = directory.resolve(fileName);
-      Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(() -> deleteQuietly(target, directory)));
+      deleteOnShutdown(target, directory);
       return Files.write(target, library, StandardOpenOption.CREATE_NEW);
     } catch (IOException e) {
       UncheckedIOException failure = new UncheckedIOException("Cannot extract libgit2 to a temporary directory", e);
@@ -201,8 +201,16 @@ final class NativeLibrary {
     }
   }
 
-  private static void deleteQuietly(Path... paths) {
-    for (Path path : paths) {
+  private static void deleteOnShutdown(Path target, Path directory) {
+    try {
+      Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(() -> deleteQuietly(target, directory)));
+    } catch (IllegalStateException e) {
+      LOG.log(Level.DEBUG, () -> "The JVM is shutting down; leaving " + directory + " behind: " + e.getMessage());
+    }
+  }
+
+  static void deleteQuietly(Path target, Path directory) {
+    for (Path path : List.of(target, directory)) {
       try {
         Files.deleteIfExists(path);
       } catch (IOException e) {
