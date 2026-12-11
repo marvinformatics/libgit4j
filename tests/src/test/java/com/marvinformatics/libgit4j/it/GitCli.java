@@ -26,7 +26,7 @@ final class GitCli {
   private static Map<String, String> createIsolatedEnv() {
     try {
       Path emptyConfig = Files.createTempFile("libgit4j-gitconfig", "");
-      emptyConfig.toFile().deleteOnExit();
+      Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(() -> deleteIfExists(emptyConfig)));
       return Map.of(
           "GIT_AUTHOR_NAME", "libgit4j",
           "GIT_AUTHOR_EMAIL", "libgit4j@example.invalid",
@@ -34,6 +34,14 @@ final class GitCli {
           "GIT_COMMITTER_EMAIL", "libgit4j@example.invalid",
           "GIT_CONFIG_NOSYSTEM", "1",
           "GIT_CONFIG_GLOBAL", emptyConfig.toString());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void deleteIfExists(Path file) {
+    try {
+      Files.deleteIfExists(file);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

@@ -50,6 +50,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Minimal comments; explain in code. Use imports, never fully qualified class names.
 - Javadoc on the public API and one class-level Javadoc per class are required; they don't count toward the comment-ratio rule, which covers implementation comments.
 - Never use `containsAnyOf` or `satisfiesAnyOf` in assertions.
+- Never use `java.io.File` (nor `File.separator`, `File.pathSeparator`, `.toFile()` or `deleteOnExit`); use `Path` and `java.nio.file`. The only exception is a JDK API that accepts nothing but a `File`, such as `ProcessBuilder.directory` or `Redirect.appendTo`, converted with `.toFile()` at the call site.
 - Two try-with-resources in a row become one `try (A a = ...; B b = ...)`, whether one is nested as the other's whole body or one follows right after the other, as long as statement order and close order stay the same. Keep them apart only when the inner one has its own `catch` or `finally`, or when statements must run between opening the two resources.
 - No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism.
 - Files end with a newline; no trailing spaces.
@@ -68,6 +69,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
   - correctness and failure modes, including handle lifetime: every libgit2 handle freed exactly once, errors read on the same thread, upcall arenas kept alive;
   - tests prove the motivating case and would fail without the change;
   - the rules in this file: convention over configuration, pinned downloads and actions, no FQCNs, no rise in the ratio of implementation comments (public API Javadoc and one class Javadoc per class are required and not counted), files end with a newline;
+  - any `java.io.File` use outside a JDK API that accepts only a `File` is a must-fix;
   - names that say what the code does;
   - two try-with-resources in a row, nested or back to back, merged into one unless the rule above keeps them apart;
   - security basics: no secrets, untrusted input (URLs, refspecs, paths) handled, third-party code pinned;

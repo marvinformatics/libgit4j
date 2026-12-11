@@ -1,5 +1,6 @@
 package com.marvinformatics.libgit4j;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +23,7 @@ final class CertificateAuthorities {
   private CertificateAuthorities() {}
 
   static Optional<Path> bundleToAdd() {
-    return bundleToAdd(System.getProperty("os.name"), System.getenv(), path -> path.toFile().isFile());
+    return bundleToAdd(System.getProperty("os.name"), System.getenv(), path -> Files.isRegularFile(path));
   }
 
   static Optional<Path> bundleToAdd(String osName, Map<String, String> env, Predicate<Path> isFile) {
