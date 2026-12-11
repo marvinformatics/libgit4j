@@ -33,6 +33,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 ## API rules
 
 - The public API wraps every libgit2 capability: a git2-rs-shaped method for each one.
+- Design decisions: check how git2-rs, LibGit2Sharp, pygit2 and Rugged solve the same problem, and follow their consensus unless there is a reason not to. This covers API shape, behaviour, and libgit2 build options per OS (HTTPS backend, SSH, auth). Give the reason for any deviation in the PR body.
 - The core is git2-rs-shaped. LibGit2Sharp-style conveniences (typed collections, `head().peelToCommit()`) are a thin layer on top, added only when a real caller needs them, never replacing the git2-rs layer.
 - Zero-config: native library picked by OS/arch (`LIBGIT4J_LIBRARY_PATH` only overrides), lazy init, object format detected rather than declared.
 - Every native handle is owned by exactly one Java object that frees it in `close()`. A Cleaner is only a leak safety net that logs.
