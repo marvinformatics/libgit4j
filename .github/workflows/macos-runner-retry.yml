@@ -1,0 +1,27 @@
+name: macOS runner retry
+
+on:
+  workflow_run:
+    workflows: [Build, Main, Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    name: re-run a macOS job that never got a runner
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Re-run it, at most three times
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: .github/scripts/rerun-unacquired-macos-jobs.sh "${GITHUB_REPOSITORY}" "${RUN_ID}" "${RUN_ATTEMPT}"

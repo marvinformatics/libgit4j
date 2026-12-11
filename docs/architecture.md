@@ -105,21 +105,46 @@ Every platform also checks that a certificate from an untrusted CA fails with
 
 Test rows never download from Maven Central. A `warm-up` job runs once per
 cache family before them: Linux (shared by both Linux rows), macOS, Windows
-x86_64 and Windows aarch64. It fills and saves three caches through
+x86_64 and Windows aarch64. It fills three caches through
 `.github/actions/setup-build`: the JDK setup-java installs, keyed by
 distribution, `.java-version`, OS and architecture; the Maven wrapper distribution,
 keyed by `maven-wrapper.properties`; and the Maven repository, keyed by every
 `pom.xml`, `.mvn/maven.config`, the wrapper properties and the action itself.
-The warm-up first only looks the three up; when all exist it sets up nothing
+The warm-up first only looks them up; when all exist it sets up nothing
 and runs no Maven, so it finishes in seconds.
+
+Only pushes to `main` save caches. Pull requests and releases only restore
+`main`'s, so per-branch copies, such as a 750 MB macOS JDK per pull request,
+no longer push the repository past its cache quota and evict the entries
+`main` needs. When a change misses the repository cache, for example any
+`pom.xml` edit, the warm-up first restores the newest saved repository of its
+family (`restore-keys`), so only what changed since comes from Maven Central:
+usually nothing, where it used to download every dependency into an empty
+repository and draw 429s. It then packs the files it fetched (newer than the
+restore), plus the wrapper distribution if that was missing, into a one-day
+`maven-pack-<module>-<family>` artifact naming the cache it builds on. Test
+rows restore exactly that cache and unpack the artifact over it. On `main`
+the warm-up saves the new cache instead.
+
 The repository cache is filled by the go-offline plugin plus an `install`
 that runs one unit test and one integration test, so the test plugins resolve
-too, and the project's own SNAPSHOTs are dropped before saving. A failed
-warm-up saves no Maven cache. Test rows restore the JDK, and the wrapper and
-repository with `cache: require`, so a Maven cache miss fails rather than
-downloading, and build with `-o`. A 429 from Maven Central
-can only hit the warm-up, once per change to those files. The `ci` job needs
+too, and the project's own SNAPSHOTs are dropped before saving or packing. A
+failed warm-up saves and packs nothing. Test rows restore the JDK, and the
+wrapper and repository with `cache: require`, so a miss that the pack does not
+cover fails rather than downloading, and build with `-o`. Only the warm-up can
+meet a 429 from Maven Central, and only for what changed. The `ci` job needs
 the warm-up and every test row, and is the one required check.
+
+A macOS job that GitHub cancels because no hosted runner ever picked it up is
+re-run, with its dependent jobs, by `macos-runner-retry.yml`, at most three
+times per run. That workflow runs when Build, Main or Release completes. It
+acts only on a job that matches all of the following:
+- it is cancelled;
+- it has no runner and no steps;
+- it has a macOS label;
+- its check run carries the annotation "The job was not acquired by Runner".
+
+A test failure always ran on a runner, so it never matches.
 
 Builds of libgit4j-libgit2 get the same treatment with the action's
 `module: libgit2`. `libgit2.yml` warms one cache per native runner, since the

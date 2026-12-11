@@ -33,7 +33,17 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Timeouts | `.setTimeout(seconds)` per command | `Libgit4j.setServerConnectTimeout(...)`, `Libgit4j.setServerTimeout(...)`, process-wide |
 | Retries | none | `new FetchOptions().retryer(new Retryer.Default(...))` |
 | Resolve a revision | `repository.resolve("HEAD~1")`, `null` if missing | `repository.revParse("HEAD~1")`, `NOT_FOUND` if missing |
-| Read a commit | `repository.parseCommit(id).getFullMessage()`, `getShortMessage()` | `gitObject.peelToCommit().message()`, `summary()` |
+| Read a commit | `repository.parseCommit(id).getFullMessage()`, `getShortMessage()` | `repository.findCommit(id).message()`, `summary()` |
+| Author, committer, parents | `commit.getAuthorIdent()`, `getCommitterIdent()`, `getParents()` | `commit.author()`, `committer()`, `parentIds()` |
+| Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
+| Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
+| Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
+| Notes | `git.notesAdd().setObjectId(commit).setMessage(m).call()`, `notesShow()`, `notesList()`, `notesRemove()` | `repository.note(null, author, committer, id, m, false)`, `findNote`, `notes`, `noteDelete` |
+| Diff two commits | `git.diff().setOldTree(oldIter).setNewTree(newIter).call()`, `DiffFormatter` | `repository.diffTreeToTree(old.treeId(), new.treeId(), options).deltas()`, `toText(DiffFormat.PATCH)` |
+| Diff the work tree | `git.diff().call()`, `.setCached(true)` | `repository.diffIndexToWorkTree(options)`, `diffTreeToIndex(tree, options)` |
+| Renames in a diff | `RenameDetector` | `diff.findSimilar()` |
+| Blame | `git.blame().setFilePath(path).call()`, `getSourceCommit(line)` | `repository.blameFile(path).hunkByLine(line)` |
+| Is a path ignored | `git.status().call().getIgnoredNotInIndex()` | `repository.statusShouldIgnore(path)` |
 | HEAD | `repository.exactRef("HEAD")`, `repository.getFullBranch()` | `repository.head().name()` |
 | Read config | `repository.getConfig().getString("remote", "origin", "url")` | `repository.config().get("remote.origin.url")` |
 | Write config | `config.setString(...)`, then `config.save()` | `config.set("core.autocrlf", "false")`, written at once |
@@ -49,7 +59,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Update submodules | `git.submoduleInit().call()`, then `git.submoduleUpdate().call()` | `submodule.update()` for each |
 | Shallow submodule update | not supported | `submodule.update(new FetchOptions().depth(1))` |
 | Add a submodule | `git.submoduleAdd().setPath("lib").setURI(url).call()` | `repository.addSubmodule(url, "lib")`, then commit |
-| Stage files | `git.add().addFilepattern(".").call()` | `index.addAll(List.of())`, then `index.write()` |
+| Stage files | `git.add().addFilepattern(".").call()` | `index.addAll()`, or `index.addAll(pathspecs)`, then `index.write()` |
 | Unstage a file | `git.rm().setCached(true).addFilepattern(path).call()` | `index.removePath(path)` |
 | Identity | `new PersonIdent(name, email, instant, zone)` | `new Signature(name, email, offsetDateTime)`, `Signature.now(name, email)` |
 | Commit | `git.commit().setMessage(m).setAuthor(p).setCommitter(p).call()` | `repository.commit("HEAD", author, committer, m, index.writeTree(), parents)` |
@@ -82,7 +92,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   revision or remote is `NOT_FOUND`. A missing config key is an empty
   `Optional`.
 - **Handles hold native memory.** `Repository`, `Reference`, `GitObject`,
-  `Commit`, `Remote`, `Config`, `Index` and `TreeBuilder` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
+  `Commit`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `Diff` and `Blame` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
   free them in time, and a leak is only logged.
 - **Native access.** libgit4j calls libgit2 through the Foreign Function &
   Memory API, so the JVM needs `--enable-native-access` (see
@@ -106,16 +116,13 @@ The JGit tasks below have no libgit4j API yet:
 - Delete tags
 - Read an annotated tag object
 - List tags reachable from a branch
-- Describe a commit
 - Amend a commit
-- Working tree status
 - Check out a branch, or create one on checkout
 - Discard local changes to paths
 - Reset (soft, mixed, hard)
 - Clean untracked files
 - Inspect or update index entries
-- Log and revision walks, including ranges, all refs and path filters
-- A commit's author, committer and parents
+- Log limited to paths
 - Merge base, and whether a commit is merged into a branch
 - Children of a commit, and history graphs
 - Read trees and walk them
@@ -123,9 +130,8 @@ The JGit tasks below have no libgit4j API yet:
 - List the files of a commit or tag
 - File modes of tree entries
 - Show an object
-- Diff (working tree, index, commits, branches, one file, renames)
+- Diff hunks and lines one by one, and diffs of two blobs or buffers
 - External diff and merge tools
-- Blame
 - List remotes, remove a remote or change its URL
 - ls-remote
 - Fetch with prune
@@ -137,7 +143,6 @@ The JGit tasks below have no libgit4j API yet:
 - Cherry-pick
 - Apply a patch
 - Stash
-- Notes
 - Reflog
 - Submodule deinit and sync
 - Archive

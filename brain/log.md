@@ -27,6 +27,11 @@ Append-only. One entry per ingest, newest last.
   runners". It is a temporary exception to the green-CI merge rule, for
   macOS rows that never got a runner, merged by admin bypass. It is now in
   the root AGENTS.md and [macOS runner capacity](decisions/macos-runner-capacity.md).
+- Merged `main` at 0f1df92 (#24, #26, #27) and recorded what it changed:
+  - the `java.io.File` rule is done (#24);
+  - the read side is done (#26), and 629 functions are left to wrap;
+  - only `main` saves caches, and macOS jobs that never got a runner re-run
+    automatically (#27).
 - Applied the review's should-fixes: reviewers are exempt from reading the
   brain as context, the session strips other projects before forwarding, the
   HTTPS row cites #2, and only inline links are allowed.

@@ -40,7 +40,11 @@ CI check is green" (root AGENTS.md, Code review):
 
 ## Status
 
-Planned: no workflow implements the longer wait or the automatic re-run yet.
+Done in #27: `macos-runner-retry.yml` runs when Build, Main or Release
+finishes without success. It re-runs only macOS jobs that were cancelled
+with no runner, no steps and GitHub's "not acquired by Runner" annotation,
+one job at a time, never `rerun --failed`, and stops after the run reaches 4
+attempts.
 See the [master plan](../plan/master-plan.md) and
 [CI and caching](../concepts/ci-and-caching.md).
 

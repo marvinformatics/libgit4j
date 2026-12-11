@@ -3,7 +3,6 @@ package com.marvinformatics.libgit4j;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -68,7 +67,7 @@ class ConfigSearchPathTest {
     List<Path> before = Libgit4j.configSearchPath(ConfigLevel.XDG);
 
     assertThatThrownBy(
-            () -> Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of(Path.of("a" + File.pathSeparator + "b"))))
+            () -> Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of(Path.of("a" + Libgit4j.PATH_SEPARATOR + "b"))))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(
             () -> Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of(directory.resolve("$PATH"))))

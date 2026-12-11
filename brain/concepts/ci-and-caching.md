@@ -8,6 +8,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/11
   - https://github.com/marvinformatics/libgit4j/pull/16
   - https://github.com/marvinformatics/libgit4j/pull/18
+  - https://github.com/marvinformatics/libgit4j/pull/27
   - docs/architecture.md
 ---
 
@@ -24,6 +25,7 @@ sources:
 | `libgit2-release.yml` | daily | opens a PR to a new libgit2 tag |
 | `libgit2-build-bump.yml` | PRs touching `libgit2/` | opens the build-number bump PR |
 | `docs.yml` | `docs/` changes | builds, and on `main` deploys, the site |
+| `macos-runner-retry.yml` | Build, Main or Release finishing without success | re-runs macOS jobs that never got a runner |
 
 ## Runners
 
@@ -42,6 +44,11 @@ build on Windows arm64).
 - Test rows restore with `cache: require` and build offline (`-o`); only the
   warm-up talks to Maven Central, so Central's 429s hit at most once per
   change.
+- Only `main` saves caches (#27). On a key miss elsewhere, the warm-up
+  restores `main`'s nearest cache of the same module and family, fetches
+  only what changed, and hands it to the test rows as a one-day artifact
+  pack. This keeps the repository under GitHub's 10 GB cache quota and
+  avoids bulk Central downloads.
 - libgit2 jobs get the same treatment with `module: libgit2`, one warm-up per
   native runner because jextract differs by OS and arch.
 
@@ -49,9 +56,8 @@ build on Windows arm64).
 
 The `ci` job needs the warm-up and every row and is the one required check;
 see [protect main](../decisions/protect-main.md). macOS jobs that GitHub
-never gives a runner may wait longer and re-run
-([macOS runner capacity](../decisions/macos-runner-capacity.md)); not
-implemented yet.
+never gives a runner are re-run by `macos-runner-retry.yml`
+([macOS runner capacity](../decisions/macos-runner-capacity.md)).
 
 Every action, image and download is pinned by SHA, digest or sha256 (root
 AGENTS.md, Build and test).

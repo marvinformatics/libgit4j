@@ -33,7 +33,17 @@ public final class Index extends NativeHandle {
   }
 
   /**
-   * {@code git add -A [<pathspec>...]}: stages new, changed and deleted files that match, the whole
+   * {@code git add -A}: stages every new, changed and deleted file of the working tree, skipping
+   * ignored files.
+   *
+   * @throws GitException {@link ErrorCode#BARE_REPO} in a bare repository
+   */
+  public void addAll() {
+    addAll(List.of());
+  }
+
+  /**
+   * {@code git add -A <pathspec>...}: stages new, changed and deleted files that match, the whole
    * working tree when {@code pathspecs} is empty, skipping ignored files.
    *
    * @throws GitException {@link ErrorCode#BARE_REPO} in a bare repository

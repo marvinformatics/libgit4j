@@ -50,6 +50,15 @@ public final class Oid {
   }
 
   /**
+   * Whether every digit is {@code 0}, the id libgit2 gives to something that is not an object, such
+   * as an uncommitted line in a {@link Blame} or a missing side of a {@link DiffDelta} (git2-rs
+   * {@code is_zero}).
+   */
+  public boolean isZero() {
+    return hex.chars().allMatch(digit -> digit == '0');
+  }
+
+  /**
    * {@code git rev-parse --short=<length>} without the uniqueness check.
    *
    * @throws IllegalArgumentException if {@code length} is not between 4 and the full hex length

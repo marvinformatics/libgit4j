@@ -22,4 +22,5 @@ apis", then "that a hard rule that should go to agents.md".
   `File`, such as `ProcessBuilder.directory`, converted at the call site.
 - Reviewers treat any other use as must-fix.
 - PR #24 adds the rule to AGENTS.md and fixes api and tests; the `libgit2/`
-  fix (`NativeLibrary`'s temp copy) rides in #22. Both are open.
+  fix (`NativeLibrary`'s temp copy) rides in #22. #24 is merged; #22 is
+  open.

@@ -42,8 +42,8 @@ and pages.
 ## Feature areas
 
 Status: **done**, **in progress**, **planned**, **won't do**. Counts of
-functions left come from `api/src/test/resources/not-wrapped.txt` (712 "not
-wrapped yet" of 878 bound on 2026-12-11), which `ApiCoverageTest` keeps honest.
+functions left come from `api/src/test/resources/not-wrapped.txt` (629 "not
+wrapped yet" after #26), which `ApiCoverageTest` keeps honest.
 
 ### Foundation
 
@@ -56,7 +56,7 @@ wrapped yet" of 878 bound on 2026-12-11), which `ApiCoverageTest` keeps honest.
 | `ApiCoverageTest` and `not-wrapped.txt` | done | [#23](https://github.com/marvinformatics/libgit4j/pull/23) |
 | HTTPS: OpenSSL on Linux, SecureTransport on macOS, WinHTTP on Windows | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [follow the other bindings](../decisions/follow-other-bindings.md) |
 | SSH through the system `ssh` (`USE_SSH=exec`) | in progress | [#22](https://github.com/marvinformatics/libgit4j/pull/22), [SSH exec](../decisions/ssh-exec.md) |
-| `java.io.File` removed from api and tests | in progress | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
+| `java.io.File` removed from api and tests, rule in AGENTS.md | done | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
 
 ### API wrapped so far
 
@@ -71,6 +71,8 @@ wrapped yet" of 878 bound on 2026-12-11), which `ApiCoverageTest` keeps honest.
 | `Config` get and set | done | [#6](https://github.com/marvinformatics/libgit4j/pull/6) |
 | Submodules: list, init, update (shallow like git), add | done | [#9](https://github.com/marvinformatics/libgit4j/pull/9), [#11](https://github.com/marvinformatics/libgit4j/pull/11), [#13](https://github.com/marvinformatics/libgit4j/pull/13), [#20](https://github.com/marvinformatics/libgit4j/pull/20) |
 | Write side: `Index`, `Signature`, `commit`, `branch`, `tag`, `reference`, `blob`, `TreeBuilder`, `push` | done | [#20](https://github.com/marvinformatics/libgit4j/pull/20) |
+| Read side: `Revwalk` and `findCommit` with commit fields, status, diff (tree, index, work tree, stats, text, renames), blame, describe, notes | done | [#26](https://github.com/marvinformatics/libgit4j/pull/26) |
+| Push to a local push URL through a duplicate remote, so tracking refs update | done | [#26](https://github.com/marvinformatics/libgit4j/pull/26) |
 
 ### API still to wrap (0.2.0)
 
@@ -82,21 +84,21 @@ each area is wrapped.
 | Area | Left | JGit tasks | Status |
 |:-----|-----:|:-----------|:-------|
 | References, branches, reflog, refdb, transactions | 77 | look up refs, list, delete and rename branches, upstream, list and delete tags, reflog | planned |
-| Reading objects: commit, tree, blob and tag accessors, `git_object`, `git_oid` | 124 | author, committer and parents, read and walk trees, file at a commit, file modes, annotated tags, show | planned |
+| Reading objects: commit, tree, blob and tag accessors, `git_object`, `git_oid` | 118 | read and walk trees, file at a commit, file modes, annotated tags, show (author, committer and parents done in #26) | in progress |
 | Object database and packing: `git_odb`, packbuilder, indexer | 62 | none directly (gc is not in libgit2) | planned |
-| History: revwalk, graph, describe | 27 | log and ranges, ahead/behind, children, describe | planned |
+| History: graph, the rest of revwalk | 6 | ahead/behind, children (log, ranges and describe done in #26) | in progress |
 | Index details | 43 | inspect or update index entries | planned |
 | Config details (iterate, multivars, levels) | 39 | none listed | planned |
-| Remotes: list, delete, rename, set URL, ls-remote, prune, refspecs | 44 | list, remove and change remotes, ls-remote, fetch with prune | planned |
+| Remotes: list, delete, rename, set URL, ls-remote, prune, refspecs | 41 | list, remove and change remotes, ls-remote, fetch with prune | planned |
 | Submodule details (sync, status, set URL) | 18 | submodule sync | planned |
-| Status, diff, patch, apply, blame, pathspec | 84 | status, diff, blame, apply a patch | planned |
+| Patch and hunk iteration, buffer diffs, apply, pathspec | 45 | apply a patch (status, diff and blame done in #26) | in progress |
 | Checkout of branches and paths, reset | 5 | check out a branch, discard changes, reset | planned |
 | Merge, rebase, cherry-pick, revert, annotated commits | 45 | merge, merge base, pull, rebase, revert, cherry-pick | planned |
-| Stash, notes, worktrees | 40 | stash, notes | planned |
+| Stash, worktrees, the rest of notes | 27 | stash (notes done in #26) | in progress |
 | Attributes, ignore, filters, mailmap | 31 | none listed | planned |
 | Repository details (discover, state, namespaces, hashing files) | 32 | none listed | planned |
 | Credential callbacks, SSH keys, certificate checks, proxy | 12 | SSH transport and keys | planned |
-| Messages, email, signatures, tree builder, rev-parse, tracing, errors, options, arrays | 29 | signed commits, amend | planned |
+| Messages, email, signatures, tree builder, rev-parse, tracing, errors, options, arrays | 28 | signed commits, amend | planned |
 | libgit2's deprecated aliases (`deprecated.h`, 67) | | | won't do |
 
 Areas with no JGit task are not needed for 0.2.0. They are the longer-term
@@ -111,7 +113,8 @@ direction and stay on the tracking list.
 | Docs refresh: `index.md`, `roadmap.md` and `architecture.md` still show the spike as in progress and a `libgit4j-jgit` module as planned | planned | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
 | Aggregated Javadoc at `/libgit4j/api/` | planned | `docs/releasing.md` |
 | Vanilla GitHub-hosted runners, cached JDK, wrapper and repository | done | [#16](https://github.com/marvinformatics/libgit4j/pull/16), [#18](https://github.com/marvinformatics/libgit4j/pull/18), [CI and caching](../concepts/ci-and-caching.md) |
-| Longer waits and automatic re-runs for macOS jobs GitHub never gives a runner | planned | [macOS runner capacity](../decisions/macos-runner-capacity.md) |
+| Only `main` saves caches; PRs restore main's nearest cache and pass a pack to the test rows | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [CI and caching](../concepts/ci-and-caching.md) |
+| Automatic re-runs of macOS jobs GitHub never gives a runner (`macos-runner-retry.yml`) | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [macOS runner capacity](../decisions/macos-runner-capacity.md) |
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
 | Publish to GitHub Packages in parallel with Central | in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
 | JGit drop-in replacement module | won't do | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |

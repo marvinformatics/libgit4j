@@ -28,7 +28,7 @@ class ApiCoverageTest {
 
   private static final Path SOURCES = Path.of("src", "main", "java");
   private static final Path NOT_WRAPPED = Path.of("src", "test", "resources", "not-wrapped.txt");
-  private static final Pattern CALL = Pattern.compile("\\b(git_[a-z0-9_]+)\\(");
+  private static final Pattern CALL = Pattern.compile("\\bgit2(?:\\(\\))?\\s*\\.\\s*(git_[a-z0-9_]+)\\(");
   private static final Pattern FUNCTION = Pattern.compile("git_[a-z0-9_]+");
 
   private final Set<String> bound =

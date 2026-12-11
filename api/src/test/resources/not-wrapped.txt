@@ -18,19 +18,10 @@ git_attr_get_many # not wrapped yet
 git_attr_get_many_ext # not wrapped yet
 git_attr_options_init # not wrapped yet
 git_attr_value # not wrapped yet
-git_blame_buffer # not wrapped yet
-git_blame_file # not wrapped yet
-git_blame_free # not wrapped yet
-git_blame_get_hunk_byindex # not wrapped yet
-git_blame_get_hunk_byline # not wrapped yet
-git_blame_get_hunk_count # not wrapped yet
-git_blame_hunk_byindex # not wrapped yet
-git_blame_hunk_byline # not wrapped yet
-git_blame_hunkcount # not wrapped yet
+git_blame_get_hunk_byindex # older name of git_blame_hunk_byindex, which the api calls
+git_blame_get_hunk_byline # older name of git_blame_hunk_byline, which the api calls
+git_blame_get_hunk_count # older name of git_blame_hunkcount, which the api calls
 git_blame_init_options # deprecated in libgit2 (deprecated.h)
-git_blame_line_byindex # not wrapped yet
-git_blame_linecount # not wrapped yet
-git_blame_options_init # not wrapped yet
 git_blob_create_frombuffer # deprecated in libgit2 (deprecated.h)
 git_blob_create_from_disk # not wrapped yet
 git_blob_create_fromdisk # deprecated in libgit2 (deprecated.h)
@@ -87,11 +78,9 @@ git_commit_amend # not wrapped yet
 git_commit_amend_from_stage # not wrapped yet
 git_commit_amend_from_tree # not wrapped yet
 git_commitarray_dispose # not wrapped yet
-git_commit_author # not wrapped yet
 git_commit_author_with_mailmap # not wrapped yet
 git_commit_body # not wrapped yet
 git_commitbuilder_add_header # not wrapped yet
-git_commit_committer # not wrapped yet
 git_commit_committer_with_mailmap # not wrapped yet
 git_commit_create_buffer # not wrapped yet
 git_commit_create_ext # not wrapped yet
@@ -105,20 +94,16 @@ git_commit_dup # not wrapped yet
 git_commit_extract_signature # not wrapped yet
 git_commit_free # not wrapped yet
 git_commit_header_field # not wrapped yet
-git_commit_lookup # not wrapped yet
 git_commit_lookup_prefix # not wrapped yet
 git_commit_message_encoding # not wrapped yet
 git_commit_message_raw # not wrapped yet
 git_commit_nth_gen_ancestor # not wrapped yet
 git_commit_owner # not wrapped yet
 git_commit_parent # not wrapped yet
-git_commit_parentcount # not wrapped yet
-git_commit_parent_id # not wrapped yet
 git_commit_raw_header # not wrapped yet
 git_commit_time # not wrapped yet
 git_commit_time_offset # not wrapped yet
 git_commit_tree # not wrapped yet
-git_commit_tree_id # not wrapped yet
 git_config_add_file_ondisk # not wrapped yet
 git_config_backend_foreach_match # not wrapped yet
 git_config_delete_entry # not wrapped yet
@@ -182,52 +167,28 @@ git_cred_ssh_key_new # deprecated in libgit2 (deprecated.h)
 git_cred_username_new # deprecated in libgit2 (deprecated.h)
 git_cred_userpass # deprecated in libgit2 (deprecated.h)
 git_cred_userpass_plaintext_new # deprecated in libgit2 (deprecated.h)
-git_describe_commit # not wrapped yet
-git_describe_format # not wrapped yet
-git_describe_format_options_init # not wrapped yet
 git_describe_init_format_options # deprecated in libgit2 (deprecated.h)
 git_describe_init_options # deprecated in libgit2 (deprecated.h)
-git_describe_options_init # not wrapped yet
-git_describe_result_free # not wrapped yet
-git_describe_workdir # not wrapped yet
 git_diff_blobs # not wrapped yet
 git_diff_blob_to_buffer # not wrapped yet
 git_diff_buffers # not wrapped yet
 git_diff_commit_as_email # deprecated in libgit2 (deprecated.h)
 git_diff_find_init_options # deprecated in libgit2 (deprecated.h)
-git_diff_find_options_init # not wrapped yet
-git_diff_find_similar # not wrapped yet
 git_diff_foreach # not wrapped yet
 git_diff_format_email # deprecated in libgit2 (deprecated.h)
 git_diff_format_email_init_options # deprecated in libgit2 (deprecated.h)
 git_diff_format_email_options_init # deprecated in libgit2 (deprecated.h)
-git_diff_free # not wrapped yet
 git_diff_from_buffer # not wrapped yet
 git_diff_from_buffer_ext # not wrapped yet
-git_diff_get_delta # not wrapped yet
-git_diff_get_stats # not wrapped yet
 git_diff_index_to_index # not wrapped yet
-git_diff_index_to_workdir # not wrapped yet
 git_diff_init_options # deprecated in libgit2 (deprecated.h)
 git_diff_is_sorted_icase # not wrapped yet
-git_diff_merge # not wrapped yet
-git_diff_num_deltas # not wrapped yet
 git_diff_num_deltas_of_type # not wrapped yet
-git_diff_options_init # not wrapped yet
 git_diff_patchid # not wrapped yet
 git_diff_patchid_options_init # not wrapped yet
-git_diff_print # not wrapped yet
-git_diff_stats_deletions # not wrapped yet
-git_diff_stats_files_changed # not wrapped yet
-git_diff_stats_free # not wrapped yet
-git_diff_stats_insertions # not wrapped yet
+git_diff_print # not wrapped yet; Diff.toText returns the same text in one piece
 git_diff_stats_to_buf # not wrapped yet
 git_diff_status_char # not wrapped yet
-git_diff_to_buf # not wrapped yet
-git_diff_tree_to_index # not wrapped yet
-git_diff_tree_to_tree # not wrapped yet
-git_diff_tree_to_workdir # not wrapped yet
-git_diff_tree_to_workdir_with_index # not wrapped yet
 git_email_create_from_commit # not wrapped yet
 git_email_create_options_init # not wrapped yet
 git_error_clear # not wrapped yet
@@ -338,23 +299,11 @@ git_merge_trees # not wrapped yet
 git_message_prettify # not wrapped yet
 git_message_trailer_array_free # not wrapped yet
 git_message_trailers # not wrapped yet
-git_note_author # not wrapped yet
 git_note_commit_create # not wrapped yet
 git_note_commit_iterator_new # not wrapped yet
 git_note_commit_read # not wrapped yet
 git_note_commit_remove # not wrapped yet
-git_note_committer # not wrapped yet
-git_note_create # not wrapped yet
-git_note_default_ref # not wrapped yet
-git_note_foreach # not wrapped yet
-git_note_free # not wrapped yet
-git_note_id # not wrapped yet
-git_note_iterator_free # not wrapped yet
-git_note_iterator_new # not wrapped yet
-git_note_message # not wrapped yet
-git_note_next # not wrapped yet
-git_note_read # not wrapped yet
-git_note_remove # not wrapped yet
+git_note_foreach # Repository.notes returns the same entries as a list, like git2-rs
 git_object_dup # not wrapped yet
 git_object_id_from_buffer # not wrapped yet
 git_object_id_from_file # not wrapped yet
@@ -573,9 +522,7 @@ git_remote_create_with_fetchspec # not wrapped yet
 git_remote_create_with_opts # not wrapped yet
 git_remote_delete # not wrapped yet
 git_remote_download # not wrapped yet
-git_remote_dup # not wrapped yet
 git_remote_get_fetch_refspecs # not wrapped yet
-git_remote_get_push_refspecs # not wrapped yet
 git_remote_get_refspec # not wrapped yet
 git_remote_init_callbacks # not wrapped yet
 git_remote_is_valid_name # deprecated in libgit2 (deprecated.h)
@@ -589,7 +536,6 @@ git_remote_refspec_count # not wrapped yet
 git_remote_rename # not wrapped yet
 git_remote_set_autotag # not wrapped yet
 git_remote_set_instance_pushurl # not wrapped yet
-git_remote_set_instance_url # not wrapped yet
 git_remote_set_pushurl # not wrapped yet
 git_remote_set_url # not wrapped yet
 git_remote_stats # not wrapped yet
@@ -639,23 +585,8 @@ git_revert_options_init # not wrapped yet
 git_revparse # not wrapped yet
 git_revparse_ext # not wrapped yet
 git_revwalk_add_hide_cb # not wrapped yet
-git_revwalk_free # not wrapped yet
-git_revwalk_hide # not wrapped yet
-git_revwalk_hide_glob # not wrapped yet
-git_revwalk_hide_head # not wrapped yet
-git_revwalk_hide_ref # not wrapped yet
-git_revwalk_new # not wrapped yet
-git_revwalk_next # not wrapped yet
 git_revwalk_pathspec # not wrapped yet
-git_revwalk_push # not wrapped yet
-git_revwalk_push_glob # not wrapped yet
-git_revwalk_push_head # not wrapped yet
-git_revwalk_push_range # not wrapped yet
-git_revwalk_push_ref # not wrapped yet
 git_revwalk_repository # not wrapped yet
-git_revwalk_reset # not wrapped yet
-git_revwalk_simplify_first_parent # not wrapped yet
-git_revwalk_sorting # not wrapped yet
 git_signature_default # not wrapped yet
 git_signature_default_from_env # not wrapped yet
 git_signature_dup # not wrapped yet
@@ -670,18 +601,10 @@ git_stash_pop # not wrapped yet
 git_stash_save # not wrapped yet
 git_stash_save_options_init # not wrapped yet
 git_stash_save_with_opts # not wrapped yet
-git_status_byindex # not wrapped yet
-git_status_file # not wrapped yet
-git_status_foreach # not wrapped yet
-git_status_foreach_ext # not wrapped yet
+git_status_foreach # Repository.statuses returns the same entries as a list, like git2-rs
+git_status_foreach_ext # Repository.statuses returns the same entries as a list, like git2-rs
 git_status_init_options # deprecated in libgit2 (deprecated.h)
-git_status_list_entrycount # not wrapped yet
-git_status_list_free # not wrapped yet
-git_status_list_new # not wrapped yet
-git_status_options_init # not wrapped yet
-git_status_should_ignore # not wrapped yet
 git_strarray_copy # deprecated in libgit2 (deprecated.h)
-git_strarray_dispose # not wrapped yet
 git_strarray_free # deprecated in libgit2 (deprecated.h)
 git_submodule_add_to_index # not wrapped yet
 git_submodule_branch # not wrapped yet

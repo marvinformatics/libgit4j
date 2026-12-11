@@ -5,7 +5,6 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 import com.marvinformatics.libgit4j.internal.ffi.Git2;
-import java.io.File;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
@@ -31,6 +30,8 @@ public final class Libgit4j {
 
   /** For each read or write. */
   public static final Duration DEFAULT_SERVER_TIMEOUT = Duration.ofSeconds(60);
+
+  static final String PATH_SEPARATOR = System.getProperty("path.separator");
 
   private Libgit4j() {}
 
@@ -106,18 +107,19 @@ public final class Libgit4j {
    * opened afterwards look for {@code level}'s config file, like git2-rs {@code
    * opts::set_search_path}. An empty list searches nowhere, so that level is ignored.
    *
-   * @throws IllegalArgumentException if a directory contains {@link File#pathSeparator} or {@code
-   *     $PATH}, which libgit2 would read as a separator or as the current search path
+   * @throws IllegalArgumentException if a directory contains the path separator ({@code :}, or
+   *     {@code ;} on Windows) or {@code $PATH}, which libgit2 would read as a separator or as the
+   *     current search path
    */
   public static void setConfigSearchPath(ConfigLevel level, List<Path> directories) {
     for (Path directory : directories) {
       String text = directory.toString();
-      if (text.contains(File.pathSeparator) || text.contains("$PATH")) {
+      if (text.contains(PATH_SEPARATOR) || text.contains("$PATH")) {
         throw new IllegalArgumentException(
-            "A config search directory cannot contain '" + File.pathSeparator + "' or '$PATH': " + text);
+            "A config search directory cannot contain '" + PATH_SEPARATOR + "' or '$PATH': " + text);
       }
     }
-    String joined = directories.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator));
+    String joined = directories.stream().map(Path::toString).collect(Collectors.joining(PATH_SEPARATOR));
     try (Arena arena = Arena.ofConfined()) {
       setSearchPath(level, arena.allocateFrom(joined));
     }
@@ -150,7 +152,7 @@ public final class Libgit4j {
         String joined = Native.readCStringOrNull(git2().git_buf$ptr(buffer));
         return joined == null || joined.isEmpty()
             ? List.of()
-            : Arrays.stream(joined.split(Pattern.quote(File.pathSeparator))).map(Path::of).toList();
+            : Arrays.stream(joined.split(Pattern.quote(PATH_SEPARATOR))).map(Path::of).toList();
       } finally {
         git2().git_buf_dispose(buffer);
       }
