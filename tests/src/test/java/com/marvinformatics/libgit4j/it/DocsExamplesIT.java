@@ -71,8 +71,9 @@ class DocsExamplesIT {
   }
 
   @BeforeEach
-  void nameTheFixture() {
-    url = fixture.url(Fixture.permissiveRepositoryName(format));
+  void nameTheFixture() throws IOException {
+    directory = directory.toRealPath();
+    url =fixture.url(Fixture.permissiveRepositoryName(format));
     privateUrl = fixture.url(Fixture.privateRepositoryName(format));
     superprojectUrl = fixture.url(Fixture.superprojectRepositoryName(format));
     token = Fixture.PASSWORD;
