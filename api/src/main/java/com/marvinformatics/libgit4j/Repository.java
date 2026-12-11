@@ -316,6 +316,125 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /**
+   * {@code git notes add [-f] -m <message> <target>}: attaches a note to {@code target}, committing
+   * it to {@code notesRef} ({@code git_note_create}, git2-rs {@code note}).
+   *
+   * @param notesRef such as {@code refs/notes/review}; {@code null} for {@link #noteDefaultRef()}
+   * @param force replaces an existing note instead of failing with {@link ErrorCode#EXISTS}
+   * @return the note's blob id
+   */
+  public Oid note(String notesRef, Signature author, Signature committer, Oid target, String message, boolean force) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = git2().git_oid$allocate(arena);
+      Native.check(
+          git2().git_note_create(
+              out,
+              requireOpenPointer(),
+              allocateOrNull(arena, notesRef),
+              author.toNativeFreedWith(arena),
+              committer.toNativeFreedWith(arena),
+              Native.allocateNativeOid(arena, target),
+              arena.allocateFrom(message),
+              force ? 1 : 0));
+      return Native.toOidOrNull(out);
+    }
+  }
+
+  /**
+   * {@code git notes show <target>}: the note attached to {@code target}, empty if there is none
+   * ({@code git_note_read}, git2-rs {@code find_note}).
+   *
+   * @param notesRef {@code null} for {@link #noteDefaultRef()}
+   */
+  public Optional<Note> findNote(String notesRef, Oid target) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      int result =
+          git2().git_note_read(
+              out, requireOpenPointer(), allocateOrNull(arena, notesRef), Native.allocateNativeOid(arena, target));
+      if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
+        return Optional.empty();
+      }
+      Native.check(result);
+      MemorySegment note = Native.readPointer(out);
+      try {
+        return Optional.of(Note.fromNative(note));
+      } finally {
+        git2().git_note_free(note);
+      }
+    }
+  }
+
+  /**
+   * {@code git notes remove <target>}: commits the removal of {@code target}'s note ({@code
+   * git_note_remove}, git2-rs {@code note_delete}).
+   *
+   * @param notesRef {@code null} for {@link #noteDefaultRef()}
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if {@code target} has no note
+   */
+  public void noteDelete(String notesRef, Signature author, Signature committer, Oid target) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_note_remove(
+              requireOpenPointer(),
+              allocateOrNull(arena, notesRef),
+              author.toNativeFreedWith(arena),
+              committer.toNativeFreedWith(arena),
+              Native.allocateNativeOid(arena, target)));
+    }
+  }
+
+  /**
+   * {@code git notes list}: every note in {@code notesRef}, empty if that reference does not exist
+   * ({@code git_note_iterator_new}, git2-rs {@code notes}).
+   *
+   * @param notesRef {@code null} for {@link #noteDefaultRef()}
+   */
+  public List<NoteEntry> notes(String notesRef) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      int result = git2().git_note_iterator_new(out, requireOpenPointer(), allocateOrNull(arena, notesRef));
+      if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
+        return List.of();
+      }
+      Native.check(result);
+      MemorySegment iterator = Native.readPointer(out);
+      try {
+        MemorySegment noteId = git2().git_oid$allocate(arena);
+        MemorySegment annotatedId = git2().git_oid$allocate(arena);
+        List<NoteEntry> entries = new ArrayList<>();
+        int next;
+        while ((next = git2().git_note_next(noteId, annotatedId, iterator)) == 0) {
+          entries.add(new NoteEntry(Native.toOidOrNull(noteId), Native.toOidOrNull(annotatedId)));
+        }
+        if (next != git2().GIT_ITEROVER()) {
+          Native.check(next);
+        }
+        return List.copyOf(entries);
+      } finally {
+        git2().git_note_iterator_free(iterator);
+      }
+    }
+  }
+
+  /** {@code git notes get-ref}: {@code core.notesRef}, else {@code refs/notes/commits}. */
+  public String noteDefaultRef() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      try {
+        Native.check(git2().git_note_default_ref(buffer, requireOpenPointer()));
+        return Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+      } finally {
+        git2().git_buf_dispose(buffer);
+      }
+    }
+  }
+
+  private static MemorySegment allocateOrNull(Arena arena, String text) {
+    return text == null ? MemorySegment.NULL : arena.allocateFrom(text);
+  }
+
   /** An empty {@link Revwalk}; push at least one commit, such as with {@link Revwalk#pushHead()}. */
   public Revwalk revwalk() {
     try (Arena arena = Arena.ofConfined()) {
@@ -366,7 +485,7 @@ public final class Repository extends NativeHandle {
           git2().git_commit_create(
               id,
               requireOpenPointer(),
-              updateRef == null ? MemorySegment.NULL : arena.allocateFrom(updateRef),
+              allocateOrNull(arena, updateRef),
               author.toNativeFreedWith(arena),
               committer.toNativeFreedWith(arena),
               MemorySegment.NULL,
@@ -417,7 +536,7 @@ public final class Repository extends NativeHandle {
               arena.allocateFrom(name),
               Native.allocateNativeOid(arena, target),
               force ? 1 : 0,
-              logMessage == null ? MemorySegment.NULL : arena.allocateFrom(logMessage)));
+              allocateOrNull(arena, logMessage)));
       return new Reference(Native.readPointer(out), this);
     }
   }

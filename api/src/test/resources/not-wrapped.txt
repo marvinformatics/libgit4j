@@ -326,23 +326,11 @@ git_merge_trees # not wrapped yet
 git_message_prettify # not wrapped yet
 git_message_trailer_array_free # not wrapped yet
 git_message_trailers # not wrapped yet
-git_note_author # not wrapped yet
 git_note_commit_create # not wrapped yet
 git_note_commit_iterator_new # not wrapped yet
 git_note_commit_read # not wrapped yet
 git_note_commit_remove # not wrapped yet
-git_note_committer # not wrapped yet
-git_note_create # not wrapped yet
-git_note_default_ref # not wrapped yet
-git_note_foreach # not wrapped yet
-git_note_free # not wrapped yet
-git_note_id # not wrapped yet
-git_note_iterator_free # not wrapped yet
-git_note_iterator_new # not wrapped yet
-git_note_message # not wrapped yet
-git_note_next # not wrapped yet
-git_note_read # not wrapped yet
-git_note_remove # not wrapped yet
+git_note_foreach # Repository.notes returns the same entries as a list, like git2-rs
 git_object_dup # not wrapped yet
 git_object_id_from_buffer # not wrapped yet
 git_object_id_from_file # not wrapped yet

@@ -85,6 +85,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
 | `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
 | `describe(oid, DescribeOptions)`, `describeWorkTree(DescribeOptions)` | `git describe [--dirty]` | The nearest tag; see `DescribeOptions` |
+| `note(ref, author, committer, target, message, force)`, `findNote(ref, target)`, `notes(ref)`, `noteDelete(ref, author, committer, target)`, `noteDefaultRef()` | `git notes add/show/list/remove/get-ref` | A `null` ref is `core.notesRef`, else `refs/notes/commits`; a missing note or notes ref reads as empty |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
 ```java
