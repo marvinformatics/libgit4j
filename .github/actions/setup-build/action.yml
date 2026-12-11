@@ -162,7 +162,7 @@ runs:
       shell: bash
       env:
         PACK: ${{ steps.keys.outputs.pack }}
-      run: tar -xf "${PACK}/m2.tar" -C ~/.m2
+      run: tar -xf - -C ~/.m2 < "${PACK}/m2.tar"
 
     - name: Restore the nearest saved Maven dependencies, so only what changed since comes from Maven Central
       id: deps-nearest
@@ -258,9 +258,9 @@ runs:
           parts+=(wrapper)
         fi
         printf '%s\n' "${parts[@]}" > "${PACK}/contents"
-        (cd ~/.m2 && find "${parts[@]}" -type f -newer "${PACK}/restored" -print0 | tar --null -T - -cf "${PACK}/m2.tar")
+        (cd ~/.m2 && find "${parts[@]}" -type f -newer "${PACK}/restored" -print0 | tar --null -T - -cf -) > "${PACK}/m2.tar"
         rm "${PACK}/restored"
-        echo "Packed $(tar -tf "${PACK}/m2.tar" | wc -l) files on top of ${DEPS_BASE_KEY:-no saved dependency cache}"
+        echo "Packed $(tar -tf - < "${PACK}/m2.tar" | wc -l) files on top of ${DEPS_BASE_KEY:-no saved dependency cache}"
 
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: steps.packing.outcome == 'success'
