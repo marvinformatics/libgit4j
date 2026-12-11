@@ -84,6 +84,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
   - simpler alternatives: dead code, needless abstraction, config that restates a default.
 - Output: verdict `APPROVE` or `CHANGES REQUESTED`, then findings ranked must-fix and should-fix, each with `file:line`, the problem and the fix.
 - Merge when the review is `APPROVE` and every CI check is green. A PR with no checks is not green.
+  - For now, one exception: if every failed row is a macOS job cancelled without ever getting a runner (zero steps run) and every other row passed, merge with admin bypass of the `ci` requirement. A macOS job that ran and failed still blocks.
 
 ## Git
 

@@ -1,13 +1,14 @@
 ---
 type: decision
-title: macOS jobs may wait longer and re-run when GitHub has no runner
+title: macOS jobs may wait longer, re-run, or be merged past when GitHub has no runner
 updated: 2026-12-11
 sources:
   - owner dialog 2026-12-10 on macOS runner capacity
   - owner dialog 2026-12-11 "Allow longer mac waits"
+  - owner 2026-12-11 "For now, feel free to merge if Mac failed due to lack of runners"
 ---
 
-# macOS jobs may wait longer and re-run when GitHub has no runner
+# macOS jobs may wait longer, re-run, or be merged past when GitHub has no runner
 
 ## Orders
 
@@ -23,6 +24,19 @@ A narrow exception for runner capacity: a macOS job that GitHub never gives a
 runner may wait longer and be re-run automatically. Flaky tests still get
 their mechanism fixed, never retries or longer timeouts. The exception is in
 the root AGENTS.md, Code style.
+
+## Merging past a missing macOS runner (for now)
+
+Order, 2026-12-11: "For now, feel free to merge if Mac failed due to lack of
+runners".
+
+This is a temporary exception to "Merge when the review is `APPROVE` and every
+CI check is green" (root AGENTS.md, Code review):
+
+- It applies only when every macOS row that failed was cancelled without ever
+  getting a runner (zero steps run), and every other row passed.
+- The merge then uses admin bypass of the `ci` requirement.
+- A macOS job that ran and failed still blocks.
 
 ## Status
 

@@ -126,6 +126,11 @@ These extend or adjust an earlier order without contradicting it.
   manually release to ghrc for me"; 2026-12-11T17:04: "GitHub Packages and
   Central could happen in 2 steps that run in parallel". Central stays; GitHub
   Packages is added. See [Central and GitHub Packages](decisions/central-and-github-packages.md).
+- **Green CI to merge, then a temporary macOS exception.** AGENTS.md: "Merge
+  when the review is `APPROVE` and every CI check is green." 2026-12-11: "For
+  now, feel free to merge if Mac failed due to lack of runners". This is a
+  narrow, temporary exception the owner set on his own rule; see
+  [macOS runner capacity](decisions/macos-runner-capacity.md).
 - **Org ruleset, then per repo.** Dialog: "Try the ruleset (Recommended)";
   the free plan refused it, then 2026-12-10T14:51: "per repo it is".
 - **Document what exists, then feature complete.** Dialog, 2026-12-10:

@@ -23,6 +23,10 @@ Append-only. One entry per ingest, newest last.
   2.0.0-rc.1-3` must expose everything libgit2 offers. libgit4j for now, is
   good enough with jgit feature parity". The root AGENTS.md now says this,
   and no conflict is open.
+- Recorded "For now, feel free to merge if Mac failed due to lack of
+  runners". It is a temporary exception to the green-CI merge rule, for
+  macOS rows that never got a runner, merged by admin bypass. It is now in
+  the root AGENTS.md and [macOS runner capacity](decisions/macos-runner-capacity.md).
 - Applied the review's should-fixes: reviewers are exempt from reading the
   brain as context, the session strips other projects before forwarding, the
   HTTPS row cites #2, and only inline links are allowed.
