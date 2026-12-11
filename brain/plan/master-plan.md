@@ -50,7 +50,7 @@ wrapped yet" after #26), which `ApiCoverageTest` keeps honest.
 | Area | Status | Where |
 |:-----|:-------|:------|
 | libgit2 2.0.0-rc.1 built for six platforms, one jar | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [libgit2 module](../concepts/libgit2-module.md) |
-| Every libgit2 symbol bound, `BindingsCoverageTest` | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [#21](https://github.com/marvinformatics/libgit4j/pull/21) |
+| Every libgit2 symbol bound, `BindingsCoverageTest` | in progress: on `main` the library exports 989 `git_` functions and 111 of them, all in `git2/sys/*.h`, are neither bound nor listed. #22 binds them and tests against the real export table | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [#21](https://github.com/marvinformatics/libgit4j/pull/21), [#22](https://github.com/marvinformatics/libgit4j/pull/22) |
 | Native loading: cache, temp fallback, `LIBGIT4J_LIBRARY_PATH` | done | [#7](https://github.com/marvinformatics/libgit4j/pull/7), [native loading](../concepts/native-loading.md) |
 | Handle ownership, `GitException` from `git_error_last()` | done | [#6](https://github.com/marvinformatics/libgit4j/pull/6), [handle ownership](../concepts/handle-ownership.md) |
 | `ApiCoverageTest` and `not-wrapped.txt` | done | [#23](https://github.com/marvinformatics/libgit4j/pull/23) |
@@ -116,7 +116,7 @@ direction and stay on the tracking list.
 | Only `main` saves caches; PRs restore main's nearest cache and pass a pack to the test rows | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [CI and caching](../concepts/ci-and-caching.md) |
 | Automatic re-runs of macOS jobs GitHub never gives a runner (`macos-runner-retry.yml`) | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [macOS runner capacity](../decisions/macos-runner-capacity.md) |
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
-| Publish to GitHub Packages in parallel with Central | in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
+| Publish to GitHub Packages in parallel with Central, every registry taking a version's files from whichever registry has it | done; first run after merge in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
 | JGit drop-in replacement module | won't do | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
 
 ## Milestones
@@ -125,8 +125,8 @@ direction and stay on the tracking list.
 |:----------|:------|
 | libgit4j-libgit2 2.0.0-rc.1-1 | on Central, 2026-12-10 |
 | libgit4j-libgit2 2.0.0-rc.1-2 (native loading fallback, [#7](https://github.com/marvinformatics/libgit4j/pull/7)) | on Central, 2026-12-11 |
-| libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): must expose everything libgit2 offers | open PR; Central refuses uploads until 2027-01-01 (org release size limit), so it goes to GitHub Packages first ([#19](https://github.com/marvinformatics/libgit4j/pull/19)) |
-| libgit4j 0.1.0: clone-and-checkout API | done: GitHub release `v0.1.0` on 2026-12-11. Not on Central (usage limit until 2027-01-01); GitHub Packages waits on [#19](https://github.com/marvinformatics/libgit4j/pull/19) |
+| libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): must expose everything libgit2 offers, the first release that truly binds every exported symbol | open PR; Central refuses uploads until 2027-01-01 (org release size limit), so it goes to GitHub Packages first ([#19](https://github.com/marvinformatics/libgit4j/pull/19)) |
+| libgit4j 0.1.0: clone-and-checkout API | done: GitHub release `v0.1.0` on 2026-12-11, on GitHub Packages. Not on Central (usage limit until 2027-01-01) |
 | libgit4j 0.2.0: every JGit example libgit2 can do | in progress on `main` (`0.2.0-SNAPSHOT`); one big release, see [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 
 ## What libgit2 itself cannot do

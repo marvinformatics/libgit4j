@@ -47,6 +47,13 @@ These follow the other bindings; see
   them all.
 - `BindingsLoadTest`: the host family loads and every bound function resolves.
 
+**Gap, being fixed in #22.** jextract and `BindingsCoverageTest` scanned only
+`git2.h` and `git2/sys/errors.h`, never the other `git2/sys/*.h` headers. On
+`main` the built library exports 989 `git_` functions, and 111 of them are
+neither bound nor listed. #22 binds them all and checks coverage against the
+library's real export table, so rc.1-3 is the first release that truly binds
+everything.
+
 On a new libgit2 version an agent reviews new and changed headers and binds
 what is missing before the bump merges; see
 [bind and wrap everything](../decisions/bind-and-wrap-everything.md).

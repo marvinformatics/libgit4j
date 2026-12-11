@@ -38,17 +38,23 @@ asking Central, which rate-limits runners.
 3. A run by hand with a tag publishes an existing release again, after
    checking the tag's release and `ci` check.
 
-## GitHub Packages (PR #19, open)
+## GitHub Packages (#19)
 
-`central` and `github-packages` become sibling jobs after one build, each
-skipping when its registry has the version
-([Central and GitHub Packages](../decisions/central-and-github-packages.md)).
-Reading GitHub Packages needs a `read:packages` token.
+- A state step probes both registries once and picks the files' source:
+  Central if it has the version, else GitHub Packages, else this run's build.
+- `central` and `github-packages` are sibling jobs. Each runs only when its
+  registry lacks the version, takes the files from that source, and can be
+  re-run alone. The GitHub release and `attach` use the same source.
+- So a version reaches its second registry as the first one's bytes, never as
+  a rebuild ([Central and GitHub Packages](../decisions/central-and-github-packages.md)).
+- Reading GitHub Packages needs a `read:packages` token.
 
 ## State on 2026-12-11
 
 - Central: libgit4j-libgit2 rc.1-1 and rc.1-2. libgit4j 0.1.0 is not there:
   the org hit Central's release size limit, which resets 2027-01-01.
 - GitHub releases: `libgit2-v2.0.0-rc.1-1`, `libgit2-v2.0.0-rc.1-2`, `v0.1.0`.
+- GitHub Packages: libgit4j-api 0.1.0. The first run after #19 merged, which
+  copies rc.1-1 and rc.1-2 from Central, was in progress.
 
 See the [master plan](../plan/master-plan.md) milestones.

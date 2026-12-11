@@ -35,3 +35,13 @@ Append-only. One entry per ingest, newest last.
 - Applied the review's should-fixes: reviewers are exempt from reading the
   brain as context, the session strips other projects before forwarding, the
   HTTPS row cites #2, and only inline links are allowed.
+- #25 merged as 7e5020b.
+- Added the writing rule: refer to the owner as "the owner" or "they".
+- Corrected a fact (not an owner input): libgit4j-libgit2 did not bind every
+  symbol. On `main` 111 of the 989 exported `git_` functions, all in
+  `git2/sys/*.h`, are neither bound nor listed. #22 binds them and tests
+  against the real export table, so rc.1-3 is the first release that truly
+  binds everything.
+- #19 merged as 468d019: every registry and the GitHub release take a
+  version's files from whichever registry already has it. The first GitHub
+  Packages run was in progress.
