@@ -109,10 +109,10 @@ Test rows never download from Maven Central. A `warm-up` job runs once per
 cache family before them: Linux (shared by both Linux rows), macOS, Windows
 x86_64 and Windows aarch64. It fills three caches through
 `.github/actions/setup-build`: the JDK setup-java installs, keyed by
-distribution, `.java-version`, OS and architecture; the Maven wrapper distribution,
-keyed by `maven-wrapper.properties`; and the Maven repository, keyed by every
-`pom.xml`, `.mvn/maven.config`, the wrapper properties and the action itself.
-The warm-up first only looks them up; when all exist it sets up nothing
+distribution, `.java-version`, OS and architecture; the Maven wrapper
+distribution, keyed by `maven-wrapper.properties`; and the Maven repository,
+keyed by every `pom.xml`, `.mvn/maven.config`, the wrapper properties and the
+action itself. The warm-up first only looks them up; when all exist it sets up nothing
 and runs no Maven, so it finishes in seconds.
 
 Only pushes to `main` save caches. Pull requests and releases only restore

@@ -55,7 +55,7 @@ jobs:
             echo
             echo "libgit4j-libgit2 binds every libgit2 symbol. Before merging, an agent reviews the new headers:"
             echo
-            echo "- [ ] Every symbol \`BindingsCoverageTest\` lists is added to \`libgit2/src/jextract/includes.txt\`"
+            echo "- [ ] Every new symbol is added to \`libgit2/src/jextract/includes.txt\`, and every stale one removed from both files"
             echo "- [ ] \`libgit2/src/jextract/not-bound.txt\` holds only symbols libgit2 does not export, opaque structs"
             echo "  and types of dependencies libgit4j does not build"
             echo "- [ ] A follow-up api PR wraps each new capability in the git2-rs shape"
