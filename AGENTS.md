@@ -5,12 +5,21 @@ groupId and package root: `com.marvinformatics.libgit4j`; generated bindings liv
 
 Convention over configuration: defaults that just work everywhere (API, build, CI); options and configuration exist only to deviate from them.
 
+## Brain
+
+- `brain/` is libgit4j's OKF brain: the owner's decisions, the master plan of features, and conflicting orders. [brain/AGENTS.md](brain/AGENTS.md) says how it works.
+- Every new session and every agent reads `brain/index.md` and `brain/plan/master-plan.md` before working. Code reviewers are the exception: they get only the PR number and open the brain only to check a change against recorded decisions, never as context about the PR.
+- Every session launches a dedicated brain agent at its start and keeps it running for the whole session. The session forwards it every owner message and dialog answer verbatim, after removing any mention of other projects; the agent records decisions and keeps the master plan current.
+- The brain agent is libgit4j-only: it is never told about, and never records, any other project.
+- A new owner order that conflicts with the brain or this file goes to the owner, quoting both sides, before anyone acts on it.
+- Brain changes go through a PR like everything else; `BrainTest` validates the folder.
+
 ## Modules
 
 - `libgit2/` (`libgit4j-libgit2`, JPMS `com.marvinformatics.libgit4j.libgit2`): one jar with libgit2 for all six platforms and the jextract bindings of each OS family, behind the generated OS-neutral `Git2` interface that `Git2Loader.git2()` returns. Built only with `-Plibgit2`; otherwise the api uses the published jar.
   - Version `<libgit2.version>-<libgit2.build>` from the parent pom, e.g. `2.0.0-rc.1-1`, independent of the libgit4j version; the api depends on `<libgit4j-libgit2.version>`. Any change under `libgit2/` must increment `<libgit2.build>` (a libgit2 bump resets it to 1); CI enforces it and `libgit2-build-bump.yml` opens the PR that does it.
   - Changes under `libgit2/` go in their own PR, never mixed with api changes: such a PR rebuilds libgit2 on every platform, and merging it publishes a new libgit4j-libgit2 to Central.
-  - libgit4j-libgit2 binds every libgit2 symbol. `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol left out with a reason. `BindingsCoverageTest` fails until each header symbol is in one of them.
+  - libgit4j-libgit2 exposes everything libgit2 offers and binds every libgit2 symbol, starting with `2.0.0-rc.1-3` (#22); no release adds a symbol an earlier one could have bound. `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol left out with a reason. `BindingsCoverageTest` fails until each header symbol is in one of them.
   - `not-bound.txt` holds only three kinds of symbol:
     - symbols libgit2 declares but does not export;
     - opaque structs, which are handled through pointers;
@@ -32,7 +41,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 
 ## API rules
 
-- The public API wraps every libgit2 capability: a git2-rs-shaped method for each one. `ApiCoverageTest` fails unless every bound libgit2 function is called by the api or listed in `api/src/test/resources/not-wrapped.txt` with a reason; remove functions from that list as they are wrapped.
+- The API's current bar is JGit feature parity: every JGit example that libgit2 can do works through a git2-rs-shaped method. Wrapping the rest of libgit2 is the longer-term direction. `ApiCoverageTest` stays the tracking list: it fails unless every bound libgit2 function is called by the api or listed in `api/src/test/resources/not-wrapped.txt` with a reason; remove functions from that list as they are wrapped.
 - Design decisions: check how git2-rs, LibGit2Sharp, pygit2 and Rugged solve the same problem, and follow their consensus unless there is a reason not to. This covers API shape, behaviour, and libgit2 build options per OS (HTTPS backend, SSH, auth). Give the reason for any deviation in the PR body.
 - The core is git2-rs-shaped. LibGit2Sharp-style conveniences (typed collections, `head().peelToCommit()`) are a thin layer on top, added only when a real caller needs them, never replacing the git2-rs layer.
 - Zero-config: native library picked by OS/arch (`LIBGIT4J_LIBRARY_PATH` only overrides), lazy init, object format detected rather than declared.
@@ -52,7 +61,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Never use `containsAnyOf` or `satisfiesAnyOf` in assertions.
 - Never use `java.io.File` (nor `File.separator`, `File.pathSeparator`, `.toFile()` or `deleteOnExit`); use `Path` and `java.nio.file`. The only exception is a JDK API that accepts nothing but a `File`, such as `ProcessBuilder.directory` or `Redirect.appendTo`, converted with `.toFile()` at the call site.
 - Two try-with-resources in a row become one `try (A a = ...; B b = ...)`, whether one is nested as the other's whole body or one follows right after the other, as long as statement order and close order stay the same. Keep them apart only when the inner one has its own `catch` or `finally`, or when statements must run between opening the two resources.
-- No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism. The one exception is runner capacity: `macos-runner-retry.yml` re-runs a macOS job that never got a runner, never a job that ran.
+- No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism. The one exception is runner capacity: a macOS job that GitHub never gives a runner may wait longer, and `macos-runner-retry.yml` re-runs it; never a job that ran.
 - Files end with a newline; no trailing spaces.
 - Refer to downstream users as "the first consumer"; never name them.
 
@@ -77,6 +86,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
   - simpler alternatives: dead code, needless abstraction, config that restates a default.
 - Output: verdict `APPROVE` or `CHANGES REQUESTED`, then findings ranked must-fix and should-fix, each with `file:line`, the problem and the fix.
 - Merge when the review is `APPROVE` and every CI check is green. A PR with no checks is not green.
+  - For now, one exception: if every failed row is a macOS job cancelled without ever getting a runner (zero steps run) and every other row passed, merge with admin bypass of the `ci` requirement. A macOS job that ran and failed still blocks.
 
 ## Git
 

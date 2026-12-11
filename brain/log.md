@@ -1,0 +1,37 @@
+# Log
+
+Append-only. One entry per ingest, newest last.
+
+## 2026-12-11
+
+- Built the brain from every libgit4j owner message and dialog answer from
+  2026-12-10 and 2026-12-11, PRs #1 to #24, `docs/`, the workflows,
+  `not-wrapped.txt` and the jextract lists.
+- Wrote the [master plan](plan/master-plan.md), 29 decision pages, 7 concept
+  pages and [conflicts.md](conflicts.md): five resolved conflicts, one open
+  (macOS CI time limit against the no-timeout-bumps rule).
+- Folded in three owner dialog answers:
+  - "Allow longer mac waits" resolves the macOS conflict as a narrow
+    runner-capacity exception, now also in the root AGENTS.md.
+  - "it's a reproducible process, I'm happy" marks the jextract-module ask
+    satisfied.
+  - "feature compatible with jgit examples", plus "expose the kitchen sink"
+    for the bindings, sets the API's bar and closes the "80 examples"
+    question. This opens a new conflict with the AGENTS.md rule "The public
+    API wraps every libgit2 capability".
+- Resolved the API-scope conflict with the owner's answer: "`libgit4j-libgit2
+  2.0.0-rc.1-3` must expose everything libgit2 offers. libgit4j for now, is
+  good enough with jgit feature parity". The root AGENTS.md now says this,
+  and no conflict is open.
+- Recorded "For now, feel free to merge if Mac failed due to lack of
+  runners". It is a temporary exception to the green-CI merge rule, for
+  macOS rows that never got a runner, merged by admin bypass. It is now in
+  the root AGENTS.md and [macOS runner capacity](decisions/macos-runner-capacity.md).
+- Merged `main` at 0f1df92 (#24, #26, #27) and recorded what it changed:
+  - the `java.io.File` rule is done (#24);
+  - the read side is done (#26), and 629 functions are left to wrap;
+  - only `main` saves caches, and macOS jobs that never got a runner re-run
+    automatically (#27).
+- Applied the review's should-fixes: reviewers are exempt from reading the
+  brain as context, the session strips other projects before forwarding, the
+  HTTPS row cites #2, and only inline links are allowed.

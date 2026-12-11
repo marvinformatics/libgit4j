@@ -19,6 +19,8 @@ for people and coding agents alike. In short:
   unless every test row passed.
 - Sign off and sign commits: `git commit -s -S`.
 - Every API or build change updates `docs/` in the same pull request.
+- `brain/` records the owner's decisions and the master plan of features;
+  read `brain/index.md` before starting.
 
 ## Docs
 
