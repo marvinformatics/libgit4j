@@ -212,6 +212,66 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** {@code git status --porcelain --untracked-files=all}; see {@link #statuses(StatusOptions)}. */
+  public List<StatusEntry> statuses() {
+    return statuses(new StatusOptions());
+  }
+
+  /**
+   * {@code git status --porcelain}: every path that differs between {@code HEAD}, the index and the
+   * working tree, sorted by path.
+   *
+   * @throws GitException {@link ErrorCode#BARE_REPO} in a bare repository
+   */
+  public List<StatusEntry> statuses(StatusOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_status_list_new(out, requireOpenPointer(), options.toNative(arena)));
+      MemorySegment list = Native.readPointer(out);
+      try {
+        long count = git2().git_status_list_entrycount(list);
+        List<StatusEntry> entries = new ArrayList<>();
+        for (long i = 0; i < count; i++) {
+          entries.add(StatusEntry.fromNative(git2().git_status_byindex(list, i)));
+        }
+        return List.copyOf(entries);
+      } finally {
+        git2().git_status_list_free(list);
+      }
+    }
+  }
+
+  /**
+   * The status of one file, empty when it is unchanged ({@code git_status_file}, git2-rs {@code
+   * status_file}).
+   *
+   * @param path relative to the working tree, with {@code /} as separator
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if the file is in none of {@code HEAD}, the
+   *     index and the working tree; {@link ErrorCode#AMBIGUOUS} if {@code path} is a directory
+   */
+  public Set<Status> statusFile(String path) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment flags = arena.allocate(ValueLayout.JAVA_INT);
+      Native.check(git2().git_status_file(flags, requireOpenPointer(), arena.allocateFrom(path)));
+      return Status.fromLibgit2(flags.get(ValueLayout.JAVA_INT, 0));
+    }
+  }
+
+  /**
+   * {@code git check-ignore -q --no-index <path>}: whether the ignore rules would leave {@code path}
+   * untracked, whether or not it exists ({@code git_status_should_ignore}, git2-rs {@code
+   * status_should_ignore}).
+   *
+   * @param path relative to the working tree, with {@code /} as separator
+   */
+  public boolean statusShouldIgnore(String path) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment ignored = arena.allocate(ValueLayout.JAVA_INT);
+      Native.check(git2().git_status_should_ignore(ignored, requireOpenPointer(), arena.allocateFrom(path)));
+      return ignored.get(ValueLayout.JAVA_INT, 0) != 0;
+    }
+  }
+
   /** An empty {@link Revwalk}; push at least one commit, such as with {@link Revwalk#pushHead()}. */
   public Revwalk revwalk() {
     try (Arena arena = Arena.ofConfined()) {

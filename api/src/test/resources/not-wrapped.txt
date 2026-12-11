@@ -648,16 +648,9 @@ git_stash_pop # not wrapped yet
 git_stash_save # not wrapped yet
 git_stash_save_options_init # not wrapped yet
 git_stash_save_with_opts # not wrapped yet
-git_status_byindex # not wrapped yet
-git_status_file # not wrapped yet
-git_status_foreach # not wrapped yet
-git_status_foreach_ext # not wrapped yet
+git_status_foreach # Repository.statuses returns the same entries as a list, like git2-rs
+git_status_foreach_ext # Repository.statuses returns the same entries as a list, like git2-rs
 git_status_init_options # deprecated in libgit2 (deprecated.h)
-git_status_list_entrycount # not wrapped yet
-git_status_list_free # not wrapped yet
-git_status_list_new # not wrapped yet
-git_status_options_init # not wrapped yet
-git_status_should_ignore # not wrapped yet
 git_strarray_copy # deprecated in libgit2 (deprecated.h)
 git_strarray_free # deprecated in libgit2 (deprecated.h)
 git_submodule_add_to_index # not wrapped yet
