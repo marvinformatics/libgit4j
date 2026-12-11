@@ -41,7 +41,7 @@ jobs:
         run: |
           git init -q .
           git remote add origin "${REPOSITORY}"
-          git sparse-checkout set --no-cone '**/pom.xml' '/.mvn/' '/.github/actions/'
+          git sparse-checkout set --no-cone '**/pom.xml' '.mvn/' '.github/actions/'
           git fetch -q --depth 1 --filter=blob:none origin "${SHA}"
           git checkout -q FETCH_HEAD
 

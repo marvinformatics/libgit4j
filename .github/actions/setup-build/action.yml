@@ -39,7 +39,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/wrapper
-        key: mvnw-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+        key: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
         lookup-only: true
 
     - name: Look up the cached Maven dependencies
@@ -96,7 +96,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/wrapper
-        key: mvnw-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+        key: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
         fail-on-cache-miss: ${{ inputs.cache == 'require' }}
 
     - name: Restore the Maven dependencies
