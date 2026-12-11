@@ -8,6 +8,8 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.DosFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.stream.Stream;
 
 /** Guards and cleans the directories a network operation writes to. */
@@ -65,7 +67,7 @@ final class Directories {
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes)
                 throws IOException {
               if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                file.toFile().setWritable(true);
+                makeWritable(file);
               }
               Files.delete(file);
               return FileVisitResult.CONTINUE;
@@ -85,6 +87,16 @@ final class Directories {
           });
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot clean " + directory, e);
+    }
+  }
+
+  private static void makeWritable(Path file) throws IOException {
+    if (Files.getFileAttributeView(file, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS) != null) {
+      return;
+    }
+    DosFileAttributeView dos = Files.getFileAttributeView(file, DosFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+    if (dos != null) {
+      dos.setReadOnly(false);
     }
   }
 }
