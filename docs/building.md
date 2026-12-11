@@ -176,6 +176,11 @@ The failure lists each new symbol as a ready-to-paste line with its header:
   `IsolatedGitConfig`, a JUnit `LauncherSessionListener`, sets this up through
   `Libgit4j`'s config search paths before any test runs, the same way in
   surefire and failsafe.
+- `ApiCoverageTest` fails unless every libgit2 function libgit4j-libgit2
+  binds is either called by the api's `src/main/java` or listed in
+  `api/src/test/resources/not-wrapped.txt` with a reason. Remove each
+  function from the list in the PR that wraps it; the test also fails on a
+  listed function the api calls. libgit2's deprecated aliases stay listed.
 
 ## Pinned downloads
 

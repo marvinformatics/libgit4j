@@ -94,11 +94,7 @@ public final class Submodule {
     boolean alreadyCloned = workTreeId().isPresent();
     String path = path();
     Path workTree = repository.workTree().orElseThrow().resolve(path);
-    Path modules = repository.gitDir().resolve("modules").normalize();
-    Path gitdir = modules.resolve(path).normalize();
-    if (!gitdir.startsWith(modules) || gitdir.equals(modules)) {
-      throw new IllegalStateException("Submodule path escapes " + modules + ": " + path);
-    }
+    Path gitdir = gitDirInModules(repository, path);
     if (!alreadyCloned) {
       Directories.requireAbsentOrEmpty(workTree);
     }
@@ -128,6 +124,15 @@ public final class Submodule {
         runner ->
             withLookedUpSubmodule(sm -> updateOnce(sm, workTree, gitdir, options, runner, credentialUrl)),
         removeWhatThisUpdateCreated);
+  }
+
+  static Path gitDirInModules(Repository repository, String path) {
+    Path modules = repository.gitDir().resolve("modules").normalize();
+    Path gitdir = modules.resolve(path).normalize();
+    if (!gitdir.startsWith(modules) || gitdir.equals(modules)) {
+      throw new IllegalStateException("Submodule path escapes " + modules + ": " + path);
+    }
+    return gitdir;
   }
 
   static void requireFileProtocolAllowedIfLocal(
