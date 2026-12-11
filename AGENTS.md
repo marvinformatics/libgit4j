@@ -10,7 +10,12 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - `libgit2/` (`libgit4j-libgit2`, JPMS `com.marvinformatics.libgit4j.libgit2`): one jar with libgit2 for all six platforms and the jextract bindings of each OS family, behind the generated OS-neutral `Git2` interface that `Git2Loader.git2()` returns. Built only with `-Plibgit2`; otherwise the api uses the published jar.
   - Version `<libgit2.version>-<libgit2.build>` from the parent pom, e.g. `2.0.0-rc.1-1`, independent of the libgit4j version; the api depends on `<libgit4j-libgit2.version>`. Any change under `libgit2/` must increment `<libgit2.build>` (a libgit2 bump resets it to 1); CI enforces it and `libgit2-build-bump.yml` opens the PR that does it.
   - Changes under `libgit2/` go in their own PR, never mixed with api changes: such a PR rebuilds libgit2 on every platform, and merging it publishes a new libgit4j-libgit2 to Central.
-  - `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol deliberately left out with a reason. `BindingsCoverageTest` fails until each header symbol is in one of them.
+  - libgit4j-libgit2 binds every libgit2 symbol. `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol left out with a reason. `BindingsCoverageTest` fails until each header symbol is in one of them.
+  - `not-bound.txt` holds only three kinds of symbol:
+    - symbols libgit2 declares but does not export;
+    - opaque structs, which are handled through pointers;
+    - types of dependencies libgit4j does not build.
+  - On every libgit2 version bump, an agent reviews the new and changed headers and binds everything missing before the bump merges.
   - `src/build/Git2Generator.java` generates `Git2`, `Git2Callbacks` and each OS family's `Git2Impl` from the jextract output.
 - `api/` (`libgit4j-api`, JPMS `com.marvinformatics.libgit4j`): the public API; exports only `com.marvinformatics.libgit4j`.
 - `tests/` (`libgit4j-tests`): integration tests against real SHA-1 and SHA-256 repositories served by `git http-backend`; never published; public API only.
@@ -27,6 +32,8 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 
 ## API rules
 
+- The public API wraps every libgit2 capability: a git2-rs-shaped method for each one.
+- Design decisions: check how git2-rs, LibGit2Sharp, pygit2 and Rugged solve the same problem, and follow their consensus unless there is a reason not to. This covers API shape, behaviour, and libgit2 build options per OS (HTTPS backend, SSH, auth). Give the reason for any deviation in the PR body.
 - The core is git2-rs-shaped. LibGit2Sharp-style conveniences (typed collections, `head().peelToCommit()`) are a thin layer on top, added only when a real caller needs them, never replacing the git2-rs layer.
 - Zero-config: native library picked by OS/arch (`LIBGIT4J_LIBRARY_PATH` only overrides), lazy init, object format detected rather than declared.
 - Every native handle is owned by exactly one Java object that frees it in `close()`. A Cleaner is only a leak safety net that logs.

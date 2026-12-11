@@ -150,10 +150,13 @@ The failure lists each new symbol as a ready-to-paste line with its header:
 --include-function git_foo_new   # git2/foo.h
 ```
 
-1. Paste the line into `libgit2/src/jextract/includes.txt` to bind the symbol,
-   or into `libgit2/src/jextract/not-bound.txt` followed by `# <reason>`.
-   Opaque structs (declared, never defined), declarations libgit2 does not
-   export, and SSH types are not bound.
+1. Paste the line into `libgit2/src/jextract/includes.txt` to bind the symbol.
+   libgit4j-libgit2 binds everything libgit2 offers. Only three kinds of
+   symbol go into `libgit2/src/jextract/not-bound.txt`, followed by
+   `# <reason>`:
+   - opaque structs, declared but never defined;
+   - declarations libgit2 does not export;
+   - types of dependencies libgit4j does not build.
 2. Remove any symbol the stale-symbol test lists from both files.
 3. Run `./mvnw clean install -Plibgit2` again; the parity and load tests then
    check the new bindings on every OS family in CI.
