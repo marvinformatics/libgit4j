@@ -57,10 +57,12 @@ run; see [Secrets](#secrets):
 2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
    which builds libgit2 and its bindings on all six platforms once, tests
    them and assembles one jar. Two independent jobs publish exactly that jar,
-   one to Maven Central and one to GitHub Packages. Once either succeeds, it
-   creates the GitHub release `libgit2-v<version>`: one archive per platform,
-   the jar and `SHA256SUMS`. The release uses the jar on Central when Central
-   already had it, else the tested jar.
+   one to Maven Central and one to GitHub Packages; once the version is
+   released, GitHub Packages gets the files from Central instead. Once Central
+   has the jar, it creates the GitHub release `libgit2-v<version>`: one archive
+   per platform, the jar and `SHA256SUMS`. That release is what CI and
+   `release.yml` take as "on Central", so they never ask Central, which
+   rate-limits CI runners.
 3. Once Maven Central has the version, it opens a pull request that sets
    `<libgit4j-libgit2.version>` to the new version and `<revision>` to the
    next libgit4j patch version.

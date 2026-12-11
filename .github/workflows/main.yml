@@ -39,13 +39,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           on_central="$(.github/scripts/libgit2-on-central.sh "${VERSION}")"
-          on_github_packages=false
-          if gh api "orgs/${GITHUB_REPOSITORY_OWNER}/packages/maven/com.marvinformatics.libgit4j.libgit4j-libgit2/versions" \
-              --paginate --jq '.[].name' 2> /dev/null | grep -qxF "${VERSION}"; then
-            on_github_packages=true
-          fi
-          released=false
-          gh release view "libgit2-v${VERSION}" > /dev/null 2>&1 && released=true
+          on_github_packages="$(.github/scripts/on-github-packages.sh com.marvinformatics.libgit4j.libgit4j-libgit2 "${VERSION}")"
+          released="$(.github/scripts/libgit2-released.sh "${VERSION}")"
           bumped=false
           open_bump_prs="$(gh pr list --head "libgit4j/libgit4j-libgit2-${VERSION}" --state open --json number --jq length)"
           if [[ "$(.github/scripts/pom-property.sh libgit4j-libgit2.version)" == "${VERSION}" || "${open_bump_prs}" != 0 ]]; then
@@ -105,9 +100,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.state.outputs.released == 'false'
         with:
           name: libgit4j-libgit2
           path: ${{ runner.temp }}/libgit4j-libgit2
+
+      - name: Fetch the released files from Maven Central, as the build assembles no jar once the version is released
+        if: needs.state.outputs.released == 'true'
+        run: |
+          base="https://repo1.maven.org/maven2/com/marvinformatics/libgit4j/libgit4j-libgit2/${VERSION}/libgit4j-libgit2-${VERSION}"
+          mkdir -p "${RUNNER_TEMP}/libgit4j-libgit2"
+          for suffix in .jar -sources.jar -javadoc.jar .pom; do
+            file="${RUNNER_TEMP}/libgit4j-libgit2/libgit4j-libgit2-${VERSION}${suffix}"
+            curl -sfL --retry 3 -o "${file}" "${base}${suffix}"
+            echo "$(curl -sfL --retry 3 "${base}${suffix}.sha1")  ${file}" | sha1sum -c -
+          done
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -127,11 +134,10 @@ jobs:
 
   release:
     name: create the libgit4j-libgit2 GitHub release
-    needs: [build, state, central, github-packages]
+    needs: [build, state, central]
     if: >-
       !cancelled() && needs.state.result == 'success' && needs.state.outputs.released == 'false'
-      && (needs.central.result == 'success' || needs.central.result == 'skipped'
-        || needs.github-packages.result == 'success' || needs.github-packages.result == 'skipped')
+      && (needs.central.result == 'success' || needs.state.outputs.on-central == 'true')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
