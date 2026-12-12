@@ -8,7 +8,7 @@ fi
 
 changed="$(grep -v '^$' || true)"
 needs_build="$(grep -v -E '\.md$' <<<"${changed}" || true)
-$(grep -E '^(docs/examples\.md|libgit2/)' <<<"${changed}" || true)"
+$(grep -E '^(docs/(introduction|examples|advanced)\.md|libgit2/)' <<<"${changed}" || true)"
 
 if [[ -z "${changed}" || -n "${needs_build//$'\n'/}" ]]; then
   echo false

@@ -115,8 +115,9 @@ Every platform also checks that a certificate from an untrusted CA fails with
 A pull request that changes only markdown no Java code reads skips the
 libgit2 job and the test rows. `.github/scripts/markdown-only.sh`
 decides from the files the pull request's merge commit changes against its
-base: every one ends in `.md` and none is `docs/examples.md`, which
-`DocsExamplesTest` compiles, or under `libgit2/`, whose changes bump
+base: every one ends in `.md` and none is `docs/introduction.md`,
+`docs/examples.md` or `docs/advanced.md`, whose examples `DocsExamplesTest`
+checks, or under `libgit2/`, whose changes bump
 libgit4j-libgit2. Pushes to `main` and releases always run everything. The
 `brain` job runs on every build: one Linux job that checks `brain/` with
 `.github/scripts/CheckBrain.java` and the runner's own JDK 25, building

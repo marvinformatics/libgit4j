@@ -33,10 +33,20 @@ FFM needs native access. On the class path, run with
 `--enable-native-access=ALL-UNNAMED`; on the module path, with
 `--enable-native-access=com.marvinformatics.libgit4j.libgit2,com.marvinformatics.libgit4j`.
 
+<!-- DocsExamplesIT#cloneCommitAndPush -->
 ```java
-try (Git git = Git.local().clone(url, path)) {
-  System.out.println(git.commit().all().message("Update").call());
+Path origin = directory.resolve("origin.git");
+Path work = directory.resolve("work");
+GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
+
+try (Git bare = jane.clone(url, origin, new CloneOptions().bare());
+    Git git = jane.clone(origin.toString(), work)) {
+  Files.writeString(work.resolve("README.md"), "# Hello\n");
+  git.addAll();
+  System.out.println(git.commit().all().message("Add README").call());
   git.push();
+
+  assertThat(bare.head()).isEqualTo(git.head());
 }
 ```
 

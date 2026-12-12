@@ -296,9 +296,10 @@ try (Repository repo = new CloneBuilder()
 `fetch(refspecs, FetchOptions)`, like `git fetch <remote> [<refspec>...]`.
 `fetchRefspecs()` and `autotag()` read `remote.<name>.fetch` and
 `remote.<name>.tagOpt`; `Remote.nameIsValid(name)` checks a name as
-`git remote add` does. There is no pull: fetch, then fast-forward or `merge`
-as `mergeAnalysis` says, like git2-rs's `pull` example; see the
-[Pull]({{ site.baseurl }}{% link advanced.md %}#pull) example.
+`git remote add` does. The Repository layer has no pull, as git2-rs has none;
+`git.pull()` on the `Git` facade fetches and fast-forwards or merges like
+`git pull`; see
+[Fetch and pull]({{ site.baseurl }}{% link examples.md %}#fetch-and-pull).
 
 `list()`, `list(FetchOptions)`, like `git ls-remote --symref <remote>`: the
 advertised references as `RemoteHead(name, id, symrefTarget)`, `HEAD` first,
