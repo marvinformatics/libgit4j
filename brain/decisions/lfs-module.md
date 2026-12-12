@@ -6,6 +6,7 @@ sources:
   - owner 2026-12-12 "What about LFS support?"
   - owner dialog 2026-12-12 "In 0.3.0, last (Recommended)"
   - owner 2026-12-12 "If you need to write a LFS client, use feign"
+  - manager 2026-12-12 on #57's deprecated filter calls
 ---
 
 # LFS is an opt-in module with a Feign client, active through ServiceLoader
@@ -46,6 +47,18 @@ sources:
   libgit2 itself has no LFS and runs no external filter commands.
 - **When:** in 0.3.0, built after the other JGit-parity tasks, about 2 to 3
   PRs. 0.3.0 waits for it.
+
+## Filter streaming, before 0.3.0
+
+Manager's decision, 2026-12-12.
+[#57](https://github.com/marvinformatics/libgit4j/pull/57) (filters and push
+negotiation, merged) uses libgit2's deprecated filter `apply` callback and
+`git_buf_grow`, against the master plan's "deprecated aliases: won't do".
+That is interim. Agent C's `libgit2/` bindings PR generates the 91
+struct-field function types the generator skipped, `git_writestream`'s among
+them. Then the filter moves to the `stream` callback, which drops the
+deprecated calls and the full-file buffering that large LFS files can't
+afford. The move lands before 0.3.0.
 
 LFS was first listed as something libgit2 cannot do; that was wrong. See the
 [master plan](../plan/master-plan.md) and

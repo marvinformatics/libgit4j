@@ -43,12 +43,14 @@ Linux CA certificates also stay as they are. The static OpenSSL looks only in
   `openssl.cnf` could load a malicious provider or engine into the process.
   Linux keeps autoload, because `/etc/ssl` is root-owned and carries the
   distro's crypto-policies.
-- **DSA and SHA-1 `ssh-rsa` off.** Follows OpenSSH, which disabled both.
+- **DSA and SHA-1 `ssh-rsa` off.** Departs from the four bindings, which
+  inherit libssh2's defaults that still allow both, in order to follow
+  OpenSSH, which disabled both.
 - **Strict `known_hosts`.** Follows libgit2's default and git2-rs. With no
   certificate-check callback, libgit2 accepts only hosts listed in
   `~/.ssh/known_hosts`; an unknown or mismatched host fails with a
-  certificate error. Callers override it through the api's certificate
-  check callback.
+  certificate error. Callers will override it through the host-key check
+  callback the api adds after the libssh2 PR.
 - **Bind the keyboard-interactive struct layouts.** Follows the
   [bind everything](bind-and-wrap-everything.md) rule.
 
@@ -58,8 +60,8 @@ All of these, and libssh2 on OpenSSL below, go in agent A's libssh2
 ## Owner decisions
 
 - **libssh2 on static OpenSSL on all six platforms.** Departs from git2-rs's
-  default (WinCNG on Windows) for ed25519, which WinCNG can't do; git2-rs
-  offers it as its `openssl-on-win32` option. The manager made the change,
+  default (WinCNG on Windows) for ed25519, which WinCNG can't do; libssh2-sys,
+  which git2-rs uses, offers it as its `openssl-on-win32` feature. The manager made the change,
   then asked. Dialog, 2026-12-12: "OpenSSL everywhere (Recommended)". The
   option read: "Same key types on all platforms: ed25519, ECDSA, RSA-SHA2.
   Costs a static OpenSSL build on the Windows rows (a few minutes and a few

@@ -152,7 +152,7 @@ cut, to refine as each area is wrapped.
 | Repository details (discover, state, namespaces, hashing files) | 32 | none listed | planned |
 | Credential callbacks, SSH keys, certificate checks, proxy | 12 | SSH transport and keys | planned |
 | Messages, email, signatures, tree builder, rev-parse, tracing, errors, options, arrays | 28 | signed commits, amend | planned |
-| libgit2's deprecated aliases (`deprecated.h`, 67) | | | won't do |
+| libgit2's deprecated aliases (`deprecated.h`, 67) | | | won't do; the filter's interim use ends before 0.3.0 (see below) |
 
 Areas with no JGit task are not needed for 0.3.0. They are the longer-term
 direction and stay on the tracking list.
@@ -181,12 +181,12 @@ in the manager's question that libgit2 can do:
 | SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the rc.1-4 PR | planned, agent A; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
 | LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
+| Filter moves from libgit2's deprecated `apply` callback and `git_buf_grow` ([#57](https://github.com/marvinformatics/libgit4j/pull/57)) to the `stream` callback, once a `libgit2/` PR generates the 91 struct-field function types the generator skipped, `git_writestream`'s among them; this ends the full-file buffering that large LFS files can't afford (manager's decision; see [LFS module](../decisions/lfs-module.md)) | planned, agent C, before 0.3.0 |
 
 The rest of that list, each to check against the headers: tags reachable
-from a branch, children of a commit, history graphs (wrapping the
-commit-graph writer), show an object, diff
-hunks and lines and diffs of blobs or buffers, submodule sync, pack-refs,
-and clone into memory. Tasks libgit2 cannot do are listed under
+from a branch, children of a commit, commit-graph file writing, show an
+object, diff hunks and lines and diffs of blobs or buffers, submodule sync,
+pack-refs, and clone into memory. Tasks libgit2 cannot do are listed under
 [what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
 
 ### Delivery
@@ -229,7 +229,10 @@ extra agent to LFS". The split as the manager runs it:
 - **Agent B:** groups 2, 4 and 6.
 - **Agent C:** LFS end to end: the api's filter and pre-push hooks, then the
   `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks
-  moved here from agent B.
+  moved here from agent B. The filter and pre-push hooks are in
+  ([#57](https://github.com/marvinformatics/libgit4j/pull/57)); next, a
+  `libgit2/` PR binding the skipped struct-field function types, then the
+  filter's move to the `stream` callback.
 
 The groups:
 
@@ -237,8 +240,7 @@ The groups:
 2. List, remove or re-URL remotes; fetch with prune; pull.
 3. Amend, index entries, log by path.
 4. Diff hunks and lines, blob and buffer diffs, show an object, children of a
-   commit, history graphs (wrapping the commit-graph writer), tags reachable
-   from a branch.
+   commit, commit-graph file writing, tags reachable from a branch.
 5. Apply a patch, signed commits.
 6. Submodule deinit and sync, archive, pack-refs and gc, name-rev.
 
@@ -292,8 +294,8 @@ Found by the tests, with libgit4j's answer:
   [redirects](../decisions/redirects-follow-libgit2.md).
 - **No ProgramData config level** in libgit2 2.0.
 - **No history graph layout**, so JGit's `PlotWalk` (lanes for drawing a
-  commit graph) has no counterpart; libgit4j's "history graphs" wrap the
-  commit-graph writer instead.
+  commit graph) has no counterpart; libgit4j wraps only commit-graph file
+  writing.
 
 ### libgit2 behaviours worked around
 
