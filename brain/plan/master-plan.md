@@ -20,6 +20,7 @@ sources:
   - owner dialog 2026-12-12 "Both as snapshots"
   - owner dialog 2026-12-12 "Add musl in 0.3.0 (Recommended)"
   - owner dialog 2026-12-12 "Keep static + auto-bump (Recommended)"
+  - owner dialog 2026-12-12 "Allow Alpine for musl only (Recommended)"
   - owner 2026-12-12 "One extra agent to LFS"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
@@ -94,9 +95,9 @@ The per-area counts below are from #26.
 | HTTPS: OpenSSL on Linux, SecureTransport on macOS, WinHTTP on Windows | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [follow the other bindings](../decisions/follow-other-bindings.md) |
 | SSH through the system `ssh` (`USE_SSH=exec`) | done in rc.1-3; superseded by libssh2 | [#22](https://github.com/marvinformatics/libgit4j/pull/22), [SSH exec](../decisions/ssh-exec.md) |
 | Review every libgit2 build option against the consensus of git2-rs, pygit2, Rugged and LibGit2Sharp (owner, 2026-12-12) | done; the changes (Negotiate on macOS, libssh2 on static OpenSSL everywhere, OpenSSL `no-autoload-config` on macOS and Windows, no DSA or SHA-1 `ssh-rsa`, strict `known_hosts`, keyboard-interactive layouts bound) go in the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
-| linux-musl on x86_64 and aarch64: two more builds in a pinned musllinux container, musl detection in the loader, a CI test row pair running the full suite in a pinned Alpine container (the owner's one exception to vanilla runners, "Allow Alpine for musl only (Recommended)") | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
+| linux-musl on x86_64 and aarch64: two more builds in a pinned musllinux container, musl detection in the loader, a CI test row pair running the full suite in a pinned Alpine container (the owner's one exception to vanilla runners for test rows, "Allow Alpine for musl only (Recommended)"; the native build's manylinux container is an earlier exception, see [conflicts.md](../conflicts.md), and musllinux joins it under this item) | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
 | Daily bump PRs for OpenSSL and libssh2, alongside libgit2's | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
-| SSH through libssh2 on static OpenSSL on all six platforms (not WinCNG, which lacks ed25519; owner-confirmed, "OpenSSL everywhere (Recommended)"), one `libgit2/` PR publishing `2.0.0-rc.1-5-SNAPSHOT` to GitHub Packages, after agent C's bindings PR ([#82](https://github.com/marvinformatics/libgit4j/pull/82)) takes `rc.1-4-SNAPSHOT` (the number shifts if another `libgit2/` PR lands first) | planned for 0.3.0, agent A | [SSH through libssh2](../decisions/ssh-libssh2.md) |
+| SSH through libssh2 on static OpenSSL on all six platforms (not WinCNG, which lacks ed25519; owner-confirmed, "OpenSSL everywhere (Recommended)"), one `libgit2/` PR publishing `2.0.0-rc.1-5-SNAPSHOT` to GitHub Packages, after agent C's bindings PR ([#82](https://github.com/marvinformatics/libgit4j/pull/82), merged) took `rc.1-4-SNAPSHOT`; it is the next `libgit2/` PR | planned for 0.3.0, agent A | [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | `java.io.File` removed from api and tests, rule in AGENTS.md | done | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
 
 ### API wrapped so far
@@ -194,8 +195,8 @@ in the manager's question that libgit2 can do:
 | Name-rev, a port of git 2.43's `builtin/name-rev.c`, checked against git across 63 objects, 9 option sets, SHA-1 and SHA-256 | done ([#87](https://github.com/marvinformatics/libgit4j/pull/87)) |
 | SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the libssh2 `libgit2/` PR: default keys from the agent, then ed25519, then ECDSA, never RSA automatically; an explicit RSA key works, SHA-2 only (owner's decision, "Allow explicit RSA (Recommended)"); a `Predicate<HostKey>` host-key check instead of git2-rs's status enum, since `key -> key.knownHost()` keeps libgit2's default, `|| pinned.equals(key.fingerprint())` trusts a pinned key, and the caller sees libgit2's `known_hosts` verdict; SHA-256 fingerprints only: MD5 and SHA-1 fingerprints are left out; OpenSSH has shown SHA-256 by default since 6.8, replacing MD5; `Libgit4j` home-directory methods (manager's decisions) | planned, agent A's PR 2; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
-| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs. Module PR has changes requested, after #82 ([#76](https://github.com/marvinformatics/libgit4j/pull/76)): all HTTP through Feign, uploads held in memory (owner's choice; streaming tracked upstream in [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)), so objects over 2,147,483,639 bytes fail the push before any reference moves, with an error naming the limit and #2734; server-supplied oids and paths never trusted; no ssh `git-lfs-authenticate`, non-`basic` transfer adapters, locking or prune. Release wiring follows [#66](https://github.com/marvinformatics/libgit4j/pull/66); see [LFS module](../decisions/lfs-module.md) | in progress |
-| Filter moves from libgit2's deprecated `apply` callback and `git_buf_grow` ([#57](https://github.com/marvinformatics/libgit4j/pull/57), merged) to the `stream` callback, once a `libgit2/` PR generates the 91 struct-field function types the generator skipped, `git_writestream`'s among them (agent C's bindings PR, [#82](https://github.com/marvinformatics/libgit4j/pull/82), the first libgit4j-libgit2 snapshot, `2.0.0-rc.1-4-SNAPSHOT`); this ends the full-file buffering that large LFS files can't afford (manager's decision; see [LFS module](../decisions/lfs-module.md)) | in progress, agent C, before 0.3.0 ([#82](https://github.com/marvinformatics/libgit4j/pull/82) changes requested: an implementation Javadoc on a private generator method, and a possible silent overload drop when widening) |
+| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs. Module PR has changes requested, agent C's next ([#76](https://github.com/marvinformatics/libgit4j/pull/76)): all HTTP through Feign, uploads held in memory (owner's choice; streaming tracked upstream in [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)), so objects over 2,147,483,639 bytes fail the push before any reference moves, with an error naming the limit and #2734; server-supplied oids and paths never trusted; no ssh `git-lfs-authenticate`, non-`basic` transfer adapters, locking or prune. Release wiring follows [#66](https://github.com/marvinformatics/libgit4j/pull/66); see [LFS module](../decisions/lfs-module.md) | in progress |
+| Filter moves from libgit2's deprecated `apply` callback and `git_buf_grow` ([#57](https://github.com/marvinformatics/libgit4j/pull/57), merged) to the `stream` callback, once a `libgit2/` PR generates the 91 struct-field function types the generator skipped, `git_writestream`'s among them (agent C's bindings PR, [#82](https://github.com/marvinformatics/libgit4j/pull/82), the first libgit4j-libgit2 snapshot, `2.0.0-rc.1-4-SNAPSHOT`); this ends the full-file buffering that large LFS files can't afford (manager's decision; see [LFS module](../decisions/lfs-module.md)) | in progress, agent C, before 0.3.0 (the bindings are done in [#82](https://github.com/marvinformatics/libgit4j/pull/82); the move to `stream` is left) |
 
 The rest of that list, to check against the headers: clone into memory.
 Tasks libgit2 cannot do are listed under
@@ -242,11 +243,11 @@ extra agent to LFS". The split as the manager runs it:
 - **Agent C:** LFS end to end: the api's filter and pre-push hooks, then the
   `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks
   moved here from agent B. The filter and pre-push hooks are done
-  ([#57](https://github.com/marvinformatics/libgit4j/pull/57)); next, a
-  `libgit2/` PR binding the skipped struct-field function types, then the
-  filter's move to the `stream` callback. The module itself has changes
-  requested ([#76](https://github.com/marvinformatics/libgit4j/pull/76)),
-  which agent C takes after #82.
+  ([#57](https://github.com/marvinformatics/libgit4j/pull/57)); the skipped
+  struct-field function types are bound ([#82](https://github.com/marvinformatics/libgit4j/pull/82)). Next: the
+  changes requested on the module
+  ([#76](https://github.com/marvinformatics/libgit4j/pull/76)) and the
+  filter's move to the `stream` callback.
 
 The groups:
 

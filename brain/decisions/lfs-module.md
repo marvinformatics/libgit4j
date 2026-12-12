@@ -87,8 +87,7 @@ sources:
 ## What #76 builds
 
 [#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, has
-changes requested; agent C takes them after
-[#82](https://github.com/marvinformatics/libgit4j/pull/82). The oid trust
+changes requested, which agent C takes next. The oid trust
 fix, the extension start rules and the size check above passed review:
 `LocalStore` rejects anything but 64 lowercase hex, only batch answers
 matching the requested oid and size are acted on, an IT covers a hostile
@@ -126,9 +125,9 @@ negotiation, merged) uses libgit2's deprecated
 filter `apply` callback and `git_buf_grow`, against the master plan's
 "deprecated aliases: won't do".
 That is interim. Agent C's `libgit2/` bindings PR,
-[#82](https://github.com/marvinformatics/libgit4j/pull/82), generates the 91
+[#82](https://github.com/marvinformatics/libgit4j/pull/82), merged, generated the 91
 struct-field function types the generator skipped, `git_writestream`'s among
-them. Then the filter moves to the `stream` callback, which drops the
+them. Now the filter moves to the `stream` callback, which drops the
 deprecated calls and the full-file buffering that large LFS files can't
 afford. The move lands before 0.3.0.
 
