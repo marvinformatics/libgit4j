@@ -721,3 +721,7 @@ Append-only. One entry per ingest, newest last.
   release-wiring bullet and drops the duplicate paragraph; #99 and the
   manager's input on #76's round-5 review join its sources; one master-plan
   line re-wrapped.
+- The generator PR is agent C's and carries #82's review fixes:
+  `mode_t`-style platform-width parameters widened even in single-family
+  builds, `group()` and `widest()` renamed to `widthErasedKey()` and
+  `widenInto()`, and a `Git2GeneratorTest` unit test.
