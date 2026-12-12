@@ -27,9 +27,12 @@ done
 version="$("${root}/.github/scripts/pom-property.sh" libgit2.version "${root}/pom.xml")-$("${root}/.github/scripts/pom-property.sh" libgit2.build "${root}/pom.xml")"
 jar="${module}/target/libgit4j-libgit2-${version}.jar"
 contents="$(unzip -l "${jar}")"
-for entry in linux-x86_64/libgit2.so linux-aarch64/libgit2.so macos-x86_64/libgit2.dylib macos-aarch64/libgit2.dylib \
-    windows-x86_64/git2.dll windows-aarch64/git2.dll linux-x86_64/OPENSSL-LICENSE.txt linux-aarch64/OPENSSL-LICENSE.txt \
-    ffi/linux/Git2Impl.class ffi/macos/Git2Impl.class ffi/windows/Git2Impl.class; do
+entries=(ffi/linux/Git2Impl.class ffi/macos/Git2Impl.class ffi/windows/Git2Impl.class)
+for platform in linux-x86_64/libgit2.so linux-aarch64/libgit2.so macos-x86_64/libgit2.dylib macos-aarch64/libgit2.dylib \
+    windows-x86_64/git2.dll windows-aarch64/git2.dll; do
+  entries+=("${platform}" "${platform%/*}/OPENSSL-LICENSE.txt" "${platform%/*}/LIBSSH2-COPYING")
+done
+for entry in "${entries[@]}"; do
   if ! grep -q "${entry}" <<<"${contents}"; then
     echo "libgit4j-libgit2 ${version} lacks ${entry}" >&2
     exit 1

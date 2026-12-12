@@ -1805,6 +1805,8 @@
 --include-function git_transport_smart_credentials
 --include-function git_transport_ssh_with_paths
 --include-function git_transport_unregister
+--include-struct _LIBSSH2_USERAUTH_KBDINT_PROMPT
+--include-struct _LIBSSH2_USERAUTH_KBDINT_RESPONSE
 --include-struct git_blame_hunk
 --include-struct git_blame_line
 --include-struct git_blame_options
