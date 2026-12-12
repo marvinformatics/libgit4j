@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.marvinformatics.libgit4j.AnnotatedCommit;
+import com.marvinformatics.libgit4j.ArchiveFormat;
+import com.marvinformatics.libgit4j.ArchiveOptions;
 import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.CheckoutOptions;
 import com.marvinformatics.libgit4j.CloneBuilder;
@@ -59,6 +61,8 @@ import com.marvinformatics.libgit4j.Tags;
 import com.marvinformatics.libgit4j.Tree;
 import com.marvinformatics.libgit4j.TreeBuilder;
 import com.marvinformatics.libgit4j.TreeEntry;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -71,6 +75,8 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -656,6 +662,24 @@ class DocsExamplesIT {
       assertThat(diff.stats()).isEqualTo(new DiffStats(1, 1, 0));
       assertThat(diff.toText(DiffFormat.PATCH)).contains("+three\n");
     }
+  }
+
+  @Test
+  void archiveACommit() throws IOException {
+    ByteArrayOutputStream zip = new ByteArrayOutputStream();
+
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject head = repository.revParse("HEAD")) {
+      repository.archive(head, zip, new ArchiveOptions().format(ArchiveFormat.ZIP).prefix("project/"));
+    }
+
+    List<String> names = new ArrayList<>();
+    try (ZipInputStream entries = new ZipInputStream(new ByteArrayInputStream(zip.toByteArray()))) {
+      for (ZipEntry entry = entries.getNextEntry(); entry != null; entry = entries.getNextEntry()) {
+        names.add(entry.getName());
+      }
+    }
+    assertThat(names).containsExactly("project/", "project/one", "project/three", "project/two");
   }
 
   @Test

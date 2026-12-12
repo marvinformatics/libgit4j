@@ -618,6 +618,27 @@ try (Patch patch = Patch.fromBuffers(before, "file.txt", after, "file.txt", new 
 }
 ```
 
+`archive` is `git archive`: a tar, tar.gz or zip of a commit or tree, written to
+any `OutputStream`.
+
+<!-- DocsExamplesIT#archiveACommit -->
+```java
+ByteArrayOutputStream zip = new ByteArrayOutputStream();
+
+try (Repository repository = Repository.clone(url, directory);
+    GitObject head = repository.revParse("HEAD")) {
+  repository.archive(head, zip, new ArchiveOptions().format(ArchiveFormat.ZIP).prefix("project/"));
+}
+
+List<String> names = new ArrayList<>();
+try (ZipInputStream entries = new ZipInputStream(new ByteArrayInputStream(zip.toByteArray()))) {
+  for (ZipEntry entry = entries.getNextEntry(); entry != null; entry = entries.getNextEntry()) {
+    names.add(entry.getName());
+  }
+}
+assertThat(names).containsExactly("project/", "project/one", "project/three", "project/two");
+```
+
 ## Push
 
 A push destination is a full reference name. Until a libgit2 release sends
