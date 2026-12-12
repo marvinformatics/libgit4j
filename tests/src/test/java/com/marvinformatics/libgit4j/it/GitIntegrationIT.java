@@ -12,6 +12,7 @@ import com.marvinformatics.libgit4j.MergeResult;
 import com.marvinformatics.libgit4j.MvResult;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Oid;
+import com.marvinformatics.libgit4j.RebaseResult;
 import com.marvinformatics.libgit4j.RemoteResult;
 import com.marvinformatics.libgit4j.RevertResult;
 import com.marvinformatics.libgit4j.StashResult;
@@ -359,6 +360,104 @@ class GitIntegrationIT {
   }
 
   @Test
+  void rebasesFastForwardsAndReportsUpToDateLikeGitRebase() {
+    for (Path clone : new Path[] {work, twin}) {
+      git(clone, "checkout", "-q", "-b", "feature", "origin/topic~2");
+      git(clone, "branch", "behind", "origin/main~1");
+      git(clone, "branch", "moved", "origin/topic~2");
+    }
+
+    try (Git git = Git.local().open(work)) {
+      RebaseResult rebased = git.rebase("main");
+
+      assertThat(rebased.outcome()).isEqualTo(RebaseResult.Outcome.REBASED);
+      assertThat(rebased.rewrites()).hasSize(1);
+      assertThat(rebased.rewrites().getFirst().original()).hasToString(git(work, "rev-parse", "origin/topic~2"));
+      assertThat(rebased.rewrites().getFirst().rewritten()).hasToString(git(work, "rev-parse", "HEAD"));
+      assertThat(rebased.output()).isEqualTo(lastLine(git(twin, "rebase", "main")));
+      assertThat(git(work, HISTORY.split(" "))).isEqualTo(git(twin, HISTORY.split(" ")));
+      assertThat(git(work, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/feature");
+      assertThat(git(work, "status", "--porcelain")).isEmpty();
+
+      RebaseResult upToDate = git.rebase("main");
+      assertThat(upToDate.outcome()).isEqualTo(RebaseResult.Outcome.UP_TO_DATE);
+      assertThat(upToDate.output()).isEqualTo(lastLine(git(twin, "rebase", "main")));
+
+      git(work, "checkout", "-q", "behind");
+      git(twin, "checkout", "-q", "behind");
+      RebaseResult fastForward = git.rebase("main");
+      assertThat(fastForward.outcome()).isEqualTo(RebaseResult.Outcome.FAST_FORWARD);
+      assertThat(fastForward.output()).isEqualTo(lastLine(git(twin, "rebase", "main")));
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD"));
+
+      git(work, "checkout", "-q", "moved");
+      git(twin, "checkout", "-q", "moved");
+      RebaseResult onto = git.rebase().onto("main").upstream("origin/main~1").call();
+      git(twin, "rebase", "-q", "--onto", "main", "origin/main~1");
+      assertThat(onto.command()).isEqualTo("git rebase --onto main 'origin/main~1'");
+      assertThat(git(work, HISTORY.split(" "))).isEqualTo(git(twin, HISTORY.split(" ")));
+
+      assertThatInvalid(() -> git.rebase().call());
+      assertThatInvalid(() -> git.rebase().resume().skip().call());
+      assertThatInvalid(() -> git.rebase().abort().upstream("main").call());
+      assertThatThrownBy(() -> git.rebase().resume().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+  }
+
+  @Test
+  void stopsOnAConflictThenResumesSkipsAndAbortsLikeGitRebase() throws IOException {
+    for (Path clone : new Path[] {work, twin}) {
+      for (String branch : new String[] {"resumed", "skipped", "aborted"}) {
+        git(clone, "branch", branch, "origin/topic");
+      }
+    }
+
+    try (Git git = Git.local().open(work)) {
+      git(work, "checkout", "-q", "resumed");
+      git(twin, "checkout", "-q", "resumed");
+      RebaseResult stopped = git.rebase("main");
+      assertThatThrownBy(() -> git(twin, "rebase", "main")).isInstanceOf(IllegalStateException.class);
+
+      assertThat(stopped.outcome()).isEqualTo(RebaseResult.Outcome.CONFLICTS);
+      assertThat(stopped.conflicts()).containsExactly("a.txt");
+      assertThat(stopped.branch()).isEqualTo("refs/heads/resumed");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+      assertThatThrownBy(() -> git.rebase().resume().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.UNMERGED));
+      resolve(work);
+      resolve(twin);
+      RebaseResult resumed = git.rebase().resume().call();
+      git(twin, "rebase", "--continue");
+      assertThat(resumed.outcome()).isEqualTo(RebaseResult.Outcome.REBASED);
+      assertThat(resumed.command()).isEqualTo("git rebase --continue");
+      assertThat(resumed.rewrites()).hasSize(2);
+      assertThat(git(work, HISTORY.split(" "))).isEqualTo(git(twin, HISTORY.split(" ")));
+      assertThat(git(work, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/resumed");
+
+      git(work, "checkout", "-q", "skipped");
+      git(twin, "checkout", "-q", "skipped");
+      git.rebase("main");
+      assertThatThrownBy(() -> git(twin, "rebase", "main")).isInstanceOf(IllegalStateException.class);
+      RebaseResult skipped = git.rebase().skip().call();
+      git(twin, "rebase", "--skip");
+      assertThat(skipped.outcome()).isEqualTo(RebaseResult.Outcome.REBASED);
+      assertThat(git(work, HISTORY.split(" "))).isEqualTo(git(twin, HISTORY.split(" "))).doesNotContain("t2|");
+
+      git(work, "checkout", "-q", "aborted");
+      git(twin, "checkout", "-q", "aborted");
+      git.rebase("main");
+      assertThatThrownBy(() -> git(twin, "rebase", "main")).isInstanceOf(IllegalStateException.class);
+      assertThatInvalid(() -> git.rebase("main"));
+      assertThat(git.rebase().abort().call().outcome()).isEqualTo(RebaseResult.Outcome.ABORTED);
+      git(twin, "rebase", "--abort");
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD"));
+      assertThat(git(work, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/aborted");
+      assertThat(git(work, "status", "--porcelain")).isEmpty();
+    }
+  }
+
+  @Test
   void movesFilesAndDirectoriesAndRefusesWhatGitMvRefuses() throws IOException {
     for (Path clone : new Path[] {work, twin}) {
       Files.createDirectories(clone.resolve("dir"));
@@ -481,6 +580,11 @@ class GitIntegrationIT {
       assertThatThrownBy(() -> git.stash().drop().call())
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
     }
+  }
+
+  private static String lastLine(String progressThenResult) {
+    String[] lines = progressThenResult.split("[\r\n]|\u001b\\[K");
+    return lines[lines.length - 1];
   }
 
   private String abbreviated(Oid id) {

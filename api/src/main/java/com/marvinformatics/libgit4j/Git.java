@@ -352,6 +352,16 @@ public final class Git implements AutoCloseable {
     return merge().revision(revision).call();
   }
 
+  /** {@code git rebase}, to set up and {@link RebaseCommand#call()}. */
+  public RebaseCommand rebase() {
+    return new RebaseCommand(this);
+  }
+
+  /** {@code git rebase <upstream>}. */
+  public RebaseResult rebase(String upstream) {
+    return rebase().upstream(upstream).call();
+  }
+
   /** {@code git stash}, to set up and {@link StashCommand#call()}; without a mode it pushes. */
   public StashCommand stash() {
     return new StashCommand(this);
