@@ -46,7 +46,7 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 | A path in a tree | `TreeWalk.forPath(repository, path, tree)` | `tree.getPath("src/main.c")`, `NOT_FOUND` if missing |
 | A file's contents at a commit | `TreeWalk.forPath(...)`, then `repository.open(walk.getObjectId(0)).getBytes()` | `try (GitObject file = repository.revParse("HEAD:src/main.c"); Blob blob = file.peelToBlob())`, then `blob.content()`; or `repository.findBlob(entry.id())` ([example]({{ site.baseurl }}{% link advanced.md %}#revisions)) |
 | An object's size and type | `reader.getObjectSize(id, OBJ_ANY)`, `reader.open(id).getType()` | `try (Odb odb = repository.odb())`, then `odb.readHeader(id)`, an `ObjectHeader(size, type)` |
-| Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
+| Log | `git.log().add(id).not(other).call()` | `git.log().from(rev).maxCount(n).call().entries()`, or `repository.revwalk().push(id).hide(other)`, then iterate |
 | Log of paths | `git.log().addPath("src").call()` | `repository.revwalk().pushHead().paths(List.of("src"))`, with git's history simplification ([example]({{ site.baseurl }}{% link advanced.md %}#status-and-history)) |
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
 | Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
@@ -54,7 +54,7 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 | Archive | `ArchiveCommand.registerFormat("zip", new ZipFormat())`, then `git.archive().setTree(id).setFormat("zip").setOutputStream(out).call()` | `repository.archive(treeish, out, new ArchiveOptions().format(ArchiveFormat.ZIP))`, no format to register |
 | Notes | `git.notesAdd().setObjectId(commit).setMessage(m).call()`, `notesShow()`, `notesList()`, `notesRemove()` | `repository.note(null, author, committer, id, m, false)`, `findNote`, `notes`, `noteDelete` |
 | Diff two commits | `git.diff().setOldTree(oldIter).setNewTree(newIter).call()`, `DiffFormatter` | `repository.diffTreeToTree(old.treeId(), new.treeId(), options).deltas()`, `toText(DiffFormat.PATCH)` |
-| Diff the work tree | `git.diff().call()`, `.setCached(true)` | `repository.diffIndexToWorkTree(options)`, `diffTreeToIndex(tree, options)` |
+| Diff the work tree | `git.diff().call()`, `.setCached(true)` | `git.diff().call()`, `git.diff().cached().call()`, or `repository.diffIndexToWorkTree(options)`, `diffTreeToIndex(tree, options)` |
 | Renames in a diff | `RenameDetector` | `diff.findSimilar()` |
 | Diff hunks and lines | `DiffFormatter.toFileHeader(entry).toEditList()`, `Edit` | `Patch.fromDiff(diff, i)`, then `hunk(h)` and `lineInHunk(h, l)` |
 | Diff two blobs or buffers | `DiffFormatter` with `RawText`, `DiffAlgorithm.diff(comparator, a, b)` | `Patch.fromBlobs(old, path, new, path, options)`, `Patch.fromBlobAndBuffer(...)`, `Patch.fromBuffers(...)` |
@@ -76,12 +76,12 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 | Change a remote's URL | `git.remoteSetUrl().setRemoteName("origin").setRemoteUri(uri).call()`, `.setUriType(PUSH)` | `repository.remoteSetUrl("origin", url)`, `repository.remoteSetPushUrl("origin", url)` |
 | Rename a remote | edit `StoredConfig` and rename the refs yourself | `repository.remoteRename("origin", "upstream")` |
 | Pull | `git.pull().call()` | `git.pull()`, which fast-forwards, or merges diverged branches when `pull.rebase=false` ([example]({{ site.baseurl }}{% link examples.md %}#fetch-and-pull)); by hand, `remote.fetch()`, then `repository.mergeAnalysis(...)` and a fast-forward or `merge`; see [Pull]({{ site.baseurl }}{% link advanced.md %}#pull) |
-| Check out a commit, detached | `git.checkout().setName(id).call()` | `repository.checkoutTree(object)`, then `repository.setHeadDetached(object.id())` |
-| Check out a branch | `git.checkout().setName("feature").call()`, `.setCreateBranch(true)` | `repository.checkoutTree(object)`, then `repository.setHead("refs/heads/feature")`; `repository.branch(...)` first to create it |
-| Discard local changes | `git.checkout().addPath(path).call()` | `repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of(path)))` |
+| Check out a commit, detached | `git.checkout().setName(id).call()` | `git.checkout(id)`, `git.checkout().detach().name(rev).call()`, or `repository.checkoutTree(object)`, then `repository.setHeadDetached(object.id())` |
+| Check out a branch | `git.checkout().setName("feature").call()`, `.setCreateBranch(true)` | `git.checkout("feature")`, `git.checkout().create().name("feature").startPoint(rev).call()`, or `repository.checkoutTree(object)`, then `repository.setHead("refs/heads/feature")`; `repository.branch(...)` first to create it |
+| Discard local changes | `git.checkout().addPath(path).call()` | `git.restore(path)`, or `repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of(path)))` |
 | Clean untracked files | `git.clean().call()` | `repository.checkoutHead(new CheckoutOptions().removeUntracked(true))`, without `force`, which would also discard changes to tracked files; add `removeIgnored(true)` for `setIgnore(false)` |
-| Reset | `git.reset().setMode(ResetType.HARD).setRef("HEAD~1").call()` | `repository.reset(repository.revParse("HEAD~1"), ResetType.HARD)`, closing the `GitObject` |
-| Unstage changes to a path | `git.reset().addPath(path).call()` | `repository.resetDefault(headCommit, List.of(path))` |
+| Reset | `git.reset().setMode(ResetType.HARD).setRef("HEAD~1").call()` | `git.reset().hard().target("HEAD~1").call()`, or `repository.reset(repository.revParse("HEAD~1"), ResetType.HARD)`, closing the `GitObject` |
+| Unstage changes to a path | `git.reset().addPath(path).call()` | `git.restore().staged().paths(path).call()`, `git.reset().paths(path).call()`, or `repository.resetDefault(headCommit, List.of(path))` |
 | Merge base | `RevFilter.MERGE_BASE` on a `RevWalk` | `repository.mergeBase(a, b)`, `mergeBases(a, b)`, `mergeBaseMany(ids)`, `mergeBaseOctopus(ids)` |
 | Merge | `git.merge().include(ref).call()`, then `getMergeStatus()` | `repository.mergeAnalysis(List.of(theirs))`; on `NORMAL`, `repository.merge(List.of(theirs), new MergeOptions(), new CheckoutOptions())`, then commit with both parents and `stateCleanup()`; on `FASTFORWARD`, `checkoutTree` and move the branch |
 | Merge strategy options | `.setStrategy(MergeStrategy.RECURSIVE)`, `.setContentMergeStrategy(ContentMergeStrategy.OURS)` | `new MergeOptions().fileFavor(FileFavor.OURS)`, `findRenames(false)`, `failOnConflict(true)` |
@@ -114,9 +114,9 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 | Sign a commit | `git.commit().setSign(true).setSigningKey(key).call()` with a `GpgSigner` | `Git.local().withSigner(Signer.ssh(key)).open(path)`, then `git.commit().signed().message(m).call()` ([example]({{ site.baseurl }}{% link examples.md %}#set-up-a-git)); by hand, `repository.commitCreateBuffer(author, committer, m, tree, parents)`, sign it with your tool, then `repository.commitSigned(content, signature)` ([example]({{ site.baseurl }}{% link advanced.md %}#signing-by-hand)) |
 | Verify a commit's signature | `git.verifySignature().addName(id).call()` with a `GpgSignatureVerifier` | `repository.extractSignature(id)` gives the signature and the signed bytes for your tool, such as `ssh-keygen -Y verify` |
 | Write a tree without the index | `ObjectInserter`, `TreeFormatter` | `repository.blob(bytes)`, `repository.treeBuilder()` |
-| Create a branch | `git.branchCreate().setName("feature").setStartPoint(id).call()` | `repository.branch("feature", id, false)` |
-| List branches | `git.branchList().setListMode(ListMode.ALL).call()` | `repository.branches(null)`, or `BranchType.LOCAL`, `BranchType.REMOTE` |
-| Rename, delete a branch | `git.branchRename().setOldName(a).setNewName(b).call()`, `git.branchDelete().setBranchNames(b).setForce(true).call()` | `try (Branch old = repository.findBranch(a, BranchType.LOCAL); Branch renamed = old.rename(b, false))`, `branch.delete()` |
+| Create a branch | `git.branchCreate().setName("feature").setStartPoint(id).call()` | `git.branch().name("feature").startPoint(rev).call()`, or `repository.branch("feature", id, false)` |
+| List branches | `git.branchList().setListMode(ListMode.ALL).call()` | `git.branch().list().call().branches()` for local ones, or `repository.branches(null)`, or `BranchType.LOCAL`, `BranchType.REMOTE` |
+| Rename, delete a branch | `git.branchRename().setOldName(a).setNewName(b).call()`, `git.branchDelete().setBranchNames(b).setForce(true).call()` | `try (Branch old = repository.findBranch(a, BranchType.LOCAL); Branch renamed = old.rename(b, false))`; `git.branch().delete().force().name(b).call()`, or `branch.delete()` |
 | Upstream tracking | `BranchConfig`, `StoredConfig.setString("branch", name, "merge", ...)` | `branch.upstream()`, `branch.setUpstream("origin/main")`, `repository.branchUpstreamName(ref)` |
 | Ahead/behind | `BranchTrackingStatus.of(repository, "main")` | `repository.graphAheadBehind(local, upstream)` |
 | Is a commit merged | `RevWalkUtils`, `walk.isMergedInto(commit, tip)` | `repository.graphReachableFromAny(commit, List.of(tip))`, true when `commit` is `tip` as in JGit; `graphDescendantOf(tip, commit)` is false then |
@@ -129,9 +129,9 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 | List refs | `repository.getRefDatabase().getRefsByPrefix("refs/tags/")` | `repository.referenceNames("refs/tags/*")` |
 | Point HEAD at a branch | `RefUpdate.link("refs/heads/main")` | `repository.setHead("refs/heads/main")` |
 | Update a ref | `repository.updateRef("refs/heads/main").update()` | `repository.reference("refs/heads/main", id, true, null)`, `reference.setTarget(id, null)`, `referenceSymbolic(...)` |
-| Create a tag | `git.tag().setName("v1").setObjectId(commit).call()` | `repository.tag("v1", id, tagger, message, false)`, `repository.tagLightweight("v1", id, false)` |
-| List tags | `git.tagList().call()`, filtering the returned `List<Ref>` yourself for a pattern | `repository.tagNames(null)`, `repository.tagNames("v1.*")` |
-| Delete a tag | `git.tagDelete().setTags("v1").call()` | `repository.tagDelete("v1")` |
+| Create a tag | `git.tag().setName("v1").setObjectId(commit).call()` | `git.tag().name("v1").target(rev).message(m).call()`, `git.tag("v1")`, or `repository.tag("v1", id, tagger, message, false)`, `repository.tagLightweight("v1", id, false)` |
+| List tags | `git.tagList().call()`, filtering the returned `List<Ref>` yourself for a pattern | `git.tag().list().pattern("v1.*").call().tags()`, or `repository.tagNames(null)`, `repository.tagNames("v1.*")` |
+| Delete a tag | `git.tagDelete().setTags("v1").call()` | `git.tag().delete().name("v1").call()`, or `repository.tagDelete("v1")` |
 | Read an annotated tag | `revWalk.parseTag(id).getFullMessage()`, `getTaggerIdent()`, `getObject()` | `try (Tag tag = repository.findTag(id))`, then `tag.message()`, `tagger()`, `targetId()`, `peel()` |
 | Push | `git.push().setRemote(url).setRefSpecs(new RefSpec("+main:main")).call()` | `git.push()` for the current branch to its upstream, else to `origin` under its own name; `git.push(new PushOptions().force().refspecs("main"))`; `repository.remoteAnonymous(url).push(List.of("+refs/heads/main:refs/heads/main"))` for any refspec |
 | Push options | `.setPushOptions(List.of("ci.skip"))` | `remote.push(refspecs, new FetchOptions().pushOptions(List.of("ci.skip")))` |

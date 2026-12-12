@@ -74,6 +74,10 @@ public final class CheckoutOptions {
     return flag(git2().GIT_CHECKOUT_USE_THEIRS(), on);
   }
 
+  CheckoutOptions keepIndex() {
+    return flag(git2().GIT_CHECKOUT_DONT_UPDATE_INDEX(), true);
+  }
+
   private CheckoutOptions flag(int flag, boolean on) {
     strategy = on ? strategy | flag : strategy & ~flag;
     return this;

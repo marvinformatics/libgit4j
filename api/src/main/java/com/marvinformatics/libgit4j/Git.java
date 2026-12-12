@@ -85,7 +85,7 @@ public final class Git implements AutoCloseable {
   }
 
   /** {@code git symbolic-ref -q HEAD}: the branch HEAD names, such as {@code refs/heads/main}; empty when detached. */
-  public Optional<String> branch() {
+  public Optional<String> currentBranch() {
     String target = headTarget();
     return target.equals("HEAD") ? Optional.empty() : Optional.of(target);
   }
@@ -243,6 +243,89 @@ public final class Git implements AutoCloseable {
     return new PullCommand(this).call();
   }
 
+  /** {@code git log}, to set up and {@link LogCommand#call()}. */
+  public LogCommand log() {
+    return new LogCommand(this);
+  }
+
+  /**
+   * {@code git show <revision>}, run at once: the commit it names, or the commit a tag names, with
+   * what it changed from its first parent.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if the revision matches nothing; {@link
+   *     ErrorCode#INVALID} if it names a tree or a blob
+   */
+  public ShowResult show(String revision) {
+    return new ShowCommand(this).call(Objects.requireNonNull(revision, "revision"));
+  }
+
+  /** {@code git diff}, to set up and {@link DiffCommand#call()}. */
+  public DiffCommand diff() {
+    return new DiffCommand(this);
+  }
+
+  /** {@code git branch}, to set up and {@link BranchCommand#call()}. */
+  public BranchCommand branch() {
+    return new BranchCommand(this);
+  }
+
+  /**
+   * {@code git branch <name>}: a branch at HEAD.
+   *
+   * @throws GitException as {@link BranchCommand#call()} does
+   */
+  public BranchResult branch(String name) {
+    return branch().name(name).call();
+  }
+
+  /** {@code git switch}, or {@code git checkout} of a revision, to set up and {@link CheckoutCommand#call()}. */
+  public CheckoutCommand checkout() {
+    return new CheckoutCommand(this);
+  }
+
+  /**
+   * {@code git switch <name>}, or {@code git checkout <revision>} for a name that is no branch, which
+   * detaches HEAD there.
+   *
+   * @throws GitException as {@link CheckoutCommand#call()} does
+   */
+  public CheckoutResult checkout(String name) {
+    return checkout().name(name).call();
+  }
+
+  /** {@code git restore}, to set up and {@link RestoreCommand#call()}. */
+  public RestoreCommand restore() {
+    return new RestoreCommand(this);
+  }
+
+  /**
+   * {@code git restore <pathspec>...}: discards the unstaged changes to these paths.
+   *
+   * @throws GitException as {@link RestoreCommand#call()} does
+   */
+  public RestoreResult restore(String... pathspecs) {
+    return restore().paths(pathspecs).call();
+  }
+
+  /** {@code git reset}, to set up and {@link ResetCommand#call()}. */
+  public ResetCommand reset() {
+    return new ResetCommand(this);
+  }
+
+  /** {@code git tag}, to set up and {@link TagCommand#call()}. */
+  public TagCommand tag() {
+    return new TagCommand(this);
+  }
+
+  /**
+   * {@code git tag <name>}: a lightweight tag at HEAD.
+   *
+   * @throws GitException as {@link TagCommand#call()} does
+   */
+  public TagResult tag(String name) {
+    return tag().name(name).call();
+  }
+
   /** {@code git status}, to set up and {@link StatusCommand#call()}. */
   public StatusCommand status() {
     return new StatusCommand(this);
@@ -315,6 +398,17 @@ public final class Git implements AutoCloseable {
   String headTarget() {
     try (Reference head = repository.findReference("HEAD")) {
       return head.symbolicTarget().orElse("HEAD");
+    }
+  }
+
+  boolean hasBranch(String name, BranchType type) {
+    try (Branch branch = repository.findBranch(name, type)) {
+      return true;
+    } catch (GitException e) {
+      if (e.code() == ErrorCode.NOT_FOUND || e.code() == ErrorCode.INVALID_SPEC) {
+        return false;
+      }
+      throw e;
     }
   }
 
