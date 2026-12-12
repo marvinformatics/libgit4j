@@ -1,6 +1,7 @@
 package com.marvinformatics.libgit4j;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +28,13 @@ class CommitSignatureTest {
         .hasSameHashCodeAs(new CommitSignature("sig", new byte[] {1, 2, 3}))
         .isNotEqualTo(new CommitSignature("sig", new byte[] {1, 2, 4}))
         .isNotEqualTo(new CommitSignature("other", new byte[] {1, 2, 3}));
-    assertThat(signature).hasToString("CommitSignature[signature=sig, signedData=[1, 2, 3]]");
+    assertThat(signature).hasToString("CommitSignature[signature=sig, signedData=<3 bytes>]");
+  }
+
+  @Test
+  void refusesMissingSignedBytes() {
+    assertThatThrownBy(() -> new CommitSignature("sig", null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessage("signedData");
   }
 }

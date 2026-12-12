@@ -6,6 +6,7 @@ import static java.util.stream.Collectors.joining;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Commit message clean-up and trailers as git does them, through libgit2's message functions. */
@@ -18,21 +19,44 @@ final class Messages {
    * of blank lines and ends with a newline, as {@code git commit -m} does.
    */
   static String prettify(String message) {
-    return prettify(message, false, '#');
-  }
-
-  /** {@link #prettify(String)} that also drops the lines starting with {@code commentChar}, as after an editor. */
-  static String prettifyWithoutComments(String message, char commentChar) {
-    return prettify(message, true, commentChar);
-  }
-
-  private static String prettify(String message, boolean stripComments, char commentChar) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
-      Native.check(
-          git2().git_message_prettify(buffer, arena.allocateFrom(message), stripComments ? 1 : 0, (byte) commentChar));
+      Native.check(git2().git_message_prettify(buffer, arena.allocateFrom(message), 0, (byte) '#'));
       return Native.readAndDisposeGitBuf(buffer);
     }
+  }
+
+  /**
+   * {@link #prettify(String)} that first drops the lines starting with {@code comment}, as {@code
+   * git stripspace -s} does after an editor. The comment may be any string, non-ASCII included, as
+   * git's {@code core.commentChar} has been since 2.45, which libgit2's single-byte comment
+   * character cannot express.
+   */
+  static String prettifyWithoutComments(String message, String comment) {
+    return prettify(
+        Arrays.stream(message.split("(?<=\n)")).filter(line -> !line.startsWith(comment)).collect(joining()));
+  }
+
+  /**
+   * {@code core.commentChar=auto}: the first of git's candidates {@code #;@!$%^&|:} that starts no
+   * line of {@code message}.
+   *
+   * @throws GitException {@link ErrorCode#INVALID} if every candidate starts a line, where git
+   *     stops with "unable to select a comment character"
+   */
+  static String autoComment(String message) {
+    List<String> lines = message.lines().toList();
+    return "#;@!$%^&|:"
+        .chars()
+        .mapToObj(Character::toString)
+        .filter(candidate -> lines.stream().noneMatch(line -> line.startsWith(candidate)))
+        .findFirst()
+        .orElseThrow(
+            () -> new GitException(
+                ErrorCode.INVALID,
+                ErrorClass.CONFIG,
+                "core.commentChar=auto found no comment character that starts no line of the message",
+                false));
   }
 
   /** The {@code Key: value} lines of the message's trailer block, as {@code git interpret-trailers} reads it. */

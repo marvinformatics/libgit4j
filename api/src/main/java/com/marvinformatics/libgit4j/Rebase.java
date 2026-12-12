@@ -129,12 +129,15 @@ public final class Rebase extends NativeHandle {
    *
    * @param committer the committer; required
    * @param message the message, or {@code null} for git's default: the previous commit's message, a
-   *     blank line and this step's message, without the lines that start with {@code core.commentChar}, {@code #}
-   *     by default
+   *     blank line and this step's message, without the lines that start with {@code core.commentChar}:
+   *     {@code #} by default, any string such as {@code §} or {@code //} as git allows since 2.45, or
+   *     with {@code auto} the first of {@code #;@!$%^&|:} that starts no line of the message, so no
+   *     line goes, as with git, which also keeps its {@code # This is a combination} header lines
    * @return the commit that replaces the previous one
    * @throws IllegalStateException if no step is applied or this rebase has written no commit yet to
    *     squash into, as git refuses a {@code squash} first in the list
-   * @throws GitException as {@link #commit} does
+   * @throws GitException as {@link #commit} does; {@link ErrorCode#INVALID} if {@code
+   *     core.commentChar} is empty or spans lines, or is {@code auto} and every candidate starts a line
    */
   public Oid squash(Signature committer, String message) {
     Objects.requireNonNull(committer, "committer");
@@ -190,14 +193,22 @@ public final class Rebase extends NativeHandle {
   }
 
   private String prettify(String message) {
-    return Messages.prettifyWithoutComments(message, commentChar());
+    return Messages.prettifyWithoutComments(message, comment(message));
   }
 
-  private char commentChar() {
+  private String comment(String message) {
+    String configured;
     try (Config config = owner().config()) {
-      return config.get("core.commentChar").filter(value -> value.length() == 1).map(value -> value.charAt(0))
-          .orElse('#');
+      configured = config.get("core.commentChar").orElse("#");
     }
+    if (configured.equals("auto")) {
+      return Messages.autoComment(message);
+    }
+    if (configured.isEmpty() || configured.contains("\n")) {
+      throw new GitException(
+          ErrorCode.INVALID, ErrorClass.CONFIG, "core.commentChar must be one line of at least one character", false);
+    }
+    return configured;
   }
 
   /**

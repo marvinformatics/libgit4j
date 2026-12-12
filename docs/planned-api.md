@@ -381,7 +381,9 @@ message is `reword`; changing the index between `next()` and `commit` is
 `edit`; `squash(committer, message)` and `fixup(committer)` fold the step into
 the previous commit, keeping its author and parents, in the work tree or in
 memory. A `null` squash message is git's default: both messages without the
-lines that start with `core.commentChar`, `#` by default; `fixup` keeps the
+lines that start with `core.commentChar`: `#` by default, any string such as
+`§` as git allows since 2.45, and none with `auto`, since git then picks a
+character that starts no line. `fixup` keeps the
 previous message as it is. Both fail with `IllegalStateException` before the
 rebase has written a commit, in memory too, as git refuses a leading `squash`.
 libgit2 replays the steps in their original order, so they cannot be reordered

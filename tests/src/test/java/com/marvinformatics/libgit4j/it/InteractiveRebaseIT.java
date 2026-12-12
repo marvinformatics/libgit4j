@@ -38,6 +38,8 @@ class InteractiveRebaseIT {
 
   @TempDir Path workTree;
 
+  @TempDir Path todoDirectory;
+
   @Parameter ObjectFormat format;
 
   private final List<Oid> feature = new ArrayList<>();
@@ -190,6 +192,35 @@ class InteractiveRebaseIT {
   }
 
   @Test
+  void squashesKeepingEveryLineWithAnAutoCommentCharLikeGitRebaseInteractive() throws IOException {
+    git(workTree, "config", "core.commentChar", "auto");
+    String byGit = gitRebaseInteractive("pick 0\nsquash 1\npick 2\npick 3\n");
+    git(workTree, "switch", "-q", "feature");
+
+    try (Repository repository = Repository.open(workTree);
+        AnnotatedCommit upstream = annotated(repository, "main");
+        Rebase rebase = repository.rebase(null, upstream, null)) {
+      rebase.next();
+      rebase.commit(null, COMMITTER, null);
+      rebase.next();
+      rebase.squash(COMMITTER, null);
+      rebase.next();
+      rebase.commit(null, COMMITTER, null);
+      rebase.next();
+      rebase.commit(null, COMMITTER, null);
+      rebase.finish(null);
+    }
+
+    String ours = history("main..feature");
+    assertThat(ours).contains("#123 keep", ";a comment");
+    assertThat(withoutGitHeadersAndBlankLines(ours)).isEqualTo(withoutGitHeadersAndBlankLines(byGit));
+  }
+
+  private static List<String> withoutGitHeadersAndBlankLines(String history) {
+    return history.lines().filter(line -> !line.isBlank() && !line.startsWith("# This is")).toList();
+  }
+
+  @Test
   void refusesALeadingSquashInMemoryWhileHeadIsOnTheBranch() {
     git(workTree, "switch", "-q", "feature");
 
@@ -257,7 +288,7 @@ class InteractiveRebaseIT {
     for (int i = 0; i < feature.size(); i++) {
       lines = lines.replace(" " + i + "\n", " " + feature.get(i) + "\n");
     }
-    Path todoFile = Files.writeString(workTree.resolveSibling(workTree.getFileName() + "-todo"), lines);
+    Path todoFile = Files.writeString(todoDirectory.resolve("todo"), lines);
     git(workTree, "branch", "by-git", "feature");
     git(
         workTree,

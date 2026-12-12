@@ -1094,11 +1094,19 @@ public final class Repository extends NativeHandle {
    *     rebase is already in progress; libgit2 reports both as {@link ErrorCode#GENERIC}
    */
   public Rebase rebase(AnnotatedCommit branch, AnnotatedCommit upstream, AnnotatedCommit onto, RebaseOptions options) {
+    return rebase(branch, upstream, onto, options, new RebaseSquash(this));
+  }
+
+  Rebase rebase(
+      AnnotatedCommit branch,
+      AnnotatedCommit upstream,
+      AnnotatedCommit onto,
+      RebaseOptions options,
+      RebaseSquash squash) {
     if (upstream == null && onto == null) {
       throw new IllegalArgumentException("A rebase needs an upstream or a commit to rebase onto");
     }
     Arena optionsArena = Arena.ofConfined();
-    RebaseSquash squash = new RebaseSquash(this);
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(
