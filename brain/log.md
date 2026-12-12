@@ -453,3 +453,15 @@ Append-only. One entry per ingest, newest last.
   same-origin URLs, git-lfs endpoint discovery. Not supported: ssh
   `git-lfs-authenticate`, transfer adapters other than `basic`, locking,
   prune. Release wiring for lfs follows #66.
+- From #78's review and #76's: in [LFS module](decisions/lfs-module.md),
+  the clear error for objects over 2 GiB is the manager's addition, not the
+  owner's, and #76 still has to add the size check (today `readAllBytes`
+  throws `OutOfMemoryError`). #57 is merged, so the filter and pre-push hooks
+  are done. #76 went back with changes requested: a hostile LFS server's
+  batch response could name any local path as an oid and get that file
+  uploaded. New rule: never trust server-supplied oids or paths; act only on
+  the requested (oid, size) pairs and validate oids as 64 hex.
+- Manager's decision on extension start: fail-closed, so calls fail rather
+  than run without LFS and commit files raw; no `start()` under the class
+  lock; the first failure is recorded and rethrown, not retried on every
+  call.
