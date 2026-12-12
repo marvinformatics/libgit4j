@@ -7,9 +7,9 @@ if [[ $# -ne 3 ]]; then
   echo "  and GitHub Packages, and fails unless both serve the same bytes for each, every signature is valid, and" >&2
   echo "  every .md5, .sha1 and .sha256 either serves holds its file's digest; Central must serve the .md5 and" >&2
   echo "  .sha1 of the four files, GitHub Packages all three for all eight; prints a table of the files, also to" >&2
-  echo "  GITHUB_STEP_SUMMARY when set; needs GITHUB_TOKEN and GITHUB_REPOSITORY. Central is asked once for its" >&2
-  echo "  file list and then only for listed files missing from CENTRAL_CACHE, a directory that keeps what was" >&2
-  echo "  downloaded, as Central never changes a published file" >&2
+  echo "  GITHUB_STEP_SUMMARY when set; needs GITHUB_TOKEN and GITHUB_REPOSITORY. CENTRAL_CACHE is a directory that" >&2
+  echo "  keeps Central's file list and the files downloaded, as Central never changes a published version; Central" >&2
+  echo "  is asked for the list only when the directory lacks it, and for a listed file only when it lacks that file" >&2
   exit 2
 fi
 
@@ -21,7 +21,12 @@ github_packages="https://maven.pkg.github.com/${GITHUB_REPOSITORY}/${path}"
 work="$(mktemp -d)"
 central_dir="${CENTRAL_CACHE:-${work}/central}"
 mkdir -p "${central_dir}" "${work}/github-packages"
-central_files="$("$(dirname "$0")/central-files.sh" "${group}" "${artifact}" "${version}")"
+central_listing="${central_dir}/.central-files"
+if [[ ! -f "${central_listing}" ]]; then
+  "$(dirname "$0")/central-files.sh" "${group}" "${artifact}" "${version}" > "${work}/central-files"
+  mv "${work}/central-files" "${central_listing}"
+fi
+central_files="$(< "${central_listing}")"
 problems="${work}/problems"
 touch "${problems}"
 
@@ -52,7 +57,11 @@ fetch() {
   else
     download="$(mktemp)"
     status="$(curl -sL --retry 3 -o "${download}" -w '%{http_code}' "${central}${file}")"
-    [[ "${status}" == 200 ]] && mv "${download}" "${target}"
+    if [[ "${status}" == 200 ]]; then
+      mv "${download}" "${target}"
+    else
+      rm -f "${download}"
+    fi
     echo "${status}"
   fi
 }

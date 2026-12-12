@@ -27,9 +27,9 @@ patch version, because the api build resolves libgit4j-libgit2 from Central
 and that release marks it as there. That job reads `main` as it is when the
 job runs, not the commit the run built. It opens nothing if `main` already
 depends on the version, as when a bump merged while the run was going. A
-Central failure, such as the monthly
-size limit, fails its own job and shows in the run, but does not block GitHub
-Packages; the next push to `main` retries Central.
+Central failure, such as the monthly size limit, fails its own job and shows
+in the run, but does not block GitHub Packages; the next push to `main`
+retries Central.
 
 Both registries serve the same bytes of a version, signatures included, and
 the GitHub release attaches those jars. Before publishing,
@@ -85,9 +85,13 @@ GitHub's runners share addresses, so CI asks Central only what it must:
   request for the version's directory page (`.github/scripts/central-files.sh`).
   It replaces a probe per file. The comparison downloads only listed files,
   so checksum files a version never had cost no request.
-- Central never changes a published file, so the comparison keeps the
-  Central files of a passing run in the Actions cache. A re-run or a later
-  comparison asks Central only for the file list.
+- Central never changes a published version, so the comparison keeps the
+  file list and the Central files of a passing run in the Actions cache. A
+  re-run or a later comparison asks Central nothing. Actions caches are scoped
+  per ref: a run restores what its own ref or `main` saved, and what it saves
+  only its own ref sees. So the cache helps `main` runs and copies or
+  comparisons dispatched from `main`; a Release run on a tag reuses `main`'s
+  files at most, and nothing it saves helps any other run.
 - After an upload, `publish-to-central.sh` checks once a minute whether
   Central serves the version.
 - Test rows build offline. The warm-up reaches Central only when the saved
