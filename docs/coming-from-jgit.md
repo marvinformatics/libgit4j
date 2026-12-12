@@ -96,7 +96,8 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 | Conflicts | `MergeResult.getConflicts()`, `DirCache` stages | `index.hasConflicts()`, `index.conflicts()`, `index.conflict(path)`; resolve with `index.addPath(path)`, or drop the conflict without staging with `index.conflictRemove(path)` |
 | Repository state | `repository.getRepositoryState()` | `repository.state()`, `repository.message()` for `MERGE_MSG` |
 | List submodules | `git.submoduleStatus().call()` | `repository.submodules()` |
-| Update submodules | `git.submoduleInit().call()`, then `git.submoduleUpdate().call()` | `submodule.update()` for each |
+| Update submodules | `git.submoduleInit().call()`, then `git.submoduleUpdate().call()` | `git.submoduleUpdate()`, or `submodule.update()` for each |
+| Change a submodule's URL | `StoredConfig.setString("submodule", name, "url", url)` after `submoduleInit` | `submodule.setUrl(url)` |
 | Shallow submodule update | not supported | `submodule.update(new FetchOptions().depth(1))` |
 | Add a submodule | `git.submoduleAdd().setPath("lib").setURI(url).call()` | `repository.addSubmodule(url, "lib")`, then commit |
 | Deinit, sync a submodule | `git.submoduleDeinit().addPath("lib").setForce(true).call()`, `git.submoduleSync().call()` | `submodule.deinit(true)`, `submodule.sync()` |

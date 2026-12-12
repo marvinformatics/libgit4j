@@ -297,8 +297,9 @@ try (Git mine = jane.clone(origin.toString(), directory.resolve("mine"));
 
 `submoduleUpdate()` is `git submodule update --init`: it clones or fetches
 each submodule and checks out the commit the parent records. To point a
-submodule at another URL first, `init` it from `submodules()` and set
-`submodule.<name>.url` in `git.repo().config()`.
+submodule at another URL first, call `setUrl(url)` on it from `submodules()`:
+like `git config submodule.<name>.url`, it writes the repository's own config,
+initializing the submodule first if needed, and leaves `.gitmodules` alone.
 
 <!-- DocsExamplesIT#updateSubmodulesWithGit -->
 ```java

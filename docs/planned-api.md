@@ -824,8 +824,10 @@ key with an entry that has no value, such as a bare `active` line, fails
 
 `name`, `path`, `url` (the configured URL, else `.gitmodules`), `headId`,
 `workTreeId`, `init(overwrite)`, `update()` and `update(FetchOptions)`, like
-`git submodule update --init`. A URL changed with `config().set` takes effect
-on the next update. Like `git submodule update`, it fails with `EXISTS` when
+`git submodule update --init`. `setUrl(url)` is `git config
+submodule.<name>.url <url>`, after `init` if the submodule is not initialized;
+unlike git2-rs `submodule_set_url`, it leaves `.gitmodules` alone. A URL
+changed with it, or with `config().set`, takes effect on the next update. Like `git submodule update`, it fails with `EXISTS` when
 the submodule is not cloned yet and its path holds files, so a retry never
 removes files that were there before. Before a retry, and when the update
 fails for good, it removes what it created in the submodule's path and in

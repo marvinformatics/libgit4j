@@ -744,15 +744,15 @@ class GitIT {
       assertThat(git.objectFormat()).isEqualTo(format);
       assertThat(git.isShallow()).isFalse();
       Submodule lib = git.submodules().getFirst();
-      lib.init(false);
-      try (Config config = git.repo().config()) {
-        config.set("submodule.lib.url", server.url("lib-mirror.git"));
-      }
+      String declared = git(work, "config", "--file", ".gitmodules", "submodule.lib.url");
+      lib.setUrl(server.url("lib-mirror.git"));
 
       assertThat(git.submoduleUpdate().updates()).singleElement()
           .satisfies(update -> assertThat(update.path()).isEqualTo("lib"));
 
       assertThat(lib.headId()).isPresent().isEqualTo(lib.workTreeId());
+      assertThat(lib.url()).isEqualTo(server.url("lib-mirror.git"));
+      assertThat(git(work, "config", "--file", ".gitmodules", "submodule.lib.url")).isEqualTo(declared);
     }
     List<String> requests = server.requests();
     assertThat(requests.subList(requestsBefore, requests.size()))
