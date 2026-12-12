@@ -33,6 +33,21 @@ Answer: "Full suite on main only. But broken main should reject merges."
 
 2026-12-12: "Can we run warm up and build in the same runner?"
 
+2026-12-12, owner dialog confirming it. Question: "You asked "Can we run
+warm up and build in the same runner?" and I took it as a go-ahead (agent
+A's #125 already does it). It changes two recorded rules: AGENTS.md says
+"only the warm-up resolves from Maven Central and GitHub Packages", and
+your earlier order says "warm up should take less then 10 seconds on a
+follow up". Confirm the change?"
+
+The option read: "No separate warm-up jobs. Each test/deploy job restores
+the cache and fetches only what is missing as its first step, then builds
+offline. AGENTS.md becomes: only a job's cache-fill step talks to Maven
+Central and GitHub Packages. The <10s rule applies to that step on a warm
+cache."
+
+Answer: "Yes, same runner (Recommended)".
+
 ## Decision
 
 The target, the owner's: "2 minutes it's your goal on PRs". Reading it as
@@ -53,21 +68,46 @@ The manager's design, open to the owner's override:
   only a fix can merge. That is the manager's reading, open to the owner's
   override. The manager explained it to the owner on 2026-12-12: a literal
   block would also stop the fix PR, and the owner could ask for a strict
-  block with admin bypass instead. The owner did not override it, and
-  their next message set the 2-minute goal.
+  block with admin bypass instead. That the owner did not override it is
+  the manager's reading: their next message set the 2-minute goal.
 - Maven builds modules in parallel, with `-T` in `.mvn/maven.config`.
 - JUnit runs tests concurrently in every module. Shared state is fixed
   with per-test resources or `@ResourceLock`/`@Isolated`, never with
   retries or disabled tests.
-- Warm-up and build in the same runner, the manager's reading of the
-  owner's question as a go-ahead: the separate warm-up jobs are dropped,
-  and each test row fills its own cache first, then builds offline. On
-  `main`, one row per cache key saves the cache. The root AGENTS.md's
-  "only the warm-up talks to Maven Central" becomes "only a row's
-  cache-fill step does". The reason: a macOS row today waits for a runner
-  twice. It goes in agent A's first speed-up PR.
+- Warm-up and build in the same runner, the owner's decision ("Yes, same
+  runner (Recommended)"): the separate warm-up jobs are dropped. Each test
+  row, and each deploy and release job, restores the cache and fetches
+  only what is missing as its first step, then builds offline. On `main`,
+  one job per cache key saves the cache. The root AGENTS.md's rule becomes
+  "only a job's cache-fill step talks to Maven Central and GitHub
+  Packages", and the "less then 10 seconds on a follow up" order now
+  applies to that step on a warm cache. The reason: a macOS row today
+  waits for a runner twice. Agent A does it in
+  [#125](https://github.com/marvinformatics/libgit4j/pull/125), the first
+  speed-up PR.
 - Who and when: agent A, all parts together, as the top priority before
   anything else ("Make faster build top priority."); #110 and #111 wait.
+
+## Replaced
+
+The same-runner change replaces these:
+
+- The root AGENTS.md, Build and test, line 41: "CI test rows, the snapshot
+  deploys and the release build run Maven offline (`-o`) from the Maven
+  wrapper and repository caches that the `warm-up` job fills through
+  `.github/actions/setup-build`, `-Prelease` plugins included; only the
+  warm-up resolves from Maven Central and GitHub Packages (with the job's
+  `GITHUB_TOKEN`), and only for what the saved caches lack. A
+  `deploy:deploy-file` step is online only to upload. Only `main` saves
+  caches; elsewhere the warm-up packs what it fetched into a run artifact
+  for the other jobs."
+- The warm-up setup in [vanilla runners](vanilla-runners.md), "How it is
+  applied": a warm warm-up runs no Maven and takes 7 to 11 s.
+- The `warm-up` job per cache family in
+  [CI and caching](../concepts/ci-and-caching.md); that page changes when
+  #125 lands.
+- [Snapshot phase](snapshot-phase.md), line 61: "the warm-up being the
+  only step that talks to Central".
 
 See [CI and caching](../concepts/ci-and-caching.md),
 [protect main](protect-main.md) and
