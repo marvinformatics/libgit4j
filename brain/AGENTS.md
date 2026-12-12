@@ -1,7 +1,7 @@
 ---
 type: schema
 title: How the libgit4j brain works
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # How the libgit4j brain works

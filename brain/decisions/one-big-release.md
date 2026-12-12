@@ -62,7 +62,9 @@ sources:
   order, which that answer superseded. Full parity means every JGit task
   libgit2 can do, and JGit has interactive rebase. So squash, fixup, reword
   and edit are in if they can be built on libgit2's rebase API; only exec is
-  out.
+  out. libgit2's rebase plan only creates pick steps and runs no commands, so
+  exec would mean libgit4j running arbitrary shell commands, out of scope
+  like external diff and merge tools.
 - libgit4j-libgit2 keeps its own cycle; see
   [libgit2 versioning](libgit2-versioning.md).
 

@@ -157,15 +157,14 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
-| Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
+| Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
 | LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 
 The rest of that list, each to check against the headers: tags reachable
 from a branch, children of a commit and history graphs, show an object, diff
 hunks and lines and diffs of blobs or buffers, submodule sync, pack-refs,
 clone into memory, and SSH keys through the API (libgit2's `exec` SSH uses
-the system `ssh`). Tasks libgit2
-cannot do are listed under
+the system `ssh`). Tasks libgit2 cannot do are listed under
 [what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
 
 ### Delivery
@@ -205,6 +204,21 @@ extra agent to LFS". The split as the manager runs it:
 - **Agent C:** LFS end to end: the api's filter and pre-push hooks, then the
   `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks
   moved here from agent B.
+
+The groups:
+
+1. Trees, a commit's files, file modes, a file at a commit.
+2. List, remove or re-URL remotes; fetch with prune; pull.
+3. Amend, index entries, log by path.
+4. Diff hunks and lines, blob and buffer diffs, show an object, children and
+   history graphs, tags reachable from a branch.
+5. Apply a patch, signed commits.
+6. Submodule deinit and sync, archive, pack-refs and gc, name-rev.
+
+The SSH design note decides whether a per-operation SSH identity and
+`known_hosts` are worth a generated wrapper program. libgit2's `exec`
+transport runs `core.sshCommand` without a shell, and `GIT_SSH_COMMAND` is
+process-wide.
 
 Each agent has its own worktree, Maven repository and ports. Each rebases on
 `main` before review, and the manager merges in order.
