@@ -24,7 +24,10 @@ it on every platform, and publishes the jar it tested through
 Maven Central has it does it create the `libgit2-v<version>` GitHub release
 and open a pull request that moves libgit4j to the new version and to its next
 patch version, because the api build resolves libgit4j-libgit2 from Central
-and that release marks it as there. A Central failure, such as the monthly
+and that release marks it as there. That job reads `main` as it is when the
+job runs, not the commit the run built. It opens nothing if `main` already
+depends on the version, as when a bump merged while the run was going. A
+Central failure, such as the monthly
 size limit, fails its own job and shows in the run, but does not block GitHub
 Packages; the next push to `main` retries Central.
 

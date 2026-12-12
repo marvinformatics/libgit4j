@@ -153,12 +153,23 @@ jobs:
     env:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out main as it is now, which may be past the commit this run built
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           fetch-depth: 0
+
+      - name: Skip when main already depends on this libgit4j-libgit2
+        id: current
+        run: |
+          if [[ "$(.github/scripts/pom-property.sh libgit4j-libgit2.version)" == "${VERSION}" ]]; then
+            echo "main already depends on libgit4j-libgit2 ${VERSION}; no bump PR"
+            echo "bumped=true" >> "${GITHUB_OUTPUT}"
+          fi
 
       - name: Point the api at the new libgit4j-libgit2 and move libgit4j to its next patch version
         id: bump
+        if: steps.current.outputs.bumped != 'true'
         run: |
           latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -1)"
           revision="$(.github/scripts/pom-property.sh revision)"
@@ -179,6 +190,7 @@ jobs:
           echo "next=${next}" >> "${GITHUB_OUTPUT}"
 
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: steps.current.outputs.bumped != 'true'
         id: app-token
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
@@ -187,6 +199,7 @@ jobs:
           permission-pull-requests: write
 
       - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        if: steps.current.outputs.bumped != 'true'
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: libgit4j/libgit4j-libgit2-${{ needs.build.outputs.version }}
