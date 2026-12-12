@@ -168,7 +168,7 @@ build_windows() {
     -A "${arch}" \
     -DUSE_HTTPS=WinHTTP \
     -DLIBSSH2_INCLUDE_DIR="${deps}/libssh2/include" \
-    -DLIBSSH2_LIBRARY="${deps}/libssh2/lib/libssh2.lib;${deps}/openssl/lib/libssl.lib;${deps}/openssl/lib/libcrypto.lib;crypt32;ws2_32;bcrypt;user32;advapi32"
+    -DLIBSSH2_LIBRARY:STRING="${deps}/libssh2/lib/libssh2.lib;${deps}/openssl/lib/libssl.lib;${deps}/openssl/lib/libcrypto.lib;crypt32;ws2_32;bcrypt;user32;advapi32"
   cmake --build "${work_dir}" --config Release --parallel
   install_output "${classifier}" "${work_dir}/Release/git2.dll" git2.dll
 }
