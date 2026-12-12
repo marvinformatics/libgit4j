@@ -120,9 +120,9 @@ without a signature anywhere are signed.
 The copy refuses to start while a run of the workflow that publishes the
 artifact has not finished: `main.yml` for libgit4j-libgit2, `release.yml` for
 libgit4j-api and libgit4j-lfs. Run it again once that run is done. The check
-happens only when the copy starts. A Main or Release run that begins after that can still
-publish beside the copy, so hold merges to `main` and releases until the copy
-finishes.
+happens only when the copy starts. A Main or Release run that begins after
+that can still publish beside the copy, so hold merges to `main` and releases
+until the copy finishes.
 
 The copy does not join their concurrency group. GitHub keeps only one pending
 run per group, so a copy waiting there would cancel a pending Main or Release

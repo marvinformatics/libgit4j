@@ -34,10 +34,10 @@ Until every example planned for 0.3.0 works, libgit4j publishes snapshots
 only, and only to GitHub Packages: `<libgit2.build>` ends in `-SNAPSHOT`, such
 as `4-SNAPSHOT`, and the api depends on that same snapshot. Every merge into
 `main` deploys `libgit4j-api` and `libgit4j-lfs` at `<revision>`, and a merge
-that builds a new libgit4j-libgit2 deploys it first. Nothing goes to Maven Central, and no
-`libgit2-v<version>` GitHub release or bump pull request is made. Releases
-already on Central, such as `2.0.0-rc.1-3`, stay as they are. Outside the
-phase, a merge deploys no snapshot.
+that builds a new libgit4j-libgit2 deploys it first. Nothing goes to Maven
+Central, and no `libgit2-v<version>` GitHub release or bump pull request is
+made. Releases already on Central, such as `2.0.0-rc.1-3`, stay as they are.
+Outside the phase, a merge deploys no snapshot.
 
 GitHub Packages asks for a token even for public packages. The project's
 settings, `.mvn/settings.xml`, which Maven 4 reads besides `~/.m2/settings.xml`,

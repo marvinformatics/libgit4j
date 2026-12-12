@@ -26,15 +26,18 @@ public final class FilterRegistration implements AutoCloseable {
   private final Filter filter;
   private final Arena arena;
   private final Map<Long, FilterStream> streams = new ConcurrentHashMap<>();
-  private MemorySegment writeUpcall;
-  private MemorySegment closeUpcall;
-  private MemorySegment freeUpcall;
+  private final MemorySegment writeUpcall;
+  private final MemorySegment closeUpcall;
+  private final MemorySegment freeUpcall;
   private boolean closed;
 
   private FilterRegistration(String name, Filter filter, Arena arena) {
     this.name = name;
     this.filter = filter;
     this.arena = arena;
+    this.writeUpcall = git2().git_writestream$write$allocate(this::write, arena);
+    this.closeUpcall = git2().git_writestream$close$allocate(this::closeStream, arena);
+    this.freeUpcall = git2().git_writestream$free$allocate(this::free, arena);
   }
 
   static FilterRegistration register(String name, Filter filter) {
@@ -46,9 +49,6 @@ public final class FilterRegistration implements AutoCloseable {
     Arena arena = Arena.ofShared();
     try {
       FilterRegistration registration = new FilterRegistration(name, filter, arena);
-      registration.writeUpcall = git2().git_writestream$write$allocate(registration::write, arena);
-      registration.closeUpcall = git2().git_writestream$close$allocate(registration::closeStream, arena);
-      registration.freeUpcall = git2().git_writestream$free$allocate(registration::free, arena);
       MemorySegment nativeFilter = git2().git_filter$allocate(arena);
       Native.check(git2().git_filter_init(nativeFilter, git2().GIT_FILTER_VERSION()));
       git2().git_filter$attributes(nativeFilter, arena.allocateFrom("filter=" + name));
@@ -113,7 +113,8 @@ public final class FilterRegistration implements AutoCloseable {
       return 0;
     } catch (Throwable e) {
       if (stream != null) {
-        free(stream.nativeStream());
+        streams.remove(stream.address());
+        stream.free();
       }
       reportFailure(smudge, path, e);
       return git2().GIT_EUSER();
@@ -123,7 +124,7 @@ public final class FilterRegistration implements AutoCloseable {
   private int write(MemorySegment self, MemorySegment buffer, long length) {
     FilterStream stream = streams.get(self.address());
     if (stream == null) {
-      return git2().GIT_ERROR();
+      return unknownStream("write");
     }
     int result = stream.write(buffer.reinterpret(length));
     if (result < 0) {
@@ -139,7 +140,7 @@ public final class FilterRegistration implements AutoCloseable {
     }
     LAST_FAILURE.remove();
     if (stream == null) {
-      return git2().GIT_ERROR();
+      return unknownStream("close");
     }
     try {
       return stream.filterThenCloseNextEvenOnFailure();
@@ -160,6 +161,17 @@ public final class FilterRegistration implements AutoCloseable {
       }
     } catch (Throwable escapingWouldKillTheJvm) {
     }
+  }
+
+  private int unknownStream(String call) {
+    try (Arena messages = Arena.ofConfined()) {
+      git2()
+          .git_error_set_str(
+              git2().GIT_ERROR_FILTER(),
+              messages.allocateFrom("filter " + name + " got a " + call + " for a stream it never opened"));
+    } catch (Throwable settingTheMessageFailed) {
+    }
+    return git2().GIT_ERROR();
   }
 
   private void reportFailure(FilterStream stream, Throwable failure) {
