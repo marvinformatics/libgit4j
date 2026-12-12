@@ -11,6 +11,7 @@ sources:
   - owner 2026-12-12 "for each command, return a result type"
   - owner 2026-12-12 "Let's make that the main public API"
   - owner 2026-12-12 "both local() and builder() return a GitBuilder"
+  - owner 2026-12-12 "Push is a tricky command for us"
 ---
 
 # The Git facade is the main public API, over the git2-rs core
@@ -70,6 +71,8 @@ sources:
 - 2026-12-12, refining the shape: "Now that I though a bit more, both
   local() and builder() return a GitBuilder. local() just has a lot
   populated. And both open and clone methods operate like a build method"
+- 2026-12-12, on push: "Push is a tricky command for us, it shouldn't need
+  arguments"
 
 ## Decision
 
@@ -105,13 +108,23 @@ sources:
     or clone more than one repository.
 - **Commands:**
   - A no-argument command method returns a command builder that acts only
-    on `call()`: `git.commit().all().signed().message("...").call()`,
-    `git.push().call()`.
+    on `call()`: `git.commit().all().signed().message("...").call()`.
   - An argument form is a shortcut that runs at once: `git.commit("msg")`,
     `git.commit(msg, options)`, `git.push(options)`.
   - `git.addAll()` is a no-argument shortcut that runs at once, the
     owner's own example and an exception to "Methods without args on git
     will act like a builder".
+- **Push needs no arguments:** `git.push()` works as is. Credentials are
+  set once on `GitBuilder` (`withCredentials(...)`) or remembered from the
+  clone's options, and every network command uses them. Push goes to the
+  upstream, or to `origin` under the same branch name, as git's
+  `push.default=simple`. The manager's choices, open to the owner's
+  override:
+  - `push()`, `fetch()` and `pull()` run at once with no arguments, an
+    exception to "Methods without args on git will act like a builder",
+    like `addAll()`;
+  - the exact builder for advanced push options is a decision point for
+    the facade PR.
 - **Signing:** the signer comes from `withSigner`, and from the environment
   for `Git.local()`. Which environment settings drive it (for example
   `commit.gpgSign`, `gpg.format=ssh`, `user.signingKey`) is still open: the
