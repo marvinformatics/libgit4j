@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -39,6 +40,9 @@ final class LfsServer implements HttpHandler, AutoCloseable {
   private volatile long foreignSize;
   private volatile boolean corruptDownloads;
   private volatile boolean redirectDownloads;
+  private volatile Duration uploadDelay = Duration.ZERO;
+  private volatile Duration batchDelay = Duration.ZERO;
+  private final List<Integer> batchSizes = new CopyOnWriteArrayList<>();
   private HttpServer server;
 
   /** Serves on a port of its own and returns its endpoint URL. */
@@ -73,6 +77,21 @@ final class LfsServer implements HttpHandler, AutoCloseable {
   /** Gives download actions an {@code href} that answers 302 to the object's real one. */
   void redirectDownloads() {
     redirectDownloads = true;
+  }
+
+  /** Answers each upload only this long after reading its body. */
+  void delayUploads(Duration delay) {
+    uploadDelay = delay;
+  }
+
+  /** Answers each batch request only this long after reading it. */
+  void delayBatches(Duration delay) {
+    batchDelay = delay;
+  }
+
+  /** How many objects each batch request named, in order. */
+  List<Integer> batchSizes() {
+    return List.copyOf(batchSizes);
   }
 
   Map<String, byte[]> objects() {
@@ -118,7 +137,9 @@ final class LfsServer implements HttpHandler, AutoCloseable {
         exchange.sendResponseHeaders(objects.containsKey(oid(path, "/verify")) ? 200 : 404, -1);
       } else if (exchange.getRequestMethod().equals("PUT")) {
         requests.add("PUT " + path);
-        objects.put(oid(path, ""), exchange.getRequestBody().readAllBytes());
+        byte[] body = exchange.getRequestBody().readAllBytes();
+        pause(uploadDelay);
+        objects.put(oid(path, ""), body);
         exchange.sendResponseHeaders(200, -1);
       } else if (path.contains("/objects/redirect/")) {
         requests.add("GET " + path);
@@ -148,6 +169,7 @@ final class LfsServer implements HttpHandler, AutoCloseable {
     Matcher operationMatcher = OPERATION.matcher(request);
     String operation = operationMatcher.find() ? operationMatcher.group(1) : "?";
     requests.add("POST " + exchange.getRequestURI().getPath() + " " + operation);
+    pause(batchDelay);
     if (batchStatus != 200) {
       byte[] error = "{\"message\":\"batch refused by the test server\"}".getBytes(StandardCharsets.UTF_8);
       exchange.getResponseHeaders().add("Content-Type", MEDIA_TYPE);
@@ -157,6 +179,7 @@ final class LfsServer implements HttpHandler, AutoCloseable {
     }
     List<String> responses = new ArrayList<>();
     Matcher object = OBJECT.matcher(request);
+    batchSizes.add((int) OBJECT.matcher(request).results().count());
     while (object.find()) {
       String oid = object.group(1);
       String size = object.group(2);
@@ -187,6 +210,15 @@ final class LfsServer implements HttpHandler, AutoCloseable {
     exchange.getResponseHeaders().add("Content-Type", MEDIA_TYPE);
     exchange.sendResponseHeaders(200, body.length);
     exchange.getResponseBody().write(body);
+  }
+
+  private static void pause(Duration delay) throws IOException {
+    try {
+      Thread.sleep(delay);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("interrupted while delaying the answer", e);
+    }
   }
 
   private static String oid(String path, String suffix) {

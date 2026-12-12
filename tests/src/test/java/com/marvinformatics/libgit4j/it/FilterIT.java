@@ -80,7 +80,8 @@ class FilterIT {
     assertThat(git(workTree, "cat-file", "blob", ":notes.md")).isEqualTo(PLAIN.strip());
     assertThat(cleaned)
         .containsExactly(
-            new FilterSource("hello.txt", Optional.empty(), workTree.resolve(".git"), Optional.of(workTree)));
+            new FilterSource(
+                "hello.txt", Optional.empty(), workTree.resolve(".git"), workTree.resolve(".git"), Optional.of(workTree)));
   }
 
   @Test
@@ -100,7 +101,8 @@ class FilterIT {
     assertThat(Files.readString(workTree.resolve("hello.txt"))).isEqualTo(PLAIN);
     assertThat(smudged)
         .containsExactly(
-            new FilterSource("hello.txt", Optional.of(blob), workTree.resolve(".git"), Optional.of(workTree)));
+            new FilterSource(
+                "hello.txt", Optional.of(blob), workTree.resolve(".git"), workTree.resolve(".git"), Optional.of(workTree)));
   }
 
   @Test

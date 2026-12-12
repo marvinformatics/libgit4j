@@ -33,8 +33,8 @@ final class PrePush {
     if (pointers.isEmpty()) {
       return;
     }
-    String endpoint = Endpoint.resolve(repository, push.remoteName(), push.url());
-    new LfsClient(endpoint, push::credentialsFor).upload(pointers, new LocalStore(repository.gitDir()));
+    LfsClient.forRemote(repository, push.remoteName(), push.url(), push::credentialsFor)
+        .upload(pointers, new LocalStore(repository.commonDir()));
   }
 
   private static Set<Pointer> pointersToSend(Repository repository, PushContext push) {

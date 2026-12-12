@@ -4,6 +4,8 @@ import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import com.marvinformatics.libgit4j.Config;
+import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.lfs.BatchApi.Action;
 import com.marvinformatics.libgit4j.lfs.BatchApi.BatchObject;
 import com.marvinformatics.libgit4j.lfs.BatchApi.BatchRequest;
@@ -26,6 +28,7 @@ import java.net.PasswordAuthentication;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -46,6 +49,9 @@ import java.util.function.Function;
 final class LfsClient {
 
   static final long MAX_UPLOAD_SIZE = Integer.MAX_VALUE - 8;
+  static final long DEFAULT_ACTIVITY_TIMEOUT_SECONDS = 60;
+  static final int BATCH_SIZE = 100;
+  private static final long SLOWEST_UPLOAD_BYTES_PER_SECOND = 64 * 1024;
 
   private static final String AUTHORIZATION = "Authorization";
   private static final List<String> BASIC_TRANSFER = List.of("basic");
@@ -58,10 +64,45 @@ final class LfsClient {
 
   private final BatchApi api;
   private final String endpoint;
+  private final Duration activityTimeout;
   private final Function<String, Optional<PasswordAuthentication>> credentials;
 
-  LfsClient(String endpoint, Function<String, Optional<PasswordAuthentication>> credentials) {
+  /**
+   * The client for {@code repository}'s LFS server of the remote named {@code remoteName}, or at
+   * {@code remoteUrl}, with git-lfs's {@code lfs.activitytimeout} in seconds, {@value
+   * #DEFAULT_ACTIVITY_TIMEOUT_SECONDS} by default.
+   */
+  static LfsClient forRemote(
+      Repository repository,
+      Optional<String> remoteName,
+      String remoteUrl,
+      Function<String, Optional<PasswordAuthentication>> credentials)
+      throws IOException {
+    String endpoint = Endpoint.resolve(repository, remoteName, remoteUrl);
+    Optional<String> configured;
+    try (Config config = repository.config()) {
+      configured = config.get("lfs.activitytimeout");
+    }
+    long seconds = DEFAULT_ACTIVITY_TIMEOUT_SECONDS;
+    if (configured.isPresent()) {
+      try {
+        seconds = Long.parseLong(configured.get().trim());
+      } catch (NumberFormatException e) {
+        seconds = 0;
+      }
+      if (seconds <= 0) {
+        throw new IOException("lfs.activitytimeout must be a positive number of seconds: " + configured.get());
+      }
+    }
+    return new LfsClient(endpoint, Duration.ofSeconds(seconds), credentials);
+  }
+
+  LfsClient(
+      String endpoint,
+      Duration activityTimeout,
+      Function<String, Optional<PasswordAuthentication>> credentials) {
     this.endpoint = endpoint;
+    this.activityTimeout = activityTimeout;
     this.credentials = credentials;
     this.api =
         Feign.builder()
@@ -94,8 +135,17 @@ final class LfsClient {
     }
   }
 
-  /** Uploads every object of {@code pointers} the server does not have yet, from {@code store}. */
+  /**
+   * Uploads every object of {@code pointers} the server does not have yet, from {@code store}, in
+   * batches of {@value #BATCH_SIZE} objects, git-lfs's default {@code lfs.transfer.batchSize}.
+   */
   void upload(List<Pointer> pointers, LocalStore store) throws IOException {
+    for (int start = 0; start < pointers.size(); start += BATCH_SIZE) {
+      uploadBatch(pointers.subList(start, Math.min(start + BATCH_SIZE, pointers.size())), store);
+    }
+  }
+
+  private void uploadBatch(List<Pointer> pointers, LocalStore store) throws IOException {
     for (Map.Entry<Pointer, BatchObject> entry : batch("upload", pointers).entrySet()) {
       Pointer pointer = entry.getKey();
       Optional<Action> upload = action(entry.getValue(), "upload");
@@ -113,8 +163,9 @@ final class LfsClient {
       }
       Map<String, String> uploadHeaders = headers(upload.get());
       byte[] content = Files.readAllBytes(store.path(pointer.oid()));
+      Duration uploadTimeout = activityTimeout.plusSeconds(content.length / SLOWEST_UPLOAD_BYTES_PER_SECOND);
       call(() -> {
-        api.upload(URI.create(upload.get().href()), uploadHeaders, content, options(uploadHeaders));
+        api.upload(URI.create(upload.get().href()), uploadHeaders, content, options(uploadHeaders, uploadTimeout));
         return null;
       });
       Optional<Action> verify = action(entry.getValue(), "verify");
@@ -200,9 +251,13 @@ final class LfsClient {
     return headers;
   }
 
-  private static Request.Options options(Map<String, String> headers) {
+  private Request.Options options(Map<String, String> headers) {
+    return options(headers, activityTimeout);
+  }
+
+  private static Request.Options options(Map<String, String> headers, Duration timeout) {
     boolean authorized = headers.keySet().stream().anyMatch(AUTHORIZATION::equalsIgnoreCase);
-    return new Request.Options(10, TimeUnit.SECONDS, 60, TimeUnit.SECONDS, !authorized);
+    return new Request.Options(10, TimeUnit.SECONDS, timeout.toMillis(), TimeUnit.MILLISECONDS, !authorized);
   }
 
   private static String basic(PasswordAuthentication login) {

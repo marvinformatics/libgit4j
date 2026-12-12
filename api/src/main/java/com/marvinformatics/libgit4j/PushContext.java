@@ -20,6 +20,6 @@ public record PushContext(
    * (scheme, host and port) as {@link #url()}, the same rule libgit4j applies to its own requests.
    */
   public Optional<PasswordAuthentication> credentialsFor(String url) {
-    return OperationCredentials.forUrl(url);
+    return Urls.sameOrigin(this.url, url) ? OperationCredentials.forUrl(url) : Optional.empty();
   }
 }

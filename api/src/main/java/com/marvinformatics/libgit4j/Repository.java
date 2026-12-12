@@ -81,6 +81,14 @@ public final class Repository extends NativeHandle {
     return Path.of(Native.readCStringOrNull(git2().git_repository_path(requireOpenPointer())));
   }
 
+  /**
+   * {@code git rev-parse --git-common-dir}: the directory every worktree of the repository shares,
+   * holding its objects, refs and config; the same as {@link #gitDir()} outside a linked worktree.
+   */
+  public Path commonDir() {
+    return Path.of(Native.readCStringOrNull(git2().git_repository_commondir(requireOpenPointer())));
+  }
+
   /** {@code git rev-parse --show-toplevel}; empty if bare. */
   public Optional<Path> workTree() {
     return Optional.ofNullable(
