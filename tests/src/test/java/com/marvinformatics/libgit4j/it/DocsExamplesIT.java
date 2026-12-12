@@ -14,6 +14,7 @@ import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.CheckoutOptions;
 import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.Commit;
+import com.marvinformatics.libgit4j.CommitSignature;
 import com.marvinformatics.libgit4j.CommitGraphWriter;
 import com.marvinformatics.libgit4j.Config;
 import com.marvinformatics.libgit4j.ConfigLevel;
@@ -108,6 +109,7 @@ class DocsExamplesIT {
   private String token;
   private String commitId;
   private Path localSubmodule;
+  private SshSigner sshSigner;
 
   @BeforeAll
   static void startGitHttpBackend() throws IOException {
@@ -540,6 +542,22 @@ class DocsExamplesIT {
   }
 
   @Test
+  void signACommit() {
+    Signature author = Signature.now("Jane Doe", "jane@example.com");
+
+    try (Repository repository = Repository.clone(url, directory);
+        Reference head = repository.head();
+        Commit tip = head.peelToCommit()) {
+      String content = repository.commitCreateBuffer(author, author, "Signed\n", tip.treeId(), List.of(tip.id()));
+      Oid signed = repository.commitSigned(content, sshSign(content));
+
+      CommitSignature signature = repository.extractSignature(signed).orElseThrow();
+      assertThat(signature.signedData()).isEqualTo(content.getBytes(StandardCharsets.UTF_8));
+      assertThat(sshVerifies(signature)).isTrue();
+    }
+  }
+
+  @Test
   void readAndChangeIndexEntries() {
     try (Repository repository = Repository.clone(url, directory);
         Index index = repository.index()) {
@@ -887,5 +905,14 @@ class DocsExamplesIT {
     Libgit4j.Version version = Libgit4j.version();
 
     assertThat(version.major()).isGreaterThanOrEqualTo(2);
+  }
+
+  private String sshSign(String content) {
+    sshSigner = SshSigner.generate(home);
+    return sshSigner.sign(content);
+  }
+
+  private boolean sshVerifies(CommitSignature signature) {
+    return sshSigner.verifies(signature.signedData(), signature.signature());
   }
 }

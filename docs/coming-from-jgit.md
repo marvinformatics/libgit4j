@@ -103,6 +103,8 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Identity | `new PersonIdent(name, email, instant, zone)` | `new Signature(name, email, offsetDateTime)`, `Signature.now(name, email)` |
 | Commit | `git.commit().setMessage(m).setAuthor(p).setCommitter(p).call()` | `repository.commit("HEAD", author, committer, m, index.writeTree(), parents)` |
 | Amend | `git.commit().setAmend(true).setMessage(m).call()` | `head.amend("HEAD", null, committer, m, index.writeTree())` on the `Commit` HEAD peels to; `null` keeps the old value ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
+| Sign a commit | `git.commit().setSign(true).setSigningKey(key).call()` with a `GpgSigner` | `repository.commitCreateBuffer(author, committer, m, tree, parents)`, sign it with your tool, then `repository.commitSigned(content, signature)` ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
+| Verify a commit's signature | `git.verifySignature().addName(id).call()` with a `GpgSignatureVerifier` | `repository.extractSignature(id)` gives the signature and the signed bytes for your tool, such as `ssh-keygen -Y verify` |
 | Write a tree without the index | `ObjectInserter`, `TreeFormatter` | `repository.blob(bytes)`, `repository.treeBuilder()` |
 | Create a branch | `git.branchCreate().setName("feature").setStartPoint(id).call()` | `repository.branch("feature", id, false)` |
 | List branches | `git.branchList().setListMode(ListMode.ALL).call()` | `repository.branches(null)`, or `BranchType.LOCAL`, `BranchType.REMOTE` |
@@ -145,7 +147,9 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   `FetchOptions.allowFileProtocol(true)` is set.
 - **Commits need no git config.** `Repository.commit` takes its author and
   committer and never reads `user.*`, runs no hooks and signs nothing, so it
-  needs none of JGit's `setSign(false)` or `setNoVerify(true)`.
+  needs none of JGit's `setSign(false)` or `setNoVerify(true)`. Signing is
+  explicit: `commitSigned` takes a signature your own tool made, since
+  libgit4j holds no keys.
 - **Push destinations.** A push refspec's destination is a full reference
   name, such as `+refs/heads/main:refs/heads/main`; `+main:main` fails.
 - **SHA-256 push.** libgit2 doesn't send git's `object-format` capability on
@@ -186,7 +190,6 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 - SSH keys and credentials through the API. `ssh://` and scp-style URLs run
   the system `ssh`, which uses its own keys, agent and `known_hosts`
 - Interactive rebase: squash, fixup, reword and edit
-- Signed commits and signature verification
 
 ## Not supported
 

@@ -1948,11 +1948,7 @@ public final class Repository extends NativeHandle {
   public Oid commit(
       String updateRef, Signature author, Signature committer, String message, Oid tree, List<Oid> parents) {
     try (Arena arena = Arena.ofConfined()) {
-      MemorySegment parentPointers = arena.allocate(ValueLayout.ADDRESS, parents.size());
-      for (int i = 0; i < parents.size(); i++) {
-        parentPointers.setAtIndex(
-            ValueLayout.ADDRESS, i, lookupFreedWith(arena, parents.get(i), ObjectType.COMMIT.libgit2Value()));
-      }
+      MemorySegment parentPointers = commitsFreedWith(arena, parents);
       MemorySegment id = git2().git_oid$allocate(arena);
       Native.check(
           git2().git_commit_create(
@@ -1968,6 +1964,118 @@ public final class Repository extends NativeHandle {
               parentPointers));
       return Native.toOidOrNull(id);
     }
+  }
+
+  /**
+   * The commit object {@link #commit} would write, without writing it (git2-rs {@code
+   * commit_create_buffer}): the content to sign before {@link #commitSigned}.
+   *
+   * @throws GitException as {@link #commit} does
+   */
+  public String commitCreateBuffer(Signature author, Signature committer, String message, Oid tree, List<Oid> parents) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      Native.check(
+          git2().git_commit_create_buffer(
+              buffer,
+              requireOpenPointer(),
+              author.toNativeFreedWith(arena),
+              committer.toNativeFreedWith(arena),
+              MemorySegment.NULL,
+              arena.allocateFrom(message),
+              lookupFreedWith(arena, tree, ObjectType.TREE.libgit2Value()),
+              parents.size(),
+              commitsFreedWith(arena, parents)));
+      return Native.readAndDisposeGitBuf(buffer);
+    }
+  }
+
+  private MemorySegment commitsFreedWith(Arena arena, List<Oid> ids) {
+    MemorySegment pointers = arena.allocate(ValueLayout.ADDRESS, ids.size());
+    for (int i = 0; i < ids.size(); i++) {
+      pointers.setAtIndex(ValueLayout.ADDRESS, i, lookupFreedWith(arena, ids.get(i), ObjectType.COMMIT.libgit2Value()));
+    }
+    return pointers;
+  }
+
+  /**
+   * Writes {@code content} with {@code signature} in git's signature header for this repository's
+   * object format: {@code gpgsig}, or {@code gpgsig-sha256} in a SHA-256 repository, as {@code git
+   * commit -S} does (git2-rs {@code commit_signed}). No reference moves; point one at the result.
+   *
+   * @param content such as {@link #commitCreateBuffer} returns
+   * @param signature such as {@code ssh-keygen -Y sign -n git} or {@code gpg --detach-sign --armor}
+   *     writes for {@code content}
+   * @throws GitException if {@code content} is not a commit object
+   */
+  public Oid commitSigned(String content, String signature) {
+    return commitSigned(content, signature, defaultSignatureField());
+  }
+
+  /**
+   * {@link #commitSigned(String, String)} with the signature in the header {@code field}.
+   *
+   * @throws GitException if {@code content} is not a commit object
+   */
+  public Oid commitSigned(String content, String signature, String field) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment id = git2().git_oid$allocate(arena);
+      Native.check(
+          git2().git_commit_create_with_signature(
+              id,
+              requireOpenPointer(),
+              arena.allocateFrom(content),
+              arena.allocateFrom(signature),
+              arena.allocateFrom(field)));
+      return Native.toOidOrNull(id);
+    }
+  }
+
+  /**
+   * The signature of {@code commit} in git's signature header for this repository's object format,
+   * as {@link #commitSigned(String, String)} writes it, with the data it signs (git2-rs {@code
+   * extract_signature}); empty if the commit is not signed. Checking it is the caller's: libgit4j
+   * holds no keys.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such commit
+   */
+  public Optional<CommitSignature> extractSignature(Oid commit) {
+    return extractSignature(commit, defaultSignatureField());
+  }
+
+  /**
+   * {@link #extractSignature(Oid)} from the header {@code field}.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such commit
+   */
+  public Optional<CommitSignature> extractSignature(Oid commit, String field) {
+    try (Arena arena = Arena.ofConfined()) {
+      lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value());
+      MemorySegment signature = git2().git_buf$allocate(arena);
+      MemorySegment signedData = git2().git_buf$allocate(arena);
+      int errorCode =
+          git2().git_commit_extract_signature(
+              signature,
+              signedData,
+              requireOpenPointer(),
+              Native.allocateNativeOid(arena, commit),
+              arena.allocateFrom(field));
+      if (errorCode == ErrorCode.NOT_FOUND.libgit2Value()) {
+        return Optional.empty();
+      }
+      Native.check(errorCode);
+      try {
+        byte[] data =
+            git2().git_buf$ptr(signedData).reinterpret(git2().git_buf$size(signedData)).toArray(ValueLayout.JAVA_BYTE);
+        return Optional.of(new CommitSignature(Native.readAndDisposeGitBuf(signature), data));
+      } finally {
+        git2().git_buf_dispose(signedData);
+      }
+    }
+  }
+
+  private String defaultSignatureField() {
+    return objectFormat() == ObjectFormat.SHA256 ? "gpgsig-sha256" : "gpgsig";
   }
 
   /**

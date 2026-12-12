@@ -163,6 +163,9 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `workTree()` | `git rev-parse --show-toplevel` | The work tree; empty when bare |
 | `index()` | | The staging area; see `Index` |
 | `commit(updateRef, author, committer, message, tree, parents)` | `git commit-tree`, `git update-ref` | Write a commit, returning its `Oid`; no hooks, signing or `user.*` config |
+| `commitCreateBuffer(author, committer, message, tree, parents)` | `git commit-tree`, unwritten | The commit object `commit` would write, to sign |
+| `commitSigned(content, signature)`, `commitSigned(content, signature, field)` | `git commit -S` | Write a commit with a caller-made signature in `gpgsig`, or `gpgsig-sha256` in a SHA-256 repository, as git does; moves no reference |
+| `extractSignature(commit)`, `extractSignature(commit, field)` | `git verify-commit`, without the check | A `CommitSignature`: the signature and the bytes it signs, for the caller's tool to verify; empty if unsigned |
 | `branch(name, commit, force)` | `git branch [--force]` | Create a branch at a commit |
 | `tag(name, target, tagger, message, force)`, `tagLightweight(name, target, force)` | `git tag -a`, `git tag` | Create an annotated or a lightweight tag |
 | `tagAnnotationCreate(name, target, tagger, message)` | `git mktag` | Write a tag object without a `refs/tags/` reference |
