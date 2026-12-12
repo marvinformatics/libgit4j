@@ -27,6 +27,10 @@ sources:
   Packages).
 - 2026-12-11T17:04: "GitHub Packages and Central could happen in 2 steps that
   run in parallel, if one break I can re-run the other"
+- 2026-12-12, asked how to handle #22 with Central blocked: "We got extra
+  limits on central. Release central and ghrc". Central accepts uploads
+  again, and every release goes to both: rc.1-3, 0.2.0, and v0.1.0
+  re-published to Central.
 
 ## How it is applied
 

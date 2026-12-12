@@ -24,9 +24,10 @@ dependency. LibGit2Sharp does the same; the others use libssh2 or exec.
 
 ## Status
 
-In progress: PR #22, libgit4j-libgit2 `2.0.0-rc.1-3`. Central refuses uploads
-until 2027-01-01, so it goes to GitHub Packages first. #22 also binds the
-exported `git2/sys/*.h` functions that were never bound; see
+Done: #22 merged as 4a5beae, libgit4j-libgit2 `2.0.0-rc.1-3`, released to
+Central and GitHub Packages. `BindingsLoadTest` checks that the SSH backend is
+`exec` on every platform. #22 also binds the exported `git2/sys/*.h`
+functions that were never bound; see
 [bind and wrap everything](bind-and-wrap-everything.md). The api PR that moves
 to `-3` must expect `Feature.SSH`. An SSH clone IT belongs with the transport
 and SSH part of the API.

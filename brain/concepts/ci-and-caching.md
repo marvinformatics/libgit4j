@@ -36,8 +36,8 @@ build on Windows arm64).
 
 Apple Silicon rows, tests and the libgit2 native build, run on
 `macos-latest`; Intel stays on `macos-15-intel`. The library's minimum macOS
-is pinned in the build, not taken from the runner
-([macos-latest](../decisions/macos-latest.md); going into #22).
+is pinned at 11.0 in the build, not taken from the runner
+([macos-latest](../decisions/macos-latest.md), #22).
 
 aarch64 and arm64 are the same architecture. libgit4j's classifiers say
 `aarch64` because that is what the JVM's `os.arch` reports; GitHub's runner

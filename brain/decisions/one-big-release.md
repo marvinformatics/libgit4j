@@ -27,7 +27,9 @@ sources:
 
 - v0.1.0 (the clone-and-checkout API) was released on GitHub on 2026-12-11.
 - 0.2.0 is released from `main` as it stands: the write and read sides, the
-  NIO-only code, and publishing to GitHub Packages.
+  NIO-only code, and publishing to GitHub Packages. It goes to Central too,
+  since "Release central and ghrc" (see
+  [Central and GitHub Packages](central-and-github-packages.md)).
 - 0.3.0 is now the one big release. It ships once every JGit example libgit2
   can do works ([feature complete](feature-complete.md)), with no
   intermediate API releases before it. The

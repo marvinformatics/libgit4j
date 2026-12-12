@@ -26,7 +26,10 @@ pinning `macos-26`, a fallback label on re-run, and paid xlarge runners.
 
 ## Status
 
-In progress: it goes into #22.
+Done in #22 (4a5beae). `libgit2.yml` (warm-up and native) and `build.yml`
+(test) run Apple Silicon on `macos-latest`. `libgit2/build.sh` passes
+`-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0` and fails unless the dylib says
+`minos 11.0`.
 
 ## Replaced
 

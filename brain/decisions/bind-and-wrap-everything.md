@@ -35,20 +35,34 @@ sources:
 ## Decision
 
 - libgit4j-libgit2 exposes everything libgit2 offers and binds every exported
-  symbol at all times. `2.0.0-rc.1-3` (#22, which also builds SSH) is meant to
-  be the first release that does. A release must never add a symbol that an earlier one could already
-  have bound; only a new libgit2 version brings new symbols.
+  symbol at all times. `2.0.0-rc.1-3` (#22, which also builds SSH) is the
+  first release that does. A release must never add a symbol that an earlier
+  one could already have bound; only a new libgit2 version brings new
+  symbols.
 - The API's current bar is JGit parity, and wrapping the rest is the
   longer-term direction; see [feature complete](feature-complete.md).
 
-## Gap found
+## Gap found and closed
 
-The rule was not met on `main`, as a check of the library's export table
-found (not an owner input). The built library exports 989 `git_` functions,
-and 111 are neither bound nor listed. They live in `git2/sys/*.h` headers that
-jextract and `BindingsCoverageTest` never scanned. #22 is extended to bind all
-of them and to test against the real export table. `2.0.0-rc.1-3` is meant
-to be the first release that truly binds everything.
+A check of the library's export table found the rule unmet before #22 (not an
+owner input). The built library exported 989 `git_` functions, and 111 were
+neither bound nor listed. They live in `git2/sys/*.h` headers that jextract
+and `BindingsCoverageTest` never scanned.
+
+#22 (merged as 4a5beae) closed it, so `2.0.0-rc.1-3` binds every exported
+symbol:
+
+- jextract reads one header, `libgit2/src/jextract/libgit2.h`, which includes
+  `git2.h` and all 24 `git2/sys/*.h` headers. It also declares
+  `git_config_unlock`, which libgit2 exports but declares only internally.
+- `BindingsCoverageTest` reads the loaded library's real export table (ELF,
+  Mach-O and PE, parsed in Java) and fails on any exported `git_` symbol in
+  neither list.
+- Final counts on linux-x86_64: 989 exported, all 989 bound. `includes.txt`
+  has 2,108 entries. `not-bound.txt` has 58: 5 functions declared but not
+  exported, 50 opaque structs, 3 libssh2 types.
+- The api still builds against rc.1-2. The PR that moves it to rc.1-3 must
+  list the new functions in `not-wrapped.txt`.
 
 ## How it is applied
 

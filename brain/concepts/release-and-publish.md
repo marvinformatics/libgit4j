@@ -49,12 +49,15 @@ asking Central, which rate-limits runners.
   a rebuild ([Central and GitHub Packages](../decisions/central-and-github-packages.md)).
 - Reading GitHub Packages needs a `read:packages` token.
 
-## State on 2026-12-11
+## State on 2026-12-12
 
-- Central: libgit4j-libgit2 rc.1-1 and rc.1-2. libgit4j 0.1.0 is not there:
-  the org hit Central's release size limit, which resets 2027-01-01.
+- Every release goes to both Central and GitHub Packages. Central accepts
+  uploads again: the org got extra limits ("We got extra limits on central.
+  Release central and ghrc").
+- Central: libgit4j-libgit2 rc.1-1 and rc.1-2. Being released there:
+  rc.1-3, libgit4j 0.2.0, and v0.1.0, re-published.
 - GitHub releases: `libgit2-v2.0.0-rc.1-1`, `libgit2-v2.0.0-rc.1-2`, `v0.1.0`.
-- GitHub Packages: libgit4j-api 0.1.0. The first run after #19 merged, which
-  copies rc.1-1 and rc.1-2 from Central, was in progress.
+- GitHub Packages: libgit4j-api 0.1.0; rc.1-1 and rc.1-2 copied from Central
+  after #19.
 
 See the [master plan](../plan/master-plan.md) milestones.

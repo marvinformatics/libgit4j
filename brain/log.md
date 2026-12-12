@@ -70,3 +70,17 @@ Append-only. One entry per ingest, newest last.
   Packages. JGit parity moves to 0.3.0." 0.2.0 is cut from `main` as it
   stands; the JGit-parity bar and the one big release now apply to 0.3.0.
   Listed in [conflicts.md](conflicts.md) as an amendment.
+
+## 2026-12-12
+
+- #22 merged as 4a5beae. libgit4j-libgit2 2.0.0-rc.1-3 builds SSH through the
+  system ssh and binds every exported symbol: 989 of 989, `includes.txt` 2,108
+  entries, `not-bound.txt` 58. `BindingsCoverageTest` reads the library's
+  export table. Apple Silicon rows run on `macos-latest`, with the minimum
+  macOS pinned at 11.0. The "meant to be" and "in progress" statements are
+  now facts.
+- Owner, asked how to handle #22 with Central blocked: "We got extra limits
+  on central. Release central and ghrc". Central accepts uploads again, and
+  every release goes to both registries: rc.1-3, 0.2.0, and v0.1.0
+  re-published to Central. The statements that Central refused uploads until
+  2027-01-01 are gone.
