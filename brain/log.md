@@ -325,3 +325,15 @@ Append-only. One entry per ingest, newest last.
   `libgit2-v` meaning "on Central", the api resolving from Central, the
   warm-up talking to Central) and says agent A's CI PR updates AGENTS.md and
   `docs/`. [SSH exec](decisions/ssh-exec.md) drops its superseded banner.
+- Owner dialog on libssh2 on Windows: "OpenSSL everywhere (Recommended)",
+  confirming the static OpenSSL that replaced WinCNG. It moves from the
+  manager decisions to the owner decisions in
+  [libgit2 build options](decisions/libgit2-build-options.md), and
+  [SSH through libssh2](decisions/ssh-libssh2.md) cites the dialog instead
+  of the manager.
+- From #65's review: each manager decision in
+  [libgit2 build options](decisions/libgit2-build-options.md) says whether it
+  follows or departs from the four bindings and why, and strict
+  `known_hosts` is spelled out. In the master plan, group 4's "history
+  graphs" means wrapping the commit-graph writer, and JGit's `PlotWalk` is
+  under what libgit2 cannot do, since libgit2 has no graph layout.

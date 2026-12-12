@@ -6,6 +6,7 @@ sources:
   - owner 2026-12-12 "Are there any other choices when building libgit2"
   - owner dialog 2026-12-12 "Add musl in 0.3.0 (Recommended)"
   - owner dialog 2026-12-12 "Keep static + auto-bump (Recommended)"
+  - owner dialog 2026-12-12 "OpenSSL everywhere (Recommended)"
   - git2-rs libgit2-sys-0.19.0-rc.1+2.0.0-rc.1, pygit2 v1.21.0, Rugged v1.9.6, LibGit2Sharp.NativeBinaries 2.0.324
 ---
 
@@ -29,24 +30,37 @@ Linux CA certificates also stay as they are. The static OpenSSL looks only in
 `/etc/ssl`, but `CertificateAuthorities` falls back to the distro bundle
 (such as RHEL's `/etc/pki`), as `openssl-probe` does in git2-rs.
 
-## Manager decisions, following the consensus
+## Manager decisions
 
-- **Negotiate on macOS** (GSS.framework, which pygit2, Rugged and
-  LibGit2Sharp get by default). Linux stays off, which avoids a libgssapi
+- **Negotiate on macOS.** Follows pygit2, Rugged and LibGit2Sharp, which get
+  GSS.framework by default. Linux stays off, which avoids a libgssapi
   dependency. On Windows the flag does nothing: WinHTTP handles Negotiate.
-- **libssh2 on static OpenSSL on all six platforms**, since WinCNG lacks
-  ed25519. This changes the owner's chosen option, which said WinCNG on
-  Windows ([SSH through libssh2](ssh-libssh2.md)).
-- **OpenSSL built with `no-autoload-config`** on macOS and Windows; Linux
-  keeps the root-owned distro config.
-- **DSA and SHA-1 `ssh-rsa` off**, following OpenSSH.
-- **Strict `known_hosts`.**
-- **Bind the keyboard-interactive struct layouts.**
+- **OpenSSL built with `no-autoload-config`** on macOS and Windows. Departs
+  from the four, which use the OS's TLS there and ship no OpenSSL to
+  configure. Reason: a static OpenSSL would otherwise read `openssl.cnf`
+  from the directory baked in at build time, which nobody controls on the
+  user's machine. Linux keeps the root-owned distro config.
+- **DSA and SHA-1 `ssh-rsa` off.** Follows OpenSSH, which disabled both.
+- **Strict `known_hosts`.** Follows libgit2's default and git2-rs. With no
+  certificate-check callback, libgit2 accepts only hosts listed in
+  `~/.ssh/known_hosts`; an unknown or mismatched host fails with a
+  certificate error. Callers override it through the api's certificate
+  check callback.
+- **Bind the keyboard-interactive struct layouts.** Follows the
+  [bind everything](bind-and-wrap-everything.md) rule.
 
-All of these go in agent A's libssh2 `libgit2/` PR.
+All of these, and libssh2 on OpenSSL below, go in agent A's libssh2
+`libgit2/` PR.
 
 ## Owner decisions
 
+- **libssh2 on static OpenSSL on all six platforms.** Departs from git2-rs's
+  default (WinCNG on Windows) for ed25519, which WinCNG can't do; git2-rs
+  offers it as its `openssl-on-win32` option. The manager made the change,
+  then asked. Dialog, 2026-12-12: "OpenSSL everywhere (Recommended)". The
+  option read: "Same key types on all platforms: ed25519, ECDSA, RSA-SHA2.
+  Costs a static OpenSSL build on the Windows rows (a few minutes and a few
+  MB)." See [SSH through libssh2](ssh-libssh2.md).
 - Dialog, 2026-12-12, on a musl build, since pygit2 and LibGit2Sharp ship one
   and libgit4j's glibc builds fail to load on Alpine: "Add musl in 0.3.0
   (Recommended)". The option read: "Two more Linux builds in a pinned

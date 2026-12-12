@@ -96,7 +96,7 @@ The per-area counts below are from #26.
 | Review every libgit2 build option against the consensus of git2-rs, pygit2, Rugged and LibGit2Sharp (owner, 2026-12-12) | done; the changes (Negotiate on macOS, libssh2 on static OpenSSL everywhere, OpenSSL `no-autoload-config` on macOS and Windows, no DSA or SHA-1 `ssh-rsa`, strict `known_hosts`, keyboard-interactive layouts bound) go in the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
 | linux-musl on x86_64 and aarch64: two more builds in a pinned musllinux container, musl detection in the loader, a CI test row pair | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
 | Daily bump PRs for OpenSSL and libssh2, alongside libgit2's | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
-| SSH through libssh2 on static OpenSSL on all six platforms (not WinCNG, which lacks ed25519), one `libgit2/` PR publishing rc.1-4 as a snapshot to GitHub Packages (the number shifts if another `libgit2/` PR lands first) | planned for 0.3.0, agent A, after the snapshot CI change | [SSH through libssh2](../decisions/ssh-libssh2.md) |
+| SSH through libssh2 on static OpenSSL on all six platforms (not WinCNG, which lacks ed25519; owner-confirmed, "OpenSSL everywhere (Recommended)"), one `libgit2/` PR publishing rc.1-4 as a snapshot to GitHub Packages (the number shifts if another `libgit2/` PR lands first) | planned for 0.3.0, agent A, after the snapshot CI change | [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | `java.io.File` removed from api and tests, rule in AGENTS.md | done | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
 
 ### API wrapped so far
@@ -183,7 +183,8 @@ in the manager's question that libgit2 can do:
 | LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 
 The rest of that list, each to check against the headers: tags reachable
-from a branch, children of a commit and history graphs, show an object, diff
+from a branch, children of a commit, history graphs (wrapping the
+commit-graph writer), show an object, diff
 hunks and lines and diffs of blobs or buffers, submodule sync, pack-refs,
 and clone into memory. Tasks libgit2 cannot do are listed under
 [what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
@@ -235,8 +236,9 @@ The groups:
 1. Trees, a commit's files, file modes, a file at a commit.
 2. List, remove or re-URL remotes; fetch with prune; pull.
 3. Amend, index entries, log by path.
-4. Diff hunks and lines, blob and buffer diffs, show an object, children and
-   history graphs, tags reachable from a branch.
+4. Diff hunks and lines, blob and buffer diffs, show an object, children of a
+   commit, history graphs (wrapping the commit-graph writer), tags reachable
+   from a branch.
 5. Apply a patch, signed commits.
 6. Submodule deinit and sync, archive, pack-refs and gc, name-rev.
 
@@ -289,6 +291,9 @@ Found by the tests, with libgit4j's answer:
 - **libgit2's Windows transport follows only redirects to `https://`**; see
   [redirects](../decisions/redirects-follow-libgit2.md).
 - **No ProgramData config level** in libgit2 2.0.
+- **No history graph layout**, so JGit's `PlotWalk` (lanes for drawing a
+  commit graph) has no counterpart; libgit4j's "history graphs" wrap the
+  commit-graph writer instead.
 
 ### libgit2 behaviours worked around
 

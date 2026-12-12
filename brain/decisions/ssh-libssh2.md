@@ -5,6 +5,7 @@ updated: 2026-12-12
 sources:
   - owner dialog 2026-12-12 on SSH keys through the API
   - owner dialog 2026-12-12 "Switch to libssh2 (Recommended)"
+  - owner dialog 2026-12-12 "OpenSSL everywhere (Recommended)"
 ---
 
 # SSH through libssh2, following git2-rs, pygit2 and Rugged
@@ -32,8 +33,9 @@ sources:
 - libgit4j-libgit2 builds libgit2 with libssh2 instead of `exec`, on
   OpenSSL linked statically on all six platforms. The owner's option said
   WinCNG on Windows; the build-option review changed that because WinCNG
-  lacks ed25519 (manager's decision;
-  [libgit2 build options](libgit2-build-options.md)).
+  lacks ed25519, and the owner confirmed it in a dialog on 2026-12-12:
+  "OpenSSL everywhere (Recommended)"
+  ([libgit2 build options](libgit2-build-options.md)).
 - What it gives: keys from a file or from memory, ssh-agent, and
   per-operation host-key checks. What it loses: `~/.ssh/config` and FIDO
   keys.
