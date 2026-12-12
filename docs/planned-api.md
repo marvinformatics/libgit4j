@@ -138,7 +138,7 @@ overridden; its `open`, `init` and `clone` are the build methods.
 | `withIdentity(signature)` | `-c user.name=... -c user.email=...` | Author and committer, at the time of each commit |
 | `withSigner(signer)` | `-c user.signingKey=...` | Signs the commits that ask with `signed()` |
 | `withConfigs(map)` | `-c key=value` | In memory at the highest config level, never written to `.git/config` |
-| `withCredentials(username, password)`, `withFetchOptions(options)` | | Credentials, origin-bound, retries, logging and `allowFileProtocol` for every network command |
+| `withCredentials(username, password)`, `withFetchOptions(options)` | | Credentials, origin-bound, retries, logging and `allowFileProtocol` for every network command; options without credentials keep those `withCredentials` gave, in either order |
 | `withCredentialHelper()` | `git credential fill` | HTTPS credentials from git's helpers when none are set; the default for `Git.local()` |
 | `open(path)`, `init(path[, InitOptions])` | `git init` | A `Git` that owns the repository and closes it |
 | `clone(url, dir[, CloneOptions])` | `git clone` | `CloneOptions`: `revision(rev)`, `branch(name)`, `bare()`, `depth(n)`, `fetchOptions(options)`, which the `Git` keeps |

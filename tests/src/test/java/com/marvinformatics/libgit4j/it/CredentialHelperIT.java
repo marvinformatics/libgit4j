@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.marvinformatics.libgit4j.ErrorCode;
+import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.Git;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.Signature;
+import com.marvinformatics.libgit4j.Tags;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -81,6 +83,17 @@ class CredentialHelperIT {
         .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
         .hasMessageContaining("asked for credentials and none were given");
     Git.builder().withCredentialHelper().clone(url, scratch.resolve("with")).close();
+  }
+
+  @Test
+  void keepsCredentialsAndTheHelperWhicheverOrderTheFetchOptionsComeIn() {
+    FetchOptions noTags = new FetchOptions().tags(Tags.NONE);
+
+    Git.builder().withCredentials(USERNAME, PASSWORD).withFetchOptions(noTags).clone(url, scratch.resolve("a")).close();
+    Git.builder().withFetchOptions(noTags).withCredentials(USERNAME, PASSWORD).clone(url, scratch.resolve("b")).close();
+    configure(globalConfig, "store --file=" + forwardSlashes(storedCredentials(PASSWORD)));
+    Git.builder().withCredentialHelper().withFetchOptions(noTags).clone(url, scratch.resolve("c")).close();
+    Git.builder().withFetchOptions(noTags).withCredentialHelper().clone(url, scratch.resolve("d")).close();
   }
 
   @Test
