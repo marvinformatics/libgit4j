@@ -45,13 +45,11 @@ sources:
   downloads and uploads. `libgit4j-api` takes no Feign dependency.
 - **Uploads are held in memory**, since Feign sends a request body as one
   byte array; downloads stream. The owner chose this over sending uploads
-  through the JDK HttpClient, and asked for an upstream Feign issue
-  requesting streaming request bodies. Agent C found it already tracked, so
-  none was opened: [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)
-  is the tracking issue (open, 51 comments), with
-  [OpenFeign/feign#220](https://github.com/OpenFeign/feign/issues/220) open
-  since 2015. Feign PRs #3360 and #3396, merged in the 14.x branch, make
-  `Request.Body` streaming-ready. `docs/lfs.md` and the over-limit error
+  through the JDK HttpClient. Streaming is tracked upstream in
+  [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)
+  (with [feign#220](https://github.com/OpenFeign/feign/issues/220)); Feign
+  PRs #3360 and #3396 in 14.x make `Request.Body` streaming-ready.
+  `docs/lfs.md` and the over-limit error
   link #2734.
 - **Upload size limit** (the manager's addition): #76 checks the size, so an
   object over 2,147,483,639 bytes fails the push before any reference moves,
@@ -89,7 +87,7 @@ sources:
 
 [#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2. The
 oid trust fix, the extension start rules and the size check above are fixed
-in #76, in re-review (head b689082): `LocalStore` rejects anything but 64
+in #76, in re-review: `LocalStore` rejects anything but 64
 lowercase hex, only batch answers matching the requested oid and size are
 acted on, an IT covers a hostile path, and the first extension failure is
 cached and rethrown without the class lock. It builds:

@@ -540,3 +540,10 @@ Append-only. One entry per ingest, newest last.
   requested oid and size are acted on; an IT covers a hostile path) and the
   fail-closed extension start (the first failure cached and rethrown,
   without the class lock). #76 is fixed, in re-review, not outstanding.
+- From #88's review: pages keep the current state and history stays here.
+  [LFS module](decisions/lfs-module.md) drops how the Feign issue was found
+  and its comment count, and #76's head SHA.
+- [#82](https://github.com/marvinformatics/libgit4j/pull/82), agent C's
+  bindings PR, came back with changes requested: an implementation Javadoc
+  on a private generator method, and a possible silent overload drop when
+  widening. Agent C is fixing both.
