@@ -93,23 +93,19 @@ public final class FilterRegistration implements AutoCloseable {
     return failure != null && failure.message().equals(message) ? failure.cause() : null;
   }
 
-  static void forgetFailure() {
-    LAST_FAILURE.remove();
-  }
-
   private int apply(
       MemorySegment self, MemorySegment payload, MemorySegment to, MemorySegment from, MemorySegment source) {
     LAST_FAILURE.remove();
     boolean smudge = false;
     String path = null;
-    try {
+    try (Arena call = Arena.ofConfined()) {
       smudge = git2().git_filter_source_mode(source) == git2().GIT_FILTER_SMUDGE();
       path = Native.readCStringOrNull(git2().git_filter_source_path(source));
       FilterSource filterSource = FilterSource.fromNative(source);
-      MemorySegment input = from.reinterpret(git2().git_buf$sizeof());
+      MemorySegment input = from.reinterpret(git2().git_buf$sizeof(), call, null);
       try (InputStream in =
-              new NativeInputStream(git2().git_buf$ptr(input).reinterpret(git2().git_buf$size(input)));
-          GitBufOutputStream out = new GitBufOutputStream(to.reinterpret(git2().git_buf$sizeof()))) {
+              new NativeInputStream(git2().git_buf$ptr(input).reinterpret(git2().git_buf$size(input), call, null));
+          GitBufOutputStream out = new GitBufOutputStream(to.reinterpret(git2().git_buf$sizeof(), call, null), call)) {
         if (smudge) {
           filter.smudge(filterSource, in, out);
         } else {
@@ -118,13 +114,33 @@ public final class FilterRegistration implements AutoCloseable {
       }
       return 0;
     } catch (Throwable e) {
-      String message = "filter " + name + " failed to " + (smudge ? "smudge " : "clean ") + path + ": " + e;
+      reportFailure(smudge, path, e);
+      return git2().GIT_EUSER();
+    }
+  }
+
+  private void reportFailure(boolean smudge, String path, Throwable failure) {
+    try {
+      String message =
+          "filter " + name + " failed to " + (smudge ? "smudge " : "clean ") + path + ": " + describe(failure);
       try (Arena messages = Arena.ofConfined()) {
         git2().git_error_set_str(git2().GIT_ERROR_FILTER(), messages.allocateFrom(message));
       }
-      LAST_FAILURE.set(new Failure(message, e));
-      return git2().GIT_EUSER();
+      LAST_FAILURE.set(new Failure(message, failure));
+    } catch (Throwable reportingFailed) {
+      LAST_FAILURE.remove();
     }
+  }
+
+  private static String describe(Throwable failure) {
+    try {
+      String message = failure.getMessage();
+      if (message != null) {
+        return message;
+      }
+    } catch (RuntimeException | Error getMessageFailedSoUseTheClassName) {
+    }
+    return failure.getClass().getName();
   }
 
   private record Failure(String message, Throwable cause) {}
@@ -147,7 +163,12 @@ public final class FilterRegistration implements AutoCloseable {
     @Override
     public int read() throws IOException {
       requireOpen(closed);
-      return position < content.byteSize() ? Byte.toUnsignedInt(content.get(JAVA_BYTE, position++)) : -1;
+      if (position >= content.byteSize()) {
+        return -1;
+      }
+      int read = Byte.toUnsignedInt(content.get(JAVA_BYTE, position));
+      position++;
+      return read;
     }
 
     @Override
@@ -181,11 +202,13 @@ public final class FilterRegistration implements AutoCloseable {
 
   private static final class GitBufOutputStream extends OutputStream {
     private final MemorySegment buffer;
+    private final Arena call;
     private long size;
     private volatile boolean closed;
 
-    GitBufOutputStream(MemorySegment buffer) {
+    GitBufOutputStream(MemorySegment buffer, Arena call) {
       this.buffer = buffer;
+      this.call = call;
     }
 
     @Override
@@ -218,7 +241,7 @@ public final class FilterRegistration implements AutoCloseable {
       if (capacity > reserved) {
         Native.check(git2().git_buf_grow(buffer, Math.max(capacity, Math.max(reserved * 2, FIRST_OUTPUT_CAPACITY))));
       }
-      return git2().git_buf$ptr(buffer).reinterpret(git2().git_buf$reserved(buffer));
+      return git2().git_buf$ptr(buffer).reinterpret(git2().git_buf$reserved(buffer), call, null);
     }
   }
 }

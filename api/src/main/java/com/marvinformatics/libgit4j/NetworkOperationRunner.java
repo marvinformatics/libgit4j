@@ -33,6 +33,28 @@ final class NetworkOperationRunner {
       FetchOptions options,
       Function<NetworkOperationRunner, T> attemptFunction,
       Runnable undoFailedAttempt) {
+    return runWithRetriesAndLogging(operation, operation.url(), options, attemptFunction, undoFailedAttempt);
+  }
+
+  static <T> T runWithRetriesAndLogging(
+      Operation operation,
+      String credentialUrl,
+      FetchOptions options,
+      Function<NetworkOperationRunner, T> attemptFunction,
+      Runnable undoFailedAttempt) {
+    OperationCredentials previous = OperationCredentials.enter(options, credentialUrl);
+    try {
+      return runLogged(operation, options, attemptFunction, undoFailedAttempt);
+    } finally {
+      OperationCredentials.restore(previous);
+    }
+  }
+
+  private static <T> T runLogged(
+      Operation operation,
+      FetchOptions options,
+      Function<NetworkOperationRunner, T> attemptFunction,
+      Runnable undoFailedAttempt) {
     NetworkOperationRunner runner = new NetworkOperationRunner(operation, options);
     long start = System.nanoTime();
     runner.logUnlessLevelNone(() -> runner.logger.logStart(operation));

@@ -1,6 +1,7 @@
 package com.marvinformatics.libgit4j.it;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
@@ -71,6 +72,11 @@ final class GitHttpBackend implements AutoCloseable {
     https.setHttpsConfigurator(new HttpsConfigurator(tls));
     httpsServers.add(serve(https));
     return "https://127.0.0.1:" + https.getAddress().getPort() + "/" + repository;
+  }
+
+  /** Serves {@code lfs} at {@code <url(repository)>/info/lfs}, where git-lfs looks by default. */
+  void serveLfs(String repository, HttpHandler lfs) {
+    server.createContext("/" + repository + "/info/lfs", lfs);
   }
 
   String url(String repository) {

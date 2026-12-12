@@ -67,6 +67,9 @@ classpath at the same time.
   [platform]({{ site.baseurl }}{% link architecture.md %}#platforms), one jar:
   `{{ site.group_id }}:libgit4j-libgit2:<libgit2 version>-<build>`, a
   dependency of the API that consumers never call
+- Git LFS, opt in: `{{ site.group_id }}:libgit4j-lfs`, not published yet; it
+  will release with the API from the next release after its release wiring
+  lands; see [Git LFS]({{ site.baseurl }}{% link lfs.md %})
 - Published to Maven Central from GitHub releases
 
 ## License

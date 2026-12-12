@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -150,6 +151,20 @@ public final class Libgit4j {
    */
   public static FilterRegistration registerFilter(String name, Filter filter) {
     return FilterRegistration.register(name, filter);
+  }
+
+  /**
+   * Starts {@code extension} for the rest of the process, for an extension that {@code ServiceLoader}
+   * cannot find, such as one loaded by another class loader. Extensions on the class path or module
+   * path start without it. An extension of a class already started is ignored.
+   *
+   * @throws IllegalStateException naming the extension's class, with its exception as the cause, if
+   *     its {@link Extension#start()} throws
+   */
+  public static void registerExtension(Extension extension) {
+    Objects.requireNonNull(extension, "extension");
+    git2();
+    Extensions.start(extension);
   }
 
   /** {@code GIT_OPT_GET_SEARCH_PATH}: where {@code level}'s config file is searched for now. */

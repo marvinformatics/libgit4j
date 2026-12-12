@@ -68,16 +68,16 @@ final class RemoteCallbacks {
     return fetchOptions;
   }
 
-  MemorySegment pushOptions(MemorySegment pushOptions) {
+  MemorySegment pushOptions(MemorySegment pushOptions, PushNegotiation negotiation) {
     Native.check(git2().git_push_options_init(pushOptions, git2().GIT_PUSH_OPTIONS_VERSION()));
     MemorySegment callbacks = git2().git_push_options$callbacks(pushOptions);
     installCallbacks(callbacks);
     git2().git_remote_callbacks$push_update_reference(
         callbacks, git2().git_push_update_reference_cb$allocate(this::recordRejectedReference, arena));
-    if (options.pushNegotiation() != null) {
-      git2().git_remote_callbacks$push_negotiation(
-          callbacks, git2().git_push_negotiation$allocate(this::negotiatePush, arena));
-    }
+    git2().git_remote_callbacks$push_negotiation(
+        callbacks,
+        git2().git_push_negotiation$allocate(
+            (updates, count, payload) -> negotiatePush(negotiation, updates, count), arena));
     if (!options.pushOptions().isEmpty()) {
       git2().git_push_options$remote_push_options(
           pushOptions, Native.allocateGitStrarrayOrNull(arena, options.pushOptions()));
@@ -226,14 +226,14 @@ final class RemoteCallbacks {
     return 0;
   }
 
-  private int negotiatePush(MemorySegment updates, long count, MemorySegment payload) {
+  private int negotiatePush(PushNegotiation negotiation, MemorySegment updates, long count) {
     try {
       MemorySegment array = updates.reinterpret(ADDRESS.byteSize() * count);
       List<PushUpdate> pushUpdates = new ArrayList<>();
       for (long index = 0; index < count; index++) {
         pushUpdates.add(PushUpdate.fromNative(array.getAtIndex(ADDRESS, index)));
       }
-      options.pushNegotiation().beforePush(List.copyOf(pushUpdates));
+      negotiation.beforePush(List.copyOf(pushUpdates));
       return cancelIfInterrupted();
     } catch (Throwable e) {
       failure = e;
