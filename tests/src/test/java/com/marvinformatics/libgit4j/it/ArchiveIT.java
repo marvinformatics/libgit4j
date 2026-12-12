@@ -18,7 +18,9 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -98,9 +100,28 @@ class ArchiveIT {
   void writesTheTarOfATreeWithoutACommitComment() throws IOException {
     String tree = git(workTree, "rev-parse", "HEAD^{tree}");
 
-    List<String> ours = tarEntries(archive(tree, new ArchiveOptions()));
+    long before = Instant.now().getEpochSecond();
+    byte[] ours = archive(tree, new ArchiveOptions());
+    long after = Instant.now().getEpochSecond();
 
-    assertThat(ours).isEqualTo(tarEntries(gitArchive("--format=tar", tree))).doesNotContain("g pax_global_header");
+    assertThat(tarEntries(withoutTimes(ours)))
+        .isEqualTo(tarEntries(withoutTimes(gitArchive("--format=tar", tree))))
+        .doesNotContain("g pax_global_header");
+    assertThat(Long.parseLong(new String(ours, 136, 11, StandardCharsets.US_ASCII), 8)).isBetween(before, after);
+  }
+
+  private static byte[] withoutTimes(byte[] tar) {
+    byte[] copy = tar.clone();
+    for (int offset = 0; offset + 512 <= copy.length; ) {
+      if (copy[offset] == 0) {
+        offset += 512;
+        continue;
+      }
+      long size = Long.parseLong(new String(copy, offset + 124, 11, StandardCharsets.US_ASCII), 8);
+      Arrays.fill(copy, offset + 136, offset + 156, (byte) ' ');
+      offset += 512 + (int) ((size + 511) / 512 * 512);
+    }
+    return copy;
   }
 
   @Test
