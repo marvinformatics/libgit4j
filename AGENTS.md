@@ -91,7 +91,8 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Output: verdict `APPROVE` or `CHANGES REQUESTED`, then findings ranked must-fix and should-fix, each with `file:line`, the problem and the fix.
 - Merge when the review is `APPROVE` and every CI check is green. A PR with no checks is not green.
   - For now, one exception: if every failed row is a macOS job cancelled without ever getting a runner (zero steps run) and every other row passed, merge with admin bypass of the `ci` requirement. A macOS job that ran and failed still blocks.
-  - While `main` is red, `ci` fails on every PR. The manager merges only the PR that fixes `main`, with admin bypass, once its review is `APPROVE` and its own rows are green.
+  - While `main`'s tests are red (a test row failed or was skipped in its latest finished Main run; a failed deploy or publish, or a macOS row cancelled without a runner, does not count), `ci` fails on every PR. The manager merges only the PR that fixes `main`, with admin bypass, once its review is `APPROVE` and its own rows are green.
+  - Before merging, the merger confirms that the tests of `main`'s latest finished Main run are green: `ci` checks them only when the PR's CI ran, it reads the latest finished run while a newer one is still in progress, and the ruleset does not require the PR to be up to date with `main`.
 
 ## Git
 
