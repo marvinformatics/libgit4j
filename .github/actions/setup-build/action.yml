@@ -1,10 +1,7 @@
 name: Set up the build
-description: Set up the JDK and restore the Maven wrapper and dependency caches, so test jobs never download from Maven Central
+description: Set up the JDK and the Maven wrapper and dependency caches, fetching only what the saved caches lack, so the build itself runs offline
 
 inputs:
-  cache:
-    description: "warm-up: fetch whatever the caches lack, saving it on main and packing it for this run's jobs elsewhere; require: fail unless the caches and the warm-up's pack hold everything; restore: restore what exists"
-    default: require
   platform:
     description: The cache family, one per runner layout whose cached paths differ
     required: true
@@ -17,9 +14,9 @@ inputs:
   jdk:
     description: The setup-java distribution
     default: temurin
-  unpublished-libgit2-version:
-    description: A libgit4j-libgit2 version assembled by this run, kept out of the saved cache because it is not published
-    default: ""
+  save:
+    description: "Save the wrapper and dependency caches when this is a push to main; set on one job per cache family, so jobs never race to save one key"
+    default: 'false'
 
 runs:
   using: composite
@@ -33,7 +30,8 @@ runs:
         WRAPPER_KEY: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
         DEPS_PREFIX: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-
         DEPS_HASH: ${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/settings.xml', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
-        SAVE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.unpublished-libgit2-version == '' }}
+        ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        SAVE: ${{ inputs.save }}
       run: |
         jdk_version="$(tr -d '\r\n' < .java-version)"
         {
@@ -42,98 +40,24 @@ runs:
           echo "wrapper-key=${WRAPPER_KEY}"
           echo "deps-prefix=${DEPS_PREFIX}"
           echo "deps-key=${DEPS_PREFIX}${DEPS_HASH}"
-          echo "save=${SAVE}"
-          echo "pack=${RUNNER_TEMP}/maven-pack"
+          echo "on-main=${ON_MAIN}"
+          echo "save=$([[ "${ON_MAIN}" == true && "${SAVE}" == true ]] && echo true || echo false)"
         } >> "${GITHUB_OUTPUT}"
-
-    - name: Look up the cached JDK
-      id: jdk-lookup
-      if: inputs.cache == 'warm-up'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ steps.keys.outputs.jdk-directory }}
-        key: ${{ steps.keys.outputs.jdk-key }}
-        lookup-only: true
-
-    - name: Look up the cached Maven wrapper distribution
-      id: wrapper-lookup
-      if: inputs.cache == 'warm-up'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.m2/wrapper
-        key: ${{ steps.keys.outputs.wrapper-key }}
-        lookup-only: true
-
-    - name: Look up the cached Maven dependencies
-      id: deps-lookup
-      if: inputs.cache == 'warm-up'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.m2/repository
-        key: ${{ steps.keys.outputs.deps-key }}
-        lookup-only: true
-
-    - name: Decide whether anything is left to set up
-      id: needed
-      shell: bash
-      env:
-        WARM: ${{ inputs.cache == 'warm-up' && (steps.jdk-lookup.outputs.cache-hit == 'true' || steps.keys.outputs.save != 'true') && steps.wrapper-lookup.outputs.cache-hit == 'true' && steps.deps-lookup.outputs.cache-hit == 'true' }}
-      run: |
-        if [[ "${WARM}" == true ]]; then
-          echo "Every cache this run needs is already saved; nothing to warm up"
-          echo "setup=false" >> "${GITHUB_OUTPUT}"
-        else
-          echo "setup=true" >> "${GITHUB_OUTPUT}"
-        fi
-
-    - name: Check out the whole tree, if the warm-up fetched only the files the cache keys hash
-      if: inputs.cache == 'warm-up' && steps.needed.outputs.setup == 'true'
-      shell: bash
-      run: git sparse-checkout disable
-
-    - name: Download what the warm-up packed for this run, if the saved caches lack something
-      if: inputs.cache != 'warm-up'
-      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-      with:
-        pattern: maven-pack-${{ inputs.module }}-${{ inputs.platform }}
-        path: ${{ steps.keys.outputs.pack }}
-        merge-multiple: true
-
-    - name: Read what the pack holds
-      id: pack
-      if: inputs.cache != 'warm-up'
-      shell: bash
-      env:
-        PACK: ${{ steps.keys.outputs.pack }}
-        DEPS_KEY: ${{ steps.keys.outputs.deps-key }}
-      run: |
-        if [[ -f "${PACK}/m2.tar" ]]; then
-          echo "The warm-up packed what the saved caches lack: $(tr '\n' ' ' < "${PACK}/contents")"
-          {
-            echo "packed=true"
-            echo "deps-key=$(cat "${PACK}/deps-base-key")"
-            grep -qx wrapper "${PACK}/contents" && echo "wrapper-packed=true" || echo "wrapper-packed=false"
-          } >> "${GITHUB_OUTPUT}"
-        else
-          printf '%s\n' "packed=false" "deps-key=${DEPS_KEY}" "wrapper-packed=false" >> "${GITHUB_OUTPUT}"
-        fi
 
     - name: Restore the JDK
       id: jdk
-      if: steps.needed.outputs.setup == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.keys.outputs.jdk-directory }}
         key: ${{ steps.keys.outputs.jdk-key }}
 
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-      if: steps.needed.outputs.setup == 'true'
       with:
         distribution: ${{ inputs.jdk }}
         java-version-file: .java-version
 
-    - name: Save the JDK
-      if: steps.keys.outputs.save == 'true' && steps.needed.outputs.setup == 'true' && steps.jdk.outputs.cache-hit != 'true'
+    - name: Save the JDK, whose key is this runner's own OS and architecture
+      if: steps.keys.outputs.on-main == 'true' && steps.jdk.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.keys.outputs.jdk-directory }}
@@ -141,66 +65,37 @@ runs:
 
     - name: Restore the Maven wrapper distribution
       id: wrapper
-      if: steps.needed.outputs.setup == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/wrapper
         key: ${{ steps.keys.outputs.wrapper-key }}
-        fail-on-cache-miss: ${{ inputs.cache == 'require' && steps.pack.outputs.wrapper-packed != 'true' }}
 
-    - name: Restore the Maven dependencies
-      id: deps
-      if: inputs.cache != 'warm-up' && steps.pack.outputs.deps-key != ''
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.m2/repository
-        key: ${{ steps.pack.outputs.deps-key }}
-        fail-on-cache-miss: ${{ inputs.cache == 'require' }}
-
-    - name: Unpack what the warm-up packed over the restored caches
-      if: steps.pack.outputs.packed == 'true'
+    - name: Download the Maven wrapper distribution
+      if: steps.wrapper.outputs.cache-hit != 'true'
       shell: bash
-      env:
-        PACK: ${{ steps.keys.outputs.pack }}
-      run: tar -xf - -C ~/.m2 < "${PACK}/m2.tar"
+      run: ${{ inputs.mvnw }} -B --version
 
-    - name: Restore the nearest saved Maven dependencies, so only what changed since comes from Maven Central
-      id: deps-nearest
-      if: inputs.cache == 'warm-up' && steps.needed.outputs.setup == 'true' && steps.deps-lookup.outputs.cache-hit != 'true'
+    - name: Save the Maven wrapper distribution
+      if: steps.keys.outputs.save == 'true' && steps.wrapper.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/wrapper
+        key: ${{ steps.keys.outputs.wrapper-key }}
+
+    - name: Restore the Maven dependencies, or the nearest saved ones so only what changed since comes from Maven Central
+      id: deps
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository
         key: ${{ steps.keys.outputs.deps-key }}
         restore-keys: ${{ steps.keys.outputs.deps-prefix }}
 
-    - name: Mark what the caches held, so the files downloaded after it can be packed
-      if: inputs.cache == 'warm-up' && steps.needed.outputs.setup == 'true'
-      shell: bash
-      env:
-        PACK: ${{ steps.keys.outputs.pack }}
-      run: |
-        mkdir -p "${PACK}" ~/.m2
-        touch "${PACK}/restored"
-
-    - name: Download the Maven wrapper distribution
-      if: inputs.cache == 'warm-up' && steps.needed.outputs.setup == 'true' && steps.wrapper.outputs.cache-hit != 'true'
-      shell: bash
-      run: ${{ inputs.mvnw }} -B --version
-
-    - name: Save the Maven wrapper distribution
-      if: steps.keys.outputs.save == 'true' && inputs.cache == 'warm-up' && steps.needed.outputs.setup == 'true' && steps.wrapper.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.m2/wrapper
-        key: ${{ steps.keys.outputs.wrapper-key }}
-
-    - name: Download every dependency and plugin the api test, snapshot and release jobs use
-      if: inputs.cache == 'warm-up' && inputs.module == 'api' && steps.deps-lookup.outputs.cache-hit != 'true'
+    - name: Download every dependency and plugin the api test, snapshot and release builds use
+      if: inputs.module == 'api' && steps.deps.outputs.cache-hit != 'true'
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
         PLATFORM: ${{ inputs.platform }}
-        UNPUBLISHED_LIBGIT2_VERSION: ${{ inputs.unpublished-libgit2-version }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
         "${MVNW}" -B -ntp -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
@@ -216,14 +111,9 @@ runs:
         done
         "${MVNW}" -B -ntp clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
           -Dit.test=FirstLibgit2CallIT -Dfailsafe.failIfNoSpecifiedTests=false
-        project="${HOME}/.m2/repository/com/marvinformatics/libgit4j"
-        find "${project}" -path "${project}/libgit4j-libgit2" -prune -o -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
-        if [[ -n "${UNPUBLISHED_LIBGIT2_VERSION}" ]]; then
-          rm -rf "${project}/libgit4j-libgit2/${UNPUBLISHED_LIBGIT2_VERSION}"
-        fi
 
     - name: Download every dependency, plugin and the jextract the libgit2 jobs use
-      if: inputs.cache == 'warm-up' && inputs.module == 'libgit2' && steps.deps-lookup.outputs.cache-hit != 'true'
+      if: inputs.module == 'libgit2' && steps.deps.outputs.cache-hit != 'true'
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
@@ -232,43 +122,23 @@ runs:
         "${MVNW}" -B -ntp -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip \
           -Dtest=NativeLibraryTest -Dsurefire.failIfNoSpecifiedTests=false \
           || { grep -v ': warning: ' libgit2/target/jextract/dump-includes.log; exit 1; }
-        rm -rf "${HOME}/.m2/repository/com/marvinformatics/libgit4j"
+
+    - name: Leave libgit4j's own artifacts out of the saved dependencies, except a published libgit4j-libgit2
+      if: steps.keys.outputs.save == 'true' && steps.deps.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MODULE: ${{ inputs.module }}
+      run: |
+        project="${HOME}/.m2/repository/com/marvinformatics/libgit4j"
+        if [[ "${MODULE}" == libgit2 ]]; then
+          rm -rf "${project}"
+        else
+          find "${project}" -path "${project}/libgit4j-libgit2" -prune -o -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
+        fi
 
     - name: Save the Maven dependencies
-      if: steps.keys.outputs.save == 'true' && inputs.cache == 'warm-up' && steps.deps-lookup.outputs.cache-hit != 'true'
+      if: steps.keys.outputs.save == 'true' && steps.deps.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository
         key: ${{ steps.keys.outputs.deps-key }}
-
-    - name: Pack what this run fetched beyond the saved caches, as only main saves caches
-      id: packing
-      if: steps.keys.outputs.save != 'true' && inputs.cache == 'warm-up' && steps.needed.outputs.setup == 'true' && (steps.wrapper.outputs.cache-hit != 'true' || steps.deps-lookup.outputs.cache-hit != 'true')
-      shell: bash
-      env:
-        PACK: ${{ steps.keys.outputs.pack }}
-        DEPS_BASE_KEY: ${{ steps.deps-lookup.outputs.cache-hit == 'true' && steps.keys.outputs.deps-key || steps.deps-nearest.outputs.cache-matched-key }}
-        DEPS_FETCHED: ${{ steps.deps-lookup.outputs.cache-hit != 'true' }}
-        WRAPPER_FETCHED: ${{ steps.wrapper.outputs.cache-hit != 'true' }}
-      run: |
-        printf '%s' "${DEPS_BASE_KEY}" > "${PACK}/deps-base-key"
-        parts=()
-        if [[ "${DEPS_FETCHED}" == true ]]; then
-          parts+=(repository)
-        fi
-        if [[ "${WRAPPER_FETCHED}" == true ]]; then
-          parts+=(wrapper)
-        fi
-        printf '%s\n' "${parts[@]}" > "${PACK}/contents"
-        (cd ~/.m2 && find "${parts[@]}" -type f -cnewer "${PACK}/restored" -print0 | tar --null -T - -cf -) > "${PACK}/m2.tar"
-        rm "${PACK}/restored"
-        echo "Packed $(tar -tf - < "${PACK}/m2.tar" | wc -l) files on top of ${DEPS_BASE_KEY:-no saved dependency cache}"
-
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: steps.packing.outcome == 'success'
-      with:
-        name: maven-pack-${{ inputs.module }}-${{ inputs.platform }}
-        path: ${{ steps.keys.outputs.pack }}
-        retention-days: 1
-        overwrite: true
-        if-no-files-found: error

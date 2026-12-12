@@ -73,40 +73,9 @@ jobs:
             exit 1
           fi
 
-  warm-up:
-    name: warm-up libgit2 ${{ matrix.classifier }}
-    needs: version
-    if: needs.version.outputs.published == 'false'
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { classifier: linux-x86_64, runner: ubuntu-24.04, mvnw: ./mvnw }
-          - { classifier: linux-aarch64, runner: ubuntu-24.04-arm, mvnw: ./mvnw }
-          - { classifier: macos-aarch64, runner: macos-latest, mvnw: ./mvnw }
-          - { classifier: macos-x86_64, runner: macos-15-intel, mvnw: ./mvnw }
-          - { classifier: windows-x86_64, runner: windows-2025, mvnw: ./mvnw.cmd }
-          - { classifier: windows-aarch64, runner: windows-11-arm, mvnw: ./mvnw.cmd, jdk: microsoft }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
-
-      - uses: ./.github/actions/setup-build
-        with:
-          cache: warm-up
-          module: libgit2
-          platform: host-${{ matrix.classifier }}
-          mvnw: ${{ matrix.mvnw }}
-          jdk: ${{ matrix.jdk || 'temurin' }}
-
   native:
     name: native ${{ matrix.classifier }}
-    needs: [version, warm-up]
+    needs: version
     if: needs.version.outputs.published == 'false'
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -170,6 +139,7 @@ jobs:
           platform: host-${{ matrix.classifier }}
           mvnw: ${{ matrix.mvnw }}
           jdk: ${{ matrix.jdk || 'temurin' }}
+          save: true
 
       - name: Generate the ${{ matrix.os }} bindings and test them against this libgit2
         run: ${{ matrix.mvnw }} -B -ntp -o -Plibgit2 -pl libgit2 verify -Dlibgit2.native.skip

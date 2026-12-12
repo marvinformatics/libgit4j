@@ -70,8 +70,8 @@ declare, nor would send them to a `github` repository some dependency's pom
 declares elsewhere. It also keeps the repository out of the published POMs.
 
 In CI, `setup-java` writes that `github` server with the job's
-`GITHUB_TOKEN`, and the warm-up resolves the snapshot with `packages: read`,
-while test rows stay offline. Pull requests from forks get a read-only
+`GITHUB_TOKEN`, and each job's cache-fill step resolves the snapshot with
+`packages: read`, while the build after it stays offline. Pull requests from forks get a read-only
 `GITHUB_TOKEN`, which should still read this repository's packages. If
 GitHub Packages refuses it (401 or 403), the fork's pull request treats the
 snapshot as unpublished, with a warning, and builds libgit4j-libgit2 itself;
@@ -318,7 +318,8 @@ version, and its sha256 in the pom is verified before it is unpacked.
 
 CI installs nothing on its runners: the test rows use the git, curl and unzip
 that ship on each GitHub-hosted runner, and fail with a clear error if that git
-is older than 2.29.
+is older than 2.29. Each row fills its own Maven caches and builds on the same
+runner, with no separate warm-up job.
 
 ## libgit2 updates
 
