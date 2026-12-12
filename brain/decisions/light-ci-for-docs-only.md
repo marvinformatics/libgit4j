@@ -4,6 +4,7 @@ title: Brain-only and markdown-only PRs run a light build
 updated: 2026-12-12
 sources:
   - owner 2026-12-12 "PRs that are brain only need a much lighter build"
+  - https://github.com/marvinformatics/libgit4j/pull/52
 ---
 
 # Brain-only and markdown-only PRs run a light build
@@ -15,17 +16,21 @@ build java code on .md changes".
 
 ## Decision
 
-- A PR that changes only `brain/` or only markdown files runs the brain
-  validation and nothing else: no Java build, no test rows on six
-  platforms.
+- A PR takes the light path only if every changed file is `.md`, with two
+  exceptions that still take the full build:
+  - `docs/examples.md`, because `DocsExamplesTest` compiles it;
+  - anything under `libgit2/`, because a change there bumps
+    libgit4j-libgit2.
+- The light path runs the brain validation and nothing else: no Java build,
+  no test rows on six platforms.
 - The required `ci` check still reports on such a PR, so the "Protect main"
   ruleset needs no change and a PR is never left without checks.
 
 ## How it is applied
 
-Planned: the coding agent implements it in a CI PR after #50. The brain
-validation today is `BrainTest`, a JUnit test in the `tests` module; how it
-runs without the Java build is for that PR to settle.
+Being implemented in #52 (pending), which also moves the brain validation
+from `BrainTest` in the `tests` module to `.github/scripts/CheckBrain.java`,
+so it runs without the Java build.
 
 See [CI and caching](../concepts/ci-and-caching.md),
 [protect main](protect-main.md) and the [OKF brain](okf-brain.md).

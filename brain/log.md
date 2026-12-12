@@ -202,3 +202,9 @@ Append-only. One entry per ingest, newest last.
   client written with Feign, active through `ServiceLoader` once on the
   classpath. `libgit4j-api` takes no Feign dependency and grows public filter
   and pre-push hooks for it. The master plan gets a Modules section.
+- From #54's review: the owner said "consider" a module of its own; the
+  manager settled it as a separate module, and `ServiceLoader` activation is
+  the manager's design. The other bindings ship no LFS in core, and
+  LibGit2Sharp users plug it in through the filter API. The light-CI rule is
+  #52's: only `.md` changes, except `docs/examples.md` and anything under
+  `libgit2/`.

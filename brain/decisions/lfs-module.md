@@ -24,13 +24,21 @@ sources:
 ## Decision
 
 - **Its own module:** `libgit4j-lfs`, JPMS and package
-  `com.marvinformatics.libgit4j.lfs`. Users opt in by adding it.
-- **Feign** writes its LFS HTTP client (the batch API). `libgit4j-api` takes
-  no Feign dependency.
+  `com.marvinformatics.libgit4j.lfs`. Users opt in by adding it. The owner
+  said "consider" a module of its own; the manager settled it as a separate
+  module.
+- **Feign** writes its LFS HTTP client (the batch API), as the owner asked.
+  `libgit4j-api` takes no Feign dependency.
 - **Public hooks in the api:** `libgit4j-api` grows a public filter hook and
   a pre-push hook for the module to build on.
 - **Zero-config once present:** the module is found through `ServiceLoader`
-  and is active as soon as it is on the classpath.
+  and is active as soon as it is on the classpath. This is the manager's
+  design, not the owner's words. Under JPMS, `ServiceLoader` needs a `uses`
+  clause in `libgit4j-api`'s `module-info`.
+- **The other bindings agree:** git2-rs, LibGit2Sharp, pygit2 and Rugged ship
+  no LFS in their core, and LibGit2Sharp users plug LFS in through its filter
+  API. That supports an opt-in module on a filter hook
+  ([follow the other bindings](follow-other-bindings.md)).
 - **How it works**, as JGit's `org.eclipse.jgit.lfs`: smudge downloads
   through the LFS batch API, clean stores the object and stages a pointer,
   and push uploads objects first. It sits on libgit2's filter API
