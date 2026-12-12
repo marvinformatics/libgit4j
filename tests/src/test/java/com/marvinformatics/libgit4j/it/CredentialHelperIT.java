@@ -13,6 +13,9 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,7 +38,8 @@ class CredentialHelperIT {
   @TempDir Path work;
   @TempDir Path scratch;
 
-  private final Path globalConfig = Path.of(System.getenv("GIT_CONFIG_GLOBAL"));
+  private final Path globalConfig = Path.of(
+      Objects.requireNonNull(System.getenv("GIT_CONFIG_GLOBAL"), "run through failsafe: GIT_CONFIG_GLOBAL unset"));
   private GitHttpBackend server;
   private String url;
 
@@ -102,6 +106,29 @@ class CredentialHelperIT {
     assertThatThrownBy(() -> Git.local().clone(url, scratch.resolve("clone")))
         .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
         .hasMessageContaining("rejected the credentials for user '" + USERNAME + "'");
+  }
+
+  @Test
+  void cancelsWhenTheThreadIsInterruptedWhileAHelperHangs() throws InterruptedException {
+    Path started = scratch.resolve("helper-started");
+    configure(globalConfig, "!f() { echo started > '" + forwardSlashes(started) + "'; sleep 600; }; f");
+    AtomicReference<Throwable> thrown = new AtomicReference<>();
+    Thread cloning = Thread.ofPlatform().start(() -> {
+      try {
+        Git.local().clone(url, scratch.resolve("clone")).close();
+      } catch (Throwable e) {
+        thrown.set(e);
+      }
+    });
+    while (!Files.exists(started) && cloning.isAlive()) {
+      Thread.sleep(10);
+    }
+
+    cloning.interrupt();
+    cloning.join(Duration.ofMinutes(1));
+
+    assertThat(cloning.isAlive()).isFalse();
+    assertThat(thrown.get()).isInstanceOfSatisfying(GitException.class, e -> assertThat(e.isCancelled()).isTrue());
   }
 
   private Path storedCredentials(String password) {

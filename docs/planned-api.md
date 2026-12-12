@@ -152,9 +152,15 @@ for HTTPS asks git's credential helpers if it comes from `Git.local()` or
 The helpers are asked through `git credential fill`, run in an empty
 directory outside any repository with `GIT_CEILING_DIRECTORIES` set, so only
 the global (`~/.gitconfig` or `GIT_CONFIG_GLOBAL`), XDG, system and
-ProgramData config choose them, never a repository's `.git/config`. Prompts
-are off (`GIT_TERMINAL_PROMPT=0` and no `askpass` program), so without a
-helper that answers, or without `git` on the `PATH`, there are no credentials.
+ProgramData config choose them, never a repository's `.git/config`. git's own
+prompts are off (`GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS` and `SSH_ASKPASS`
+unset, `core.askPass` empty), and Git Credential Manager is told never to
+interact (`GCM_INTERACTIVE=never`, `GCM_GUI_PROMPT=false`). Other helpers
+have no such switch: `osxkeychain` may show the macOS keychain's access
+dialog, and `libsecret` may ask to unlock the desktop keyring. Interrupting
+the thread kills `git credential fill` and every process it started, and
+cancels the command. Without a helper that answers, or without `git` on the
+`PATH`, there are no credentials.
 Each helper answers for the host that asks, so its credentials go only there.
 Credentials the server rejects fail with `AUTH`; libgit4j does not run `git
 credential approve` or `reject`, so helpers such as `store` and `cache` are

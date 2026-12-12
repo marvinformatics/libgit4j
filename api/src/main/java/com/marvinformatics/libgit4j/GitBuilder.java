@@ -61,9 +61,12 @@ public final class GitBuilder {
    * and ProgramData config levels choose the helpers ({@code credential.helper} and {@code
    * credential.<url>.*}), never a repository's own config, so a cloned or opened repository cannot run
    * a command through them. Each helper answers for the host that asks, so its credentials go only
-   * there. It never prompts, and without {@code git} on the {@code PATH} or a helper that answers
-   * there are no credentials. Credentials the server rejects fail with {@link ErrorCode#AUTH}; they
-   * are neither stored nor erased, as {@code git credential approve} and {@code reject} would.
+   * there. git itself never prompts on the terminal nor runs an {@code askpass} program, and Git
+   * Credential Manager is told never to interact; a helper's own UI, such as the macOS keychain's
+   * access dialog, may still appear. Interrupting the thread stops a helper that hangs and cancels
+   * the command. Without {@code git} on the {@code PATH} or a helper that answers there are no
+   * credentials. Credentials the server rejects fail with {@link ErrorCode#AUTH}; they are neither
+   * stored nor erased, as {@code git credential approve} and {@code reject} would.
    */
   public GitBuilder withCredentialHelper() {
     credentialHelper = true;

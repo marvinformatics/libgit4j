@@ -11,19 +11,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 
 /**
  * git's credential helpers, asked through {@code git credential fill} as the git CLI asks them for an
  * HTTP(S) URL. It runs in an empty directory that no repository encloses, so only the global, XDG,
- * system and ProgramData config levels choose the helpers, never a repository's own config. It never
- * prompts: the terminal and {@code askpass} programs are turned off, so without a helper that answers
- * there are no credentials.
+ * system and ProgramData config levels choose the helpers, never a repository's own config. git
+ * neither prompts on the terminal nor runs an {@code askpass} program, and Git Credential Manager is
+ * told never to interact; a helper's own UI, such as the macOS keychain's access dialog, is beyond
+ * its reach. An interrupted thread stops it and every process it started, and gets no credentials.
  */
 final class CredentialHelper {
 
   private static final List<String> COMMAND = List.of("git", "-c", "core.askPass=", "credential", "fill");
   private static final List<String> REPOSITORY_VARIABLES =
       List.of("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_ASKPASS", "SSH_ASKPASS");
+  private static final Map<String, String> NON_INTERACTIVE =
+      Map.of("GIT_TERMINAL_PROMPT", "0", "GCM_INTERACTIVE", "never", "GCM_GUI_PROMPT", "false");
 
   record Credential(String username, String password) {
 
@@ -40,15 +44,28 @@ final class CredentialHelper {
       return Optional.empty();
     }
     String request = "url=" + Urls.anonymize(url) + "\n" + (username == null ? "" : "username=" + username + "\n");
+    Path outsideAnyRepository;
     try {
-      Path outsideAnyRepository = Files.createTempDirectory("libgit4j-credential");
-      try {
-        return run(request + "\n", outsideAnyRepository);
-      } finally {
-        Files.delete(outsideAnyRepository);
-      }
+      outsideAnyRepository = Files.createTempDirectory("libgit4j-credential");
     } catch (IOException e) {
-      throw new UncheckedIOException("Cannot run git credential fill in a directory of its own", e);
+      throw new UncheckedIOException("Cannot create a directory to run git credential fill in", e);
+    }
+    Optional<Credential> answer;
+    try {
+      answer = run(request + "\n", outsideAnyRepository);
+    } catch (RuntimeException | Error failure) {
+      Failures.cleanUpAfter(failure, () -> deleteIfExists(outsideAnyRepository));
+      throw failure;
+    }
+    deleteIfExists(outsideAnyRepository);
+    return answer;
+  }
+
+  private static void deleteIfExists(Path directory) {
+    try {
+      Files.deleteIfExists(directory);
+    } catch (IOException e) {
+      throw new UncheckedIOException("Cannot delete " + directory, e);
     }
   }
 
@@ -60,7 +77,7 @@ final class CredentialHelper {
     ProcessBuilder builder = new ProcessBuilder(COMMAND).directory(directory.toFile());
     Map<String, String> environment = builder.environment();
     REPOSITORY_VARIABLES.forEach(environment::remove);
-    environment.put("GIT_TERMINAL_PROMPT", "0");
+    environment.putAll(NON_INTERACTIVE);
     environment.put("GIT_CEILING_DIRECTORIES", directory.getParent().toString());
     Process process;
     try {
@@ -76,13 +93,15 @@ final class CredentialHelper {
       } catch (IOException exitedEarly) {
         return Optional.empty();
       }
-      String answer = stdout.join();
-      return process.waitFor() == 0 ? parse(answer) : Optional.empty();
+      return process.waitFor() == 0 ? parse(stdout.get()) : Optional.empty();
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      throw Native.newInterruptCancellationException();
+      return Optional.empty();
+    } catch (ExecutionException unreadable) {
+      return Optional.empty();
     } finally {
-      process.destroy();
+      process.descendants().forEach(ProcessHandle::destroyForcibly);
+      process.destroyForcibly();
     }
   }
 
