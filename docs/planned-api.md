@@ -83,6 +83,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `rebase(branch, upstream, onto[, RebaseOptions])`, `openRebase([RebaseOptions])` | `git rebase --merge --onto <onto> <upstream> <branch>` | Start a `Rebase`, or resume the one in progress; `null` branch is HEAD, `null` onto is upstream |
 | `stashSave(stasher[, StashSaveOptions])`, `stashes()` | `git stash push`, `git stash list` | Save local changes as `stash@{0}`, empty when nothing changed; list `StashEntry(index, message, id)`, newest first |
 | `stashApply(index[, StashApplyOptions])`, `stashPop(index[, StashApplyOptions])`, `stashDrop(index)` | `git stash apply`, `pop`, `drop` | Bring a stash back, keeping or dropping it, or delete it |
+| `reflog(name)`, `reflogRename(old, new)`, `reflogDelete(name)` | `git reflog show <ref>`, `git reflog delete` | Read a reference's `Reflog`, move it or delete it |
 | `state()`, `stateCleanup()`, `message()`, `messageRemove()` | `git status`, `git merge --abort` minus the reset | The `RepositoryState`; remove `MERGE_HEAD` and friends; read or remove `MERGE_MSG` |
 | `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
 | `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
@@ -228,7 +229,17 @@ ignored file whatever the paths, so `paths` with `includeUntracked` or
 `StashApplyOptions` is `git stash apply` by default: `reinstateIndex(true)` is
 `--index`, `checkoutOptions` updates the work tree, and `progress` is told each
 `StashApplyProgress` stage. Staged changes fail with `UNCOMMITTED` and local
-changes in the way with `CONFLICT`, leaving everything as it was.
+changes in the way with `CONFLICT`, leaving everything as it was. What
+`progress` throws stops the apply and comes back as the cause of a
+`GitException` of `USER` and `CALLBACK`, as remote callbacks do.
+
+## Reflog
+
+A reference's reflog, read into memory: `entries()`, `entry(i)` and
+`entryCount()`, newest first, each a `ReflogEntry(oldId, newId, committer,
+message)`. `append(newId, committer, message)` and `remove(i,
+rewritePreviousEntry)` change it in memory; `write()` saves it. Reading a
+reference without a reflog creates an empty one, as libgit2 does.
 
 ## Signature
 

@@ -4,6 +4,7 @@ import static com.marvinformatics.libgit4j.it.GitCli.git;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.marvinformatics.libgit4j.ErrorClass;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.InitOptions;
@@ -163,6 +164,29 @@ class StashIT {
   }
 
   @Test
+  void resetsStagedChangesAndNewFilesOfTheGivenPathsLikeGit() throws IOException {
+    write("a.txt", "staged\n");
+    write("b.txt", "new\n");
+    git(workTree, "add", "a.txt", "b.txt");
+    write("c.txt", "changed\n");
+
+    try (Repository repository = Repository.open(workTree)) {
+      repository.stashSave(STASHER, new StashSaveOptions().paths(List.of("a.txt")));
+    }
+    assertThat(git(workTree, "status", "--porcelain").lines()).containsExactly("A  b.txt", " M c.txt");
+    assertThat(workTree.resolve("a.txt")).hasContent("a");
+    assertThat(git(workTree, "show", "stash@{0}:a.txt")).isEqualTo("staged");
+    assertThat(git(workTree, "show", "stash@{0}^2:a.txt")).isEqualTo("staged");
+
+    try (Repository repository = Repository.open(workTree)) {
+      repository.stashSave(STASHER, new StashSaveOptions().paths(List.of("b.txt")));
+    }
+    assertThat(git(workTree, "status", "--porcelain")).isEqualTo(" M c.txt");
+    assertThat(workTree.resolve("b.txt")).doesNotExist();
+    assertThat(git(workTree, "show", "stash@{0}:b.txt")).isEqualTo("new");
+  }
+
+  @Test
   void keepsTheIndexOfTheGivenPathsWithKeepIndex() throws IOException {
     write("a.txt", "staged\n");
     git(workTree, "add", "a.txt");
@@ -309,7 +333,11 @@ class StashIT {
               new StashApplyOptions().progress(stage -> {
                 throw stop;
               })))
-          .isSameAs(stop);
+          .isInstanceOfSatisfying(GitException.class, e -> {
+            assertThat(e.code()).isEqualTo(ErrorCode.USER);
+            assertThat(e.errorClass()).isEqualTo(ErrorClass.CALLBACK);
+          })
+          .hasCause(stop);
       assertThat(repository.stashes()).hasSize(1);
     }
     assertThat(stages)

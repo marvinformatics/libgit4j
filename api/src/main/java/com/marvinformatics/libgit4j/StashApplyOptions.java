@@ -32,8 +32,9 @@ public final class StashApplyOptions {
   }
 
   /**
-   * Told each {@link StashApplyProgress} stage on the calling thread. What it throws stops the apply
-   * and is rethrown.
+   * Told each {@link StashApplyProgress} stage on the calling thread. What it throws stops the apply,
+   * which then throws a {@link GitException} of {@link ErrorCode#USER} and {@link
+   * ErrorClass#CALLBACK} with it as the cause.
    */
   public StashApplyOptions progress(Consumer<StashApplyProgress> progress) {
     this.progress = progress;
