@@ -48,8 +48,10 @@ sources:
   per-operation host-key checks. What it loses: `~/.ssh/config` and FIDO
   keys.
 - One `libgit2/` PR builds it and publishes the next libgit4j-libgit2,
-  expected as `2.0.0-rc.1-4`; the number shifts if another `libgit2/` PR
-  lands first ([libgit2 versioning](libgit2-versioning.md)).
+  first expected as `2.0.0-rc.1-4`; the number shifts if another `libgit2/`
+  PR lands first ([libgit2 versioning](libgit2-versioning.md)). Agent C's
+  bindings PR takes `2.0.0-rc.1-4-SNAPSHOT`, so the libssh2 PR follows at
+  `2.0.0-rc.1-5-SNAPSHOT` ([snapshot phase](snapshot-phase.md)).
 - Then the api wraps SSH keys and host-key checks, for JGit parity in 0.3.0.
   Agent A owns both; see the [master plan](../plan/master-plan.md).
 
@@ -70,8 +72,8 @@ manager's decisions, except explicit RSA, which is the owner's:
   and `|| pinned.equals(key.fingerprint())` trusts a pinned key. A yes/no
   answer covers every case without a status enum, and the caller sees
   libgit2's `known_hosts` verdict instead of guessing what passthrough
-  does. MD5 and SHA-1 fingerprints are left out, as OpenSSH stopped showing
-  them by default in 6.8.
+  does. MD5 and SHA-1 fingerprints are left out; OpenSSH has shown SHA-256
+  by default since 6.8, replacing MD5.
 - **Home directory:** `Libgit4j.setHomeDirectory`, `resetHomeDirectory` and
   `homeDirectory` wrap libgit2's homedir option, following pygit2's
   `settings.homedir`.

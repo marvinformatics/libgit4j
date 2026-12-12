@@ -52,6 +52,13 @@ sources:
 
 Agent A's CI PR updates the root AGENTS.md and `docs/` for the phase.
 
+## Status
+
+Live on `main` since [#66](https://github.com/marvinformatics/libgit4j/pull/66) merged as a2b990e. The
+first libgit4j-libgit2 snapshot is agent C's bindings PR, at
+`2.0.0-rc.1-4-SNAPSHOT`; agent A's libssh2 PR follows at
+`2.0.0-rc.1-5-SNAPSHOT`.
+
 ## Proof run
 
 [#66](https://github.com/marvinformatics/libgit4j/pull/66)'s proof was a
