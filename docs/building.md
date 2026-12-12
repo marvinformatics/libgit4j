@@ -176,6 +176,9 @@ On every platform, SSH goes through libssh2, built statically with OpenSSL as
 its crypto backend. OpenSSL is also built statically, and on Linux it serves
 HTTPS too. Both come from releases pinned by version and sha256 in
 `libgit2/Dockerfile`; `build.sh` reads those same `ARG`s on macOS and Windows.
+There it also hides pkg-config from libgit2's configure step, which would
+otherwise link a libssh2 the host has installed, such as Homebrew's, in place
+of the static one.
 
 OpenSSL is the only libssh2 backend with ed25519 keys. WinCNG has none and
 offers ECDSA only behind a build flag, and mbedTLS has none either. libssh2 is

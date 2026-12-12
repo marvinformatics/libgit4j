@@ -102,6 +102,11 @@ build_libssh2() {
   "${deps_dir}/build/libssh2-check/${check}"
 }
 
+configure_libgit2() {
+  PKG_CONFIG_PATH='' PKG_CONFIG_LIBDIR="${deps_dir}/no-pkg-config" \
+    cmake -S "${source_dir}" -B "${work_dir}" "${common_options[@]}" "$@"
+}
+
 build_macos() {
   local classifier target
   case "$(uname -m)" in
@@ -117,7 +122,7 @@ build_macos() {
     make install_dev
   )
   build_libssh2 libssh2-check -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-  cmake -S "${source_dir}" -B "${work_dir}" "${common_options[@]}" \
+  configure_libgit2 \
     -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
     -DUSE_HTTPS=SecureTransport \
     -DUSE_AUTH_NEGOTIATE=ON \
@@ -159,7 +164,7 @@ build_windows() {
   build_libssh2 Release/libssh2-check.exe -A "${arch}" \
     -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DOPENSSL_MSVC_STATIC_RT=TRUE
   deps="$(cygpath -m "${deps_dir}")"
-  cmake -S "${source_dir}" -B "${work_dir}" "${common_options[@]}" \
+  configure_libgit2 \
     -A "${arch}" \
     -DUSE_HTTPS=WinHTTP \
     -DLIBSSH2_INCLUDE_DIR="${deps}/libssh2/include" \
