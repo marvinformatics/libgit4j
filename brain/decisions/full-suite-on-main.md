@@ -12,6 +12,8 @@ sources:
   - owner dialog 2026-12-12 "Fail, admin bypass"
   - owner dialog 2026-12-12 "Full suite (Recommended)"
   - owner dialog 2026-12-12 "Except docs and brain only prs"
+  - owner 2026-12-12 "Do PR speed up first"
+  - owner dialog 2026-12-12 "Keep -T off (Recommended)"
 ---
 
 # Full suite on main, one Ubuntu row on PRs, red main fails every PR
@@ -91,6 +93,24 @@ tests, so they can't break or fix main."
 
 Answer (free text): "Except docs and brain only prs".
 
+2026-12-12: "Do PR speed up first"
+
+2026-12-12, owner dialog. Question: "You asked to "Enable parallel tests
+and threads on maven modules". #125 enabled parallel tests but left Maven
+-T off: the modules form a chain (api → lfs → tests), so -T measured no
+gain. Keep it off?"
+
+- "Keep -T off (Recommended)": "No measured benefit while every module
+  depends on the previous one; it can be turned on if independent modules
+  appear."
+- "Turn -T on anyway": "Add -T 1C to .mvn/maven.config; harmless today,
+  and ready if modules ever stop being a chain."
+
+Answer: "Keep -T off (Recommended)".
+
+2026-12-12, following up: "Wait, on maven 4 don't build parelalize pet
+phase?"
+
 ## Decision
 
 The target, the owner's: "2 minutes it's your goal on PRs". Reading it as
@@ -114,7 +134,17 @@ under `libgit2/`; [light build for markdown-only PRs](light-ci-for-docs-only.md)
 skips the gate and merges normally, the owner's decision ("Except docs and
 brain only prs"). The detection is the manager's reading, open to the
 owner's override: a required job checks the latest completed Main run,
-and cancelled runs are ignored.
+and cancelled runs are ignored. "Red" means Main's `build / ci` test result
+failed; a deploy or publish failure, or a macOS row cancelled without a
+runner, doesn't block PRs (a follow-up gate PR from agent A). Because the
+gate runs only at PR CI time, the merger also confirms that `main`'s
+latest finished tests are green before merging.
+
+Rows and gate are applied in
+[#127](https://github.com/marvinformatics/libgit4j/pull/127), merged as
+31ce2a1, with the root AGENTS.md's merge exception. Measured with a warm
+cache, the linux row takes 1:09 and the PR 1:38 wall clock, under the
+owner's 2 minutes.
 
 Warm-up and build in the same runner, the owner's decision ("Yes, same
 runner (Recommended)"): the separate warm-up jobs are dropped. Each test
@@ -124,20 +154,30 @@ per cache key saves the cache. The root AGENTS.md's rule becomes "only a
 job's cache-fill step talks to Maven Central and GitHub Packages", and the
 "less then 10 seconds on a follow up" order now applies to that step on a
 warm cache. The reason: a macOS row today waits for a runner twice. Agent
-A does it in [#125](https://github.com/marvinformatics/libgit4j/pull/125),
-the first speed-up PR.
+A did it in [#125](https://github.com/marvinformatics/libgit4j/pull/125),
+merged as 6759b43: on `main` one row per cache family saves (linux and
+macos, each by its x86_64 row, windows-x86_64 and windows-aarch64), and
+each libgit2 native key is saved per classifier.
+
+Maven `-T` stays off, the owner's decision ("Keep -T off (Recommended)"):
+the modules form a chain (api, then lfs, then tests), so #125 measured no
+gain. It can be turned on if independent modules appear. This is pending:
+the owner then asked whether Maven 4 parallelizes per phase, and agent A
+is measuring Maven 4's concurrent builder (`-b concurrent`, per-phase
+scheduling), so the decision may change.
 
 The rest of the design, the manager's, open to the owner's override:
 
-- Maven builds modules in parallel, with `-T` in `.mvn/maven.config`.
-- JUnit runs tests concurrently in every module. Shared state is fixed
-  with per-test resources or `@ResourceLock`/`@Isolated`, never with
-  retries or disabled tests.
-- Who and when: agent A, all parts together, as the top priority before
-  anything else ("Make faster build top priority."); #110 and #111 wait.
-  The rows and the gate go in
-  [#127](https://github.com/marvinformatics/libgit4j/pull/127), with the
-  root AGENTS.md's merge exception updated for the gate's admin bypass.
+- JUnit runs tests concurrently in every module (#125). Tests that touch
+  process-wide state live in small `@Isolated` classes, and named locks
+  serialize the filter-temp and "shout" filter cases, never retries or
+  disabled tests.
+- [#126](https://github.com/marvinformatics/libgit4j/pull/126), merged as
+  71b7bb6, builds the test fixtures with `git fast-import`.
+- Who and when: agent A, as the top priority ("Make faster build top
+  priority.", then "Do PR speed up first"). #125, #126 and #127 merged in
+  that order. Next is #116, then #110 and #111. Left:
+  the gate follow-up and the concurrent-builder measurement.
 
 ## Replaced
 

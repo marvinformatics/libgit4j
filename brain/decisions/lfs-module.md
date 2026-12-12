@@ -117,13 +117,16 @@ It built:
 - not supported: ssh `git-lfs-authenticate`, transfer adapters other than
   `basic`, locking, prune.
 
-## Still open, before 0.3.0
+## Status
 
-- **A tiny follow-up** from agent C. The module's planned work is
-  otherwise complete.
+LFS for 0.3.0 is complete.
 
 ## Follow-ups done
 
+- **The tiny follow-up**,
+  [#132](https://github.com/marvinformatics/libgit4j/pull/132), merged as
+  1d488ed: a failed stream setup no longer escapes the upcall, and the
+  unknown-stream message is tested.
 - **Should-fixes and test tightening**,
   [#129](https://github.com/marvinformatics/libgit4j/pull/129), merged as
   bfe5dbc: `FilterRegistration`'s upcalls are final, an unknown stream

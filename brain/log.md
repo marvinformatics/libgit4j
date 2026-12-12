@@ -1035,3 +1035,64 @@ Append-only. One entry per ingest, newest last.
   [LFS module](decisions/lfs-module.md) and its rows follow.
 - Manager: facade #116 is open, and the docs PR #122 is stacked on it.
   [Git facade](decisions/git-facade.md) and the facade row name #122.
+- From #133's review: the facade row's docs note reads "in #122, stacked
+  on #116", and the [conflicts.md](conflicts.md) resolution spells out the
+  light path after docs-only and brain-only PRs.
+- #116's review came back CHANGES REQUESTED. #116 had reworded the root
+  AGENTS.md's git2-rs API rule, against
+  [Git facade](decisions/git-facade.md); agent B restores it. Agent B also
+  fixes `rm` of a file already deleted from the work tree, git-boolean
+  parsing of `pull.ff` and `pull.rebase`, `+` refspecs, `rm` of a
+  directory needing `recursive()`, compare-and-swap ref updates in commit
+  and pull, a backend leak, and two docs lines. No decision changes.
+- Owner: "Do PR speed up first". The CI speed-up PRs merge in order, #125,
+  #126, then #127, before #116, #110 and #111.
+  [Full suite on main](decisions/full-suite-on-main.md) and the faster-build
+  and facade master-plan rows say so.
+- Manager: #126 merged as 71b7bb6 (fast-import fixtures), then #125 as
+  6759b43: parallel JUnit with process-wide tests in small `@Isolated`
+  classes and named locks for the filter-temp and "shout" filter cases; no
+  warm-up jobs, `setup-build` restoring the cache and filling a miss as
+  each job's first step, then `-o`; on `main` one row per cache family
+  saves (linux and macos by their x86_64 rows, windows-x86_64,
+  windows-aarch64), plus each libgit2 native key per classifier; `GitHttpBackend`
+  waits for every backend and refuses late requests with 503; no Maven
+  `-T`, since the reactor is a chain (measured).
+  [CI and caching](concepts/ci-and-caching.md) drops the warm-up jobs,
+  `cache: require`, the pack artifacts and "ci needs the warm-up". The
+  faster-build row has #125 and #126 done, #127 next.
+- Owner dialog, on #125 leaving Maven `-T` off against "Enable parallel
+  tests and threads on maven modules": "Keep -T off (Recommended)". The
+  modules form a chain, so `-T` measured no gain; it can be turned on if
+  independent modules appear. [Full suite on main](decisions/full-suite-on-main.md)
+  and the faster-build row record it as the owner's decision.
+- Owner, following up: "Wait, on maven 4 don't build parelalize pet
+  phase?" Agent A is measuring Maven 4's concurrent builder (`-b
+  concurrent`, per-phase scheduling); the `-T` off decision is pending
+  that measurement and may change.
+- Manager: #127 merged as 31ce2a1. Non-libgit2 PRs run linux-x86_64 only
+  with the full suite; libgit2 PRs and `main` run every row; the strict
+  red-main gate is in `ci`, light-path PRs exempt, with the root AGENTS.md
+  merge exception. Measured with a warm cache: the linux row 1:09, the PR
+  1:38 wall clock, under the owner's 2 minutes. The manager's reading for
+  agent A's follow-up gate PR: "red" means Main's `build / ci` test result
+  failed, not a deploy or publish failure or a macOS row cancelled without
+  a runner; the merger confirms `main`'s latest finished tests are green
+  before merging, since the gate runs only at PR CI time.
+  [Full suite on main](decisions/full-suite-on-main.md) and the
+  faster-build row follow: #125, #126 and #127 done, the gate follow-up
+  and the concurrent-builder measurement pending. Next to merge: #116,
+  then #110 and #111.
+- From #134's review: cache saves are one row per cache family (linux and
+  macos, each by its x86_64 row, windows-x86_64, windows-aarch64), fixed
+  in [CI and caching](concepts/ci-and-caching.md),
+  [full suite on main](decisions/full-suite-on-main.md) and the #125
+  entry above, which is not yet merged. CI and caching's workflow table
+  and Gate section describe #127's row selection, `ci` needing `changes`,
+  `brain`, the rows and `test`, and the red-main step with the light-path
+  exemption; the master-plan cache row drops the pack artifacts.
+- Manager: #132 merged as 1d488ed, agent C's tiny LFS follow-up: a failed
+  stream setup no longer escapes the upcall, and the unknown-stream
+  message is tested. LFS for 0.3.0 is complete; only the generator PR
+  waits, for #111. [LFS module](decisions/lfs-module.md) and its rows
+  follow.

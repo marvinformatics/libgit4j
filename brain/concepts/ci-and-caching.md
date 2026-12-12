@@ -9,6 +9,9 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/16
   - https://github.com/marvinformatics/libgit4j/pull/18
   - https://github.com/marvinformatics/libgit4j/pull/27
+  - https://github.com/marvinformatics/libgit4j/pull/125
+  - https://github.com/marvinformatics/libgit4j/pull/126
+  - https://github.com/marvinformatics/libgit4j/pull/127
   - docs/architecture.md
 ---
 
@@ -18,7 +21,7 @@ sources:
 
 | Workflow | Runs on | Does |
 |:---------|:--------|:-----|
-| `build.yml` | every PR; reused by `main` and `release` | warm-up, six test rows, the `ci` gate |
+| `build.yml` | every PR; reused by `main` and `release` | picks the rows (linux-x86_64 only on a PR that leaves `libgit2/` alone, every row otherwise), runs them, and the `ci` gate |
 | `libgit2.yml` | called by `build.yml` | builds libgit2 only for a version not yet released |
 | `main.yml` | push to `main` | publishes a new libgit4j-libgit2, opens the api bump PR |
 | `release.yml` | a `v*` GitHub release, or by hand with a tag | publishes libgit4j |
@@ -47,24 +50,38 @@ labels say `arm64`.
 
 - Three caches: the JDK, the Maven wrapper, the Maven repository. Keys are
   computed once per job.
-- A `warm-up` job per cache family (Linux, macOS, Windows x86_64, Windows
-  aarch64) fills them. When all three exist it only looks them up, with a
-  sparse git fetch instead of `actions/checkout`, and finishes in seconds.
-- Test rows restore with `cache: require` and build offline (`-o`); only the
-  warm-up talks to Maven Central, so Central's 429s hit at most once per
-  change.
-- Only `main` saves caches (#27). On a key miss elsewhere, the warm-up
-  restores `main`'s nearest cache of the same module and family, fetches
-  only what changed, and hands it to the test rows as a one-day artifact
-  pack. This keeps the repository under GitHub's 10 GB cache quota and
-  avoids bulk Central downloads.
-- libgit2 jobs get the same treatment with `module: libgit2`, one warm-up per
-  native runner because jextract differs by OS and arch.
+- No warm-up jobs (#125, the owner's "Yes, same runner"; see
+  [full suite on main](../decisions/full-suite-on-main.md)). Each job's
+  first step, `setup-build`, restores the caches and, on a miss, fills them
+  by fetching only what is missing; the job then builds offline (`-o`).
+  Only that cache-fill step talks to Maven Central and GitHub Packages.
+- Only `main` saves caches (#27), one row per cache family: linux and
+  macos, each saved by its x86_64 row, windows-x86_64 and
+  windows-aarch64. Each libgit2 native key is saved once per classifier. Elsewhere a job restores `main`'s nearest cache and fills
+  the rest itself. This keeps the repository under GitHub's 10 GB cache
+  quota and avoids bulk Central downloads.
+- libgit2 jobs get the same treatment with `module: libgit2`, one key per
+  native classifier because jextract differs by OS and arch.
+
+## Tests in parallel
+
+JUnit runs tests concurrently (#125). Tests that touch process-wide state
+live in small `@Isolated` classes, and named locks serialize the
+filter-temp and "shout" filter cases. `GitHttpBackend` waits for every
+backend process and refuses late requests with 503. Maven runs without
+`-T`: the reactor is a chain, so parallel modules measured no gain. The
+test fixtures are built with `git fast-import` (#126).
 
 ## Gate
 
-The `ci` job needs the warm-up and every row and is the one required check;
-see [protect main](../decisions/protect-main.md). macOS jobs that GitHub
+The `ci` job is the one required check; see
+[protect main](../decisions/protect-main.md). It needs `changes` (which
+picks the rows), `brain`, the rows and `test`. A PR that leaves `libgit2/`
+alone runs only the linux-x86_64 row; a PR touching `libgit2/`, and
+`main`, run every row (#127). While `main` is red, a step in `ci` fails it
+on every PR; a PR on the light path (only `.md` files, not
+`docs/examples.md`, nothing under `libgit2/`) is exempt; see
+[full suite on main](../decisions/full-suite-on-main.md). macOS jobs that GitHub
 never gives a runner are re-run by `macos-runner-retry.yml`
 ([macOS runner capacity](../decisions/macos-runner-capacity.md)).
 
