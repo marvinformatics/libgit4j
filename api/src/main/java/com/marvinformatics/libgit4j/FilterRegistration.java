@@ -1,13 +1,11 @@
 package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
-import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.ADDRESS;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,13 +19,16 @@ import java.util.regex.Pattern;
 public final class FilterRegistration implements AutoCloseable {
 
   private static final Pattern VALID_NAME = Pattern.compile("[^\\s=\\x00]+");
-  private static final int FIRST_OUTPUT_CAPACITY = 8192;
   private static final Set<FilterRegistration> REGISTERED = ConcurrentHashMap.newKeySet();
   private static final ThreadLocal<Failure> LAST_FAILURE = new ThreadLocal<>();
 
   private final String name;
   private final Filter filter;
   private final Arena arena;
+  private final Map<Long, FilterStream> streams = new ConcurrentHashMap<>();
+  private MemorySegment writeUpcall;
+  private MemorySegment closeUpcall;
+  private MemorySegment freeUpcall;
   private boolean closed;
 
   private FilterRegistration(String name, Filter filter, Arena arena) {
@@ -45,10 +46,13 @@ public final class FilterRegistration implements AutoCloseable {
     Arena arena = Arena.ofShared();
     try {
       FilterRegistration registration = new FilterRegistration(name, filter, arena);
+      registration.writeUpcall = git2().git_writestream$write$allocate(registration::write, arena);
+      registration.closeUpcall = git2().git_writestream$close$allocate(registration::closeStream, arena);
+      registration.freeUpcall = git2().git_writestream$free$allocate(registration::free, arena);
       MemorySegment nativeFilter = git2().git_filter$allocate(arena);
       Native.check(git2().git_filter_init(nativeFilter, git2().GIT_FILTER_VERSION()));
       git2().git_filter$attributes(nativeFilter, arena.allocateFrom("filter=" + name));
-      git2().git_filter$apply(nativeFilter, git2().git_filter_apply_fn$allocate(registration::apply, arena));
+      git2().git_filter$stream(nativeFilter, git2().git_filter_stream_fn$allocate(registration::stream, arena));
       Native.check(
           git2().git_filter_register(arena.allocateFrom(name), nativeFilter, git2().GIT_FILTER_DRIVER_PRIORITY()));
       REGISTERED.add(registration);
@@ -93,30 +97,66 @@ public final class FilterRegistration implements AutoCloseable {
     return failure != null && failure.message().equals(message) ? failure.cause() : null;
   }
 
-  private int apply(
-      MemorySegment self, MemorySegment payload, MemorySegment to, MemorySegment from, MemorySegment source) {
+  private int stream(
+      MemorySegment out, MemorySegment self, MemorySegment payload, MemorySegment source, MemorySegment next) {
     LAST_FAILURE.remove();
     boolean smudge = false;
     String path = null;
-    try (Arena call = Arena.ofConfined()) {
+    try {
       smudge = git2().git_filter_source_mode(source) == git2().GIT_FILTER_SMUDGE();
       path = Native.readCStringOrNull(git2().git_filter_source_path(source));
-      FilterSource filterSource = FilterSource.fromNative(source);
-      MemorySegment input = from.reinterpret(git2().git_buf$sizeof(), call, null);
-      try (InputStream in =
-              new NativeInputStream(git2().git_buf$ptr(input).reinterpret(git2().git_buf$size(input), call, null));
-          GitBufOutputStream out = new GitBufOutputStream(to.reinterpret(git2().git_buf$sizeof(), call, null), call)) {
-        if (smudge) {
-          filter.smudge(filterSource, in, out);
-        } else {
-          filter.clean(filterSource, in, out);
-        }
-      }
+      FilterStream stream =
+          FilterStream.open(filter, FilterSource.fromNative(source), smudge, next, writeUpcall, closeUpcall, freeUpcall);
+      streams.put(stream.address(), stream);
+      out.reinterpret(ADDRESS.byteSize()).set(ADDRESS, 0, stream.nativeStream());
       return 0;
     } catch (Throwable e) {
       reportFailure(smudge, path, e);
       return git2().GIT_EUSER();
     }
+  }
+
+  private int write(MemorySegment self, MemorySegment buffer, long length) {
+    FilterStream stream = streams.get(self.address());
+    if (stream == null) {
+      return git2().GIT_ERROR();
+    }
+    try {
+      stream.write(buffer.reinterpret(length));
+      return 0;
+    } catch (Throwable e) {
+      stream.closeNextKeepingTheError();
+      reportFailure(stream, e);
+      return git2().GIT_EUSER();
+    }
+  }
+
+  private int closeStream(MemorySegment self) {
+    LAST_FAILURE.remove();
+    FilterStream stream = streams.get(self.address());
+    if (stream == null) {
+      return git2().GIT_ERROR();
+    }
+    try {
+      return stream.close();
+    } catch (Throwable e) {
+      if (stream.nextFailure() < 0) {
+        return stream.nextFailure();
+      }
+      reportFailure(stream, e);
+      return git2().GIT_EUSER();
+    }
+  }
+
+  private void free(MemorySegment self) {
+    FilterStream stream = streams.remove(self.address());
+    if (stream != null) {
+      stream.free();
+    }
+  }
+
+  private void reportFailure(FilterStream stream, Throwable failure) {
+    reportFailure(stream.smudge(), stream.source().path(), failure);
   }
 
   private void reportFailure(boolean smudge, String path, Throwable failure) {
@@ -144,104 +184,4 @@ public final class FilterRegistration implements AutoCloseable {
   }
 
   private record Failure(String message, Throwable cause) {}
-
-  private static void requireOpen(boolean closed) throws IOException {
-    if (closed) {
-      throw new IOException("stream closed");
-    }
-  }
-
-  private static final class NativeInputStream extends InputStream {
-    private final MemorySegment content;
-    private long position;
-    private volatile boolean closed;
-
-    NativeInputStream(MemorySegment content) {
-      this.content = content;
-    }
-
-    @Override
-    public int read() throws IOException {
-      requireOpen(closed);
-      if (position >= content.byteSize()) {
-        return -1;
-      }
-      int read = Byte.toUnsignedInt(content.get(JAVA_BYTE, position));
-      position++;
-      return read;
-    }
-
-    @Override
-    public int read(byte[] bytes, int offset, int length) throws IOException {
-      requireOpen(closed);
-      Objects.checkFromIndexSize(offset, length, bytes.length);
-      if (length == 0) {
-        return 0;
-      }
-      long left = content.byteSize() - position;
-      if (left <= 0) {
-        return -1;
-      }
-      int count = (int) Math.min(length, left);
-      MemorySegment.copy(content, JAVA_BYTE, position, bytes, offset, count);
-      position += count;
-      return count;
-    }
-
-    @Override
-    public int available() throws IOException {
-      requireOpen(closed);
-      return (int) Math.min(Integer.MAX_VALUE, content.byteSize() - position);
-    }
-
-    @Override
-    public void close() {
-      closed = true;
-    }
-  }
-
-  private static final class GitBufOutputStream extends OutputStream {
-    private final MemorySegment buffer;
-    private final Arena call;
-    private long size;
-    private volatile boolean closed;
-
-    GitBufOutputStream(MemorySegment buffer, Arena call) {
-      this.buffer = buffer;
-      this.call = call;
-    }
-
-    @Override
-    public void write(int b) throws IOException {
-      write(new byte[] {(byte) b}, 0, 1);
-    }
-
-    @Override
-    public void write(byte[] bytes, int offset, int length) throws IOException {
-      requireOpen(closed);
-      Objects.checkFromIndexSize(offset, length, bytes.length);
-      MemorySegment content = reserve(size + length + 1);
-      MemorySegment.copy(bytes, offset, content, JAVA_BYTE, size, length);
-      size += length;
-    }
-
-    @Override
-    public void close() {
-      if (closed) {
-        return;
-      }
-      closed = true;
-      MemorySegment content = reserve(size + 1);
-      content.set(JAVA_BYTE, size, (byte) 0);
-      git2().git_buf$size(buffer, size);
-    }
-
-    private MemorySegment reserve(long capacity) {
-      long reserved = git2().git_buf$reserved(buffer);
-      if (capacity > reserved) {
-        Native.check(git2().git_buf_grow(buffer, Math.max(capacity, Math.max(reserved * 2, FIRST_OUTPUT_CAPACITY))));
-      }
-      return git2().git_buf$ptr(buffer).reinterpret(git2().git_buf$reserved(buffer), call, null);
-    }
-  }
 }

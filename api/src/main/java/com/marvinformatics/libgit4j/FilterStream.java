@@ -1,0 +1,296 @@
+package com.marvinformatics.libgit4j;
+
+import static com.marvinformatics.libgit4j.Native.git2;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+
+import com.marvinformatics.libgit4j.internal.ffi.Git2;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Objects;
+
+/**
+ * One file going through a {@link Filter} as libgit2's {@code git_writestream}: libgit2 writes the
+ * input, held in memory up to {@value #IN_MEMORY_LIMIT} bytes and in a temporary file beyond, and on
+ * close the filter runs, its output going to the {@code next} stream in chunks of {@value #CHUNK}
+ * bytes.
+ */
+final class FilterStream {
+
+  static final int IN_MEMORY_LIMIT = 1024 * 1024;
+  static final int CHUNK = 64 * 1024;
+
+  private final Filter filter;
+  private final FilterSource source;
+  private final boolean smudge;
+  private final MemorySegment next;
+  private final Arena arena;
+  private final MemorySegment nativeStream;
+  private final Thread owner = Thread.currentThread();
+  private final SpillingBuffer input = new SpillingBuffer();
+  private int nextFailure;
+  private boolean nextClosed;
+
+  private FilterStream(
+      Filter filter, FilterSource source, boolean smudge, MemorySegment next, Arena arena, MemorySegment nativeStream) {
+    this.filter = filter;
+    this.source = source;
+    this.smudge = smudge;
+    this.next = next.reinterpret(git2().git_writestream$sizeof());
+    this.arena = arena;
+    this.nativeStream = nativeStream;
+  }
+
+  static FilterStream open(
+      Filter filter,
+      FilterSource source,
+      boolean smudge,
+      MemorySegment next,
+      MemorySegment writeUpcall,
+      MemorySegment closeUpcall,
+      MemorySegment freeUpcall) {
+    Arena arena = Arena.ofConfined();
+    try {
+      MemorySegment nativeStream = git2().git_writestream$allocate(arena);
+      git2().git_writestream$write(nativeStream, writeUpcall);
+      git2().git_writestream$close(nativeStream, closeUpcall);
+      git2().git_writestream$free(nativeStream, freeUpcall);
+      return new FilterStream(filter, source, smudge, next, arena, nativeStream);
+    } catch (RuntimeException | Error e) {
+      arena.close();
+      throw e;
+    }
+  }
+
+  MemorySegment nativeStream() {
+    return nativeStream;
+  }
+
+  long address() {
+    return nativeStream.address();
+  }
+
+  FilterSource source() {
+    return source;
+  }
+
+  boolean smudge() {
+    return smudge;
+  }
+
+  /** The error the {@code next} stream returned, or 0. */
+  int nextFailure() {
+    return nextFailure;
+  }
+
+  void write(MemorySegment chunk) throws IOException {
+    input.append(chunk);
+  }
+
+  /**
+   * Runs the filter on everything written, then closes the {@code next} stream, which libgit2
+   * expects closed even when filtering fails.
+   */
+  int close() throws IOException {
+    NextStreamOutputStream out = new NextStreamOutputStream();
+    try (InputStream in = new OwnedInputStream(input.read())) {
+      if (smudge) {
+        filter.smudge(source, in, out);
+      } else {
+        filter.clean(source, in, out);
+      }
+      out.close();
+    } catch (IOException | RuntimeException | Error e) {
+      closeNextKeepingTheError();
+      throw e;
+    } finally {
+      out.abandon();
+    }
+    return closeNext();
+  }
+
+  void closeNextKeepingTheError() {
+    try {
+      Git2 git2 = git2();
+      MemorySegment lastError = git2.git_error_last().reinterpret(git2.git_error$sizeof());
+      int errorClass = git2.git_error$klass(lastError);
+      String message = Native.readCStringOrNull(git2.git_error$message(lastError));
+      closeNext();
+      if (errorClass != 0 && message != null) {
+        try (Arena messages = Arena.ofConfined()) {
+          git2.git_error_set_str(errorClass, messages.allocateFrom(message));
+        }
+      }
+    } catch (RuntimeException | Error stillFailingWithTheFirstError) {
+    }
+  }
+
+  private int closeNext() {
+    if (nextClosed) {
+      return 0;
+    }
+    nextClosed = true;
+    return git2().git_writestream$close$invoke(git2().git_writestream$close(next), next);
+  }
+
+  void free() {
+    try {
+      input.delete();
+    } catch (IOException | RuntimeException leftForTheTemporaryDirectoryCleanup) {
+    }
+    try {
+      arena.close();
+    } catch (RuntimeException closedOnAnotherThreadSoTheGcFreesIt) {
+    }
+  }
+
+  private void requireOwnerAndOpen(boolean closed) throws IOException {
+    if (Thread.currentThread() != owner) {
+      throw new WrongThreadException("a filter's streams work only on the thread that called the filter");
+    }
+    if (closed) {
+      throw new IOException("stream closed");
+    }
+  }
+
+  private final class OwnedInputStream extends InputStream {
+    private final InputStream content;
+    private boolean closed;
+
+    OwnedInputStream(InputStream content) {
+      this.content = content;
+    }
+
+    @Override
+    public int read() throws IOException {
+      requireOwnerAndOpen(closed);
+      return content.read();
+    }
+
+    @Override
+    public int read(byte[] bytes, int offset, int length) throws IOException {
+      requireOwnerAndOpen(closed);
+      return content.read(bytes, offset, length);
+    }
+
+    @Override
+    public long skip(long count) throws IOException {
+      requireOwnerAndOpen(closed);
+      return content.skip(count);
+    }
+
+    @Override
+    public int available() throws IOException {
+      requireOwnerAndOpen(closed);
+      return content.available();
+    }
+
+    @Override
+    public void close() throws IOException {
+      closed = true;
+      content.close();
+    }
+  }
+
+  private final class NextStreamOutputStream extends OutputStream {
+    private final MemorySegment chunk = arena.allocate(CHUNK);
+    private int size;
+    private boolean closed;
+
+    @Override
+    public void write(int b) throws IOException {
+      write(new byte[] {(byte) b}, 0, 1);
+    }
+
+    @Override
+    public void write(byte[] bytes, int offset, int length) throws IOException {
+      requireOwnerAndOpen(closed);
+      Objects.checkFromIndexSize(offset, length, bytes.length);
+      while (length > 0) {
+        int count = Math.min(length, CHUNK - size);
+        MemorySegment.copy(bytes, offset, chunk, JAVA_BYTE, size, count);
+        size += count;
+        offset += count;
+        length -= count;
+        if (size == CHUNK) {
+          send();
+        }
+      }
+    }
+
+    @Override
+    public void close() throws IOException {
+      if (closed) {
+        return;
+      }
+      requireOwnerAndOpen(false);
+      send();
+      closed = true;
+    }
+
+    void abandon() {
+      closed = true;
+    }
+
+    private void send() throws IOException {
+      if (size == 0) {
+        return;
+      }
+      int result = git2().git_writestream$write$invoke(git2().git_writestream$write(next), next, chunk, size);
+      size = 0;
+      if (result < 0) {
+        nextFailure = result;
+        throw new IOException("libgit2 cannot take the filtered content of " + source.path() + ": error " + result);
+      }
+    }
+  }
+
+  private static final class SpillingBuffer {
+    private Bytes memory = new Bytes();
+    private Path file;
+    private OutputStream fileOut;
+
+    void append(MemorySegment content) throws IOException {
+      for (long offset = 0; offset < content.byteSize(); offset += CHUNK) {
+        byte[] bytes = content.asSlice(offset, Math.min(CHUNK, content.byteSize() - offset)).toArray(JAVA_BYTE);
+        if (fileOut == null && memory.size() + bytes.length > IN_MEMORY_LIMIT) {
+          file = Files.createTempFile("libgit4j-filter", null);
+          fileOut = Files.newOutputStream(file);
+          memory.writeTo(fileOut);
+          memory = null;
+        }
+        (fileOut == null ? memory : fileOut).write(bytes);
+      }
+    }
+
+    InputStream read() throws IOException {
+      if (fileOut == null) {
+        return memory.read();
+      }
+      fileOut.close();
+      return Files.newInputStream(file);
+    }
+
+    void delete() throws IOException {
+      if (file != null) {
+        try {
+          fileOut.close();
+        } finally {
+          Files.deleteIfExists(file);
+        }
+      }
+    }
+  }
+
+  private static final class Bytes extends ByteArrayOutputStream {
+    InputStream read() {
+      return new ByteArrayInputStream(buf, 0, count);
+    }
+  }
+}

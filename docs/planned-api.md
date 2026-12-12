@@ -116,10 +116,11 @@ filters such as LFS run.
   referenced. As in libgit2, close it only when no operation that may run the
   filter is running.
 
-Filters use libgit2's buffered `apply` callback, not its `stream` one:
-libgit4j-libgit2 binds no function type for `git_writestream`'s `write`,
-`close` and `free`, which the stream callback needs. So each filtered file is
-held in memory, its input and its output.
+Filters use libgit2's `stream` callback, as LibGit2Sharp does. libgit2 writes a
+file's input in chunks; libgit4j keeps the first MiB in memory and the rest in
+a temporary file, deleted once the file is filtered. The filter then runs, and
+its output goes on to libgit2 in 64 KiB chunks, so no file is held in memory
+whole.
 
 ## Repository
 

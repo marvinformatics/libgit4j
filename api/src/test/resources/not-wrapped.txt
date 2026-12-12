@@ -27,6 +27,7 @@ git_blob_owner # not wrapped yet
 git_branch_create_from_annotated # not wrapped yet
 git_buf_contains_nul # deprecated in libgit2 (deprecated.h)
 git_buf_free # deprecated in libgit2 (deprecated.h)
+git_buf_grow # deprecated in libgit2 (deprecated.h)
 git_buf_is_binary # deprecated in libgit2 (deprecated.h)
 git_buf_set # deprecated in libgit2 (deprecated.h)
 git_checkout_init_options # deprecated in libgit2 (deprecated.h)

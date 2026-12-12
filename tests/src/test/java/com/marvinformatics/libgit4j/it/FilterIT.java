@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -197,6 +198,7 @@ class FilterIT {
 
   @Test
   void addAndCheckoutFilterALargeFileThenASmallerOneLikeGitsTr() throws IOException {
+    List<Path> temporaryFilesBefore = filterTemporaryFiles();
     String large = largeText();
     write("big.txt", large);
     git(workTree, "add", ".gitattributes", "notes.md");
@@ -228,6 +230,13 @@ class FilterIT {
     assertThat(smudged).extracting(FilterSource::path).containsExactly("big.txt", "hello.txt");
     assertThat(Files.readString(workTree.resolve("big.txt"))).isEqualTo(large);
     assertThat(Files.readString(workTree.resolve("hello.txt"))).isEqualTo(PLAIN);
+    assertThat(filterTemporaryFiles()).isEqualTo(temporaryFilesBefore);
+  }
+
+  private static List<Path> filterTemporaryFiles() throws IOException {
+    try (Stream<Path> files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
+      return files.filter(file -> file.getFileName().toString().startsWith("libgit4j-filter")).sorted().toList();
+    }
   }
 
   @Test
@@ -268,7 +277,7 @@ class FilterIT {
 
   private static String largeText() {
     StringBuilder text = new StringBuilder();
-    for (int line = 0; text.length() < 600 * 1024; line++) {
+    for (int line = 0; text.length() < 3 * 1024 * 1024; line++) {
       text.append("Line ").append(line).append(": The Quick Brown Fox Jumps Over The Lazy Dog\n");
     }
     return text.toString();
