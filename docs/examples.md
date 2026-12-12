@@ -270,6 +270,42 @@ try (Git git = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.
 }
 ```
 
+## Merge, rebase, stash and remotes
+
+`merge(rev)` fast-forwards when it can and commits a merge otherwise;
+`rebase(upstream)`, `cherryPick(rev)` and `revert(rev)` replay commits.
+A content conflict is an outcome, not an exception: the result says
+`CONFLICTS`, lists the paths, and leaves the operation in progress for
+`resume()` or `abort()`, as git does. `stash()` pushes unless `pop()`,
+`apply()`, `drop()` or `list()` says otherwise, `remote()` lists unless told to
+`add()`, `remove()`, `rename()` or `setUrl()`, and `mv(source, destination)`
+moves a tracked file.
+
+<!-- DocsExamplesIT#mergeStashAndAddARemoteWithGit -->
+```java
+try (Git git = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com")).clone(url, directory)) {
+  git.checkout().create().name("topic").startPoint("HEAD~1").call();
+  Files.writeString(directory.resolve("topic.txt"), "topic\n");
+  git.add("topic.txt");
+  git.commit("Add topic");
+  git.checkout("main");
+  Files.writeString(directory.resolve("one"), "scratch\n");
+
+  StashResult stashed = git.stash().message("scratch").call();
+  MergeResult merged = git.merge("topic");
+  git.stash().pop().call();
+  git.remote("upstream", "https://example.com/upstream.git");
+
+  assertThat(stashed.output()).isEqualTo("Saved working directory and index state On main: scratch");
+  assertThat(merged.outcome()).isEqualTo(MergeResult.Outcome.MERGED);
+  assertThat(git.log().maxCount(1).call().entries().getFirst().summary()).isEqualTo("Merge branch 'topic'");
+  assertThat(directory.resolve("one")).hasContent("scratch");
+  assertThat(git.remote().call().remotes())
+      .extracting(RemoteResult.Entry::name)
+      .containsExactly("origin", "upstream");
+}
+```
+
 ## Push
 
 `push()` runs at once and needs no arguments: as git's

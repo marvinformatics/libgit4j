@@ -200,8 +200,36 @@ or a missing name, fail at `call()` with `INVALID`.
 | `checkout()`, `checkout(name)` | `git switch`, `git checkout <commit>` | `CheckoutResult`: `branch()`, `head()`, `created()`; `name(n)`, `create()` (`-c`), `startPoint(rev)`, `detach()`, `force()` (`--discard-changes`); a name only one remote has creates a tracking branch; local changes in the way fail with `CONFLICT` and change nothing |
 | `restore()`, `restore(paths...)` | `git restore` | `RestoreResult`: `paths()`; `staged()`, `worktree()`, `source(rev)`, `paths(...)`; a pathspec that matches nothing in the index or the source fails with `NOT_FOUND` and nothing is restored |
 | `reset()` | `git reset` | `ResetResult`: `head()`, `paths()`; `soft()`, `hard()`, `target(rev)`, `paths(...)`; `--mixed HEAD` by default; with `paths(...)` the target may be any tree-ish; on a branch with no commit yet it resets to nothing, as git does |
+| `merge()`, `merge(rev)` | `git merge` | `MergeResult`: `outcome()` (`UP_TO_DATE`, `FAST_FORWARD`, `MERGED`, `SQUASHED`, `STOPPED_BEFORE_COMMIT`, `CONFLICTS`, `ABORTED`), `before()`, `head()`, `conflicts()`; `revision(rev)`, `noFastForward()`, `fastForwardOnly()`, `squash()`, `noCommit()`, `message(m)`, `abort()`; one revision, as libgit2 has no octopus merge |
+| `rebase()`, `rebase(upstream)` | `git rebase` | `RebaseResult`: `outcome()` (`UP_TO_DATE`, `FAST_FORWARD`, `REBASED`, `CONFLICTS`, `ABORTED`), `branch()`, `head()`, `rewrites()`, `conflicts()`; `upstream(rev)`, `onto(rev)`, `resume()` (`--continue`), `skip()`, `abort()` |
+| `cherryPick()`, `cherryPick(rev)` | `git cherry-pick` | `CherryPickResult`: `outcome()` (`PICKED`, `CONFLICTS`, `ABORTED`), `commits()`, `conflicts()`; `commits(revs...)`, `noCommit()`, `mainline(n)`, `resume()` (`--continue`), `abort()` |
+| `revert()`, `revert(rev)` | `git revert --no-edit` | `RevertResult`: `outcome()` (`REVERTED`, `CONFLICTS`, `ABORTED`), `commits()`, `conflicts()`; the same settings as `cherryPick()` |
+| `stash()` | `git stash` | `StashResult`: `outcome()` (`SAVED`, `NOTHING_TO_SAVE`, `APPLIED`, `DROPPED`, `LISTED`, `CONFLICTS`), `id()`, `entries()`, `conflicts()`; `push` by default with `message(m)`, `includeUntracked()`, `keepIndex()`, `paths(...)`; `pop()`, `apply()`, `drop()` with `index(n)` and `restoreIndex()` (`--index`); `list()` |
+| `remote()`, `remote(name, url)` | `git remote`, `git remote add` | `RemoteResult`: `remotes()`, each a name, URL and push URL with credentials redacted, `keptRefspecs()`; `-v` listing by default; `add()`, `remove()`, `rename()` with `newName(n)`, `setUrl()` with `push()`; `name(n)`, `url(u)` |
+| `mv()`, `mv(source, destination)` | `git mv` | `MvResult`: `moves()`; `paths(...)`, `to(destination)`, `force()`; moves the files and renames their index entries, as libgit2 has no move |
 | `submodules()`, `head()`, `currentBranch()`, `isShallow()`, `objectFormat()` | `git submodule status`, `git rev-parse`, `git branch --show-current` | The submodules to `init`, the HEAD commit and branch, whether shallow, SHA-1 or SHA-256 |
 | `repo()` | | The `Repository`, owned by the `Git` |
+
+A content conflict in `merge`, `rebase`, `cherryPick`, `revert`, or a stash
+`pop` or `apply`, is not an exception: the result's outcome is `CONFLICTS`,
+with the paths in `conflicts()`, and the operation stays in progress, as git
+leaves it. Local changes the operation would overwrite fail with `CONFLICT`
+and change nothing. `resume()` is `--continue`, a name Java leaves free.
+
+`cherryPick()` and `revert()` keep a stopped sequence of several commits in
+`.git/sequencer` (`todo`, `head`, `abort-safety`, `opts`) as git does, so `git
+cherry-pick --continue` finishes a sequence libgit4j stopped and `resume()` one
+git stopped; `todo` names commits by their full id. A revert's message is
+git's, `Reapply "<subject>"` for a revert of a revert included. `rebase()`
+keeps its state in libgit2's `.git/rebase-merge`, which only libgit4j resumes.
+`merge().abort()` and the sequences' `abort()` reset the index and the work
+tree as `git reset --hard` does. `squash()` writes no `SQUASH_MSG`. In a
+conflicted file, the marker after a remote-tracking branch is its short name,
+`topic` where git writes `origin/topic`.
+
+{: .planned }
+> `rebase -i` in `Git`: a typed todo list (`pick`, `reword`, `squash`,
+> `fixup`) on top of `RebaseSquash`; `Rebase` already does each step by hand.
 
 `push()` is git's `push.default=simple`: the current branch to the branch of
 the same name it tracks, else to `origin` under its own name; a detached HEAD
