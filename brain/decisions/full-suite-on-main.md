@@ -11,6 +11,7 @@ sources:
   - owner 2026-12-12 "On PRs that don't change the libgit2 library, build one Ubuntu only"
   - owner dialog 2026-12-12 "Fail, admin bypass"
   - owner dialog 2026-12-12 "Full suite (Recommended)"
+  - owner dialog 2026-12-12 "Except docs and brain only prs"
 ---
 
 # Full suite on main, one Ubuntu row on PRs, red main fails every PR
@@ -78,6 +79,18 @@ rows run?"
 
 Answer: "Full suite (Recommended)".
 
+2026-12-12, owner dialog. Question: "You chose: while main is red, the
+required ci check fails on every PR. Should docs-only PRs (only .md files,
+not docs/examples.md, nothing under libgit2/) be exempt? They run no
+tests, so they can't break or fix main."
+
+- "Exempt docs-only (Recommended)": "Docs and brain PRs keep merging
+  normally while main is red, without admin bypass."
+- "Block every PR": "Literally every PR fails while main is red; docs and
+  brain PRs wait for the fix or need admin bypass too."
+
+Answer (free text): "Except docs and brain only prs".
+
 ## Decision
 
 The target, the owner's: "2 minutes it's your goal on PRs". Reading it as
@@ -94,15 +107,14 @@ library, build one Ubuntu only"):
 - `main` runs the full suite on every row.
 
 The red-main gate, the owner's ("Fail, admin bypass"): while `main` is
-red, the required `ci` check fails on every PR, so only the fix PR merges,
-with admin bypass; see [conflicts.md](../conflicts.md). The detection is
-the manager's reading, open to the owner's override: a required job
-checks the latest completed Main run, and cancelled runs are ignored. A PR
-that takes the light path (only `.md` files, not `docs/examples.md`,
-nothing under `libgit2/`;
-[light build for markdown-only PRs](light-ci-for-docs-only.md)) skips the
-gate, since it can neither break nor fix `main`; that is also the
-manager's reading.
+red, the required `ci` check fails on every PR; only the fix PR is
+merged, with admin bypass; see [conflicts.md](../conflicts.md). A PR that
+takes the light path (only `.md` files, not `docs/examples.md`, nothing
+under `libgit2/`; [light build for markdown-only PRs](light-ci-for-docs-only.md))
+skips the gate and merges normally, the owner's decision ("Except docs and
+brain only prs"). The detection is the manager's reading, open to the
+owner's override: a required job checks the latest completed Main run,
+and cancelled runs are ignored.
 
 Warm-up and build in the same runner, the owner's decision ("Yes, same
 runner (Recommended)"): the separate warm-up jobs are dropped. Each test

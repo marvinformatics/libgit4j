@@ -119,10 +119,15 @@ It built:
 
 ## Still open, before 0.3.0
 
-- **A small follow-up PR** from agent C: should-fixes and test
-  tightening. The module's planned work is otherwise complete.
+- **A tiny follow-up** from agent C. The module's planned work is
+  otherwise complete.
 
 ## Follow-ups done
+
+- **Should-fixes and test tightening**,
+  [#129](https://github.com/marvinformatics/libgit4j/pull/129), merged as
+  bfe5dbc: `FilterRegistration`'s upcalls are final, an unknown stream
+  sets a filter error, and the `LfsIT` assertions are tightened.
 
 - **The LFS follow-up**,
   [#108](https://github.com/marvinformatics/libgit4j/pull/108), merged as

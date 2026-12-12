@@ -1019,3 +1019,19 @@ Append-only. One entry per ingest, newest last.
   [conflicts.md](conflicts.md) gains a resolved entry, green CI to merge
   versus "Fail, admin bypass", linked from
   [protect main](decisions/protect-main.md).
+- Owner dialog, on exempting docs-only PRs from the red-main gate: "Except
+  docs and brain only prs". The light-path exemption in
+  [full suite on main](decisions/full-suite-on-main.md), its master-plan
+  row and [conflicts.md](conflicts.md) is now the owner's decision, no
+  longer the manager's reading.
+- From #131's review: the [conflicts.md](conflicts.md) resolution says
+  "while `main` is red" and leaves detection to the decision page; the
+  protect-main side is labelled as the ruleset's description, not the
+  owner's words; the wording is "the required `ci` check fails on every
+  PR; only the fix PR is merged, with admin bypass".
+- Manager: #129 merged as bfe5dbc: `FilterRegistration`'s upcalls are
+  final, unknown streams set a filter error, and the `LfsIT` assertions
+  are tightened. A tiny follow-up from agent C is pending.
+  [LFS module](decisions/lfs-module.md) and its rows follow.
+- Manager: facade #116 is open, and the docs PR #122 is stacked on it.
+  [Git facade](decisions/git-facade.md) and the facade row name #122.
