@@ -5,6 +5,7 @@ import static com.marvinformatics.libgit4j.Native.git2;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * One file of an index, as {@code git ls-files --stage} prints it ({@code git_index_entry}, git2-rs
@@ -21,6 +22,28 @@ import java.time.Instant;
  *     when it was staged from an id alone
  */
 public record IndexEntry(String path, Oid id, FileMode mode, int stage, long size, Instant modified) {
+
+  /**
+   * An entry as given, checked.
+   *
+   * @throws NullPointerException if {@code path}, {@code id}, {@code mode} or {@code modified} is
+   *     {@code null}
+   * @throws IllegalArgumentException if {@code stage} is not 0 to 3
+   */
+  public IndexEntry {
+    Objects.requireNonNull(path, "path");
+    Objects.requireNonNull(id, "id");
+    Objects.requireNonNull(mode, "mode");
+    Objects.requireNonNull(modified, "modified");
+    requireStage(stage);
+  }
+
+  static int requireStage(int stage) {
+    if (stage < 0 || stage > 3) {
+      throw new IllegalArgumentException("stage must be 0 to 3, was " + stage);
+    }
+    return stage;
+  }
 
   /**
    * An entry at stage 0 with no work tree file data, as {@code git update-index --cacheinfo} adds

@@ -66,10 +66,21 @@ public final class PackBuilder extends NativeHandle {
 
   /**
    * Adds every commit the walk yields, with their trees and blobs, like {@code git rev-list --objects}
-   * piped to {@code git pack-objects}. It runs the walk, which is spent afterwards.
+   * piped to {@code git pack-objects}. It runs the walk, which is spent afterwards, its configuration
+   * forgotten as when it ends.
+   *
+   * @throws IllegalArgumentException if the walk has {@link Revwalk#paths}, which libgit2's packing
+   *     walk would ignore
    */
   public PackBuilder insertWalk(Revwalk walk) {
-    Native.check(git2().git_packbuilder_insert_walk(requireOpenPointer(), walk.requireOpenPointer()));
+    if (walk.hasPaths()) {
+      throw new IllegalArgumentException("insertWalk packs every commit a walk reaches; it cannot honour paths");
+    }
+    try {
+      Native.check(git2().git_packbuilder_insert_walk(requireOpenPointer(), walk.requireOpenPointer()));
+    } finally {
+      walk.forgetConfiguration();
+    }
     return this;
   }
 

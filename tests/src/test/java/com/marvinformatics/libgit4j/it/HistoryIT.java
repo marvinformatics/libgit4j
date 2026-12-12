@@ -193,6 +193,20 @@ class HistoryIT {
   }
 
   @Test
+  void ignoresAGlobThatLeavesRefsLikeGitRevListGlob() {
+    String all = git(workTree, "rev-list", "--glob=../*", "--all");
+
+    try (Repository repository = Repository.open(workTree)) {
+      try (Revwalk pushed = repository.revwalk().pushGlob("../*").pushGlob("refs/../../*")) {
+        assertThat(pushed).isEmpty();
+      }
+      try (Revwalk hidden = repository.revwalk().pushGlob("*").hideGlob("../*").hideGlob("refs/../*")) {
+        assertThat(hidden).extracting(Oid::toString).containsExactlyInAnyOrderElementsOf(all.lines().toList());
+      }
+    }
+  }
+
+  @Test
   void findsTheTagsABranchReachesLikeGitTagMerged() {
     List<String> reachable = new ArrayList<>();
     try (Repository repository = Repository.open(workTree);

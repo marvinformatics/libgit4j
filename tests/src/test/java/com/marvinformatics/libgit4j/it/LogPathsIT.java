@@ -117,8 +117,10 @@ class LogPathsIT {
     for (String side : secondParents) {
       String sideTree = git(repository, "rev-parse", side + "^{tree}");
       String hiddenChild = commit(sideTree, List.of(side), EPOCH + 100 * 3_600L, 100);
+      git(repository, "tag", "-f", "-a", "-m", "side", "side", side);
+      String sideTag = git(repository, "rev-parse", "refs/tags/side");
       for (String file : FILES) {
-        for (String hidden : List.of(side, hiddenChild)) {
+        for (String hidden : List.of(side, hiddenChild, sideTag)) {
           List<String> arguments = List.of("^" + hidden, "--", file);
           assertThat(ours(arguments)).as("%s", arguments).isEqualTo(theirs(arguments));
         }

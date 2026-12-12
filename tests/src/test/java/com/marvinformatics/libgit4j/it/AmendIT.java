@@ -96,6 +96,7 @@ class AmendIT {
 
   @Test
   void refusesAReferenceThatDoesNotPointAtTheCommit() {
+    String head = git(ours, "rev-parse", "HEAD");
     String parent = git(ours, "rev-parse", "HEAD~1");
 
     try (Repository repository = Repository.open(ours);
@@ -105,6 +106,6 @@ class AmendIT {
               GitException.class, e -> assertThat(e.errorClass()).isEqualTo(ErrorClass.REFERENCE))
           .hasMessageContaining("not the tip");
     }
-    assertThat(git(ours, "rev-parse", "HEAD~1")).isEqualTo(parent);
+    assertThat(git(ours, "rev-parse", "HEAD")).isEqualTo(head);
   }
 }
