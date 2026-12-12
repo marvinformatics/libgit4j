@@ -55,12 +55,9 @@ git_commit_time # Commit.committer().when() holds the time and its offset
 git_commit_time_offset # Commit.committer().when() holds the time and its offset
 git_commitarray_dispose # not wrapped yet
 git_commitbuilder_add_header # not wrapped yet
-git_config_add_backend # not wrapped yet
 git_config_add_file_ondisk # not wrapped yet
 git_config_backend_foreach_match # not wrapped yet
 git_config_backend_from_string # not wrapped yet
-git_config_backend_from_values # not wrapped yet
-git_config_backend_memory_options_init # not wrapped yet
 git_config_entry_free # not wrapped yet
 git_config_find_global # not wrapped yet
 git_config_find_programdata # deprecated in libgit2 (deprecated.h)
@@ -246,8 +243,6 @@ git_merge_file_input_init # not wrapped yet
 git_merge_file_options_init # not wrapped yet
 git_merge_file_result_free # not wrapped yet
 git_merge_init_options # deprecated in libgit2 (deprecated.h)
-git_message_trailer_array_free # not wrapped yet
-git_message_trailers # not wrapped yet
 git_midx_writer_add # not wrapped yet
 git_midx_writer_commit # not wrapped yet
 git_midx_writer_dump # not wrapped yet
@@ -435,7 +430,6 @@ git_repository_init # not wrapped yet
 git_repository_init_init_options # deprecated in libgit2 (deprecated.h)
 git_repository_is_empty # not wrapped yet
 git_repository_is_worktree # not wrapped yet
-git_repository_mergehead_foreach # not wrapped yet
 git_repository_new # not wrapped yet
 git_repository_new_ext # not wrapped yet
 git_repository_new_options_init # not wrapped yet
@@ -459,8 +453,6 @@ git_revparse_ext # not wrapped yet
 git_revwalk_add_hide_cb # not wrapped yet
 git_revwalk_pathspec # Revwalk.paths ports git's history simplification; this follows every parent of a merge
 git_revwalk_repository # not wrapped yet
-git_signature_default # not wrapped yet
-git_signature_default_from_env # not wrapped yet
 git_signature_dup # not wrapped yet
 git_signature_from_buffer # not wrapped yet
 git_signature_now # not wrapped yet

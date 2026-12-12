@@ -13,8 +13,10 @@ import com.marvinformatics.libgit4j.ArchiveOptions;
 import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.CheckoutOptions;
 import com.marvinformatics.libgit4j.CloneBuilder;
+import com.marvinformatics.libgit4j.CloneOptions;
 import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.CommitGraphWriter;
+import com.marvinformatics.libgit4j.CommitResult;
 import com.marvinformatics.libgit4j.CommitSignature;
 import com.marvinformatics.libgit4j.Config;
 import com.marvinformatics.libgit4j.Diff;
@@ -30,6 +32,8 @@ import com.marvinformatics.libgit4j.FileMode;
 import com.marvinformatics.libgit4j.Filter;
 import com.marvinformatics.libgit4j.FilterRegistration;
 import com.marvinformatics.libgit4j.FilterSource;
+import com.marvinformatics.libgit4j.Git;
+import com.marvinformatics.libgit4j.GitBuilder;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitObject;
 import com.marvinformatics.libgit4j.Index;
@@ -47,6 +51,7 @@ import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Operation;
 import com.marvinformatics.libgit4j.PackBuilder;
 import com.marvinformatics.libgit4j.Patch;
+import com.marvinformatics.libgit4j.PushResult;
 import com.marvinformatics.libgit4j.PushUpdate;
 import com.marvinformatics.libgit4j.Rebase;
 import com.marvinformatics.libgit4j.Reference;
@@ -56,6 +61,7 @@ import com.marvinformatics.libgit4j.ResetType;
 import com.marvinformatics.libgit4j.Retryer;
 import com.marvinformatics.libgit4j.Revwalk;
 import com.marvinformatics.libgit4j.Signature;
+import com.marvinformatics.libgit4j.Signer;
 import com.marvinformatics.libgit4j.Sort;
 import com.marvinformatics.libgit4j.Status;
 import com.marvinformatics.libgit4j.StatusEntry;
@@ -77,6 +83,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -527,6 +534,55 @@ class DocsExamplesIT {
   }
 
   @Test
+  void cloneCommitSignAndPush() throws IOException {
+    Path origin = directory.resolve("origin.git");
+    Path work = directory.resolve("work");
+    GitBuilder janeSigning = Git.local()
+        .withIdentity(Signature.now("Jane Doe", "jane@example.com"))
+        .withSigner(Signer.ssh(sshKey()));
+
+    try (Repository bare = new CloneBuilder().bare(true).clone(url, origin);
+        Git git = janeSigning.clone(origin.toString(), work)) {
+      Files.writeString(work.resolve("README.md"), "# Hello\n");
+
+      git.addAll();
+      CommitResult commit = git.commit().signed().signOff().message("Add README").call();
+      PushResult push = git.push();
+
+      assertThat(commit.toString()).startsWith("$ git commit -S -s -m 'Add README'\n[main ");
+      assertThat(push.updates()).singleElement().extracting(PushUpdate::newId).isEqualTo(commit.id());
+      assertThat(bare.extractSignature(commit.id())).isPresent();
+    }
+  }
+
+  @Test
+  void commitAsTheConfiguredUser() throws IOException {
+    GitBuilder jane = Git.builder().withConfigs(Map.of("user.name", "Jane Doe", "user.email", "jane@example.com"));
+
+    try (Git git = jane.clone(url, directory)) {
+      Files.writeString(directory.resolve("README.md"), "# Hello\n");
+      assertThat(git.status().call().untracked()).containsExactly("README.md");
+
+      git.add("README.md");
+      CommitResult commit = git.commit("Add README");
+
+      try (Commit added = git.repo().findCommit(commit.id())) {
+        assertThat(added.author().name()).isEqualTo("Jane Doe");
+        assertThat(added.committer().email()).isEqualTo("jane@example.com");
+      }
+    }
+  }
+
+  @Test
+  void cloneARevisionWithGit() {
+    try (Git git = Git.local().clone(url, directory, new CloneOptions().revision(commitId).depth(1))) {
+      assertThat(git.head().toString()).isEqualTo(commitId);
+      assertThat(git.branch()).isEmpty();
+      assertThat(git.isShallow()).isTrue();
+    }
+  }
+
+  @Test
   void signACommit() {
     Signature author = Signature.now("Jane Doe", "jane@example.com");
 
@@ -907,6 +963,10 @@ class DocsExamplesIT {
 
   private static String sshSign(String content) {
     return sshSigner.sign(content);
+  }
+
+  private static Path sshKey() {
+    return sshSigner.key();
   }
 
   private static boolean sshVerifies(CommitSignature signature) {

@@ -1,0 +1,84 @@
+package com.marvinformatics.libgit4j;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * {@link Git#pull()}: fetches the branch the current branch tracks and fast-forwards to it, or,
+ * like git since 2.33, merges it when the two have diverged and {@code pull.rebase=false} or {@code
+ * pull.ff=false} is set.
+ */
+final class PullCommand {
+
+  private final Git git;
+
+  PullCommand(Git git) {
+    this.git = git;
+  }
+
+  PullResult call() {
+    Repository repository = git.repo();
+    String branch = git.currentBranch("pull");
+    String upstream = git.upstreamMerge(branch);
+    String remoteName = git.upstreamRemote(branch);
+    FetchResult fetch = new FetchCommand(git).call(remoteName);
+    String url;
+    try (Remote remote = repository.findRemote(remoteName)) {
+      url = remote.url();
+    }
+    Optional<Oid> before = git.headCommit();
+    Oid theirs = repository.referenceNameToId(repository.branchUpstreamName(branch));
+    try (AnnotatedCommit fetched = repository.annotatedCommitFromFetchHead(upstream, url, theirs)) {
+      Set<MergeAnalysis> analysis = repository.mergeAnalysis(List.of(fetched)).analysis();
+      if (analysis.contains(MergeAnalysis.UP_TO_DATE)) {
+        return new PullResult("git pull", fetch, PullResult.Outcome.UP_TO_DATE, before, before.orElseThrow());
+      }
+      Optional<String> rebase;
+      Optional<String> fastForward;
+      try (Config config = repository.config()) {
+        rebase = config.get("pull.rebase");
+        fastForward = config.get("pull.ff");
+      }
+      boolean canFastForward = analysis.contains(MergeAnalysis.FASTFORWARD) || analysis.contains(MergeAnalysis.UNBORN);
+      if (canFastForward && !fastForward.equals(Optional.of("false"))) {
+        try (GitObject commit = repository.revParse(theirs.toString())) {
+          repository.checkoutTree(commit);
+        }
+        repository.reference(branch, theirs, true, "pull: Fast-forward").close();
+        return new PullResult("git pull", fetch, PullResult.Outcome.FAST_FORWARD, before, theirs);
+      }
+      merge(fetched, rebase, fastForward);
+      return new PullResult("git pull", fetch, PullResult.Outcome.MERGE, before, git.head());
+    }
+  }
+
+  private void merge(AnnotatedCommit fetched, Optional<String> rebase, Optional<String> fastForward) {
+    if (fastForward.equals(Optional.of("only"))) {
+      throw Git.error(ErrorCode.NOT_FAST_FORWARD, ErrorClass.MERGE, "Not possible to fast-forward, aborting.");
+    }
+    if (rebase.isEmpty() && fastForward.isEmpty()) {
+      throw Git.error(
+          ErrorCode.INVALID,
+          ErrorClass.MERGE,
+          "Need to specify how to reconcile divergent branches: set pull.rebase=false to merge");
+    }
+    if (rebase.isPresent() && !rebase.get().equals("false")) {
+      throw Git.error(
+          ErrorCode.NOT_SUPPORTED,
+          ErrorClass.MERGE,
+          "pull.rebase=" + rebase.get() + " is not supported; use Repository#rebase");
+    }
+    Repository repository = git.repo();
+    repository.merge(List.of(fetched), new MergeOptions(), new CheckoutOptions());
+    try (Index index = repository.index()) {
+      if (index.hasConflicts()) {
+        throw Git.error(
+            ErrorCode.MERGE_CONFLICT,
+            ErrorClass.MERGE,
+            "Automatic merge failed; fix conflicts and then commit the result.");
+      }
+    }
+    git.commit(repository.message().orElseThrow());
+  }
+}

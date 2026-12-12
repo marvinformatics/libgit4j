@@ -22,8 +22,9 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 |------|------|----------|
 | Init | `Git.init().setDirectory(dir).call()` | `Repository.init(path)` |
 | Init bare, SHA-256, initial branch | `Git.init().setBare(true).setInitialBranch("trunk")` | `Repository.init(path, new InitOptions().bare(true).objectFormat(ObjectFormat.SHA256).initialBranch("trunk"))` |
-| Open | `Git.open(dir)`, `new FileRepositoryBuilder().setGitDir(...).build()` | `Repository.open(path)` |
-| Clone | `Git.cloneRepository().setURI(url).setDirectory(dir).call()` | `Repository.clone(url, path)` |
+| Porcelain commands | `Git.open(dir)`, then `git.add()`, `commit()`, `push()`, ... with `call()` | `Git.local().open(path)`, then `git.addAll()`, `git.commit().message(m).call()` or `git.commit(m)`, `git.push()`; each returns a result that prints as the git command ([example]({{ site.baseurl }}{% link examples.md %}#git-commands)) |
+| Open | `Git.open(dir)`, `new FileRepositoryBuilder().setGitDir(...).build()` | `Git.local().open(path)`, or `Repository.open(path)` |
+| Clone | `Git.cloneRepository().setURI(url).setDirectory(dir).call()` | `Git.local().clone(url, dir)`, or `Repository.clone(url, path)` |
 | Clone a branch | `.setBranch("feature")` | `new CloneBuilder().branch("feature")` |
 | Clone one commit | `.setDepth(1)`, then check out the commit | `new CloneBuilder().revision(id).fetchOptions(new FetchOptions().depth(1))` |
 | Clone bare | `.setBare(true)` | `new CloneBuilder().bare(true)` |
@@ -62,7 +63,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Ignore the user's config | a custom `SystemReader` | `Libgit4j.ignoreSystemConfig()`, `Libgit4j.setConfigSearchPath(...)` |
 | Add a remote | `git.remoteAdd().setName("origin").setUri(new URIish(url)).call()` | `repository.addRemote("origin", url)` |
 | Look up a remote | `new RemoteConfig(config, "origin")` | `repository.findRemote("origin")` |
-| Fetch | `git.fetch().setRemote("origin").call()` | `remote.fetch()` |
+| Fetch | `git.fetch().setRemote("origin").call()` | `remote.fetch()`, or `git.fetch()` for the current branch's remote |
 | Fetch refspecs, no tags | `.setRefSpecs(...).setTagOpt(TagOpt.NO_TAGS)` | `remote.fetch(refspecs, new FetchOptions().tags(Tags.NONE))` |
 | Shallow fetch | `.setDepth(1)` | `remote.fetch(refspecs, new FetchOptions().depth(1))` |
 | Fetch with prune | `.setRemoveDeletedRefs(true)` | `remote.fetch(new FetchOptions().prune(true))`; by default `remote.<name>.prune` and `fetch.prune` decide |
@@ -70,7 +71,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Remove a remote | `git.remoteRemove().setRemoteName("origin").call()` | `repository.remoteDelete("origin")` |
 | Change a remote's URL | `git.remoteSetUrl().setRemoteName("origin").setRemoteUri(uri).call()`, `.setUriType(PUSH)` | `repository.remoteSetUrl("origin", url)`, `repository.remoteSetPushUrl("origin", url)` |
 | Rename a remote | edit `StoredConfig` and rename the refs yourself | `repository.remoteRename("origin", "upstream")` |
-| Pull | `git.pull().call()` | `remote.fetch()`, then `repository.mergeAnalysis(...)` and a fast-forward or `merge`; see [Pull]({{ site.baseurl }}{% link examples.md %}#pull) |
+| Pull | `git.pull().call()` | `git.pull()`, which fast-forwards, or merges diverged branches when `pull.rebase=false`; by hand, `remote.fetch()`, then `repository.mergeAnalysis(...)` and a fast-forward or `merge`; see [Pull]({{ site.baseurl }}{% link examples.md %}#pull) |
 | Check out a commit, detached | `git.checkout().setName(id).call()` | `repository.checkoutTree(object)`, then `repository.setHeadDetached(object.id())` |
 | Check out a branch | `git.checkout().setName("feature").call()`, `.setCreateBranch(true)` | `repository.checkoutTree(object)`, then `repository.setHead("refs/heads/feature")`; `repository.branch(...)` first to create it |
 | Discard local changes | `git.checkout().addPath(path).call()` | `repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of(path)))` |
@@ -97,14 +98,15 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Deinit, sync a submodule | `git.submoduleDeinit().addPath("lib").setForce(true).call()`, `git.submoduleSync().call()` | `submodule.deinit(true)`, `submodule.sync()` |
 | Pack references | `git.packRefs().setAll(true).call()` | `repository.packRefs()` |
 | Write a pack | `PackWriter.preparePack(...)`, `writePack(...)` | `try (PackBuilder pack = repository.packBuilder(); Revwalk walk = repository.revwalk().pushGlob("*"))`, then `pack.insertWalk(walk).write()` |
-| Stage files | `git.add().addFilepattern(".").call()` | `index.addAll()`, or `index.addAll(pathspecs)`, then `index.write()` |
+| Stage files | `git.add().addFilepattern(".").call()` | `git.add(".")`, or `index.addAll(pathspecs)`, then `index.write()` |
+| Remove files | `git.rm().addFilepattern(path).call()` | `git.remove(path)`, from the index and the work tree |
 | Unstage a file | `git.rm().setCached(true).addFilepattern(path).call()` | `index.removePath(path)` |
 | Stage tracked changes | `git.add().setUpdate(true).addFilepattern(".").call()` | `index.updateAll(List.of())`, then `index.write()` |
 | Index entries | `DirCache.getEntryCount()`, `getEntry(path)`, `DirCacheEditor` with a `PathEdit` | `index.entries()`, `entry(path)`, `entry(path, stage)`; `add(new IndexEntry(path, id, mode))`, `remove(path, stage)`, then `index.write()` ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
 | Identity | `new PersonIdent(name, email, instant, zone)` | `new Signature(name, email, offsetDateTime)`, `Signature.now(name, email)` |
-| Commit | `git.commit().setMessage(m).setAuthor(p).setCommitter(p).call()` | `repository.commit("HEAD", author, committer, m, index.writeTree(), parents)` |
-| Amend | `git.commit().setAmend(true).setMessage(m).call()` | `head.amend("HEAD", null, committer, m, index.writeTree())` on the `Commit` HEAD peels to; `null` keeps the old value ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
-| Sign a commit | `git.commit().setSign(true).setSigningKey(key).call()` with a `GpgSigner` | `repository.commitCreateBuffer(author, committer, m, tree, parents)`, sign it with your tool, then `repository.commitSigned(content, signature)` ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
+| Commit | `git.commit().setMessage(m).setAuthor(p).setCommitter(p).call()` | `git.commit(m)`, as the configured or given identity, with `CommitOptions` for `all()`, `signOff()`, `author(p)` and `allowEmpty()`; or `repository.commit("HEAD", author, committer, m, index.writeTree(), parents)` |
+| Amend | `git.commit().setAmend(true).setMessage(m).call()` | `git.commit().amend().message(m).call()`, or `head.amend("HEAD", null, committer, m, index.writeTree())` on the `Commit` HEAD peels to; `null` keeps the old value ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
+| Sign a commit | `git.commit().setSign(true).setSigningKey(key).call()` with a `GpgSigner` | `Git.local().withSigner(Signer.ssh(key)).open(path)`, then `git.commit().signed().message(m).call()`; by hand, `repository.commitCreateBuffer(author, committer, m, tree, parents)`, sign it with your tool, then `repository.commitSigned(content, signature)` ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
 | Verify a commit's signature | `git.verifySignature().addName(id).call()` with a `GpgSignatureVerifier` | `repository.extractSignature(id)` gives the signature and the signed bytes for your tool, such as `ssh-keygen -Y verify` |
 | Write a tree without the index | `ObjectInserter`, `TreeFormatter` | `repository.blob(bytes)`, `repository.treeBuilder()` |
 | Create a branch | `git.branchCreate().setName("feature").setStartPoint(id).call()` | `repository.branch("feature", id, false)` |
@@ -126,7 +128,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | List tags | `git.tagList().call()`, filtering the returned `List<Ref>` yourself for a pattern | `repository.tagNames(null)`, `repository.tagNames("v1.*")` |
 | Delete a tag | `git.tagDelete().setTags("v1").call()` | `repository.tagDelete("v1")` |
 | Read an annotated tag | `revWalk.parseTag(id).getFullMessage()`, `getTaggerIdent()`, `getObject()` | `try (Tag tag = repository.findTag(id))`, then `tag.message()`, `tagger()`, `targetId()`, `peel()` |
-| Push | `git.push().setRemote(url).setRefSpecs(new RefSpec("+main:main")).call()` | `repository.remoteAnonymous(url).push(List.of("+refs/heads/main:refs/heads/main"))` |
+| Push | `git.push().setRemote(url).setRefSpecs(new RefSpec("+main:main")).call()` | `git.push()` for the current branch to its upstream, else to `origin` under its own name; `git.push(new PushOptions().force().refspecs("main"))`; `repository.remoteAnonymous(url).push(List.of("+refs/heads/main:refs/heads/main"))` for any refspec |
 | Push options | `.setPushOptions(List.of("ci.skip"))` | `remote.push(refspecs, new FetchOptions().pushOptions(List.of("ci.skip")))` |
 | Pre-push hook | `PrePushHook`, run from `.git/hooks/pre-push` | `remote.push(refspecs, new FetchOptions().pushNegotiation(updates -> ...))`, in Java; no hook script runs |
 | Clean and smudge filters | `filter.<name>.clean` commands, or Java ones registered with `FilterCommandRegistry.register` and named `jgit://builtin/...` in that config | `Libgit4j.registerFilter(name, filter)` with a `Filter` in Java; no filter command runs |
@@ -146,11 +148,12 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 - **Local submodule URLs.** Like git since 2.38.1, a submodule update from a
   local path or a `file://` URL fails with `NOT_SUPPORTED` unless
   `FetchOptions.allowFileProtocol(true)` is set.
-- **Commits need no git config.** `Repository.commit` takes its author and
-  committer and never reads `user.*`, runs no hooks and signs nothing, so it
-  needs none of JGit's `setSign(false)` or `setNoVerify(true)`. Signing is
-  explicit: `commitSigned` takes a signature your own tool made, since
-  libgit4j holds no keys.
+- **Two ways to commit.** `Git.commit` reads `user.*` as git does, unless
+  `withIdentity` sets them, and signs only when asked with `signed()`, through
+  the `GitBuilder`'s `Signer`; `commit.gpgSign` is not read yet. Like git,
+  it refuses a commit that changes nothing; JGit allows it. `Repository.commit` takes its author and
+  committer and never reads `user.*`, runs no hooks and signs nothing. Neither
+  runs hooks, so neither needs JGit's `setNoVerify(true)`.
 - **Push destinations.** A push refspec's destination is a full reference
   name, such as `+refs/heads/main:refs/heads/main`; `+main:main` fails.
 - **SHA-256 push.** libgit2 doesn't send git's `object-format` capability on
@@ -158,8 +161,10 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568); until a
   libgit2 release includes it, a SHA-256 repository pushes only to a local
   path or a `file://` URL.
-- **No pull command.** libgit2 has none; fetch, then fast-forward or merge, as
-  the [Pull]({{ site.baseurl }}{% link examples.md %}#pull) example does.
+- **Pull follows git.** `git.pull()` fast-forwards. On diverged branches it
+  merges only when `pull.rebase=false` or `pull.ff=false` is set, and fails
+  otherwise, as git does; JGit merges. `pull.rebase=true` fails with
+  `NOT_SUPPORTED`; rebase with `Repository.rebase` instead.
 - **Renaming some remotes.** libgit2 fails halfway through renaming a remote
   that has its default fetch refspec and others, and writes the remote's
   config values unescaped, breaking `.git/config` when one holds a backslash,

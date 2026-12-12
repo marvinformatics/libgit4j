@@ -22,7 +22,6 @@ final class Native {
   private static final int NO_ERROR_CLASS = 0;
   private static final Pattern UNOWNED_REPOSITORY_PATH =
       Pattern.compile("repository path '(.*)' is not owned by current user");
-  private static final Pattern SAFE_FOR_SHELL = Pattern.compile("[A-Za-z0-9+,\\-./:=@_^]+");
 
   private static volatile Git2 ready;
   private static volatile Git2 started;
@@ -90,14 +89,7 @@ final class Native {
     }
     return message
         + ". To add an exception for this directory, call: git config --global --add safe.directory "
-        + quoteForShellLikeGit(path.group(1));
-  }
-
-  private static String quoteForShellLikeGit(String text) {
-    if (SAFE_FOR_SHELL.matcher(text).matches()) {
-      return text;
-    }
-    return "'" + text.replace("'", "'\\''").replace("!", "'\\!'") + "'";
+        + GitCommandLine.quote(path.group(1));
   }
 
   static GitException newInterruptCancellationException() {

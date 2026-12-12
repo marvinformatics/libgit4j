@@ -1323,6 +1323,89 @@ public final class Repository extends NativeHandle {
     Native.check(git2().git_repository_state_cleanup(requireOpenPointer()));
   }
 
+  List<Oid> mergeHeads() {
+    List<Oid> heads = new ArrayList<>();
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment callback =
+          git2().git_repository_mergehead_foreach_cb$allocate(
+              (id, payload) -> {
+                heads.add(Native.toOidOrNull(id));
+                return 0;
+              },
+              arena);
+      int result = git2().git_repository_mergehead_foreach(requireOpenPointer(), callback, MemorySegment.NULL);
+      if (result != ErrorCode.NOT_FOUND.libgit2Value()) {
+        Native.check(result);
+      }
+    }
+    return heads;
+  }
+
+  /**
+   * The author and committer {@code git commit} would use: {@code GIT_AUTHOR_*} and {@code
+   * GIT_COMMITTER_*}, else {@code user.*}.
+   */
+  List<Signature> signaturesFromEnvironment() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment author = Native.allocateOutPointer(arena);
+      MemorySegment committer = Native.allocateOutPointer(arena);
+      Native.check(git2().git_signature_default_from_env(author, committer, requireOpenPointer()));
+      try {
+        return List.of(
+            Signature.fromNative(Native.readPointer(author)), Signature.fromNative(Native.readPointer(committer)));
+      } finally {
+        git2().git_signature_free(Native.readPointer(author));
+        git2().git_signature_free(Native.readPointer(committer));
+      }
+    }
+  }
+
+  /**
+   * {@code user.name} and {@code user.email} from this repository's config, now.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if either is not set
+   */
+  Signature signatureFromConfig() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_signature_default(out, requireOpenPointer()));
+      try {
+        return Signature.fromNative(Native.readPointer(out));
+      } finally {
+        git2().git_signature_free(Native.readPointer(out));
+      }
+    }
+  }
+
+  /**
+   * {@code git -c key=value}: adds read-only {@code key=value} settings above every config file, in
+   * memory, for as long as this repository is open; nothing is written.
+   */
+  void overrideConfig(List<String> keyValues) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment options = git2().git_config_backend_memory_options$allocate(arena);
+      Native.check(git2().git_config_backend_memory_options_init(
+          options, git2().GIT_CONFIG_BACKEND_MEMORY_OPTIONS_VERSION()));
+      git2().git_config_backend_memory_options$backend_type(options, arena.allocateFrom("command line"));
+      MemorySegment values = arena.allocate(ValueLayout.ADDRESS, keyValues.size());
+      for (int i = 0; i < keyValues.size(); i++) {
+        values.setAtIndex(ValueLayout.ADDRESS, i, arena.allocateFrom(keyValues.get(i)));
+      }
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_config_backend_from_values(out, values, keyValues.size(), options));
+      MemorySegment backend = Native.readPointer(out).reinterpret(git2().git_config_backend$sizeof());
+      try (Config config = config()) {
+        int added = git2().git_config_add_backend(
+            config.requireOpenPointer(), backend, git2().GIT_CONFIG_LEVEL_APP(), requireOpenPointer(), 1);
+        if (added < 0) {
+          GitException failure = Native.lastError(added);
+          git2().git_config_backend$free$invoke(git2().git_config_backend$free(backend), backend);
+          throw failure;
+        }
+      }
+    }
+  }
+
   /** {@code .git/MERGE_MSG}: the message git prepared for the commit that ends a merge; empty if none. */
   public Optional<String> message() {
     try (Arena arena = Arena.ofConfined()) {

@@ -190,11 +190,7 @@ public final class Rebase extends NativeHandle {
   }
 
   private String prettify(String message) {
-    try (Arena arena = Arena.ofConfined()) {
-      MemorySegment buffer = git2().git_buf$allocate(arena);
-      Native.check(git2().git_message_prettify(buffer, arena.allocateFrom(message), 1, (byte) commentChar()));
-      return Native.readAndDisposeGitBuf(buffer);
-    }
+    return Messages.prettifyWithoutComments(message, commentChar());
   }
 
   private char commentChar() {
