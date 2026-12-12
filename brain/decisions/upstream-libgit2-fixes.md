@@ -5,6 +5,7 @@ updated: 2026-12-12
 sources:
   - owner 2026-12-12 "Why pushing sha 256 can't be done?"
   - owner dialog 2026-12-12 "Upstream only, wait"
+  - https://github.com/libgit2/libgit2/pull/7568
 ---
 
 # libgit2 bugs are fixed upstream, never patched locally
@@ -33,7 +34,10 @@ sources:
 
 - **SHA-256 push over HTTP or SSH** is something libgit2 doesn't do yet,
   not something it can't. `Remote.push` keeps `NOT_SUPPORTED` for it;
-  local paths and `file://` work. An upstream PR is pending.
+  local paths and `file://` work. The upstream fix is
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), pending: it
+  sends `object-format` on push, fails early when the object formats differ,
+  and adds tests. It is tested over `git://`, not HTTP or SSH.
 - Clone and fetch of SHA-256 need no push to test: the fixtures come from the
   git CLI and are served by `git http-backend`, end to end over HTTP
   ([both object formats](both-object-formats.md),

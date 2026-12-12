@@ -200,7 +200,9 @@ Found by the tests, with libgit4j's answer:
 - **No protocol v2.** libgit2 never sends `Git-Protocol`; SHA-256 is negotiated
   over protocol v0.
 - **SHA-256 push over HTTP or SSH: libgit2 doesn't send `object-format` on
-  push; upstream PR pending.** `gen_pktline` in `smart_protocol.c` never
+  push; upstream PR pending
+  ([libgit2#7568](https://github.com/libgit2/libgit2/pull/7568)).**
+  `gen_pktline` in `smart_protocol.c` never
   sends the capability, and `git receive-pack` requires it for SHA-256.
   `Remote.push` fails up front with `NOT_SUPPORTED` until a libgit2 release
   has the fix; local paths and `file://` work
@@ -264,9 +266,11 @@ to [still needed for 0.3.0](#still-needed-for-030).
 
 The owner asked whether to raise libgit2 issues upstream (dialog on PR #2).
 libgit2 bugs are fixed upstream and never patched locally
-([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Pending: a PR
-for the missing `object-format` capability in push. Other candidates: the
-shallow SHA-256 grafts bug and the local transport ignoring the push URL.
+([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Pending:
+[libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), which sends
+`object-format` on push, fails early when the object formats differ, and adds
+tests over `git://` (not HTTP or SSH). Other candidates: the shallow SHA-256
+grafts bug and the local transport ignoring the push URL.
 
 ## Open questions
 

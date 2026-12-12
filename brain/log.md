@@ -208,3 +208,8 @@ Append-only. One entry per ingest, newest last.
   LibGit2Sharp users plug it in through the filter API. The light-CI rule is
   #52's: only `.md` changes, except `docs/examples.md` and anything under
   `libgit2/`.
+- The upstream fix for SHA-256 push is
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), pending. It
+  sends `object-format` on push, fails early when the object formats differ,
+  and adds tests over `git://`, not HTTP or SSH. Linked from
+  [upstream fixes](decisions/upstream-libgit2-fixes.md) and the master plan.
