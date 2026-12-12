@@ -284,6 +284,31 @@ class GitHistoryIT {
   }
 
   @Test
+  void refusesAPathspecThatMatchesNothingKnownAndRestoresNothingLikeGitRestore() throws IOException {
+    Files.writeString(work.resolve("a.txt"), "changed\n");
+    Files.writeString(work.resolve("new.txt"), "new\n");
+    git(work, "add", "new.txt");
+
+    try (Git git = Git.local().open(work)) {
+      assertThatThrownBy(() -> git.restore("a.txt", "missing.txt"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND))
+          .hasMessageContaining("pathspec 'missing.txt' did not match any file(s) known to git");
+      assertThatThrownBy(() -> git(work, "restore", "a.txt", "missing.txt"))
+          .hasMessageContaining("pathspec 'missing.txt' did not match any file(s) known to git");
+      assertThat(work.resolve("a.txt")).hasContent("changed");
+      git.restore().source("HEAD~2").paths("b.txt").call();
+      assertThat(work.resolve("b.txt")).doesNotExist();
+      assertThatThrownBy(() -> git.restore().source("HEAD~2").paths("missing.txt").call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+
+      git.restore().staged().paths("new.txt").call();
+      git.restore("*.txt");
+
+      assertThat(git(work, "status", "--porcelain")).isEqualTo("?? new.txt");
+    }
+  }
+
+  @Test
   void resetsSoftMixedHardAndPathsLikeGitReset() throws IOException {
     String first = git(work, "rev-parse", "HEAD~2");
     try (Git git = Git.local().open(work)) {

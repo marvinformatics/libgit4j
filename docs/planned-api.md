@@ -198,7 +198,7 @@ or a missing name, fail at `call()` with `INVALID`.
 | `branch()`, `branch(name)` | `git branch` | `BranchResult`: `branches()`, `current()`, `id()`; `name(n)`, `startPoint(rev)`, `track()`, `force()`, `delete()` (`-d`, `-D` with `force()`), `list()` |
 | `tag()`, `tag(name)` | `git tag` | `TagResult`: `tags()`, `id()`; `name(n)`, `message(m)` (annotated), `target(rev)`, `force()`, `delete()`, `list()`, `pattern(p)` |
 | `checkout()`, `checkout(name)` | `git switch`, `git checkout <commit>` | `CheckoutResult`: `branch()`, `head()`, `created()`; `name(n)`, `create()` (`-c`), `startPoint(rev)`, `detach()`, `force()` (`--discard-changes`); a name only one remote has creates a tracking branch; local changes in the way fail with `CONFLICT` and change nothing |
-| `restore()`, `restore(paths...)` | `git restore` | `RestoreResult`: `paths()`; `staged()`, `worktree()`, `source(rev)`, `paths(...)` |
+| `restore()`, `restore(paths...)` | `git restore` | `RestoreResult`: `paths()`; `staged()`, `worktree()`, `source(rev)`, `paths(...)`; a pathspec that matches nothing in the index or the source fails with `NOT_FOUND` and nothing is restored |
 | `reset()` | `git reset` | `ResetResult`: `head()`, `paths()`; `soft()`, `hard()`, `target(rev)`, `paths(...)`; `--mixed HEAD` by default |
 | `submodules()`, `head()`, `currentBranch()`, `isShallow()`, `objectFormat()` | `git submodule status`, `git rev-parse`, `git branch --show-current` | The submodules to `init`, the HEAD commit and branch, whether shallow, SHA-1 or SHA-256 |
 | `repo()` | | The `Repository`, owned by the `Git` |

@@ -338,19 +338,12 @@ git_packbuilder_set_callbacks # not wrapped yet
 git_patch_owner # not wrapped yet
 git_patch_print # not wrapped yet; Patch.toText returns the same text in one piece
 git_path_is_gitfile # not wrapped yet
-git_pathspec_free # not wrapped yet
 git_pathspec_match_diff # not wrapped yet
-git_pathspec_match_index # not wrapped yet
 git_pathspec_match_list_diff_entry # not wrapped yet
 git_pathspec_match_list_entry # not wrapped yet
 git_pathspec_match_list_entrycount # not wrapped yet
-git_pathspec_match_list_failed_entry # not wrapped yet
-git_pathspec_match_list_failed_entrycount # not wrapped yet
-git_pathspec_match_list_free # not wrapped yet
-git_pathspec_match_tree # not wrapped yet
 git_pathspec_match_workdir # not wrapped yet
 git_pathspec_matches_path # not wrapped yet
-git_pathspec_new # not wrapped yet
 git_proxy_init_options # deprecated in libgit2 (deprecated.h)
 git_proxy_options_init # not wrapped yet
 git_push_init_options # deprecated in libgit2 (deprecated.h)

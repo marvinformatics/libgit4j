@@ -3,6 +3,7 @@ package com.marvinformatics.libgit4j;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code git restore}, from {@link Git#restore()}: set it up, then {@link #call()}. Without options it
@@ -48,8 +49,8 @@ public final class RestoreCommand {
    * Restores the paths; changes to them in what it restores are lost.
    *
    * @throws GitException {@link ErrorCode#INVALID} if there are no {@link #paths}; {@link
-   *     ErrorCode#NOT_FOUND} if the source matches nothing; {@link ErrorCode#BARE_REPO} in a bare
-   *     repository
+   *     ErrorCode#NOT_FOUND} if the source matches nothing, or a pathspec matches no path in the index
+   *     or the source, and then nothing is restored; {@link ErrorCode#BARE_REPO} in a bare repository
    */
   public RestoreResult call() {
     if (paths.isEmpty()) {
@@ -57,6 +58,7 @@ public final class RestoreCommand {
     }
     Repository repository = git.repo();
     git.reloadIndex();
+    requireKnown(repository);
     boolean restoresWorktree = worktree || !staged;
     if (staged) {
       unstage(repository);
@@ -74,13 +76,38 @@ public final class RestoreCommand {
     return new RestoreResult(GitCommandLine.git(arguments()), paths);
   }
 
+  private void requireKnown(Repository repository) {
+    List<String> unmatched;
+    try (Index index = repository.index()) {
+      unmatched = Pathspecs.unmatchedIn(index, paths);
+    }
+    Optional<String> from = sourceRevision();
+    if (from.isPresent() && !unmatched.isEmpty()) {
+      try (GitObject object = repository.revParse(from.get());
+          Tree tree = object.peelToTree()) {
+        unmatched = Pathspecs.unmatchedIn(tree, unmatched);
+      }
+    }
+    if (!unmatched.isEmpty()) {
+      throw Git.error(ErrorCode.NOT_FOUND, ErrorClass.CHECKOUT,
+          "pathspec '" + unmatched.getFirst() + "' did not match any file(s) known to git");
+    }
+  }
+
+  private Optional<String> sourceRevision() {
+    if (source != null) {
+      return Optional.of(source);
+    }
+    return staged ? git.headCommit().map(Oid::toString) : Optional.empty();
+  }
+
   private void unstage(Repository repository) {
-    String from = source != null ? source : git.headCommit().map(Oid::toString).orElse(null);
-    if (from == null) {
+    Optional<String> from = sourceRevision();
+    if (from.isEmpty()) {
       repository.resetDefault(null, paths);
       return;
     }
-    try (GitObject object = repository.revParse(from)) {
+    try (GitObject object = repository.revParse(from.get())) {
       repository.resetDefault(object, paths);
     }
   }
