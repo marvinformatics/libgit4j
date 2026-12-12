@@ -6,6 +6,8 @@ sources:
   - owner 2026-12-12 "Keep working with snapshots"
   - owner dialog 2026-12-12 "Both as snapshots"
   - https://github.com/marvinformatics/libgit4j/pull/66
+  - https://github.com/marvinformatics/libgit4j/pull/85
+  - https://github.com/marvinformatics/libgit4j/pull/86
 ---
 
 # Snapshots to GitHub Packages only until 0.3.0's examples are done

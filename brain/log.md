@@ -582,3 +582,6 @@ Append-only. One entry per ingest, newest last.
   against git across 63 objects × 9 option sets × SHA-1 and SHA-256, plus
   the six #69 follow-ups. Name-rev is done; its should-fixes move to agent
   B's group 3 PR.
+- From #90's review: [snapshot phase](decisions/snapshot-phase.md) cites #85
+  and #86, and [LFS module](decisions/lfs-module.md) cites the manager's
+  input on #76's re-review and #88; one stub line re-wrapped.
