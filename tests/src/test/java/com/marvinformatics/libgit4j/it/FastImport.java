@@ -30,6 +30,9 @@ final class FastImport {
     }
   }
 
+  static final String AUTHOR = "A <a@example.com>";
+  static final String COMMITTER = "C <c@example.com>";
+
   private final StringBuilder stream = new StringBuilder();
   private int lastMark;
 
@@ -39,11 +42,10 @@ final class FastImport {
     return lastMark;
   }
 
-  /** Commits exactly {@code entries} on {@code ref}, by author A and committer C at {@code time}. */
   int commit(String ref, List<Integer> parents, List<Entry> entries, long time, String message) {
     stream.append("reset ").append(ref).append("\ncommit ").append(ref).append("\nmark :").append(++lastMark);
-    stream.append("\nauthor A <a@example.com> ").append(time).append(" +0000\n");
-    stream.append("committer C <c@example.com> ").append(time).append(" +0000\n");
+    stream.append("\nauthor ").append(AUTHOR).append(' ').append(time).append(" +0000\n");
+    stream.append("committer ").append(COMMITTER).append(' ').append(time).append(" +0000\n");
     data(message);
     for (int i = 0; i < parents.size(); i++) {
       stream.append(i == 0 ? "from :" : "merge :").append(parents.get(i)).append('\n');
@@ -61,9 +63,9 @@ final class FastImport {
     stream.append("reset ").append(ref).append("\nfrom :").append(commit).append("\n\n");
   }
 
-  Map<Integer, String> run(Path repository) {
+  Map<Integer, String> run(Path repository, Path marksDirectory) {
     try {
-      Path marks = Files.createTempFile("libgit4j-marks", "");
+      Path marks = Files.createTempFile(marksDirectory, "marks", "");
       try {
         gitWithInput(repository, stream.toString(), "fast-import", "--quiet", "--export-marks=" + marks);
         Map<Integer, String> ids = new HashMap<>();

@@ -100,7 +100,7 @@ class LogPathsIT {
         secondParents.add(parents.get(1));
       }
     }
-    Map<Integer, String> ids = history.run(repository);
+    Map<Integer, String> ids = history.run(repository, root);
     List<String> commitIds = commits.stream().map(ids::get).toList();
     HISTORIES.put(format, new History(repository, commitIds, secondParents.stream().map(ids::get).toList()));
   }

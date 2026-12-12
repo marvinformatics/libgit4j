@@ -92,7 +92,7 @@ class NameRevIT {
     branches.put("refs/tags/light", commits.get(30));
     branches.put("refs/tags/v0", commits.get(5));
     branches.forEach(history::reset);
-    Map<Integer, String> ids = history.run(repository);
+    Map<Integer, String> ids = history.run(repository, repository.getParent());
     List<String> commitIds = commits.stream().map(ids::get).toList();
     String tree = git(repository, "rev-parse", commitIds.getFirst() + "^{tree}");
     Map<String, String> tags = new LinkedHashMap<>();
