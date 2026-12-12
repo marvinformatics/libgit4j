@@ -150,6 +150,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `diffTreeToTree(old, new, DiffOptions)`, `diffTreeToIndex(tree, DiffOptions)`, `diffIndexToWorkTree(DiffOptions)`, `diffTreeToWorkTreeWithIndex(tree, DiffOptions)`, `diffTreeToWorkTree(tree, DiffOptions)` | `git diff <old> <new>`, `git diff --cached <tree>`, `git diff`, `git diff <tree>` | A `Diff`; a `null` tree is the empty tree. `diffTreeToWorkTree` ignores the index |
 | `blameFile(path)`, `blameFile(path, BlameOptions)` | `git blame -- <path>` | A `Blame` of the committed file |
 | `describe(oid, DescribeOptions)`, `describeWorkTree(DescribeOptions)` | `git describe [--dirty]` | The nearest tag; see `DescribeOptions` |
+| `nameRev(oid)`, `nameRev(oid, NameRevOptions)` | `git name-rev --name-only` | A name such as `main~2` or `tags/v1.0^0`, empty for `undefined`; see `NameRevOptions` |
 | `note(ref, author, committer, target, message, force)`, `findNote(ref, target)`, `notes(ref)`, `noteDelete(ref, author, committer, target)`, `noteDefaultRef()` | `git notes add/show/list/remove/get-ref` | A `null` ref is `core.notesRef`, else `refs/notes/commits`; a missing note or notes ref reads as empty |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
@@ -421,6 +422,15 @@ blamed text. `blameBuffer(bytes)` blames edited content on top, like
 (`Oid.isZero()`); its `lines()` are the given content's, and an empty buffer
 is refused. `BlameOptions` sets `newestCommit`, `oldestCommit`,
 `lines(min, max)`, `firstParent`, `ignoreWhitespace` and `useMailmap`.
+
+## NameRevOptions
+
+By default `git name-rev --name-only <id>`: any reference under `refs/` may
+name the commit. `tags` (`--tags`), `refs` (`--refs`) and `exclude`
+(`--exclude`) narrow the references; a glob matches the whole name or any part
+after a `/`, and a match of only a part shortens the names, as git does.
+libgit2 has no name-rev, so `nameRev` ports git's walk and tie-breaks, and
+`NameRevIT` compares every name with git's on a generated history.
 
 ## DescribeOptions
 

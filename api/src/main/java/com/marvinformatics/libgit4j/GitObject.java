@@ -27,12 +27,8 @@ public final class GitObject extends NativeHandle {
   public String shortId() {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
-      try {
-        Native.check(git2().git_object_short_id(buffer, requireOpenPointer()));
-        return Native.readCStringOrNull(git2().git_buf$ptr(buffer));
-      } finally {
-        git2().git_buf_dispose(buffer);
-      }
+      Native.check(git2().git_object_short_id(buffer, requireOpenPointer()));
+      return Native.readAndDisposeGitBuf(buffer);
     }
   }
 

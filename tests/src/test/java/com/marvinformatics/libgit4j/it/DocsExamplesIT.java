@@ -11,6 +11,7 @@ import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.CheckoutOptions;
 import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.Commit;
+import com.marvinformatics.libgit4j.CommitGraphWriter;
 import com.marvinformatics.libgit4j.Config;
 import com.marvinformatics.libgit4j.ConfigLevel;
 import com.marvinformatics.libgit4j.Diff;
@@ -35,6 +36,7 @@ import com.marvinformatics.libgit4j.Logger;
 import com.marvinformatics.libgit4j.MergeAnalysis;
 import com.marvinformatics.libgit4j.MergeAnalysisResult;
 import com.marvinformatics.libgit4j.MergeOptions;
+import com.marvinformatics.libgit4j.NameRevOptions;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.ObjectType;
 import com.marvinformatics.libgit4j.Oid;
@@ -257,6 +259,18 @@ class DocsExamplesIT {
       assertThat(parent.type()).isEqualTo(ObjectType.COMMIT);
       assertThat(parent.id()).isEqualTo(Oid.fromString(commitId));
       assertThat(commit.message()).isEqualTo("two\n");
+    }
+  }
+
+  @Test
+  void nameACommit() {
+    try (Repository repository = Repository.clone(url, directory)) {
+      Oid middle = Oid.fromString(commitId);
+      assertThat(repository.nameRev(middle)).contains("main~1");
+
+      repository.tagLightweight("v1", middle, false);
+      assertThat(repository.nameRev(middle)).contains("tags/v1");
+      assertThat(repository.nameRev(middle, new NameRevOptions().tags(true))).contains("v1");
     }
   }
 
@@ -560,6 +574,22 @@ class DocsExamplesIT {
     }
 
     assertThat(children).hasSize(2);
+  }
+
+  @Test
+  void writeACommitGraph() {
+    try (Repository repository = Repository.clone(url, directory)) {
+      if (repository.objectFormat() == ObjectFormat.SHA256) {
+        assertThatThrownBy(repository::commitGraphWriter)
+            .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
+      } else {
+        try (CommitGraphWriter writer = repository.commitGraphWriter();
+            Revwalk walk = repository.revwalk().pushGlob("*")) {
+          writer.addRevwalk(walk).write();
+        }
+        assertThat(repository.gitDir().resolve("objects/info/commit-graph")).isRegularFile();
+      }
+    }
   }
 
   @Test

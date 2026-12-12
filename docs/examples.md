@@ -186,6 +186,21 @@ try (Repository repository = Repository.clone(url, directory);
 }
 ```
 
+`nameRev` is `git name-rev --name-only`: a name for a commit relative to the
+references that reach it, tags first.
+
+<!-- DocsExamplesIT#nameACommit -->
+```java
+try (Repository repository = Repository.clone(url, directory)) {
+  Oid middle = Oid.fromString(commitId);
+  assertThat(repository.nameRev(middle)).contains("main~1");
+
+  repository.tagLightweight("v1", middle, false);
+  assertThat(repository.nameRev(middle)).contains("tags/v1");
+  assertThat(repository.nameRev(middle, new NameRevOptions().tags(true))).contains("v1");
+}
+```
+
 A commit or tag peels to its `Tree`, which lists its entries with their file
 modes, looks one up with `get` or `getPath`, and walks the trees below it.
 `<revision>:<path>` names a file at a commit; peel it to a `Blob` to read it.
@@ -526,11 +541,26 @@ assertThat(reachable).containsExactly("v2");
 ```
 
 `repository.commitGraphWriter()` writes `objects/info/commit-graph`, like
-`git commit-graph write --reachable` when given a walk of every reference:
-`writer.addRevwalk(repository.revwalk().pushGlob("*"))`, then
-`writer.write()`. libgit2 marks every commit-graph it writes as SHA-1, so a
-SHA-256 repository fails with `NOT_SUPPORTED`; `CommitGraphIT` checks the
-file with `git commit-graph verify`.
+`git commit-graph write --reachable` when given a walk of every reference.
+libgit2 marks every commit-graph it writes as SHA-1, so a SHA-256 repository
+fails with `NOT_SUPPORTED`; `CommitGraphIT` checks the file with
+`git commit-graph verify`.
+
+<!-- DocsExamplesIT#writeACommitGraph -->
+```java
+try (Repository repository = Repository.clone(url, directory)) {
+  if (repository.objectFormat() == ObjectFormat.SHA256) {
+    assertThatThrownBy(repository::commitGraphWriter)
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
+  } else {
+    try (CommitGraphWriter writer = repository.commitGraphWriter();
+        Revwalk walk = repository.revwalk().pushGlob("*")) {
+      writer.addRevwalk(walk).write();
+    }
+    assertThat(repository.gitDir().resolve("objects/info/commit-graph")).isRegularFile();
+  }
+}
+```
 
 A `Diff` compares two trees, a tree and the index, or the index and the work
 tree. `findSimilar()` pairs renames as `git diff` does; `toText` prints it in

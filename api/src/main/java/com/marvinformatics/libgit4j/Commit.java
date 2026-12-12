@@ -38,7 +38,7 @@ public final class Commit extends NativeHandle {
   }
 
   /**
-   * The message exactly as stored, without the leading blank lines {@link #message()} drops. Like
+   * The message exactly as stored, including the leading blank lines {@link #message()} drops. Like
    * {@link #message()}, {@link #summary()} and {@link #body()}, it decodes the bytes as UTF-8
    * whatever {@link #messageEncoding()} says, so other encodings' non-ASCII bytes become U+FFFD.
    */
@@ -67,21 +67,17 @@ public final class Commit extends NativeHandle {
   public Optional<String> headerField(String field) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
-      try {
-        int result = git2().git_commit_header_field(buffer, requireOpenPointer(), arena.allocateFrom(field));
-        if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
-          return Optional.empty();
-        }
-        Native.check(result);
-        return Optional.of(Native.readCStringOrNull(git2().git_buf$ptr(buffer)));
-      } finally {
-        git2().git_buf_dispose(buffer);
+      int result = git2().git_commit_header_field(buffer, requireOpenPointer(), arena.allocateFrom(field));
+      if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
+        return Optional.empty();
       }
+      Native.check(result);
+      return Optional.of(Native.readAndDisposeGitBuf(buffer));
     }
   }
 
   /**
-   * {@code <commit>^<n+1>}: parent {@code index}, counted from 0, as a new handle owned by the same
+   * {@code <commit>^<index+1>}: parent {@code index}, counted from 0, as a new handle owned by the same
    * repository.
    *
    * @throws IndexOutOfBoundsException if the commit has no such parent
