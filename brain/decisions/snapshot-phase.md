@@ -70,7 +70,7 @@ eb87b0f, which put `main` on `2.0.0-rc.1-4-SNAPSHOT`. #82's own Main run
 (48979055974) was cancelled; the first deploy came from #93's Main run
 48979120459 on c609f4f, which put libgit4j-libgit2 `2.0.0-rc.1-4-SNAPSHOT`
 and libgit4j-api `0.3.0-SNAPSHOT` on GitHub Packages, verified by a
-consumer with an empty `~/.m2`. Agent A's libssh2 PR is next, at
+consumer with an empty `~/.m2`. Agent A's libssh2 PR, [#96](https://github.com/marvinformatics/libgit4j/pull/96), is next, at
 `2.0.0-rc.1-5-SNAPSHOT`.
 
 ## Proof run

@@ -145,7 +145,9 @@ version and every other build downloads the published jar. See
 **Resolution (owner, 2026-12-11):** api and test jobs run on plain runners with
 no container (PR #16). The libgit2 native build keeps its pinned manylinux
 container, the "whole different beast" built only for a new libgit4j-libgit2
-version. See [vanilla runners](decisions/vanilla-runners.md).
+version. The planned linux-musl builds (0.3.0) use a pinned musllinux
+container on the same terms. See
+[vanilla runners](decisions/vanilla-runners.md).
 
 ### Rewrite main into squashes, then leave it
 
