@@ -620,8 +620,12 @@ Append-only. One entry per ingest, newest last.
   filter's move to the `stream` callback.
 - From #93's review: the Alpine rows are the owner's one exception to
   vanilla runners for test rows; the native build's manylinux container is
-  an earlier exception, and musllinux joins it under the same 0.3.0 item; the dialog is in the sources of
+  an earlier exception, and musllinux joins it under the same 0.3.0 item;
+  the dialog is in the sources of
   [libgit2 build options](decisions/libgit2-build-options.md) and the master
   plan.
 - [#96](https://github.com/marvinformatics/libgit4j/pull/96), agent A's
   libssh2 PR 1, is open at `2.0.0-rc.1-5-SNAPSHOT`, with CI running.
+- From #94's review: [vanilla runners](decisions/vanilla-runners.md) and
+  [conflicts.md](conflicts.md) name the planned musllinux container next to
+  manylinux; two long lines re-wrapped.

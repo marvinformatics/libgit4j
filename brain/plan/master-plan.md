@@ -244,7 +244,8 @@ extra agent to LFS". The split as the manager runs it:
   `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks
   moved here from agent B. The filter and pre-push hooks are done
   ([#57](https://github.com/marvinformatics/libgit4j/pull/57)); the skipped
-  struct-field function types are bound ([#82](https://github.com/marvinformatics/libgit4j/pull/82)). Next: the
+  struct-field function types are bound
+  ([#82](https://github.com/marvinformatics/libgit4j/pull/82)). Next: the
   changes requested on the module
   ([#76](https://github.com/marvinformatics/libgit4j/pull/76)) and the
   filter's move to the `stream` callback.
