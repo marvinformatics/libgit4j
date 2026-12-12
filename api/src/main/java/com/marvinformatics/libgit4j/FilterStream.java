@@ -84,7 +84,6 @@ final class FilterStream {
     return smudge;
   }
 
-  /** The error the {@code next} stream returned, or 0. */
   int nextFailure() {
     return nextFailure;
   }
@@ -93,11 +92,7 @@ final class FilterStream {
     input.append(chunk);
   }
 
-  /**
-   * Runs the filter on everything written, then closes the {@code next} stream, which libgit2
-   * expects closed even when filtering fails.
-   */
-  int close() throws IOException {
+  int filterThenCloseNextEvenOnFailure() throws IOException {
     NextStreamOutputStream out = new NextStreamOutputStream();
     try (InputStream in = new OwnedInputStream(input.read())) {
       if (smudge) {
@@ -105,12 +100,18 @@ final class FilterStream {
       } else {
         filter.clean(source, in, out);
       }
-      out.close();
+      if (nextFailure == 0) {
+        out.close();
+      }
     } catch (IOException | RuntimeException | Error e) {
       closeNextKeepingTheError();
       throw e;
     } finally {
       out.abandon();
+    }
+    if (nextFailure < 0) {
+      closeNextKeepingTheError();
+      return nextFailure;
     }
     return closeNext();
   }
@@ -144,10 +145,7 @@ final class FilterStream {
       input.delete();
     } catch (IOException | RuntimeException leftForTheTemporaryDirectoryCleanup) {
     }
-    try {
-      arena.close();
-    } catch (RuntimeException closedOnAnotherThreadSoTheGcFreesIt) {
-    }
+    arena.close();
   }
 
   private void requireOwnerAndOpen(boolean closed) throws IOException {
@@ -205,12 +203,16 @@ final class FilterStream {
 
     @Override
     public void write(int b) throws IOException {
-      write(new byte[] {(byte) b}, 0, 1);
+      requireOwnerOpenAndNextAccepting();
+      chunk.set(JAVA_BYTE, size++, (byte) b);
+      if (size == CHUNK) {
+        send();
+      }
     }
 
     @Override
     public void write(byte[] bytes, int offset, int length) throws IOException {
-      requireOwnerAndOpen(closed);
+      requireOwnerOpenAndNextAccepting();
       Objects.checkFromIndexSize(offset, length, bytes.length);
       while (length > 0) {
         int count = Math.min(length, CHUNK - size);
@@ -230,12 +232,28 @@ final class FilterStream {
         return;
       }
       requireOwnerAndOpen(false);
+      requireNextAccepting();
       send();
       closed = true;
     }
 
     void abandon() {
       closed = true;
+    }
+
+    private void requireOwnerOpenAndNextAccepting() throws IOException {
+      requireOwnerAndOpen(closed);
+      requireNextAccepting();
+    }
+
+    private void requireNextAccepting() throws IOException {
+      if (nextFailure < 0) {
+        throw nextRefused();
+      }
+    }
+
+    private IOException nextRefused() {
+      return new IOException("libgit2 cannot take the filtered content of " + source.path() + ": error " + nextFailure);
     }
 
     private void send() throws IOException {
@@ -246,7 +264,7 @@ final class FilterStream {
       size = 0;
       if (result < 0) {
         nextFailure = result;
-        throw new IOException("libgit2 cannot take the filtered content of " + source.path() + ": error " + result);
+        throw nextRefused();
       }
     }
   }

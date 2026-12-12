@@ -138,7 +138,7 @@ public final class FilterRegistration implements AutoCloseable {
       return git2().GIT_ERROR();
     }
     try {
-      return stream.close();
+      return stream.filterThenCloseNextEvenOnFailure();
     } catch (Throwable e) {
       if (stream.nextFailure() < 0) {
         return stream.nextFailure();
