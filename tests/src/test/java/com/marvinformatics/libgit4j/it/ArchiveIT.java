@@ -27,6 +27,8 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -124,7 +126,7 @@ class ArchiveIT {
 
     assertThat(tarEntries(withoutTimes(ours)))
         .isEqualTo(tarEntries(withoutTimes(gitArchive("--format=tar", "tree-tag"))))
-        .doesNotContain("g pax_global_header");
+        .noneMatch(entry -> entry.startsWith("g pax_global_header "));
     assertThat(Long.parseLong(new String(ours, 136, 11, StandardCharsets.US_ASCII), 8)).isBetween(before, after);
   }
 
@@ -164,6 +166,53 @@ class ArchiveIT {
   }
 
   @Test
+  void archivesDirectoriesNamedLikeWindowsDevicesOnEveryPlatform() {
+    String file = "100644 blob " + blob("kept\n");
+    String directory = "040000 tree " + mktree(file + "\tkept\n" + file + "\tdrop.log");
+    String tree =
+        mktree(
+            "100644 blob " + blob("*.log export-ignore\n") + "\t.gitattributes\n"
+                + directory + "\tnul\n" + directory + "\tcon\n" + directory + "\taux");
+
+    byte[] ours = archive(tree, new ArchiveOptions());
+
+    assertThat(tarEntries(ours))
+        .extracting(entry -> entry.split(" ")[0] + " " + entry.split(" ")[1])
+        .containsExactly(
+            "0 .gitattributes", "5 aux/", "0 aux/kept", "5 con/", "0 con/kept", "5 nul/", "0 nul/kept");
+  }
+
+  @Test
+  void streamsABlobOverTheBigFileThresholdUnfilteredLikeGit() throws IOException {
+    git(workTree, "config", "core.bigFileThreshold", "1k");
+    stage("100644", "large.txt", "line\n".repeat(500));
+    git(workTree, "commit", "-q", "-m", "large");
+
+    byte[] zip = archive("HEAD", new ArchiveOptions().format(ArchiveFormat.ZIP));
+
+    assertThat(archive("HEAD", new ArchiveOptions())).isEqualTo(gitArchive("--format=tar", "HEAD"));
+    assertThat(zipEntries(zip)).isEqualTo(zipEntries(gitArchive("--format=zip", "HEAD")));
+    assertThat(zipEntries(zip))
+        .anyMatch(entry -> entry.startsWith("large.txt ") && entry.contains(" flags=8 "))
+        .anyMatch(entry -> entry.startsWith("a.txt ") && entry.contains(" flags=0 "));
+  }
+
+  @Test
+  void writesTheZip64GitArchiveWritesPast65535Entries() throws IOException {
+    String file = "100644 blob " + blob("x\n") + "\tf";
+    String tree = mktree(IntStream.rangeClosed(0, 0xffff).mapToObj(i -> file + i).collect(Collectors.joining("\n")));
+    String commit = git(workTree, "commit-tree", "-m", "many", tree);
+
+    byte[] ours = archive(commit, new ArchiveOptions().format(ArchiveFormat.ZIP));
+
+    assertThat(Arrays.mismatch(ours, gitArchive("--format=zip", commit))).isEqualTo(-1);
+    Path written = Files.write(scratch.resolve("many.zip"), ours);
+    try (ZipFile zip = new ZipFile(written.toString())) {
+      assertThat(zip.size()).isEqualTo(0x10000);
+    }
+  }
+
+  @Test
   void archivesAPathUnderAnExportIgnoredDirectoryAsNothingLikeGit() throws IOException {
     ArchiveOptions options = new ArchiveOptions().paths(List.of("private/key"));
 
@@ -183,7 +232,7 @@ class ArchiveIT {
 
     assertThat(tarEntries(withoutTimes(ours)))
         .isEqualTo(tarEntries(withoutTimes(gitArchive("--format=tar", tree))))
-        .doesNotContain("g pax_global_header");
+        .noneMatch(entry -> entry.startsWith("g pax_global_header "));
     assertThat(Long.parseLong(new String(ours, 136, 11, StandardCharsets.US_ASCII), 8)).isBetween(before, after);
   }
 

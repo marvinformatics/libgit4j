@@ -1,10 +1,13 @@
 package com.marvinformatics.libgit4j;
 
+import com.marvinformatics.libgit4j.Archiver.ChunkConsumer;
 import com.marvinformatics.libgit4j.Archiver.Entry;
 import com.marvinformatics.libgit4j.Archiver.Kind;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -17,16 +20,26 @@ import java.util.zip.Deflater;
 /**
  * The zip of {@code git archive --format=zip}: files deflated only where that saves space, local
  * DOS times plus an extended timestamp, Unix modes for executables and symlinks, and the commit id
- * as the archive comment.
+ * as the archive comment. Like git, a streamed blob is always deflated and followed by a data
+ * descriptor, and ZIP64 fields and end records appear only where a size, an offset or the entry
+ * count outgrows the classic ones.
  */
 final class ZipArchiveWriter implements Archiver.ArchiveWriter {
 
   private static final int VERSION_NEEDED = 10;
+  private static final int ZIP64_VERSION_NEEDED = 45;
   private static final int UNIX_VERSION_MADE_BY = 0x0317;
+  private static final int STREAMED = 1 << 3;
   private static final int UTF8_NAMES = 1 << 11;
   private static final int STORED = 0;
   private static final int DEFLATED = 8;
   private static final int BINARY_CHECK_LENGTH = 8000;
+  private static final int TIMESTAMP_SIZE = 9;
+  private static final int ZIP64_EXTRA_SIZE = 20;
+  private static final long MAX_16 = 0xffff;
+  private static final long MAX_32 = 0xffffffffL;
+
+  private record Local(int method, long crc, long compressedSize, int versionNeeded) {}
 
   private final OutputStream out;
   private final int unixTime;
@@ -34,7 +47,8 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
   private final int dosDate;
   private final Oid commit;
   private final ByteArrayOutputStream centralDirectory = new ByteArrayOutputStream();
-  private int entries;
+  private int maxVersionMadeBy;
+  private long entries;
   private long written;
 
   ZipArchiveWriter(OutputStream out, Instant time, Oid commit) {
@@ -47,21 +61,10 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
   }
 
   @Override
-  public void write(Entry entry) throws IOException {
+  public void write(Entry entry, MemorySegment content, boolean streamed) throws IOException {
     byte[] name = entry.path().getBytes(StandardCharsets.UTF_8);
-    byte[] content = entry.kind() == Kind.DIRECTORY ? new byte[0] : entry.content();
-    CRC32 crc = new CRC32();
-    crc.update(content);
-    byte[] data = content;
-    int method = STORED;
-    if (entry.kind() == Kind.FILE || entry.kind() == Kind.EXECUTABLE) {
-      byte[] deflated = deflate(content);
-      if (deflated.length < content.length) {
-        data = deflated;
-        method = DEFLATED;
-      }
-    }
-    int flags = name.length == entry.path().length() ? 0 : UTF8_NAMES;
+    boolean regular = entry.kind() == Kind.FILE || entry.kind() == Kind.EXECUTABLE;
+    int flags = (name.length == entry.path().length() ? 0 : UTF8_NAMES) | (streamed ? STREAMED : 0);
     int unixMode =
         switch (entry.kind()) {
           case EXECUTABLE -> 0100755;
@@ -69,90 +72,170 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
           default -> 0;
         };
     int versionMadeBy = unixMode == 0 ? 0 : UNIX_VERSION_MADE_BY;
+    maxVersionMadeBy = Math.max(maxVersionMadeBy, versionMadeBy);
     long externalAttributes = unixMode != 0 ? (long) unixMode << 16 : entry.kind() == Kind.DIRECTORY ? 0x10 : 0;
     int internalAttributes = entry.kind() == Kind.DIRECTORY || isBinary(content) ? 0 : 1;
-    byte[] extra = extendedTimestamp();
+    long size = content.byteSize();
     long offset = written;
 
-    ByteBuffer local = buffer(30);
-    local.putInt(0x04034b50).putShort((short) VERSION_NEEDED).putShort((short) flags).putShort((short) method);
-    local.putShort((short) dosTime).putShort((short) dosDate).putInt((int) crc.getValue());
-    local.putInt(data.length).putInt(content.length).putShort((short) name.length).putShort((short) extra.length);
-    emit(local.array());
-    emit(name);
-    emit(extra);
-    emit(data);
+    Local local =
+        streamed ? writeStreamed(name, flags, content, regular) : writeBuffered(name, flags, content, regular);
 
+    ByteBuffer zip64 = buffer(24);
+    if (local.compressedSize() > MAX_32 || size > MAX_32 || offset > MAX_32) {
+      if (size >= MAX_32) {
+        zip64.putLong(size);
+      }
+      if (local.compressedSize() >= MAX_32) {
+        zip64.putLong(local.compressedSize());
+      }
+      if (offset >= MAX_32) {
+        zip64.putLong(offset);
+      }
+    }
+    int zip64Length = zip64.position();
+    int extraLength = TIMESTAMP_SIZE + (zip64Length > 0 ? 4 + zip64Length : 0);
     ByteBuffer central = buffer(46);
-    central.putInt(0x02014b50).putShort((short) versionMadeBy).putShort((short) VERSION_NEEDED);
-    central.putShort((short) flags).putShort((short) method).putShort((short) dosTime).putShort((short) dosDate);
-    central.putInt((int) crc.getValue()).putInt(data.length).putInt(content.length);
-    central.putShort((short) name.length).putShort((short) extra.length).putShort((short) 0).putShort((short) 0);
-    central.putShort((short) internalAttributes).putInt((int) externalAttributes).putInt(requireZip32(offset));
+    central.putInt(0x02014b50).putShort((short) versionMadeBy).putShort((short) local.versionNeeded());
+    central.putShort((short) flags).putShort((short) local.method()).putShort((short) dosTime);
+    central.putShort((short) dosDate).putInt((int) local.crc()).putInt(clamp32(local.compressedSize()));
+    central.putInt(clamp32(size)).putShort((short) name.length).putShort((short) extraLength).putShort((short) 0);
+    central.putShort((short) 0).putShort((short) internalAttributes).putInt((int) externalAttributes);
+    central.putInt(clamp32(offset));
     centralDirectory.writeBytes(central.array());
     centralDirectory.writeBytes(name);
-    centralDirectory.writeBytes(extra);
+    centralDirectory.writeBytes(extendedTimestamp());
+    if (zip64Length > 0) {
+      centralDirectory.writeBytes(buffer(4).putShort((short) 1).putShort((short) zip64Length).array());
+      centralDirectory.write(zip64.array(), 0, zip64Length);
+    }
     entries++;
   }
 
   @Override
   public void finish() throws IOException {
-    if (entries > 0xffff) {
-      throw tooLarge();
-    }
     long centralDirectoryOffset = written;
-    emit(centralDirectory.toByteArray());
+    byte[] directory = centralDirectory.toByteArray();
+    emit(directory);
+    if (entries > MAX_16 || centralDirectoryOffset > MAX_32) {
+      ByteBuffer zip64End = buffer(56);
+      zip64End.putInt(0x06064b50).putLong(44).putShort((short) maxVersionMadeBy);
+      zip64End.putShort((short) ZIP64_VERSION_NEEDED).putInt(0).putInt(0).putLong(entries).putLong(entries);
+      zip64End.putLong(directory.length).putLong(centralDirectoryOffset);
+      ByteBuffer locator = buffer(20);
+      locator.putInt(0x07064b50).putInt(0).putLong(centralDirectoryOffset + directory.length).putInt(1);
+      emit(zip64End.array());
+      emit(locator.array());
+    }
     byte[] comment = commit == null ? new byte[0] : commit.toString().getBytes(StandardCharsets.US_ASCII);
+    short entryCount = (short) Math.min(entries, MAX_16);
     ByteBuffer end = buffer(22);
-    end.putInt(0x06054b50).putShort((short) 0).putShort((short) 0).putShort((short) entries).putShort((short) entries);
-    end.putInt(centralDirectory.size()).putInt(requireZip32(centralDirectoryOffset)).putShort((short) comment.length);
+    end.putInt(0x06054b50).putShort((short) 0).putShort((short) 0).putShort(entryCount).putShort(entryCount);
+    end.putInt(directory.length).putInt(clamp32(centralDirectoryOffset)).putShort((short) comment.length);
     emit(end.array());
     emit(comment);
     out.flush();
   }
 
-  private byte[] extendedTimestamp() {
-    return buffer(9).putShort((short) 0x5455).putShort((short) 5).put((byte) 1).putInt(unixTime).array();
+  private Local writeBuffered(byte[] name, int flags, MemorySegment content, boolean regular) throws IOException {
+    long size = content.byteSize();
+    long crc = crc(content);
+    ByteArrayOutputStream deflated = new ByteArrayOutputStream();
+    if (regular && size > 0) {
+      deflate(content, (chunk, length) -> deflated.write(chunk, 0, length));
+    }
+    boolean deflate = deflated.size() > 0 && deflated.size() < size;
+    long compressedSize = deflate ? deflated.size() : size;
+    boolean zip64 = size > MAX_32 || compressedSize > MAX_32;
+    writeLocalHeader(name, flags, deflate ? DEFLATED : STORED, zip64, crc, compressedSize, size);
+    if (deflate) {
+      emit(deflated.toByteArray());
+    } else {
+      Archiver.forEachChunk(content, this::emit);
+    }
+    return new Local(deflate ? DEFLATED : STORED, crc, compressedSize, zip64 ? ZIP64_VERSION_NEEDED : VERSION_NEEDED);
   }
 
-  private static byte[] deflate(byte[] content) {
+  private Local writeStreamed(byte[] name, int flags, MemorySegment content, boolean regular) throws IOException {
+    long size = content.byteSize();
+    int method = regular && size > 0 ? DEFLATED : STORED;
+    boolean zip64 = size > Integer.MAX_VALUE;
+    writeLocalHeader(name, flags, method, zip64, 0, method == STORED ? size : 0, size);
+    long compressedSize = size;
+    if (method == DEFLATED) {
+      compressedSize = deflate(content, this::emit);
+    } else {
+      Archiver.forEachChunk(content, this::emit);
+    }
+    long crc = crc(content);
+    if (size >= MAX_32 || compressedSize >= MAX_32) {
+      emit(buffer(24).putInt(0x08074b50).putInt((int) crc).putLong(compressedSize).putLong(size).array());
+    } else {
+      emit(buffer(16).putInt(0x08074b50).putInt((int) crc).putInt((int) compressedSize).putInt((int) size).array());
+    }
+    return new Local(method, crc, compressedSize, zip64 ? ZIP64_VERSION_NEEDED : VERSION_NEEDED);
+  }
+
+  private void writeLocalHeader(
+      byte[] name, int flags, int method, boolean zip64, long crc, long compressedSize, long size)
+      throws IOException {
+    ByteBuffer local = buffer(30);
+    local.putInt(0x04034b50).putShort((short) (zip64 ? ZIP64_VERSION_NEEDED : VERSION_NEEDED));
+    local.putShort((short) flags).putShort((short) method).putShort((short) dosTime).putShort((short) dosDate);
+    local.putInt((int) crc).putInt((int) (zip64 ? MAX_32 : compressedSize)).putInt((int) (zip64 ? MAX_32 : size));
+    local.putShort((short) name.length).putShort((short) (TIMESTAMP_SIZE + (zip64 ? ZIP64_EXTRA_SIZE : 0)));
+    emit(local.array());
+    emit(name);
+    emit(extendedTimestamp());
+    if (zip64) {
+      ByteBuffer extra = buffer(ZIP64_EXTRA_SIZE).putShort((short) 1).putShort((short) 16);
+      emit(extra.putLong(size).putLong(compressedSize).array());
+    }
+  }
+
+  private byte[] extendedTimestamp() {
+    return buffer(TIMESTAMP_SIZE).putShort((short) 0x5455).putShort((short) 5).put((byte) 1).putInt(unixTime).array();
+  }
+
+  private static long crc(MemorySegment content) throws IOException {
+    CRC32 crc = new CRC32();
+    Archiver.forEachChunk(content, (chunk, length) -> crc.update(chunk, 0, length));
+    return crc.getValue();
+  }
+
+  private static long deflate(MemorySegment content, ChunkConsumer sink) throws IOException {
     Deflater deflater = new Deflater(Deflater.DEFAULT_COMPRESSION, true);
     try {
-      deflater.setInput(content);
+      byte[] deflated = new byte[8192];
+      Archiver.forEachChunk(
+          content,
+          (chunk, length) -> {
+            deflater.setInput(chunk, 0, length);
+            while (!deflater.needsInput()) {
+              sink.accept(deflated, deflater.deflate(deflated));
+            }
+          });
       deflater.finish();
-      ByteArrayOutputStream deflated = new ByteArrayOutputStream();
-      byte[] chunk = new byte[8192];
       while (!deflater.finished()) {
-        deflated.write(chunk, 0, deflater.deflate(chunk));
+        sink.accept(deflated, deflater.deflate(deflated));
       }
-      return deflated.toByteArray();
+      return deflater.getBytesWritten();
     } finally {
       deflater.end();
     }
   }
 
-  private static boolean isBinary(byte[] content) {
-    for (int i = 0; i < Math.min(content.length, BINARY_CHECK_LENGTH); i++) {
-      if (content[i] == 0) {
+  private static boolean isBinary(MemorySegment content) {
+    for (long i = 0; i < Math.min(content.byteSize(), BINARY_CHECK_LENGTH); i++) {
+      if (content.get(ValueLayout.JAVA_BYTE, i) == 0) {
         return true;
       }
     }
     return false;
   }
 
-  private static int requireZip32(long value) {
-    if (value > 0xffffffffL) {
-      throw tooLarge();
-    }
-    return (int) value;
-  }
-
-  private static GitException tooLarge() {
-    return new GitException(
-        ErrorCode.NOT_SUPPORTED,
-        ErrorClass.INVALID,
-        "the archive needs ZIP64, past 65535 entries or 4 GiB, which libgit4j does not write",
-        false);
+  private static int clamp32(long value) {
+    return (int) Math.min(value, MAX_32);
   }
 
   private static ByteBuffer buffer(int size) {
@@ -160,7 +243,11 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
   }
 
   private void emit(byte[] bytes) throws IOException {
-    out.write(bytes);
-    written += bytes.length;
+    emit(bytes, bytes.length);
+  }
+
+  private void emit(byte[] bytes, int length) throws IOException {
+    out.write(bytes, 0, length);
+    written += length;
   }
 }

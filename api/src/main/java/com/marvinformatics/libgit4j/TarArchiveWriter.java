@@ -5,14 +5,16 @@ import com.marvinformatics.libgit4j.Archiver.Kind;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Arrays;
 
 /**
  * The tar of {@code git archive --format=tar}: ustar headers owned by {@code root}, modes masked
- * with git's default {@code tar.umask} of {@code 0002}, pax headers for long names and the commit
- * id, and 10240-byte records.
+ * with git's default {@code tar.umask} of {@code 0002}, pax headers for long names, sizes past 8 GiB
+ * and the commit id, and 10240-byte records.
  */
 final class TarArchiveWriter implements Archiver.ArchiveWriter {
 
@@ -20,6 +22,7 @@ final class TarArchiveWriter implements Archiver.ArchiveWriter {
   private static final int RECORD = 20 * BLOCK;
   private static final int NAME_SIZE = 100;
   private static final int PREFIX_SIZE = 155;
+  private static final long USTAR_MAX_SIZE = 077777777777L;
 
   private final OutputStream out;
   private final long mtime;
@@ -35,7 +38,7 @@ final class TarArchiveWriter implements Archiver.ArchiveWriter {
   }
 
   @Override
-  public void write(Entry entry) throws IOException {
+  public void write(Entry entry, MemorySegment content, boolean streamed) throws IOException {
     byte[] path = entry.path().getBytes(StandardCharsets.UTF_8);
     ByteArrayOutputStream pax = new ByteArrayOutputStream();
     byte[] name = path;
@@ -53,17 +56,22 @@ final class TarArchiveWriter implements Archiver.ArchiveWriter {
     }
     byte[] linkName = new byte[0];
     if (entry.kind() == Kind.SYMLINK) {
-      linkName = entry.content();
+      linkName = content.toArray(ValueLayout.JAVA_BYTE);
       if (linkName.length > NAME_SIZE) {
         pax.writeBytes(paxRecord("linkpath", linkName));
         linkName = ascii("see " + entry.id() + ".paxheader");
       }
     }
+    long size = entry.kind() == Kind.SYMLINK ? 0 : content.byteSize();
+    long sizeInHeader = size;
+    if (size > USTAR_MAX_SIZE) {
+      sizeInHeader = 0;
+      pax.writeBytes(paxRecord("size", ascii(Long.toString(size))));
+    }
     if (pax.size() > 0) {
       byte[] records = pax.toByteArray();
       writeHeaderAndContent(header(ascii(entry.id() + ".paxheader"), 0666, records.length, 'x'), records);
     }
-    byte[] content = entry.kind() == Kind.DIRECTORY || entry.kind() == Kind.SYMLINK ? new byte[0] : entry.content();
     int mode =
         switch (entry.kind()) {
           case DIRECTORY, EXECUTABLE -> 0775;
@@ -76,7 +84,11 @@ final class TarArchiveWriter implements Archiver.ArchiveWriter {
           case SYMLINK -> '2';
           case FILE, EXECUTABLE -> '0';
         };
-    writeHeaderAndContent(header(name, prefix, mode, content.length, type, linkName), content);
+    writePadded(header(name, prefix, mode, sizeInHeader, type, linkName));
+    if (entry.kind() != Kind.SYMLINK) {
+      Archiver.forEachChunk(content, (chunk, length) -> out.write(chunk, 0, length));
+      pad(size);
+    }
   }
 
   @Override
@@ -155,9 +167,13 @@ final class TarArchiveWriter implements Archiver.ArchiveWriter {
 
   private void writePadded(byte[] bytes) throws IOException {
     out.write(bytes);
-    int padding = (BLOCK - bytes.length % BLOCK) % BLOCK;
+    pad(bytes.length);
+  }
+
+  private void pad(long length) throws IOException {
+    int padding = (int) ((BLOCK - length % BLOCK) % BLOCK);
     out.write(new byte[padding]);
-    written += bytes.length + padding;
+    written += length + padding;
   }
 
   private static byte[] ascii(String text) {
