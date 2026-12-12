@@ -9,6 +9,7 @@ sources:
   - owner 2026-12-11T00:30
   - https://github.com/marvinformatics/libgit4j/pull/16
   - https://github.com/marvinformatics/libgit4j/pull/18
+  - owner dialog 2026-12-12 "Allow Alpine for musl only (Recommended)"
 ---
 
 # CI on the most vanilla GitHub-hosted runners, with heavy caching
@@ -23,6 +24,12 @@ sources:
   offers. no eclipse-temurin, no AlmaLinux, and no similar creativity on mac
   nor windows. and heavy caching on java install, on mvn wrapper, on maven
   dependencies. warm up should take less then 10 seconds on a follow up"
+- Dialog, 2026-12-12, told that GitHub has no Alpine runner, so the only way
+  to test the musl build is inside an Alpine container pinned by digest on
+  a stock ubuntu runner, against the vanilla-runner rule: "Allow Alpine for
+  musl only (Recommended)". The option read: "One narrow exception: the two
+  musl test rows run the full test suite in a pinned Alpine container.
+  Every other row stays vanilla. musl gets real test coverage."
 
 ## How it is applied
 
@@ -38,6 +45,10 @@ sources:
   loading). Unit tests still cover the bundle choice.
 - The libgit2 native build keeps its manylinux container; see
   [conflicts.md](../conflicts.md).
+- **The owner's one exception for tests:** the two linux-musl test rows run
+  the full test suite in an Alpine container pinned by digest, on a stock
+  ubuntu runner, since GitHub has no Alpine runner. Every other test row
+  stays vanilla ([libgit2 build options](libgit2-build-options.md)).
 
 ## Replaced
 

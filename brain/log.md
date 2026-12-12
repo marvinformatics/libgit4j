@@ -597,3 +597,15 @@ Append-only. One entry per ingest, newest last.
   merged the `AUTH` mapping. "Apply a patch" stays planned: #62's `Patch`
   only reads diffs, and `git_apply` and `git_apply_to_tree` are still in
   `not-wrapped.txt` on `main`.
+- Owner dialog on musl tests: "Allow Alpine for musl only (Recommended)":
+  the two musl test rows run the full test suite in an Alpine container
+  pinned by digest on a stock ubuntu runner, since GitHub has no Alpine
+  runner; every other row stays vanilla. Recorded as the owner's narrow
+  exception in [vanilla runners](decisions/vanilla-runners.md), with the
+  musl rows in [libgit2 build options](decisions/libgit2-build-options.md)
+  and the master plan.
+- [#89](https://github.com/marvinformatics/libgit4j/pull/89) (CI
+  `registry_curl` follow-ups) merged.
+- From #92's review: "API wrapped so far" gains rows for #56, #59 and #62;
+  the per-area rows credit them; the tree-name entry says #77, still open,
+  implements the rule.

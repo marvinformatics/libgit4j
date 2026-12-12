@@ -87,6 +87,9 @@ All of these, and libssh2 on OpenSSL below, go in agent A's libssh2
 
 - linux-musl on x86_64 and aarch64 joins the jar, making eight platforms, with
   musl detection in the loader and a CI test row pair. It is a 0.3.0 item.
+  The pair runs the full test suite in a pinned Alpine container, the
+  owner's one exception to vanilla runners
+  ([vanilla runners](vanilla-runners.md)).
 - The daily libgit2 release workflow also opens bump PRs for OpenSSL and
   libssh2. It is a 0.3.0 item.
 - Agent A owns both, after the libssh2 PR; see the

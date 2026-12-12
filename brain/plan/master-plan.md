@@ -94,7 +94,7 @@ The per-area counts below are from #26.
 | HTTPS: OpenSSL on Linux, SecureTransport on macOS, WinHTTP on Windows | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [follow the other bindings](../decisions/follow-other-bindings.md) |
 | SSH through the system `ssh` (`USE_SSH=exec`) | done in rc.1-3; superseded by libssh2 | [#22](https://github.com/marvinformatics/libgit4j/pull/22), [SSH exec](../decisions/ssh-exec.md) |
 | Review every libgit2 build option against the consensus of git2-rs, pygit2, Rugged and LibGit2Sharp (owner, 2026-12-12) | done; the changes (Negotiate on macOS, libssh2 on static OpenSSL everywhere, OpenSSL `no-autoload-config` on macOS and Windows, no DSA or SHA-1 `ssh-rsa`, strict `known_hosts`, keyboard-interactive layouts bound) go in the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
-| linux-musl on x86_64 and aarch64: two more builds in a pinned musllinux container, musl detection in the loader, a CI test row pair | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
+| linux-musl on x86_64 and aarch64: two more builds in a pinned musllinux container, musl detection in the loader, a CI test row pair running the full suite in a pinned Alpine container (the owner's one exception to vanilla runners, "Allow Alpine for musl only (Recommended)") | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
 | Daily bump PRs for OpenSSL and libssh2, alongside libgit2's | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
 | SSH through libssh2 on static OpenSSL on all six platforms (not WinCNG, which lacks ed25519; owner-confirmed, "OpenSSL everywhere (Recommended)"), one `libgit2/` PR publishing `2.0.0-rc.1-5-SNAPSHOT` to GitHub Packages, after agent C's bindings PR ([#82](https://github.com/marvinformatics/libgit4j/pull/82)) takes `rc.1-4-SNAPSHOT` (the number shifts if another `libgit2/` PR lands first) | planned for 0.3.0, agent A | [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | `java.io.File` removed from api and tests, rule in AGENTS.md | done | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
@@ -126,6 +126,9 @@ The per-area counts below are from #26.
 | A credentials request with no credentials given is `AUTH` on every platform | done in 0.3.0 | [#49](https://github.com/marvinformatics/libgit4j/pull/49) |
 | Only authentication failures after a refused credentials request become `AUTH`, with libgit2's error as the cause | done in 0.3.0 | [#50](https://github.com/marvinformatics/libgit4j/pull/50) |
 | Commit show accessors, children and tags reached as documented compositions, commit-graph writing (SHA-256 refused) | done in 0.3.0 | [#69](https://github.com/marvinformatics/libgit4j/pull/69) |
+| Remotes: list, remove, rename and re-URL, fetch with prune, pull by composition | done in 0.3.0 | [#56](https://github.com/marvinformatics/libgit4j/pull/56) |
+| Trees: read and walk them, files and their modes at a commit | done in 0.3.0 | [#59](https://github.com/marvinformatics/libgit4j/pull/59) |
+| Diffs hunk by hunk and line by line, blob and buffer diffs (`Patch`) | done in 0.3.0 | [#62](https://github.com/marvinformatics/libgit4j/pull/62) |
 | Submodule deinit and sync, pack references, `PackBuilder` | done in 0.3.0 | [#72](https://github.com/marvinformatics/libgit4j/pull/72) |
 | Name-rev, a port of git 2.43's `builtin/name-rev.c`, and six follow-ups from #69 | done in 0.3.0 | [#87](https://github.com/marvinformatics/libgit4j/pull/87) |
 
@@ -140,14 +143,14 @@ cut, to refine as each area is wrapped.
 | Area | Left | JGit tasks | Status |
 |:-----|-----:|:-----------|:-------|
 | References, branches, reflog, refdb, transactions | 77 | look up refs, list, delete and rename branches, upstream, list and delete tags, reflog | in progress (branches, tags and reflog done in #40, #41, #47; `packRefs()` done in #72) |
-| Reading objects: commit, tree, blob and tag accessors, `git_object`, `git_oid` | 118 | read and walk trees, file at a commit, file modes, annotated tags, show (author, committer and parents done in #26; show done in #69) | in progress |
+| Reading objects: commit, tree, blob and tag accessors, `git_object`, `git_oid` | 118 | read and walk trees, file at a commit, file modes, annotated tags, show (author, committer and parents done in #26; trees, files and modes in #59; show in #69) | in progress |
 | Object database and packing: `git_odb`, packbuilder, indexer | 62 | none directly (gc is not in libgit2) | in progress (`PackBuilder` done in #72) |
 | History: graph, the rest of revwalk | 6 | ahead/behind, children (log, ranges and describe done in #26; children and commit-graph writing in #69) | in progress |
 | Index details | 43 | inspect or update index entries | planned |
 | Config details (iterate, multivars, levels) | 39 | none listed | planned |
-| Remotes: list, delete, rename, set URL, ls-remote, prune, refspecs | 41 | list, remove and change remotes, ls-remote, fetch with prune | in progress (ls-remote and push options done in #48) |
+| Remotes: list, delete, rename, set URL, ls-remote, prune, refspecs | 41 | list, remove and change remotes, ls-remote, fetch with prune | in progress (ls-remote and push options done in #48; list, remove, rename, re-URL and prune in #56) |
 | Submodule details (sync, status, set URL) | 18 | submodule sync | in progress (sync and deinit done in #72) |
-| Patch and hunk iteration, buffer diffs, apply, pathspec | 45 | apply a patch (status, diff and blame done in #26) | in progress |
+| Patch and hunk iteration, buffer diffs, apply, pathspec | 45 | apply a patch (status, diff and blame done in #26; hunks, lines, blob and buffer diffs in #62) | in progress |
 | Checkout of branches and paths, reset | 5 | check out a branch, discard changes, reset | done in #42 |
 | Merge, rebase, cherry-pick, revert, annotated commits | 45 | merge, merge base, pull, rebase, revert, cherry-pick | done in #42 to #45, except pull and interactive rebase |
 | Stash, worktrees, the rest of notes | 27 | stash (notes done in #26) | in progress (stash done in #46; stashing untracked files of some paths only is not supported) |
@@ -359,8 +362,9 @@ Found while wrapping the 0.3.0 areas:
   it and Windows-invalid names throw. libgit4j refuses a tree with a `.`,
   `..` or separator-containing component with `INVALID`, and skips a name
   the host filesystem can't represent, so directory patterns don't match
-  under it (manager's decision;
-  [#77](https://github.com/marvinformatics/libgit4j/pull/77)).
+  under it (manager's decision). It is implemented in
+  [#77](https://github.com/marvinformatics/libgit4j/pull/77), still open, so
+  not yet on `main`.
 - **libgit2 has no submodule deinit**, so libgit4j builds it by hand to
   match git. It refuses a submodule with an embedded `.git` directory with
   `NOT_SUPPORTED`, even with force, since deleting it would destroy history
