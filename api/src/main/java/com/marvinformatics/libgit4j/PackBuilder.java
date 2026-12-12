@@ -6,6 +6,7 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -111,20 +112,19 @@ public final class PackBuilder extends NativeHandle {
    * where the repository finds the objects at once, like {@code git repack} without {@code -d}.
    */
   public void write() {
-    write(null);
+    writeInto(MemorySegment.NULL);
   }
 
   /** Writes {@code pack-<name>.pack} and its {@code .idx} into an existing directory. */
   public void write(Path directory) {
     try (Arena arena = Arena.ofConfined()) {
-      Native.check(
-          git2().git_packbuilder_write(
-              requireOpenPointer(),
-              directory == null ? MemorySegment.NULL : arena.allocateFrom(directory.toString()),
-              0,
-              MemorySegment.NULL,
-              MemorySegment.NULL));
+      writeInto(arena.allocateFrom(Objects.requireNonNull(directory, "directory").toString()));
     }
+  }
+
+  private void writeInto(MemorySegment directory) {
+    Native.check(
+        git2().git_packbuilder_write(requireOpenPointer(), directory, 0, MemorySegment.NULL, MemorySegment.NULL));
   }
 
   /** The hex checksum in the written pack's file name, {@code pack-<name>.pack}; empty before a write. */

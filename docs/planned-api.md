@@ -651,10 +651,13 @@ equivalent of `git -c protocol.file.allow=always`.
 
 `sync()` is `git submodule sync`: it copies the `.gitmodules` URL, a relative
 one resolved against the parent's remote, to `submodule.<name>.url` when the
-submodule is initialized, and to the cloned submodule's remote. `deinit(force)`
-is `git submodule deinit`: it empties the working tree, removes the
-`submodule.<name>` section and the module's `core.worktree`, and keeps
-`.git/modules/<path>`, from which the next update checks out again. Without
+submodule is initialized, and to the cloned submodule's remote; on Windows a
+local path gets forward slashes where git writes backslashes, and git accepts
+both. `deinit(force)` is `git submodule deinit`: it empties the working tree,
+removes every `submodule.<name>.*` key, leaving an empty section header that
+libgit2 never drops and git ignores, unsets the module's `core.worktree`, and
+keeps `.git/modules/<path>`, from which the next update checks out again; if
+that update fails, it is undone and the submodule stays deinitialized. Without
 `force` it fails with `MODIFIED` on staged or unstaged changes, untracked files
 or another checked-out commit, as git does. A working tree with its own `.git`
 directory fails with `NOT_SUPPORTED`, where git would first move it into

@@ -71,7 +71,8 @@ public final class Submodule {
   /**
    * {@code git submodule sync}: copies the URL in {@code .gitmodules}, a relative one resolved against
    * the parent's remote, to {@code submodule.<name>.url} if the submodule is initialized, and to the
-   * {@code origin} remote, or the remote of its branch, of a cloned submodule.
+   * {@code origin} remote, or the remote of its branch, of a cloned submodule. On Windows a local
+   * path is written with forward slashes where git writes backslashes; git accepts both.
    *
    * @throws GitException {@link ErrorClass#SUBMODULE} if {@code .gitmodules} has no URL for it
    */
@@ -81,8 +82,9 @@ public final class Submodule {
 
   /**
    * {@code git submodule deinit}: empties the submodule's working tree, ignored files included, and
-   * removes its {@code submodule.<name>} section from {@code .git/config}, keeping its git directory
-   * in {@code .git/modules} for the next {@link #update}. Running it again does nothing.
+   * removes every {@code submodule.<name>.*} key from {@code .git/config}, leaving the empty section
+   * header that libgit2 never drops and git ignores. Its git directory stays in {@code .git/modules}
+   * for the next {@link #update}. Running it again does nothing.
    *
    * @param force {@code git submodule deinit --force}: discard local changes, untracked files and
    *     commits not recorded in the parent
@@ -116,8 +118,12 @@ public final class Submodule {
         gitdir = checkout.gitDir();
       }
     }
+    emptyAndUnregister(workTree, gitdir);
+  }
+
+  private void emptyAndUnregister(Path workTree, Path gitdir) {
     Directories.deleteContents(workTree);
-    if (gitdir != null) {
+    if (gitdir != null && Files.isRegularFile(gitdir.resolve("config"))) {
       try (Config config = Config.open(gitdir.resolve("config"))) {
         if (config.get("core.worktree").isPresent()) {
           config.remove("core.worktree");
@@ -192,10 +198,6 @@ public final class Submodule {
     }
     requireFileProtocolAllowedIfLocal(submoduleUrl, credentialUrl, options, toString());
     boolean deinitialized = !checkedOut && Files.isDirectory(gitdir, LinkOption.NOFOLLOW_LINKS);
-    if (deinitialized) {
-      init(false);
-      reattachDeinitializedCheckout(workTree, gitdir);
-    }
     boolean alreadyCloned = checkedOut || deinitialized;
     Runnable removeWhatThisUpdateCreated =
         () -> {
@@ -206,12 +208,26 @@ public final class Submodule {
             }
           }
         };
-    NetworkOperationRunner.runWithRetriesAndLogging(
-        new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
-        options,
-        runner ->
-            withLookedUpSubmodule(sm -> updateOnce(sm, workTree, gitdir, options, runner, credentialUrl)),
-        removeWhatThisUpdateCreated);
+    Runnable update =
+        () ->
+            NetworkOperationRunner.runWithRetriesAndLogging(
+                new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
+                options,
+                runner ->
+                    withLookedUpSubmodule(sm -> updateOnce(sm, workTree, gitdir, options, runner, credentialUrl)),
+                removeWhatThisUpdateCreated);
+    if (!deinitialized) {
+      update.run();
+      return;
+    }
+    try {
+      init(false);
+      reattachDeinitializedCheckout(workTree, gitdir);
+      update.run();
+    } catch (RuntimeException failure) {
+      Directories.cleanUpAfter(failure, () -> emptyAndUnregister(workTree, gitdir));
+      throw failure;
+    }
   }
 
   private static void reattachDeinitializedCheckout(Path workTree, Path gitdir) {

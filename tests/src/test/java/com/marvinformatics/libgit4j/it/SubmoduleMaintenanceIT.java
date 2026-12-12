@@ -106,6 +106,28 @@ class SubmoduleMaintenanceIT {
     assertThat(git(parent, "status", "--porcelain")).isEmpty();
   }
 
+  @Test
+  void aFailedUpdateLeavesTheSubmoduleDeinitialized() {
+    try (Repository repository = Repository.open(parent)) {
+      repository.submodules().getFirst().deinit(false);
+    }
+    String missing = "1".repeat(format == ObjectFormat.SHA1 ? 40 : 64);
+    git(parent, "update-index", "--cacheinfo", "160000," + missing + ",lib");
+    git(parent, "commit", "-q", "-m", "record a commit lib does not have");
+    String deinitializedConfig = localConfig(parent);
+    String moduleConfig = git(parent, "config", "--file", ".git/modules/lib/config", "--list");
+
+    try (Repository repository = Repository.open(parent)) {
+      Submodule submodule = repository.submodules().getFirst();
+      assertThatThrownBy(() -> submodule.update(new FetchOptions().allowFileProtocol(true)))
+          .isInstanceOf(GitException.class);
+    }
+
+    assertThat(parent.resolve("lib")).isEmptyDirectory();
+    assertThat(localConfig(parent)).isEqualTo(deinitializedConfig).doesNotContain("submodule.");
+    assertThat(git(parent, "config", "--file", ".git/modules/lib/config", "--list")).isEqualTo(moduleConfig);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"untracked", "modified", "staged", "committed"})
   void deinitRefusesLocalChangesLikeGitUnlessForced(String change) throws IOException {
@@ -179,12 +201,16 @@ class SubmoduleMaintenanceIT {
     }
     git(twin, "submodule", "sync", "-q");
 
-    assertThat(git(parent, "config", "submodule.lib.url"))
-        .isEqualTo(git(twin, "config", "submodule.lib.url"))
+    assertThat(withForwardSlashes(git(parent, "config", "submodule.lib.url")))
+        .isEqualTo(withForwardSlashes(git(twin, "config", "submodule.lib.url")))
         .endsWith("moved");
-    assertThat(git(parent.resolve("lib"), "remote", "get-url", "origin"))
-        .isEqualTo(git(twin.resolve("lib"), "remote", "get-url", "origin"))
+    assertThat(withForwardSlashes(git(parent.resolve("lib"), "remote", "get-url", "origin")))
+        .isEqualTo(withForwardSlashes(git(twin.resolve("lib"), "remote", "get-url", "origin")))
         .endsWith("moved");
+  }
+
+  private static String withForwardSlashes(String url) {
+    return url.replace('\\', '/');
   }
 
   @Test

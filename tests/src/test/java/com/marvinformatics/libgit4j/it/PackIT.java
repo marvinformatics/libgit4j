@@ -40,7 +40,7 @@ class PackIT {
 
   @Test
   void packsEveryLooseReferenceLikeGitPackRefsAll() throws IOException {
-    Path twin = createRepository("twin");
+    Path twin = copy(workTree, scratch.resolve("twin"));
     String references = git(workTree, "for-each-ref", "--format=%(refname) %(objectname)");
 
     try (Repository repository = Repository.open(workTree)) {
@@ -157,6 +157,15 @@ class PackIT {
 
   private String objectFormatOption() {
     return "--object-format=" + format.name().toLowerCase(Locale.ROOT);
+  }
+
+  private static Path copy(Path source, Path target) throws IOException {
+    try (Stream<Path> paths = Files.walk(source)) {
+      for (Path path : paths.toList()) {
+        Files.copy(path, target.resolve(source.relativize(path).toString()));
+      }
+    }
+    return target;
   }
 
   private static List<String> looseReferences(Path repository) throws IOException {
