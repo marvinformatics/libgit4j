@@ -398,3 +398,11 @@ Append-only. One entry per ingest, newest last.
   `not-wrapped.txt` on `main` and on every open branch), so nothing else
   needs a refusal now; wrapping it later needs one. Upstream CI hasn't run on
   the five libgit2 PRs yet, likely awaiting a maintainer's approval.
+- Owner: "Five 5 prs on libgit2.... Damn", then dialogs "Can we group
+  them?" and "Two PRs, go. Prefer that you rename/update one of the existing
+  pr, less pressure in the maintainers on the other side". New rule in
+  [upstream fixes](decisions/upstream-libgit2-fixes.md): group related
+  upstream fixes into as few libgit2 PRs as possible, one commit and test per
+  fix, extending an open PR rather than opening new ones. libgit2#7568
+  becomes the SHA-256 group and #7569 the remote rename group; #7570, #7571
+  and #7572 close. Links are updated once the manager confirms.

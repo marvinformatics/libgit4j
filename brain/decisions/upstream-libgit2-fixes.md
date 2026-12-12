@@ -5,6 +5,8 @@ updated: 2026-12-12
 sources:
   - owner 2026-12-12 "Why pushing sha 256 can't be done?"
   - owner dialog 2026-12-12 "Upstream only, wait"
+  - owner 2026-12-12 "Five 5 prs on libgit2.... Damn"
+  - owner dialogs 2026-12-12 "Can we group them?" and "Two PRs, go"
   - https://github.com/libgit2/libgit2/pull/7568
   - https://github.com/libgit2/libgit2/pull/7569
   - https://github.com/libgit2/libgit2/pull/7570
@@ -24,6 +26,14 @@ sources:
   that the fix is small: "Upstream only, wait". The option read: "Send the
   fix to libgit2 and keep NOT_SUPPORTED until a libgit2 release includes it.
   No patch is carried. SHA-256 push stays local-only for 0.3.0."
+- 2026-12-12: "Five 5 prs on libgit2.... Damn"
+- Dialog, 2026-12-12, told that five libgit2 PRs (#7568 to #7572) were open
+  from the owner's account, none reviewed, with a sixth being prepared, and
+  asked how to pace further upstream work: "Can we group them?"
+- Dialog, 2026-12-12, asked to close all five and open two grouped PRs,
+  "SHA-256 fixes" (four commits) and "remote rename fixes" (two commits):
+  "Two PRs, go. Prefer that you rename/update one of the existing pr, less
+  pressure in the maintainers on the other side".
 
 ## Decision
 
@@ -33,6 +43,16 @@ sources:
   ([libgit2 versioning](libgit2-versioning.md)).
 - Until then libgit4j keeps its own answer, such as failing up front with
   `NOT_SUPPORTED`.
+- Related upstream fixes are grouped into as few libgit2 PRs as possible,
+  with one commit and one test per fix. A new fix extends an existing open
+  PR of its group rather than opening a new one, to spare the maintainers.
+- Applied, 2026-12-12 (manager's grouping, carrying out "Two PRs, go"):
+  libgit2#7568 becomes the SHA-256 group (push `object-format`,
+  commit-graph header and checksum, pack index stride, multi-pack-index
+  header); libgit2#7569 becomes the remote rename group (several fetch
+  refspecs, multivar escaping); #7570, #7571 and #7572 are closed with a
+  comment pointing at their group. In progress; the links below move to the
+  two groups once the manager confirms it is done.
 
 ## How it is applied
 
