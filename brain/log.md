@@ -1096,3 +1096,10 @@ Append-only. One entry per ingest, newest last.
   message is tested. LFS for 0.3.0 is complete; only the generator PR
   waits, for #111. [LFS module](decisions/lfs-module.md) and its rows
   follow.
+- Correction to the "From #134's review" entry above: "not yet merged"
+  means the #125 entry was corrected in place before #134 merged.
+- From #134's review: [CI and caching](concepts/ci-and-caching.md) quotes
+  "Yes, same runner (Recommended)" in full, re-wraps two long lines, and
+  says the rows are picked by whether the api's libgit4j-libgit2 version
+  is already published, which in practice means the PR leaves `libgit2/`
+  alone.
