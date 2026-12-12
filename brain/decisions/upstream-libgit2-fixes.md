@@ -48,8 +48,8 @@ sources:
   is replaced;
   [libgit2#7570](https://github.com/libgit2/libgit2/pull/7570) fixes
   `git_config_set_multivar` writing values unescaped, the root cause in
-  `config_file.c` rather than in rename. libgit4j refuses both cases with `NOT_SUPPORTED` until a
-  libgit2 release contains the fixes.
+  `config_file.c` rather than in rename. libgit4j refuses both cases with
+  `NOT_SUPPORTED` until a libgit2 release contains the fixes.
 - Clone and fetch of SHA-256 need no push to test: the fixtures come from the
   git CLI and are served by `git http-backend`, end to end over HTTP
   ([both object formats](both-object-formats.md),

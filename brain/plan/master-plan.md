@@ -359,8 +359,9 @@ tests over `git://` (not HTTP or SSH). Also pending, from the
 [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), renaming a
 remote with several fetch refspecs, and
 [libgit2#7570](https://github.com/libgit2/libgit2/pull/7570),
-`git_config_set_multivar` writing values unescaped. Other candidates: the shallow SHA-256 grafts
-bug and the local transport ignoring the push URL.
+`git_config_set_multivar` writing values unescaped.
+Other candidates: the shallow SHA-256 grafts bug and the local transport
+ignoring the push URL.
 
 ## Open questions
 
