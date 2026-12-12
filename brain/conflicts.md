@@ -122,8 +122,9 @@ libgit4j-libgit2 exposes everything, starting with rc.1-3 (#22). See
 
 **Resolution (owner, 2026-12-12):** a narrow exception while `main` is
 red: the required `ci` check fails on every PR; only the fix PR is merged,
-with admin bypass. Docs-only and brain-only PRs are exempt and merge
-normally. Green CI stays the rule otherwise. Agent A updates the root
+with admin bypass. Docs-only and brain-only PRs (the light path: only
+`.md` files, not `docs/examples.md`, nothing under `libgit2/`) are exempt
+and merge normally. Green CI stays the rule otherwise. Agent A updates the root
 AGENTS.md's merge exception in #127. See
 [full suite on main](decisions/full-suite-on-main.md).
 

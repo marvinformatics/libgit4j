@@ -12,6 +12,7 @@ sources:
   - owner dialog 2026-12-12 "Fail, admin bypass"
   - owner dialog 2026-12-12 "Full suite (Recommended)"
   - owner dialog 2026-12-12 "Except docs and brain only prs"
+  - owner 2026-12-12 "Do PR speed up first"
 ---
 
 # Full suite on main, one Ubuntu row on PRs, red main fails every PR
@@ -91,6 +92,8 @@ tests, so they can't break or fix main."
 
 Answer (free text): "Except docs and brain only prs".
 
+2026-12-12: "Do PR speed up first"
+
 ## Decision
 
 The target, the owner's: "2 minutes it's your goal on PRs". Reading it as
@@ -134,8 +137,9 @@ The rest of the design, the manager's, open to the owner's override:
   with per-test resources or `@ResourceLock`/`@Isolated`, never with
   retries or disabled tests.
 - Who and when: agent A, all parts together, as the top priority before
-  anything else ("Make faster build top priority."); #110 and #111 wait.
-  The rows and the gate go in
+  anything else ("Make faster build top priority.", then "Do PR speed up
+  first"). The speed-up PRs merge in order, #125, #126, then #127, before
+  #116, #110 and #111. The rows and the gate go in
   [#127](https://github.com/marvinformatics/libgit4j/pull/127), with the
   root AGENTS.md's merge exception updated for the gate's admin bypass.
 

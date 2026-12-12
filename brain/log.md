@@ -1035,3 +1035,17 @@ Append-only. One entry per ingest, newest last.
   [LFS module](decisions/lfs-module.md) and its rows follow.
 - Manager: facade #116 is open, and the docs PR #122 is stacked on it.
   [Git facade](decisions/git-facade.md) and the facade row name #122.
+- From #133's review: the facade row's docs note reads "in #122, stacked
+  on #116", and the [conflicts.md](conflicts.md) resolution spells out the
+  light path after docs-only and brain-only PRs.
+- #116's review came back CHANGES REQUESTED. #116 had reworded the root
+  AGENTS.md's git2-rs API rule, against
+  [Git facade](decisions/git-facade.md); agent B restores it. Agent B also
+  fixes `rm` of a file already deleted from the work tree, git-boolean
+  parsing of `pull.ff` and `pull.rebase`, `+` refspecs, `rm` of a
+  directory needing `recursive()`, compare-and-swap ref updates in commit
+  and pull, a backend leak, and two docs lines. No decision changes.
+- Owner: "Do PR speed up first". The CI speed-up PRs merge in order, #125,
+  #126, then #127, before #116, #110 and #111.
+  [Full suite on main](decisions/full-suite-on-main.md) and the faster-build
+  and facade master-plan rows say so.
