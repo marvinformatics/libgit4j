@@ -585,3 +585,15 @@ Append-only. One entry per ingest, newest last.
 - From #90's review: [snapshot phase](decisions/snapshot-phase.md) cites #85
   and #86, and [LFS module](decisions/lfs-module.md) cites the manager's
   input on #76's re-review and #88; one stub line re-wrapped.
+- From #91's review: the master plan's tree-name entry now names the libgit2
+  behaviour, which accepts names like `..` when reading a fetched tree and
+  checks them only when building one.
+- Stale master-plan rows fixed:
+  [#59](https://github.com/marvinformatics/libgit4j/pull/59) (6451d5f)
+  merged trees, walking them, files and their modes at a commit;
+  [#56](https://github.com/marvinformatics/libgit4j/pull/56) (e249c6b)
+  merged remotes list, remove and re-URL, fetch with prune, and pull;
+  [#50](https://github.com/marvinformatics/libgit4j/pull/50) (14ed19f)
+  merged the `AUTH` mapping. "Apply a patch" stays planned: #62's `Patch`
+  only reads diffs, and `git_apply` and `git_apply_to_tree` are still in
+  `not-wrapped.txt` on `main`.
