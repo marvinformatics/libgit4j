@@ -940,3 +940,49 @@ Append-only. One entry per ingest, newest last.
 - Owner: "Ok, 2 minutes it's your goal on PRs." The faster-build target
   in [full suite on main](decisions/full-suite-on-main.md) and its
   master-plan row: every PR row finishes in about 2 minutes.
+- From #124's review: [full suite on main](decisions/full-suite-on-main.md)
+  is retitled "Full suite on main, platform-sensitive subset on PRs, red
+  main gates PRs through the full suite", with its index link. It quotes
+  the target as given, "2 minutes it's your goal on PRs", and marks "per
+  PR row, excluding runner queueing" as the manager's reading. It records
+  that the manager explained the softened red-main gate to the owner on
+  2026-12-12 (a literal block would also stop the fix PR; a strict block
+  with admin bypass was on offer); that the owner did not override it is
+  the manager's reading, as their next message set the 2-minute goal.
+- Manager: #105 merged as 1c59b0a. Interactive rebase squash and fixup
+  through `commit_create_cb`, in the work tree and in memory; fixup keeps
+  `#` lines and squash honours `core.commentChar`; after a squash, notes
+  are copied to the replaced commit, a documented limitation. It carries
+  the archive and apply follow-ups and the GitCli test config
+  (`maintenance.auto=false`, `gc.auto=0`). The master-plan row is done;
+  facade #116 now targets `main`, so [Git facade](decisions/git-facade.md)
+  and its row drop "stacked on #105".
+- Owner: "Can we run warm up and build in the same runner?" The manager
+  took it as a go-ahead, recorded in
+  [full suite on main](decisions/full-suite-on-main.md) and its
+  master-plan row: the warm-up jobs go, each test row fills its own cache
+  and then builds offline, and on `main` one row per cache key saves it.
+  The root AGENTS.md's "only the warm-up talks to Maven Central" becomes
+  "only a row's cache-fill step does". The reason: a macOS row today waits
+  for a runner twice. Agent A, in the first speed-up PR;
+  [CI and caching](concepts/ci-and-caching.md) changes once it lands.
+- Owner dialog confirming it: "Yes, same runner (Recommended)". It
+  replaces the root AGENTS.md rule "only the warm-up resolves from Maven
+  Central and GitHub Packages" with "only a job's cache-fill step talks to
+  Maven Central and GitHub Packages"; the "less then 10 seconds on a
+  follow up" order now applies to that step on a warm cache. Deploy and
+  release jobs fill their own cache the same way, then build offline.
+  Agent A does it in #125. The page gains a Replaced section, and
+  [vanilla runners](decisions/vanilla-runners.md) links to it.
+- Manager: #109 merged as f8e2be9: a tag without a module's pom publishes
+  nothing for that artifact, `packages: read` is dropped, docs updated.
+  #108 merged as 02771be: `.lfsconfig` from the index entry, then `HEAD`;
+  `href`s absolute `http(s)` and never echoed; `Extensions` through
+  `Extension.class`'s loader; the pre-push skip dropped, so a push always
+  walks (the manager's rule); smudge per file through one shared client.
+  #99 merged as fec2d08: filters stream through `git_writestream`,
+  spilling to an owner-only temp file past 1 MiB; a failed write closes
+  the next stream once and keeps the error; nothing runs on truncated
+  input. That completes the LFS module's planned work, apart from a small
+  follow-up PR from agent C (should-fixes, test tightening).
+  [LFS module](decisions/lfs-module.md) and the master-plan rows follow.

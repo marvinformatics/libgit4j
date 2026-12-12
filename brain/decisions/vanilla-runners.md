@@ -40,7 +40,9 @@ sources:
   ([macos-latest](macos-latest.md)).
 - The JDK, the Maven wrapper and the Maven repository are cached; a warm
   warm-up runs no Maven and takes 7 to 11 s (#16). The JDK version lives in
-  `.java-version` (#18).
+  `.java-version` (#18). The separate warm-up job goes: each job fills its
+  own cache in the same runner, and the 10-second order applies to that
+  step on a warm cache ([full suite on main](full-suite-on-main.md)).
 - Lost on the way: the AlmaLinux 8 row (RHEL CA bundle end to end, glibc 2.28
   loading). Unit tests still cover the bundle choice.
 - The libgit2 native build keeps its manylinux container, and the planned
