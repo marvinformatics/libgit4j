@@ -28,7 +28,7 @@ for suffix in .jar -sources.jar -javadoc.jar .pom; do
   for file in "${suffix}" "${suffix}.asc"; do
     status="$(registry_curl -sL -u "token:${GITHUB_TOKEN}" -o "${served}" -w '%{http_code}' "${remote_base}${file}")"
     if [[ "${status}" == 404 && "${file}" == *.asc ]]; then
-      curl -sS --fail-with-body -u "token:${GITHUB_TOKEN}" --upload-file "${local_base}${file}" "${remote_base}${file}"
+      registry_curl -sS --fail-with-body -u "token:${GITHUB_TOKEN}" --upload-file "${local_base}${file}" "${remote_base}${file}"
       echo
       status="$(registry_curl -sL -u "token:${GITHUB_TOKEN}" -o "${served}" -w '%{http_code}' "${remote_base}${file}")"
     fi
