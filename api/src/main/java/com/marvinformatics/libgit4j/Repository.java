@@ -1712,11 +1712,14 @@ public final class Repository extends NativeHandle {
    * marked {@code export-ignore}, reading {@code .gitattributes} from the archived tree alone, never
    * the index or the work tree; it does not expand {@code export-subst}. A commit, or a tag of one,
    * gives every entry its committer time and records its id, as the tar's pax comment or the zip's
-   * comment; a tree, or a tag of one, gets the current time.
+   * comment; a tree, or a tag of one, gets the current time. A directory whose name this file system
+   * cannot hold, such as {@code a:b} on Windows, is still archived, but only patterns that need no
+   * directory, like {@code *.log}, match beneath it.
    *
    * @throws GitException {@link ErrorCode#NOT_FOUND} if one of {@link ArchiveOptions#paths} matches
-   *     nothing, as git's "pathspec did not match any files"; {@link ErrorCode#NOT_SUPPORTED} for a
-   *     zip that would need ZIP64
+   *     nothing, as git's "pathspec did not match any files"; {@link ErrorCode#INVALID} if a tree
+   *     entry is named {@code .}, {@code ..} or holds a {@code /} or {@code \}; {@link
+   *     ErrorCode#NOT_SUPPORTED} for a zip that would need ZIP64
    * @throws UncheckedIOException if writing to {@code out} fails
    */
   public void archive(GitObject treeish, OutputStream out, ArchiveOptions options) {

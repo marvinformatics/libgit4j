@@ -445,7 +445,11 @@ differently. Like git, the archive applies the `.gitattributes` filters and
 leaves out `export-ignore` paths, reading `.gitattributes` from the archived
 tree alone, never the index or the work tree; `export-subst` is not expanded. A
 path in `paths` that matches nothing fails with `NOT_FOUND`, as git does, and a
-zip needing ZIP64 fails with `NOT_SUPPORTED`.
+zip needing ZIP64 fails with `NOT_SUPPORTED`. A tree entry named `.` or `..`,
+or holding `/` or `\`, fails with `INVALID` before anything is written. A
+directory whose name the host file system cannot hold, such as `a:b` on
+Windows, is archived, but only patterns that need no directory, like `*.log`,
+match beneath it.
 
 ## DescribeOptions
 
