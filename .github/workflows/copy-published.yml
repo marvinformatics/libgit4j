@@ -1,0 +1,68 @@
+name: Copy published version
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact:
+        required: true
+        type: choice
+        options: [libgit4j-api, libgit4j-libgit2]
+      version:
+        description: A version one registry already has, to copy with its signatures to the other
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  state:
+    name: find where ${{ inputs.artifact }} ${{ inputs.version }} is published
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      on-central: ${{ steps.registries.outputs.on-central }}
+      complete: ${{ steps.registries.outputs.complete }}
+      source: ${{ steps.registries.outputs.source }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Find which registries have it, and refuse a version neither has, as only its release builds it
+        id: registries
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ inputs.artifact }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          .github/scripts/published-files-source.sh com.marvinformatics.libgit4j "${ARTIFACT}" "${VERSION}"
+          if grep -qx 'source=build' "${GITHUB_OUTPUT}"; then
+            echo "::error::Neither registry has ${ARTIFACT} ${VERSION}; its release publishes it."
+            exit 1
+          fi
+
+  publish:
+    needs: state
+    if: needs.state.outputs.complete == 'false'
+    uses: ./.github/workflows/publish.yml
+    permissions:
+      contents: read
+      packages: write
+    secrets: inherit
+    with:
+      artifact: ${{ inputs.artifact }}
+      version: ${{ inputs.version }}
+      source: ${{ needs.state.outputs.source }}
+      on-central: ${{ needs.state.outputs.on-central }}
+
+  compare:
+    needs: [state, publish]
+    if: ${{ !cancelled() && needs.state.result == 'success' }}
+    uses: ./.github/workflows/compare-registries.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      artifact: ${{ inputs.artifact }}
+      version: ${{ inputs.version }}

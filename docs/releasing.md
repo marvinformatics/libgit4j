@@ -42,7 +42,8 @@ build, else the last commit that changed `<libgit2.version>` or
 `<libgit2.build>`.
 
 Every file is signed exactly once. A GPG signature embeds its creation time,
-so signing again gives a different `.asc`. `publish.yml` runs these jobs:
+so signing again gives a different `.asc`. Unless both registries already
+have every file and signature, `publish.yml` runs these jobs:
 
 1. `sign` signs, with `.github/scripts/sign-missing.sh`, only the files that
    have no `.asc` yet, so a fresh build. It verifies all four signatures
@@ -57,16 +58,25 @@ so signing again gives a different `.asc`. `publish.yml` runs these jobs:
    the eight files byte for byte. The registry refuses to replace a file; if
    it holds only some of the four files, the job fails naming the missing
    ones. Delete that package version and run again.
-4. `compare` (`.github/workflows/compare-registries.yml`) runs after both,
-   even when one failed. `.github/scripts/compare-registries.sh` downloads the
-   eight files from both registries and fails unless:
-   - each file is byte-identical on both;
-   - every signature is valid;
-   - every `.md5`, `.sha1` and `.sha256` either registry serves holds its
-     file's digest.
 
-   The run's summary shows the table. Run the workflow by hand to compare any
-   published version again.
+After `publish.yml`, even when one of its jobs failed, the calling workflow's
+`compare` job runs `.github/workflows/compare-registries.yml`. It is a job of
+its own, so a failed comparison never holds back the jobs that follow
+publishing. `.github/scripts/compare-registries.sh` downloads the eight files
+from both registries and fails unless:
+
+- each file is byte-identical on both;
+- every signature is valid;
+- every `.md5`, `.sha1` and `.sha256` either registry serves holds the digest
+  of that registry's copy of the file.
+
+The run's summary shows the table. Run the workflow by hand to compare any
+published version again.
+
+`.github/workflows/copy-published.yml`, run by hand with an artifact and a
+version one registry already has, gives the other registry that version's
+files and signatures through `publish.yml`, then compares them. Only files
+without a signature anywhere are signed.
 
 GitHub Packages computes its own `.md5`, `.sha1` and `.sha256` for every file:
 lowercase hex with no trailing newline. It ignores uploaded checksum files.
@@ -98,7 +108,10 @@ platform matrix, so it first requires the tag's GitHub release and a
 successful `ci` check on the tag's commit. It then builds from that tag and
 publishes with the workflow's own `publish.yml`. A version already on Central
 or on GitHub Packages is not rebuilt: the registry that lacks it gets the
-other one's files and signatures.
+other one's files and signatures. Building needs the tag to carry
+`.java-version` and `.github/actions/setup-build`, which every tag from v0.2.0
+on does. v0.1.0 predates them, but GitHub Packages has it, so it is only ever
+copied, never rebuilt.
 
 ### Using a release from GitHub Packages
 
