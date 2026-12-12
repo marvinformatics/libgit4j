@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,18 +25,28 @@ import org.junit.jupiter.api.parallel.Isolated;
 @ExtendWith(RestoresProcessWideSettings.class)
 class ProcessWideExamplesIT {
 
+  private static final String REPOSITORY = "origin.git";
+
   @TempDir Path directory;
   @TempDir Path home;
-  @TempDir Path origin;
+  @TempDir Path served;
+  @TempDir Path work;
 
+  private GitHttpBackend server;
   private String url;
 
   @BeforeEach
-  void commitToAnOrigin() throws IOException {
-    directory = directory.toRealPath();
-    git(origin, "init", "-q", "-b", "main");
-    git(origin, "commit", "-q", "--allow-empty", "-m", "one");
-    url = origin.toString();
+  void serveARepositoryOverHttp() throws IOException {
+    git(work, "init", "-q", "-b", "main");
+    git(work, "commit", "-q", "--allow-empty", "-m", "one");
+    git(served, "clone", "-q", "--bare", work.toString(), REPOSITORY);
+    server = new GitHttpBackend(served, served.resolve("http-backend.log"));
+    url = server.url(REPOSITORY);
+  }
+
+  @AfterEach
+  void stopTheServer() {
+    server.close();
   }
 
   @Test

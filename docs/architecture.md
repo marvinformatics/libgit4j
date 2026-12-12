@@ -121,7 +121,17 @@ libgit4j-libgit2. Pushes to `main` and releases always run everything. The
 `brain` job runs on every build: one Linux job that checks `brain/` with
 `.github/scripts/CheckBrain.java` and the runner's own JDK 25, building
 nothing. The `ci` job passes when the brain check passed and, unless only
-markdown changed, every test row passed too.
+markdown changed, every test row picked passed too.
+
+The `rows` job picks the test rows. A pull request that leaves `libgit2/`
+alone, so it uses the libgit4j-libgit2 already published, runs one row:
+linux-x86_64 on `ubuntu-24.04`, with every test. A pull request that changes
+`libgit2/` builds a new libgit4j-libgit2 and runs every row, as do pushes to
+`main` and releases, all with every test. Broken `main` rejects merges:
+while the latest finished `Main` run on `main`, ignoring cancelled ones, did
+not pass, `ci` fails on every pull request that changes more than markdown,
+naming and linking that run. Only the pull request that fixes `main` merges
+then, with admin bypass, once its review approves it and its own rows pass.
 
 Each job that runs Maven fills its own caches through
 `.github/actions/setup-build` as its first step, then builds with `-o`; no

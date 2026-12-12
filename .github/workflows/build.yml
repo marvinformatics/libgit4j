@@ -58,20 +58,41 @@ jobs:
     if: needs.changes.outputs.markdown-only != 'true'
     uses: ./.github/workflows/libgit2.yml
 
+  rows:
+    needs: libgit2
+    runs-on: ubuntu-24.04
+    outputs:
+      rows: ${{ steps.rows.outputs.rows }}
+    steps:
+      - name: Pick every row, or only linux-x86_64 for a pull request that leaves libgit2 alone
+        id: rows
+        env:
+          EVENT: ${{ github.event_name }}
+          LIBGIT2_PUBLISHED: ${{ needs.libgit2.outputs.published }}
+          ROWS: >-
+            [
+              { "classifier": "linux-x86_64", "runner": "ubuntu-24.04", "cache-platform": "linux", "mvnw": "./mvnw", "save-cache": true },
+              { "classifier": "linux-aarch64", "runner": "ubuntu-24.04-arm", "cache-platform": "linux", "mvnw": "./mvnw" },
+              { "classifier": "macos-aarch64", "runner": "macos-latest", "cache-platform": "macos", "mvnw": "./mvnw" },
+              { "classifier": "macos-x86_64", "runner": "macos-15-intel", "cache-platform": "macos", "mvnw": "./mvnw", "save-cache": true },
+              { "classifier": "windows-x86_64", "runner": "windows-2025", "cache-platform": "windows-x86_64", "mvnw": "./mvnw.cmd", "save-cache": true },
+              { "classifier": "windows-aarch64", "runner": "windows-11-arm", "cache-platform": "windows-aarch64", "mvnw": "./mvnw.cmd", "jdk": "microsoft", "save-cache": true }
+            ]
+        run: |
+          echo "Event: ${EVENT}; libgit4j-libgit2 published: ${LIBGIT2_PUBLISHED}"
+          if [[ "${EVENT}" == pull_request && "${LIBGIT2_PUBLISHED}" == true ]]; then
+            ROWS="$(jq '[.[] | select(.classifier == "linux-x86_64")]' <<<"${ROWS}")"
+          fi
+          echo "rows=$(jq -c . <<<"${ROWS}")" >> "${GITHUB_OUTPUT}"
+
   test:
     name: test ${{ matrix.classifier }}
-    needs: libgit2
+    needs: [libgit2, rows]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { classifier: linux-x86_64, runner: ubuntu-24.04, cache-platform: linux, mvnw: ./mvnw, save-cache: true }
-          - { classifier: linux-aarch64, runner: ubuntu-24.04-arm, cache-platform: linux, mvnw: ./mvnw }
-          - { classifier: macos-aarch64, runner: macos-latest, cache-platform: macos, mvnw: ./mvnw }
-          - { classifier: macos-x86_64, runner: macos-15-intel, cache-platform: macos, mvnw: ./mvnw, save-cache: true }
-          - { classifier: windows-x86_64, runner: windows-2025, cache-platform: windows-x86_64, mvnw: ./mvnw.cmd, save-cache: true }
-          - { classifier: windows-aarch64, runner: windows-11-arm, cache-platform: windows-aarch64, mvnw: ./mvnw.cmd, jdk: microsoft, save-cache: true }
+        include: ${{ fromJSON(needs.rows.outputs.rows) }}
     defaults:
       run:
         shell: bash
@@ -144,20 +165,36 @@ jobs:
             **/target/failsafe-reports
 
   ci:
-    needs: [changes, brain, test]
+    needs: [changes, brain, rows, test]
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Fail unless the brain check passed, and every test row too unless only markdown changed
+      - name: Fail unless the brain check passed, and every row picked passed too unless only markdown changed
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           BRAIN_RESULT: ${{ needs.brain.result }}
           MARKDOWN_ONLY: ${{ needs.changes.outputs.markdown-only }}
+          ROWS_RESULT: ${{ needs.rows.result }}
           TEST_RESULT: ${{ needs.test.result }}
         run: |
           test "${CHANGES_RESULT}" = success && test "${BRAIN_RESULT}" = success
           if [[ "${MARKDOWN_ONLY}" == true ]]; then
-            test "${TEST_RESULT}" = skipped
+            test "${ROWS_RESULT}" = skipped && test "${TEST_RESULT}" = skipped
           else
-            test "${TEST_RESULT}" = success
+            test "${ROWS_RESULT}" = success && test "${TEST_RESULT}" = success
           fi
+
+      - name: Reject the pull request while main is red, unless only markdown changed
+        if: github.event_name == 'pull_request' && needs.changes.outputs.markdown-only != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest="$(gh run list -R "${GITHUB_REPOSITORY}" --workflow main.yml --branch main --status completed -L 20 \
+            --json conclusion,url -q '[.[] | select(.conclusion != "cancelled")][0] // {conclusion: "none", url: ""}')"
+          conclusion="$(jq -r .conclusion <<<"${latest}")"
+          url="$(jq -r .url <<<"${latest}")"
+          if [[ "${conclusion}" != success ]]; then
+            echo "::error::main is red: its latest finished Main run ended ${conclusion} (${url}). Only the pull request that fixes it merges, with admin bypass."
+            exit 1
+          fi
+          echo "main is green: ${url}"
