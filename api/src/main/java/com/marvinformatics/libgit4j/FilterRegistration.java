@@ -102,15 +102,19 @@ public final class FilterRegistration implements AutoCloseable {
     LAST_FAILURE.remove();
     boolean smudge = false;
     String path = null;
+    FilterStream stream = null;
     try {
       smudge = git2().git_filter_source_mode(source) == git2().GIT_FILTER_SMUDGE();
       path = Native.readCStringOrNull(git2().git_filter_source_path(source));
-      FilterStream stream =
+      stream =
           FilterStream.open(filter, FilterSource.fromNative(source), smudge, next, writeUpcall, closeUpcall, freeUpcall);
       streams.put(stream.address(), stream);
       out.reinterpret(ADDRESS.byteSize()).set(ADDRESS, 0, stream.nativeStream());
       return 0;
     } catch (Throwable e) {
+      if (stream != null) {
+        free(stream.nativeStream());
+      }
       reportFailure(smudge, path, e);
       return git2().GIT_EUSER();
     }
@@ -121,19 +125,19 @@ public final class FilterRegistration implements AutoCloseable {
     if (stream == null) {
       return git2().GIT_ERROR();
     }
-    try {
-      stream.write(buffer.reinterpret(length));
-      return 0;
-    } catch (Throwable e) {
-      stream.closeNextKeepingTheError();
-      reportFailure(stream, e);
-      return git2().GIT_EUSER();
+    int result = stream.write(buffer.reinterpret(length));
+    if (result < 0) {
+      stream.writeFailure().ifPresent(failure -> reportFailure(stream, failure));
     }
+    return result;
   }
 
   private int closeStream(MemorySegment self) {
-    LAST_FAILURE.remove();
     FilterStream stream = streams.get(self.address());
+    if (stream != null && stream.writeFailure().isPresent()) {
+      return git2().GIT_EUSER();
+    }
+    LAST_FAILURE.remove();
     if (stream == null) {
       return git2().GIT_ERROR();
     }
@@ -149,9 +153,12 @@ public final class FilterRegistration implements AutoCloseable {
   }
 
   private void free(MemorySegment self) {
-    FilterStream stream = streams.remove(self.address());
-    if (stream != null) {
-      stream.free();
+    try {
+      FilterStream stream = streams.remove(self.address());
+      if (stream != null) {
+        stream.free();
+      }
+    } catch (Throwable escapingWouldKillTheJvm) {
     }
   }
 

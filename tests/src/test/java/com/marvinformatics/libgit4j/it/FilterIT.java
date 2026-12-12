@@ -200,7 +200,6 @@ class FilterIT {
 
   @Test
   void addAndCheckoutFilterALargeFileThenASmallerOneLikeGitsTr() throws IOException {
-    List<Path> temporaryFilesBefore = filterTemporaryFiles();
     String large = largeText();
     write("big.txt", large);
     git(workTree, "add", ".gitattributes", "notes.md");
@@ -235,17 +234,16 @@ class FilterIT {
     assertThat(Files.readString(workTree.resolve("big.txt"))).isEqualTo(large);
     assertThat(Files.readString(workTree.resolve("hello.txt"))).isEqualTo(PLAIN);
     for (Rot13 filter : List.of(cleaning, smudging)) {
-      assertThat(filter.temporaryFilesWhileFiltering().get("big.txt"))
-          .hasSize(temporaryFilesBefore.size() + 1)
-          .containsAll(temporaryFilesBefore);
-      assertThat(filter.temporaryFilesWhileFiltering().get("hello.txt")).isEqualTo(temporaryFilesBefore);
+      assertThat(filter.temporaryFilesWhileFiltering().get("big.txt")).hasSize(1);
+      assertThat(filter.temporaryFilesWhileFiltering().get("hello.txt")).isEmpty();
     }
-    assertThat(filterTemporaryFiles()).isEqualTo(temporaryFilesBefore);
+    assertThat(filterTemporaryFiles()).isEmpty();
   }
 
   private static List<Path> filterTemporaryFiles() throws IOException {
+    String ofThisJvm = "libgit4j-filter-" + ProcessHandle.current().pid() + "-";
     try (Stream<Path> files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
-      return files.filter(file -> file.getFileName().toString().startsWith("libgit4j-filter")).sorted().toList();
+      return files.filter(file -> file.getFileName().toString().startsWith(ofThisJvm)).toList();
     }
   }
 

@@ -14,6 +14,7 @@ import java.lang.foreign.MemorySegment;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * One file going through a {@link Filter} as libgit2's {@code git_writestream}: libgit2 writes the
@@ -25,6 +26,8 @@ final class FilterStream {
 
   static final int IN_MEMORY_LIMIT = 1024 * 1024;
   static final int CHUNK = 64 * 1024;
+  static final String TEMPORARY_FILE_PREFIX = "libgit4j-filter-" + ProcessHandle.current().pid() + "-";
+  private static final Path TEMPORARY_DIRECTORY = Path.of(System.getProperty("java.io.tmpdir"));
 
   private final Filter filter;
   private final FilterSource source;
@@ -33,18 +36,26 @@ final class FilterStream {
   private final Arena arena;
   private final MemorySegment nativeStream;
   private final Thread owner = Thread.currentThread();
-  private final SpillingBuffer input = new SpillingBuffer();
+  private final SpillingBuffer input;
+  private Throwable writeFailure;
   private int nextFailure;
   private boolean nextClosed;
 
   private FilterStream(
-      Filter filter, FilterSource source, boolean smudge, MemorySegment next, Arena arena, MemorySegment nativeStream) {
+      Filter filter,
+      FilterSource source,
+      boolean smudge,
+      MemorySegment next,
+      Arena arena,
+      MemorySegment nativeStream,
+      Path spillDirectory) {
     this.filter = filter;
     this.source = source;
     this.smudge = smudge;
     this.next = next.reinterpret(git2().git_writestream$sizeof());
     this.arena = arena;
     this.nativeStream = nativeStream;
+    this.input = new SpillingBuffer(spillDirectory);
   }
 
   static FilterStream open(
@@ -55,13 +66,25 @@ final class FilterStream {
       MemorySegment writeUpcall,
       MemorySegment closeUpcall,
       MemorySegment freeUpcall) {
+    return open(filter, source, smudge, next, writeUpcall, closeUpcall, freeUpcall, TEMPORARY_DIRECTORY);
+  }
+
+  static FilterStream open(
+      Filter filter,
+      FilterSource source,
+      boolean smudge,
+      MemorySegment next,
+      MemorySegment writeUpcall,
+      MemorySegment closeUpcall,
+      MemorySegment freeUpcall,
+      Path spillDirectory) {
     Arena arena = Arena.ofConfined();
     try {
       MemorySegment nativeStream = git2().git_writestream$allocate(arena);
       git2().git_writestream$write(nativeStream, writeUpcall);
       git2().git_writestream$close(nativeStream, closeUpcall);
       git2().git_writestream$free(nativeStream, freeUpcall);
-      return new FilterStream(filter, source, smudge, next, arena, nativeStream);
+      return new FilterStream(filter, source, smudge, next, arena, nativeStream, spillDirectory);
     } catch (RuntimeException | Error e) {
       arena.close();
       throw e;
@@ -88,11 +111,25 @@ final class FilterStream {
     return nextFailure;
   }
 
-  void write(MemorySegment chunk) throws IOException {
-    input.append(chunk);
+  int write(MemorySegment chunk) {
+    try {
+      input.append(chunk);
+      return 0;
+    } catch (IOException | RuntimeException | Error e) {
+      writeFailure = e;
+      closeNextKeepingTheError();
+      return git2().GIT_EUSER();
+    }
+  }
+
+  Optional<Throwable> writeFailure() {
+    return Optional.ofNullable(writeFailure);
   }
 
   int filterThenCloseNextEvenOnFailure() throws IOException {
+    if (writeFailure != null) {
+      return git2().GIT_EUSER();
+    }
     NextStreamOutputStream out = new NextStreamOutputStream();
     try (InputStream in = new OwnedInputStream(input.read())) {
       if (smudge) {
@@ -117,19 +154,12 @@ final class FilterStream {
   }
 
   void closeNextKeepingTheError() {
+    Optional<LastError> first = LastError.read();
     try {
-      Git2 git2 = git2();
-      MemorySegment lastError = git2.git_error_last().reinterpret(git2.git_error$sizeof());
-      int errorClass = git2.git_error$klass(lastError);
-      String message = Native.readCStringOrNull(git2.git_error$message(lastError));
       closeNext();
-      if (errorClass != 0 && message != null) {
-        try (Arena messages = Arena.ofConfined()) {
-          git2.git_error_set_str(errorClass, messages.allocateFrom(message));
-        }
-      }
     } catch (RuntimeException | Error stillFailingWithTheFirstError) {
     }
+    first.ifPresent(LastError::restore);
   }
 
   private int closeNext() {
@@ -146,6 +176,28 @@ final class FilterStream {
     } catch (IOException | RuntimeException leftForTheTemporaryDirectoryCleanup) {
     }
     arena.close();
+  }
+
+  private record LastError(int errorClass, String message) {
+
+    static Optional<LastError> read() {
+      try {
+        Git2 git2 = git2();
+        MemorySegment last = git2.git_error_last().reinterpret(git2.git_error$sizeof());
+        int errorClass = git2.git_error$klass(last);
+        String message = Native.readCStringOrNull(git2.git_error$message(last));
+        return errorClass != 0 && message != null ? Optional.of(new LastError(errorClass, message)) : Optional.empty();
+      } catch (RuntimeException | Error unreadable) {
+        return Optional.empty();
+      }
+    }
+
+    void restore() {
+      try (Arena messages = Arena.ofConfined()) {
+        git2().git_error_set_str(errorClass, messages.allocateFrom(message));
+      } catch (RuntimeException | Error stillFailingWithTheFirstError) {
+      }
+    }
   }
 
   private void requireOwnerAndOpen(boolean closed) throws IOException {
@@ -250,6 +302,9 @@ final class FilterStream {
       if (nextFailure < 0) {
         throw nextRefused();
       }
+      if (nextClosed) {
+        throw new IOException("libgit2 already closed the stream for the filtered content of " + source.path());
+      }
     }
 
     private IOException nextRefused() {
@@ -260,6 +315,7 @@ final class FilterStream {
       if (size == 0) {
         return;
       }
+      requireNextAccepting();
       int result = git2().git_writestream$write$invoke(git2().git_writestream$write(next), next, chunk, size);
       size = 0;
       if (result < 0) {
@@ -270,15 +326,20 @@ final class FilterStream {
   }
 
   private static final class SpillingBuffer {
+    private final Path directory;
     private Bytes memory = new Bytes();
     private Path file;
     private OutputStream fileOut;
+
+    SpillingBuffer(Path directory) {
+      this.directory = directory;
+    }
 
     void append(MemorySegment content) throws IOException {
       for (long offset = 0; offset < content.byteSize(); offset += CHUNK) {
         byte[] bytes = content.asSlice(offset, Math.min(CHUNK, content.byteSize() - offset)).toArray(JAVA_BYTE);
         if (fileOut == null && memory.size() + bytes.length > IN_MEMORY_LIMIT) {
-          file = Files.createTempFile("libgit4j-filter", null);
+          file = Files.createTempFile(directory, TEMPORARY_FILE_PREFIX, null);
           fileOut = Files.newOutputStream(file);
           memory.writeTo(fileOut);
           memory = null;
@@ -298,7 +359,9 @@ final class FilterStream {
     void delete() throws IOException {
       if (file != null) {
         try {
-          fileOut.close();
+          if (fileOut != null) {
+            fileOut.close();
+          }
         } finally {
           Files.deleteIfExists(file);
         }
