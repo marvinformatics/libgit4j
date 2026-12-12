@@ -17,18 +17,23 @@ final class Directories {
 
   private Directories() {}
 
-  static void requireAbsentOrEmpty(Path path) {
+  static boolean isAbsentOrEmpty(Path path) {
     if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
-      return;
+      return true;
     }
-    if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-      try (Stream<Path> entries = Files.list(path)) {
-        if (entries.findAny().isEmpty()) {
-          return;
-        }
-      } catch (IOException e) {
-        throw new UncheckedIOException(e);
-      }
+    if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+      return false;
+    }
+    try (Stream<Path> entries = Files.list(path)) {
+      return entries.findAny().isEmpty();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  static void requireAbsentOrEmpty(Path path) {
+    if (isAbsentOrEmpty(path)) {
+      return;
     }
     throw new GitException(
         ErrorCode.EXISTS, ErrorClass.INVALID, "'" + path + "' exists and is not an empty directory", false);

@@ -146,6 +146,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
 | `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
 | `commitGraphWriter()` | `git commit-graph write` | A `CommitGraphWriter`; a SHA-256 repository fails with `NOT_SUPPORTED`, since libgit2 marks the file as SHA-1 |
+| `packBuilder()`, `packRefs()` | `git pack-objects`, `git pack-refs --all` | Write packs, see `PackBuilder`; move every loose reference into `packed-refs` |
 | `findTree(oid)`, `findBlob(oid)` | `git ls-tree`, `git cat-file blob` | Read a tree or a file's contents; see `Tree` and `Blob` |
 | `diffTreeToTree(old, new, DiffOptions)`, `diffTreeToIndex(tree, DiffOptions)`, `diffIndexToWorkTree(DiffOptions)`, `diffTreeToWorkTreeWithIndex(tree, DiffOptions)`, `diffTreeToWorkTree(tree, DiffOptions)` | `git diff <old> <new>`, `git diff --cached <tree>`, `git diff`, `git diff <tree>` | A `Diff`; a `null` tree is the empty tree. `diffTreeToWorkTree` ignores the index |
 | `blameFile(path)`, `blameFile(path, BlameOptions)` | `git blame -- <path>` | A `Blame` of the committed file |
@@ -615,7 +616,11 @@ name, `sha1` or `sha256`.
 ## Config
 
 `get(key)` returns an `Optional`; `set(key, value)` takes dotted keys like
-`submodule.lib.url`. `Config.open(path)` reads a file directly.
+`submodule.lib.url`. `remove(key)` is `git config unset`, and
+`removeMultivar(key, regexp)` removes the values of a multivar that match. A
+key with an entry that has no value, such as a bare `active` line, fails
+`removeMultivar` with `NOT_SUPPORTED`, since libgit2 would crash matching it;
+`remove` removes such a key when it has that one entry. `Config.open(path)` reads a file directly.
 
 ## Submodule
 
@@ -645,6 +650,32 @@ Like git since 2.38.1 (`protocol.file.allow=user`), an update from a local
 path or a `file://` URL, or from a relative URL under a local parent, fails
 with `NOT_SUPPORTED` unless `FetchOptions.allowFileProtocol(true)` is set, the
 equivalent of `git -c protocol.file.allow=always`.
+
+`sync()` is `git submodule sync`: it copies the `.gitmodules` URL, a relative
+one resolved against the parent's remote, to `submodule.<name>.url` when the
+submodule is initialized, and to the cloned submodule's remote; on Windows a
+local path gets forward slashes where git writes backslashes, and git accepts
+both. `deinit(force)` is `git submodule deinit`: it empties the working tree,
+removes every `submodule.<name>.*` key, leaving an empty section header that
+libgit2 never drops and git ignores, unsets the module's `core.worktree`, and
+keeps `.git/modules/<path>`, from which the next update checks out again; if
+that update fails, it is undone, removing only the keys the update added, and
+the submodule stays deinitialized. Without `force` it fails with `MODIFIED` on
+staged or unstaged changes, untracked files, another checked-out commit, or
+files in a directory without `.git`, as git does. A working tree with its own
+`.git` directory, or a key with several entries one of which has no value,
+fails with `NOT_SUPPORTED` before anything changes; a working tree that
+resolves outside the parent's, through a symbolic link, fails with `INVALID`.
+
+## PackBuilder
+
+`git pack-objects`, from `repository.packBuilder()`: `insert(id, path)`,
+`insertRecursive(id, path)`, `insertTree(id)`, `insertCommit(id)` (its tree,
+not its parents) and `insertWalk(revwalk)` collect objects; `write()` writes
+`pack-<name>.pack` and its index into `objects/pack`, `write(directory)` into
+another directory, and `writeToBytes()` returns the pack alone, like
+`--stdout`. `objectCount()`, `written()`, `name()` and `setThreads(n)` complete
+it.
 
 ## Conveniences
 

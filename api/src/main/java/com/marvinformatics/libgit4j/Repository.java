@@ -1726,6 +1726,35 @@ public final class Repository extends NativeHandle {
   }
 
   /**
+   * An empty {@link PackBuilder} for this repository's object format; insert objects, then write the
+   * pack.
+   */
+  public PackBuilder packBuilder() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_packbuilder_new(out, requireOpenPointer()));
+      return new PackBuilder(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git pack-refs --all}: moves every loose reference into {@code packed-refs} and deletes the
+   * loose files.
+   */
+  public void packRefs() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_repository_refdb(out, requireOpenPointer()));
+      MemorySegment refdb = Native.readPointer(out);
+      try {
+        Native.check(git2().git_refdb_compress(refdb));
+      } finally {
+        git2().git_refdb_free(refdb);
+      }
+    }
+  }
+
+  /**
    * {@code git show -s <id>}: the commit with that id.
    *
    * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such commit

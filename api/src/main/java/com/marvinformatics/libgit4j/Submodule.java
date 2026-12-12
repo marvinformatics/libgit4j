@@ -2,13 +2,19 @@ package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -65,6 +71,145 @@ public final class Submodule {
     withLookedUpSubmodule(sm -> Native.check(git2().git_submodule_init(sm, overwrite ? 1 : 0)));
   }
 
+  /**
+   * {@code git submodule sync}: copies the URL in {@code .gitmodules}, a relative one resolved against
+   * the parent's remote, to {@code submodule.<name>.url} if the submodule is initialized, and to the
+   * {@code origin} remote, or the remote of its branch, of a cloned submodule. On Windows a local
+   * path is written with forward slashes where git writes backslashes; git accepts both.
+   *
+   * @throws GitException {@link ErrorClass#SUBMODULE} if {@code .gitmodules} has no URL for it
+   */
+  public void sync() {
+    withLookedUpSubmodule(sm -> Native.check(git2().git_submodule_sync(sm)));
+  }
+
+  /**
+   * {@code git submodule deinit}: empties the submodule's working tree, ignored files included, and
+   * removes every {@code submodule.<name>.*} key from {@code .git/config}, leaving the empty section
+   * header that libgit2 never drops and git ignores. Its git directory stays in {@code .git/modules}
+   * for the next {@link #update}. Running it again does nothing.
+   *
+   * @param force {@code git submodule deinit --force}: discard local changes, untracked files and
+   *     commits not recorded in the parent
+   * @throws GitException {@link ErrorCode#MODIFIED} without {@code force} if the submodule has staged
+   *     or unstaged changes, untracked files, or another commit checked out than the parent records,
+   *     or if its directory holds files but no {@code .git}; {@link ErrorCode#NOT_SUPPORTED} if its
+   *     working tree holds a {@code .git} directory rather than a {@code .git} file, which git would
+   *     first move into {@code .git/modules}, or if one of its keys has several entries and one
+   *     without a value, which libgit2 cannot remove; {@link ErrorCode#INVALID} if its working tree
+   *     resolves outside the parent's or to it
+   */
+  public void deinit(boolean force) {
+    String path = path();
+    Path workTree = repository.workTree().orElseThrow().resolve(path);
+    Path dotGit = workTree.resolve(".git");
+    if (Files.isDirectory(dotGit, LinkOption.NOFOLLOW_LINKS)) {
+      throw new GitException(
+          ErrorCode.NOT_SUPPORTED,
+          ErrorClass.SUBMODULE,
+          "Submodule work tree '" + path + "' contains a .git directory; libgit4j does not move it into"
+              + " .git/modules as git submodule deinit does",
+          false);
+    }
+    requireInsideParentWorkTree(workTree);
+    boolean checkedOut = Files.isRegularFile(dotGit, LinkOption.NOFOLLOW_LINKS);
+    if (!force && (checkedOut ? hasLocalChanges() : !Directories.isAbsentOrEmpty(workTree))) {
+      throw new GitException(
+          ErrorCode.MODIFIED,
+          ErrorClass.SUBMODULE,
+          "Submodule work tree '" + path + "' contains local modifications; deinit(true) discards them",
+          false);
+    }
+    requireRemovableConfigKeys();
+    Path gitdir = null;
+    if (checkedOut) {
+      try (Repository checkout = withLookedUpSubmodule(Submodule::open)) {
+        gitdir = checkout.gitDir();
+      }
+    }
+    emptyCheckout(workTree, gitdir);
+    removeConfigKeys(configKeys().keySet());
+  }
+
+  private void requireInsideParentWorkTree(Path workTree) {
+    if (!Files.exists(workTree, LinkOption.NOFOLLOW_LINKS)) {
+      return;
+    }
+    try {
+      Path parent = repository.workTree().orElseThrow().toRealPath();
+      Path real = workTree.toRealPath();
+      if (!real.startsWith(parent) || real.equals(parent)) {
+        throw new GitException(
+            ErrorCode.INVALID,
+            ErrorClass.SUBMODULE,
+            "Submodule work tree '" + path() + "' resolves to " + real + ", outside the parent's work tree",
+            false);
+      }
+    } catch (IOException e) {
+      throw new UncheckedIOException("Cannot resolve " + workTree, e);
+    }
+  }
+
+  private static void emptyCheckout(Path workTree, Path gitdir) {
+    Directories.deleteContents(workTree);
+    if (gitdir != null && Files.isRegularFile(gitdir.resolve("config"))) {
+      try (Config config = Config.open(gitdir.resolve("config"))) {
+        if (config.get("core.worktree").isPresent()) {
+          config.remove("core.worktree");
+        }
+      }
+    }
+  }
+
+  private Map<String, Integer> configKeys() {
+    try (Config config = Config.open(repository.gitDir().resolve("config"))) {
+      return config.entryCountsOfSubsection("submodule", name);
+    }
+  }
+
+  private void requireRemovableConfigKeys() {
+    try (Config config = Config.open(repository.gitDir().resolve("config"))) {
+      for (Map.Entry<String, Integer> key : config.entryCountsOfSubsection("submodule", name).entrySet()) {
+        if (key.getValue() > 1 && config.hasEntryWithoutValue(key.getKey())) {
+          throw new GitException(
+              ErrorCode.NOT_SUPPORTED,
+              ErrorClass.CONFIG,
+              "'" + key.getKey() + "' has several entries, one without a value, which libgit2 cannot remove",
+              false);
+        }
+      }
+    }
+  }
+
+  private void removeConfigKeys(Set<String> keys) {
+    try (Config config = Config.open(repository.gitDir().resolve("config"))) {
+      Map<String, Integer> counts = config.entryCountsOfSubsection("submodule", name);
+      for (String key : keys) {
+        int count = counts.getOrDefault(key, 0);
+        if (count == 1) {
+          config.remove(key);
+        } else if (count > 1) {
+          config.removeMultivar(key, ".*");
+        }
+      }
+    }
+  }
+
+  private boolean hasLocalChanges() {
+    int localChanges =
+        git2().GIT_SUBMODULE_STATUS_WD_MODIFIED()
+            | git2().GIT_SUBMODULE_STATUS_WD_INDEX_MODIFIED()
+            | git2().GIT_SUBMODULE_STATUS_WD_WD_MODIFIED()
+            | git2().GIT_SUBMODULE_STATUS_WD_UNTRACKED();
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment status = arena.allocate(ValueLayout.JAVA_INT);
+      Native.check(
+          git2().git_submodule_status(
+              status, repository.requireOpenPointer(), arena.allocateFrom(name), git2().GIT_SUBMODULE_IGNORE_NONE()));
+      return (status.get(ValueLayout.JAVA_INT, 0) & localChanges) != 0;
+    }
+  }
+
   /** {@link #update(FetchOptions)} with default options. */
   public void update() {
     update(new FetchOptions());
@@ -78,7 +223,8 @@ public final class Submodule {
    * remote.origin.fetch} to it. A remote whose HEAD names no branch fetches the configured branches.
    * An already-cloned submodule fetches its configured branches. Then it fetches the recorded commit
    * by id only if it is still missing. Before a retry, and when the update fails for good, whatever it created in the
-   * submodule's path and in {@code .git/modules/<path>} is removed.
+   * submodule's path and in {@code .git/modules/<path>} is removed. A submodule {@link #deinit} emptied
+   * checks out again from the git directory it left in {@code .git/modules/<path>}, as git does.
    *
    * @throws IllegalStateException if the submodule's path would put its git directory outside the
    *     parent's {@code modules} directory
@@ -91,11 +237,11 @@ public final class Submodule {
    *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
    */
   public void update(FetchOptions options) {
-    boolean alreadyCloned = workTreeId().isPresent();
     String path = path();
     Path workTree = repository.workTree().orElseThrow().resolve(path);
     Path gitdir = gitDirInModules(repository, path);
-    if (!alreadyCloned) {
+    boolean checkedOut = workTreeId().isPresent();
+    if (!checkedOut) {
       Directories.requireAbsentOrEmpty(workTree);
     }
     boolean workTreeExisted = Files.exists(workTree, LinkOption.NOFOLLOW_LINKS);
@@ -109,6 +255,8 @@ public final class Submodule {
       throw noUrlFound();
     }
     requireFileProtocolAllowedIfLocal(submoduleUrl, credentialUrl, options, toString());
+    boolean deinitialized = !checkedOut && Files.isDirectory(gitdir, LinkOption.NOFOLLOW_LINKS);
+    boolean alreadyCloned = checkedOut || deinitialized;
     Runnable removeWhatThisUpdateCreated =
         () -> {
           if (!alreadyCloned) {
@@ -118,12 +266,53 @@ public final class Submodule {
             }
           }
         };
-    NetworkOperationRunner.runWithRetriesAndLogging(
-        new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
-        options,
-        runner ->
-            withLookedUpSubmodule(sm -> updateOnce(sm, workTree, gitdir, options, runner, credentialUrl)),
-        removeWhatThisUpdateCreated);
+    Runnable update =
+        () ->
+            NetworkOperationRunner.runWithRetriesAndLogging(
+                new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
+                options,
+                runner ->
+                    withLookedUpSubmodule(sm -> updateOnce(sm, workTree, gitdir, options, runner, credentialUrl)),
+                removeWhatThisUpdateCreated);
+    if (!deinitialized) {
+      update.run();
+      return;
+    }
+    Set<String> keysBefore = configKeys().keySet();
+    try {
+      init(false);
+      reattachDeinitializedCheckout(workTree, gitdir);
+      update.run();
+    } catch (RuntimeException failure) {
+      Directories.cleanUpAfter(
+          failure,
+          () -> {
+            emptyCheckout(workTree, gitdir);
+            Set<String> added = new HashSet<>(configKeys().keySet());
+            added.removeAll(keysBefore);
+            removeConfigKeys(added);
+          });
+      throw failure;
+    }
+  }
+
+  private static void reattachDeinitializedCheckout(Path workTree, Path gitdir) {
+    try {
+      Files.createDirectories(workTree);
+      Files.writeString(workTree.resolve(".git"), "gitdir: " + forwardSlashes(workTree.relativize(gitdir)) + "\n");
+    } catch (IOException e) {
+      throw new UncheckedIOException("Cannot write " + workTree.resolve(".git"), e);
+    }
+    try (Config config = Config.open(gitdir.resolve("config"))) {
+      config.set("core.worktree", forwardSlashes(gitdir.relativize(workTree)));
+    }
+    try (Repository checkout = Repository.open(workTree)) {
+      checkout.checkoutHead(new CheckoutOptions().force(true));
+    }
+  }
+
+  private static String forwardSlashes(Path relative) {
+    return relative.toString().replace('\\', '/');
   }
 
   static Path gitDirInModules(Repository repository, String path) {

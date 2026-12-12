@@ -39,6 +39,7 @@ import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.ObjectType;
 import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Operation;
+import com.marvinformatics.libgit4j.PackBuilder;
 import com.marvinformatics.libgit4j.Patch;
 import com.marvinformatics.libgit4j.PushUpdate;
 import com.marvinformatics.libgit4j.Reference;
@@ -441,6 +442,36 @@ class DocsExamplesIT {
       superproject.commit("HEAD", author, author, "Add lib", index.writeTree(), List.of());
 
       assertThat(lib.headId()).isEqualTo(lib.workTreeId());
+    }
+  }
+
+  @Test
+  void syncAndDeinitASubmodule() {
+    try (Repository superproject = Repository.clone(superprojectUrl, directory)) {
+      Submodule lib = superproject.submodules().getFirst();
+      lib.update();
+      lib.sync();
+
+      lib.deinit(false);
+      assertThat(lib.workTreeId()).isEmpty();
+      assertThat(directory.resolve(lib.path())).isEmptyDirectory();
+
+      lib.update();
+      assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+    }
+  }
+
+  @Test
+  void packReferencesAndObjects() {
+    try (Repository repository = Repository.clone(url, directory);
+        PackBuilder pack = repository.packBuilder();
+        Revwalk everyReference = repository.revwalk().pushGlob("*")) {
+      repository.packRefs();
+      pack.insertWalk(everyReference).write();
+
+      assertThat(directory.resolve(".git/refs/remotes/origin/main")).doesNotExist();
+      assertThat(directory.resolve(".git/objects/pack/pack-" + pack.name().orElseThrow() + ".pack")).exists();
+      assertThat(pack.written()).isEqualTo(pack.objectCount());
     }
   }
 
