@@ -176,7 +176,7 @@ The rest of the design, the manager's, open to the owner's override:
   71b7bb6, builds the test fixtures with `git fast-import`.
 - Who and when: agent A, as the top priority ("Make faster build top
   priority.", then "Do PR speed up first"). #125, #126 and #127 merged in
-  that order. Next is #116, then #110 and #111. Left:
+  that order, then #116; #110 and #111 are next. Left:
   the gate follow-up and the concurrent-builder measurement.
 
 ## Replaced

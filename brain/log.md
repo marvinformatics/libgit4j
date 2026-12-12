@@ -1096,3 +1096,22 @@ Append-only. One entry per ingest, newest last.
   message is tested. LFS for 0.3.0 is complete; only the generator PR
   waits, for #111. [LFS module](decisions/lfs-module.md) and its rows
   follow.
+- Correction to the "From #134's review" entry above: "not yet merged"
+  means the #125 entry was corrected in place before #134 merged.
+- From #134's review: [CI and caching](concepts/ci-and-caching.md) quotes
+  "Yes, same runner (Recommended)" in full, re-wraps two long lines, and
+  says the rows are picked by whether the api's libgit4j-libgit2 version
+  is already published, which in practice means the PR leaves `libgit2/`
+  alone.
+- Manager: #116, the Git facade's PR 1, merged as 6a1b906 after five
+  review rounds: `GitBuilder` (`local` and `builder`), `Git` with add,
+  addAll, commit, rm, status, push, fetch, pull and submoduleUpdate, typed
+  `GitResult` records, credentials given once; facade commands reread the
+  index from disk like git; pull anonymizes the URL in `MERGE_MSG`; push
+  follows simple mode (short names resolve tags before branches, a
+  commit-id source is refused); commit takes `index.lock` first; the root
+  AGENTS.md front-door line. The docs split #122 follows with two
+  should-fixes folded in; PR 2 (log, diff, show, branch, checkout/switch,
+  restore, reset, tag) and PR 3 come after the credential-helper
+  follow-up. [Git facade](decisions/git-facade.md) and the facade row
+  follow.

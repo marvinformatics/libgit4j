@@ -97,8 +97,7 @@ sources:
   indexes, handle ownership and `close()`, one `Repository` per thread,
   `TreeBuilder`, low-level and signed commits, callbacks, SHA-256 limits
   and errors. Agent B writes it in
-  [#122](https://github.com/marvinformatics/libgit4j/pull/122), stacked
-  on #116.
+  [#122](https://github.com/marvinformatics/libgit4j/pull/122).
 - **Root AGENTS.md:** the API rules gain a matching line, that the facade
   is the documented front door and the git2-rs core underneath is
   unchanged. Agent B adds it in facade PR 1, alongside the git2-rs rule,
@@ -176,14 +175,27 @@ sources:
   batch, the manager's pick from "top 20": init, clone, add, rm, mv,
   commit, status, log, diff, show; branch, checkout/switch, restore,
   reset, tag; fetch, pull, push, merge, rebase, stash, remote.
-- **Where applied:** facade PR 1 is
-  [#116](https://github.com/marvinformatics/libgit4j/pull/116). It adds
-  the front-door line to the root AGENTS.md API rules, and updates the
-  README, the `docs/index.md` quick start, `docs/examples.md`,
-  `planned-api.md` and `coming-from-jgit.md`. Its
-  `docs/examples.md` keeps the old sections under "Going deeper: the
-  Repository API"; per the docs decision above they move to
-  `docs/advanced.md`.
+- **Where applied:** facade PR 1,
+  [#116](https://github.com/marvinformatics/libgit4j/pull/116), merged as
+  6a1b906 after five review rounds:
+  - `GitBuilder` (`local()` and `builder()`) and `Git` with `add`,
+    `addAll`, `commit`, `rm`, `status`, `push`, `fetch`, `pull` and
+    `submoduleUpdate`, typed `GitResult` records, and credentials given
+    once;
+  - facade commands reread the index from disk, like git;
+  - `pull` anonymizes the URL in `MERGE_MSG`;
+  - `push` follows simple mode: a short name resolves tags before
+    branches, and a commit-id source is refused;
+  - `commit` takes `index.lock` first;
+  - the front-door line in the root AGENTS.md API rules, and the README,
+    `docs/index.md` quick start, `planned-api.md` and
+    `coming-from-jgit.md`.
+
+  The docs split follows in
+  [#122](https://github.com/marvinformatics/libgit4j/pull/122), with two
+  should-fixes from #116 folded in. PR 2 (log, diff, show, branch,
+  checkout/switch, restore, reset, tag) and PR 3 come next, after the
+  credential-helper follow-up.
 
 ## Replaced
 
