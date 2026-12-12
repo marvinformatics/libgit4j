@@ -648,3 +648,38 @@ Append-only. One entry per ingest, newest last.
   verification) and interactive rebase move from agent A to agent B. Agent
   A keeps libssh2 #96, SSH PR 2, musl and the OpenSSL and libssh2
   auto-bump.
+- The four earlier #76 items (upload timeout, the store in the common dir,
+  batches of 100, `credentialsFor`'s Javadoc) were fixed in round 2 and
+  checked with their ITs in round 3, where they passed review.
+  [LFS module](decisions/lfs-module.md) lists them as passed and leaves
+  only round 4's still to fix.
+- [#77](https://github.com/marvinformatics/libgit4j/pull/77) merged as
+  c3841d3: archive (tar, tgz, zip) matching git byte for byte, attributes
+  from the archived tree only, unsafe tree names refused with `INVALID`,
+  and names the host can't hold given no directory. Correction to a
+  manager claim: Git for Windows does not archive an `a:b` tree, it
+  refuses it; libgit4j archives it on every platform.
+- Manager's decision: an agent B archive follow-up PR before 0.3.0 adds
+  ZIP64 (git parity since 2.8), streams blobs over 2 GiB, cleans up on
+  `Error` too, uses `git_attr_options_init`, and treats Windows reserved
+  names as unrepresentable.
+- [#100](https://github.com/marvinformatics/libgit4j/pull/100), #95's
+  follow-ups, is open. Agent B has started group 5 with apply.
+- Statuses: [#100](https://github.com/marvinformatics/libgit4j/pull/100)
+  (#95's follow-ups) is in review;
+  [#101](https://github.com/marvinformatics/libgit4j/pull/101) (apply),
+  [#102](https://github.com/marvinformatics/libgit4j/pull/102) (archive
+  follow-ups: ZIP64 byte for byte with git, blobs over 2 GiB in chunks,
+  `core.bigFileThreshold` streaming, `Config.getLong`) and
+  [#103](https://github.com/marvinformatics/libgit4j/pull/103) (signed
+  commits) are open.
+- Manager's decision on #103: the signature header defaults to the object
+  format, `gpgsig` or `gpgsig-sha256`, as git does. It departs from
+  libgit2's and git2-rs's `gpgsig` default, because with that a SHA-256
+  commit fails `git verify-commit`. No keys in the library; tests use
+  ed25519 SSH signing.
+- Manager's decision on interactive rebase: squash and fixup through
+  `git_rebase_options.commit_create_cb`, reword and edit through existing
+  calls; no reorder, drop or exec. Agent B is on it.
+- #76's round-4 fixes (the pointer-size overflow and two small fixes) are
+  pushed, re-review pending.

@@ -68,7 +68,7 @@ and pages.
 |:-------|:-----------------------|:-------|
 | `libgit2/` | `libgit4j-libgit2`, `com.marvinformatics.libgit4j.libgit2`: libgit2 for six platforms and the per-OS bindings | done; see [the libgit2 module](../concepts/libgit2-module.md) |
 | `api/` | `libgit4j-api`, `com.marvinformatics.libgit4j`: the public API | done, with public filter and pre-push hooks for LFS ([#57](https://github.com/marvinformatics/libgit4j/pull/57)) |
-| `lfs/` | `libgit4j-lfs`, `com.marvinformatics.libgit4j.lfs`: opt-in LFS | in progress for 0.3.0 (#76, changes requested); see [LFS module](../decisions/lfs-module.md) |
+| `lfs/` | `libgit4j-lfs`, `com.marvinformatics.libgit4j.lfs`: opt-in LFS | in progress for 0.3.0 (#76, round-4 fixes pushed, re-review pending); see [LFS module](../decisions/lfs-module.md) |
 | `tests/` | `libgit4j-tests`: integration tests, never published | done |
 
 ## Feature areas
@@ -130,6 +130,7 @@ The per-area counts below are from #26.
 | Remotes: list, remove, rename and re-URL, fetch with prune, pull by composition | done in 0.3.0 | [#56](https://github.com/marvinformatics/libgit4j/pull/56) |
 | Trees: read and walk them, files and their modes at a commit | done in 0.3.0 | [#59](https://github.com/marvinformatics/libgit4j/pull/59) |
 | Diffs hunk by hunk and line by line, blob and buffer diffs (`Patch`) | done in 0.3.0 | [#62](https://github.com/marvinformatics/libgit4j/pull/62) |
+| Archive: tar, tgz and zip, byte for byte as git | done in 0.3.0 | [#77](https://github.com/marvinformatics/libgit4j/pull/77) |
 | Amend, index entries, log limited to paths (a port of git's history simplification) | done in 0.3.0 | [#95](https://github.com/marvinformatics/libgit4j/pull/95) |
 | Submodule deinit and sync, pack references, `PackBuilder` | done in 0.3.0 | [#72](https://github.com/marvinformatics/libgit4j/pull/72) |
 | Name-rev, a port of git 2.43's `builtin/name-rev.c`, and six follow-ups from #69 | done in 0.3.0 | [#87](https://github.com/marvinformatics/libgit4j/pull/87) |
@@ -184,19 +185,20 @@ in the manager's question that libgit2 can do:
 | Amend a commit | done ([#95](https://github.com/marvinformatics/libgit4j/pull/95)) |
 | Inspect or update index entries | done ([#95](https://github.com/marvinformatics/libgit4j/pull/95)) |
 | Log limited to paths, a port of git's history simplification | done ([#95](https://github.com/marvinformatics/libgit4j/pull/95)) |
-| Apply a patch | planned; [#62](https://github.com/marvinformatics/libgit4j/pull/62)'s `Patch` only reads diffs, and `git_apply` and `git_apply_to_tree` are still in `not-wrapped.txt` |
-| Signed commits and signature verification | planned |
+| Apply a patch, through `git_apply` and `git_apply_to_tree` ([#62](https://github.com/marvinformatics/libgit4j/pull/62)'s `Patch` only reads diffs) | open ([#101](https://github.com/marvinformatics/libgit4j/pull/101)), agent B |
+| Signed commits and signature verification. The signature header follows the object format, `gpgsig` or `gpgsig-sha256`, as git does; this departs from libgit2's and git2-rs's `gpgsig` default, with which a SHA-256 commit fails `git verify-commit`. No keys in the library; tests sign with ed25519 SSH keys (manager's decision) | open ([#103](https://github.com/marvinformatics/libgit4j/pull/103)), agent B |
 | Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | done ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
 | Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Children of a commit and tags a branch reaches, as documented compositions, since libgit2 has no API for either | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Submodule sync; submodule deinit, built by hand to match git since libgit2 has none, refusing a submodule with an embedded `.git` directory with `NOT_SUPPORTED` even with force (manager's decision: deleting it would destroy history); update after deinit reuses `.git/modules`; public `Config.remove` and `removeMultivar` | done ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
 | `Repository.packRefs()` and a `PackBuilder`, covering `pack-refs --all` and `repack -a` without `-d`; gc goes under "Not supported" (manager's decision; see [below](#what-libgit2-itself-cannot-do)) | done ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
-| Archive, with attributes taken from the archived tree only, never the index or work tree; a tree with a `.`, `..` or separator-containing component is refused with `INVALID`, and a name the host filesystem can't represent is skipped, so directory patterns don't match under it, as documented (manager's decision); a cleanup failure is suppressed, never hiding the real error; a pathspec under an export-ignored directory succeeds, as in git | changes requested ([#77](https://github.com/marvinformatics/libgit4j/pull/77)) |
+| Archive (tar, tgz, zip), byte for byte as git, with attributes taken from the archived tree only; a tree with a `.`, `..` or separator-containing component is refused with `INVALID`, and a name the host can't hold gets no directory, so directory patterns don't match under it (manager's decision); an `a:b` tree is archived on every platform, where Git for Windows refuses it | done ([#77](https://github.com/marvinformatics/libgit4j/pull/77)) |
+| Archive follow-up: ZIP64 byte for byte with git (git parity since 2.8), blobs over 2 GiB in chunks, `core.bigFileThreshold` streaming, `Config.getLong`, clean-up on `Error` too, `git_attr_options_init`, Windows reserved names treated as unrepresentable (manager's decision) | open ([#102](https://github.com/marvinformatics/libgit4j/pull/102)), agent B, before 0.3.0 |
 | Name-rev, a port of git 2.43's `builtin/name-rev.c`, checked against git across 63 objects, 9 option sets, SHA-1 and SHA-256 | done ([#87](https://github.com/marvinformatics/libgit4j/pull/87)) |
 | SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the libssh2 `libgit2/` PR: default keys from the agent, then ed25519, then ECDSA, never RSA automatically; an explicit RSA key works, SHA-2 only (owner's decision, "Allow explicit RSA (Recommended)"); a `Predicate<HostKey>` host-key check instead of git2-rs's status enum, since `key -> key.knownHost()` keeps libgit2's default, `|| pinned.equals(key.fingerprint())` trusts a pinned key, and the caller sees libgit2's `known_hosts` verdict; SHA-256 fingerprints only: MD5 and SHA-1 fingerprints are left out; OpenSSH has shown SHA-256 by default since 6.8, replacing MD5; `Libgit4j` home-directory methods (manager's decisions) | planned, agent A's PR 2; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
-| Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
-| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs. Module PR has changes requested, agent C's next ([#76](https://github.com/marvinformatics/libgit4j/pull/76)): all HTTP through Feign, uploads held in memory (owner's choice; streaming tracked upstream in [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)), so objects over 2,147,483,639 bytes fail the push before any reference moves, with an error naming the limit and #2734; server-supplied oids and paths never trusted; no ssh `git-lfs-authenticate`, non-`basic` transfer adapters, locking or prune. A follow-up PR batches downloads with a cached client per operation and skips the pre-push walk when no pushed `.gitattributes` mentions `filter=lfs` (manager's decision). Release wiring follows [#66](https://github.com/marvinformatics/libgit4j/pull/66); see [LFS module](../decisions/lfs-module.md) | in progress |
+| Interactive rebase: squash and fixup through `git_rebase_options.commit_create_cb`, reword and edit through existing calls; no reorder, drop or exec (manager's decision). Exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | in progress, agent B |
+| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs. Module PR: round-4 fixes pushed, re-review pending ([#76](https://github.com/marvinformatics/libgit4j/pull/76)): all HTTP through Feign, uploads held in memory (owner's choice; streaming tracked upstream in [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)), so objects over 2,147,483,639 bytes fail the push before any reference moves, with an error naming the limit and #2734; server-supplied oids and paths never trusted; no ssh `git-lfs-authenticate`, non-`basic` transfer adapters, locking or prune. A follow-up PR batches downloads with a cached client per operation and skips the pre-push walk when no pushed `.gitattributes` mentions `filter=lfs` (manager's decision). Release wiring follows [#66](https://github.com/marvinformatics/libgit4j/pull/66); see [LFS module](../decisions/lfs-module.md) | in progress |
 | Filter moves from libgit2's deprecated `apply` callback and `git_buf_grow` ([#57](https://github.com/marvinformatics/libgit4j/pull/57), merged) to the `stream` callback, once a `libgit2/` PR generates the 91 struct-field function types the generator skipped, `git_writestream`'s among them (agent C's bindings PR, [#82](https://github.com/marvinformatics/libgit4j/pull/82), the first libgit4j-libgit2 snapshot, `2.0.0-rc.1-4-SNAPSHOT`); this ends the full-file buffering that large LFS files can't afford (manager's decision; see [LFS module](../decisions/lfs-module.md)) | in progress, agent C, before 0.3.0 (the bindings are done in [#82](https://github.com/marvinformatics/libgit4j/pull/82); the move to `stream` is left) |
 
 The rest of that list, to check against the headers: clone into memory.
@@ -237,8 +239,9 @@ The option text was loose: diffs are in group 4. Then, 2026-12-12: "One
 extra agent to LFS". The split as the manager runs it:
 
 - **Agent A:** group 1, the snapshot-phase CI change, and SSH through
-  libssh2: the `libgit2/` PR with the build-option changes ([#96](https://github.com/marvinformatics/libgit4j/pull/96)), then
-  the key and host-key API (SSH PR 2); after it, linux-musl and the OpenSSL
+  libssh2: the `libgit2/` PR with the build-option changes
+  ([#96](https://github.com/marvinformatics/libgit4j/pull/96)), then the
+  key and host-key API (SSH PR 2); after it, linux-musl and the OpenSSL
   and libssh2 auto-bump.
 - **Agent B:** groups 2 to 6 and interactive rebase; group 3, then group 5
   and interactive rebase, moved here from agent A (manager's decision).
@@ -247,10 +250,10 @@ extra agent to LFS". The split as the manager runs it:
   moved here from agent B. The filter and pre-push hooks are done
   ([#57](https://github.com/marvinformatics/libgit4j/pull/57)); the skipped
   struct-field function types are bound
-  ([#82](https://github.com/marvinformatics/libgit4j/pull/82)). Next: the
-  changes requested on the module
-  ([#76](https://github.com/marvinformatics/libgit4j/pull/76)) and the
-  filter's move to the `stream` callback.
+  ([#82](https://github.com/marvinformatics/libgit4j/pull/82)). The module
+  ([#76](https://github.com/marvinformatics/libgit4j/pull/76)) has its
+  round-4 fixes pushed, re-review pending; next is the filter's move to the
+  `stream` callback.
 
 The groups:
 
@@ -366,9 +369,8 @@ Found while wrapping the 0.3.0 areas:
   it and Windows-invalid names throw. libgit4j refuses a tree with a `.`,
   `..` or separator-containing component with `INVALID`, and skips a name
   the host filesystem can't represent, so directory patterns don't match
-  under it (manager's decision). It is implemented in
-  [#77](https://github.com/marvinformatics/libgit4j/pull/77), still open, so
-  not yet on `main`.
+  under it (manager's decision;
+  [#77](https://github.com/marvinformatics/libgit4j/pull/77)).
 - **libgit2 has no submodule deinit**, so libgit4j builds it by hand to
   match git. It refuses a submodule with an embedded `.git` directory with
   `NOT_SUPPORTED`, even with force, since deleting it would destroy history
@@ -389,8 +391,9 @@ Found while wrapping the 0.3.0 areas:
   [#50](https://github.com/marvinformatics/libgit4j/pull/50)).
 
 JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
-closes: pull as one call, archive, external diff and merge tools, name-rev,
-and serving repositories. Garbage collection is confirmed and listed above;
+closes: pull as one call, external diff and merge tools, and serving
+repositories. Garbage collection is confirmed and listed above; archive
+([#77](https://github.com/marvinformatics/libgit4j/pull/77)) and name-rev ([#87](https://github.com/marvinformatics/libgit4j/pull/87)) are built in Java;
 submodule deinit is built by hand
 ([#72](https://github.com/marvinformatics/libgit4j/pull/72)). LFS was listed
 here wrongly: libgit2 has no LFS and runs no external filter
