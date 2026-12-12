@@ -47,6 +47,8 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Diff two commits | `git.diff().setOldTree(oldIter).setNewTree(newIter).call()`, `DiffFormatter` | `repository.diffTreeToTree(old.treeId(), new.treeId(), options).deltas()`, `toText(DiffFormat.PATCH)` |
 | Diff the work tree | `git.diff().call()`, `.setCached(true)` | `repository.diffIndexToWorkTree(options)`, `diffTreeToIndex(tree, options)` |
 | Renames in a diff | `RenameDetector` | `diff.findSimilar()` |
+| Diff hunks and lines | `DiffFormatter.toFileHeader(entry).toEditList()`, `Edit` | `Patch.fromDiff(diff, i)`, then `hunk(h)` and `lineInHunk(h, l)` |
+| Diff two blobs or buffers | `DiffFormatter` with `RawText`, `DiffAlgorithm.diff(comparator, a, b)` | `Patch.fromBlobs(old, path, new, path, options)`, `Patch.fromBlobAndBuffer(...)`, `Patch.fromBuffers(...)` |
 | Blame | `git.blame().setFilePath(path).call()`, `getSourceCommit(line)` | `repository.blameFile(path).hunkByLine(line)` |
 | Is a path ignored | `git.status().call().getIgnoredNotInIndex()` | `repository.statusShouldIgnore(path)` |
 | HEAD | `repository.exactRef("HEAD")`, `repository.getFullBranch()` | `repository.head().name()` |
@@ -145,7 +147,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   revision or remote is `NOT_FOUND`. A missing config key is an empty
   `Optional`.
 - **Handles hold native memory.** `Repository`, `Reference`, `GitObject`,
-  `Commit`, `Tree`, `Blob`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `Diff` and `Blame` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
+  `Commit`, `Tree`, `Blob`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `Diff`, `Patch` and `Blame` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
   free them in time, and a leak is only logged.
 - **Native access.** libgit4j calls libgit2 through the Foreign Function &
   Memory API, so the JVM needs `--enable-native-access` (see
@@ -166,7 +168,6 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 - Log limited to paths
 - Children of a commit, and history graphs
 - Show an object
-- Diff hunks and lines one by one, and diffs of two blobs or buffers
 - Interactive rebase: squash, fixup, reword and edit
 - Apply a patch
 - Submodule deinit and sync

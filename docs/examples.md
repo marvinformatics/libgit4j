@@ -474,6 +474,45 @@ try (Repository repository = Repository.clone(url, directory);
 }
 ```
 
+A `Patch` is one file of a diff, read hunk by hunk and line by line, like
+JGit's `FileHeader` and `EditList`.
+
+<!-- DocsExamplesIT#readADiffHunkByHunkAndLineByLine -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    GitObject head = repository.revParse("HEAD");
+    Commit newer = head.peelToCommit();
+    Commit older = repository.findCommit(newer.parentIds().getFirst());
+    Diff diff = repository.diffTreeToTree(older.treeId(), newer.treeId(), new DiffOptions());
+    Patch patch = Patch.fromDiff(diff, 0).orElseThrow()) {
+  assertThat(patch.delta().newFile().path()).isEqualTo("three");
+  assertThat(patch.hunk(0).header()).isEqualTo("@@ -0,0 +1 @@\n");
+  DiffLine line = patch.lineInHunk(0, 0);
+  assertThat(line.type()).isEqualTo(DiffLineType.ADDITION);
+  assertThat(line.newLineNumber()).isEqualTo(1);
+  assertThat(line.content()).isEqualTo("three\n");
+}
+```
+
+`Patch.fromBuffers` diffs two contents without a repository, and
+`Patch.fromBlobs` and `Patch.fromBlobAndBuffer` diff blobs.
+
+<!-- DocsExamplesIT#diffTwoBuffers -->
+```java
+byte[] before = "one\ntwo\n".getBytes(StandardCharsets.UTF_8);
+byte[] after = "one\n2\n".getBytes(StandardCharsets.UTF_8);
+
+try (Patch patch = Patch.fromBuffers(before, "file.txt", after, "file.txt", new DiffOptions())) {
+  List<String> lines = new ArrayList<>();
+  for (int i = 0; i < patch.lineCountInHunk(0); i++) {
+    DiffLine line = patch.lineInHunk(0, i);
+    lines.add(line.type().origin() + line.content());
+  }
+  assertThat(lines).containsExactly(" one\n", "-two\n", "+2\n");
+  assertThat(patch.lineStats()).isEqualTo(new DiffLineStats(1, 1, 1));
+}
+```
+
 ## Push
 
 A push destination is a full reference name. Until a libgit2 release sends
