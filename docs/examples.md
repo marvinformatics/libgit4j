@@ -31,7 +31,98 @@ Every handle (`Repository`, `Reference`, `GitObject`, `Commit`, `Remote`,
 `Config`, `Index`, `TreeBuilder`) owns native memory: open it in
 try-with-resources.
 
-## Init and open
+## Git commands
+
+`Git.local()` and `Git.builder()` return a `GitBuilder`: the identity, signer
+and `-c` settings git would run with. `Git.local()` starts from git as this
+machine runs it, `GIT_AUTHOR_*` and `GIT_COMMITTER_*` included;
+`Git.builder()` ignores those variables. Either can be overridden with
+`withIdentity`, `withSigner`, `withConfigs`, `withCredentials` and
+`withFetchOptions`. Its `open`, `init` and `clone` build a `Git` that owns the
+repository and closes it; each call builds a new, independent one from what
+is set at that moment.
+
+A local command without arguments, such as `commit()`, is a builder that runs
+on `call()`; `commit("message")` and `add("path")` run at once. The network
+commands `push()`, `fetch()`, `pull()` and `submoduleUpdate()` need no
+arguments and run at once, with the credentials and `FetchOptions` the `Git`
+was built or cloned with. Each command returns a `GitResult` whose
+`toString()` is the git command line and its output, without passwords,
+tokens or signatures. Here the signer is an ed25519
+key made with `ssh-keygen -t ed25519`, as git signs with `gpg.format=ssh`.
+
+<!-- DocsExamplesIT#cloneCommitSignAndPush -->
+```java
+Path origin = directory.resolve("origin.git");
+Path work = directory.resolve("work");
+GitBuilder janeSigning = Git.local()
+    .withIdentity(Signature.now("Jane Doe", "jane@example.com"))
+    .withSigner(Signer.ssh(sshKey()));
+
+try (Repository bare = new CloneBuilder().bare(true).clone(url, origin);
+    Git git = janeSigning.clone(origin.toString(), work)) {
+  Files.writeString(work.resolve("README.md"), "# Hello\n");
+
+  git.addAll();
+  CommitResult commit = git.commit().signed().signOff().message("Add README").call();
+  PushResult push = git.push();
+
+  assertThat(commit.toString()).startsWith("$ git commit -S -s -m 'Add README'\n[main ");
+  assertThat(push.updates()).singleElement().extracting(PushUpdate::newId).isEqualTo(commit.id());
+  assertThat(bare.extractSignature(commit.id())).isPresent();
+}
+```
+
+Without an identity, a commit takes `user.name` and `user.email` as
+`git commit` does. `withConfigs` applies like `git -c`, in memory, never
+written to `.git/config`. `signed()` without a signer fails with
+`IllegalStateException`; `commit.gpgSign` is not read yet.
+
+<!-- DocsExamplesIT#commitAsTheConfiguredUser -->
+```java
+GitBuilder jane = Git.builder().withConfigs(Map.of("user.name", "Jane Doe", "user.email", "jane@example.com"));
+
+try (Git git = jane.clone(url, directory)) {
+  Files.writeString(directory.resolve("README.md"), "# Hello\n");
+  assertThat(git.status().call().untracked()).containsExactly("README.md");
+
+  git.add("README.md");
+  CommitResult commit = git.commit("Add README");
+
+  try (Commit added = git.repo().findCommit(commit.id())) {
+    assertThat(added.author().name()).isEqualTo("Jane Doe");
+    assertThat(added.committer().email()).isEqualTo("jane@example.com");
+  }
+}
+```
+
+`CloneOptions` takes a `revision` (a full or abbreviated commit id or a branch
+name, leaving HEAD detached), a `branch`, a `depth`, `bare()` and
+`FetchOptions`, which the cloned `Git` keeps for its later network commands.
+`Git` also runs `rm`, `fetch`, `pull`, `status` and
+`submoduleUpdate()`, and tells `branch()`, `isShallow()` and `objectFormat()`.
+
+<!-- DocsExamplesIT#cloneARevisionWithGit -->
+```java
+try (Git git = Git.local().clone(url, directory, new CloneOptions().revision(commitId).depth(1))) {
+  assertThat(git.head().toString()).isEqualTo(commitId);
+  assertThat(git.branch()).isEmpty();
+  assertThat(git.isShallow()).isTrue();
+}
+```
+
+## Going deeper: the Repository API
+
+`git.repo()` is the `Repository` underneath, shaped like git2-rs: the index,
+references, objects, remotes and every option libgit2 has. The `Git` owns it,
+so never close it yourself. The sections below use it directly.
+
+Like git, each `Git` command reads `.git/index` from disk first, so what
+another process such as the git CLI staged is kept. Changes made through
+`repo().index()` but not written with `write()` are dropped when the file
+changed on disk.
+
+### Init and open
 
 <!-- DocsExamplesIT#initARepository -->
 ```java
@@ -63,7 +154,7 @@ try (Repository repository = Repository.open(directory)) {
 }
 ```
 
-## Clone
+### Clone
 
 <!-- DocsExamplesIT#cloneARepository -->
 ```java
@@ -116,7 +207,7 @@ try (Repository repository = new CloneBuilder().bare(true).clone(url, directory)
 }
 ```
 
-## Credentials, retries, logging and timeouts
+### Credentials, retries, logging and timeouts
 
 Credentials are sent only to the origin (scheme, host and port) of the URL
 being cloned or fetched.
@@ -176,7 +267,7 @@ Libgit4j.setServerTimeout(Duration.ofMinutes(2));
 Repository.clone(url, directory).close();
 ```
 
-## Revisions
+### Revisions
 
 <!-- DocsExamplesIT#resolveARevision -->
 ```java
@@ -222,7 +313,7 @@ try (Repository repository = Repository.clone(url, directory);
 }
 ```
 
-## Config
+### Config
 
 <!-- DocsExamplesIT#readAndWriteConfig -->
 ```java
@@ -256,7 +347,7 @@ Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of());
 assertThat(Libgit4j.configSearchPath(ConfigLevel.SYSTEM)).isEmpty();
 ```
 
-## Fetch
+### Fetch
 
 <!-- DocsExamplesIT#addARemoteAndFetch -->
 ```java
@@ -298,10 +389,11 @@ try (Repository repository = Repository.init(directory, new InitOptions().object
 }
 ```
 
-## Pull
+### Pull
 
-libgit2 has no pull, and neither has libgit4j: like git2-rs's `pull` example,
-fetch, then fast-forward or merge as `mergeAnalysis` says. Here the clone is
+`git.pull()` pulls in one call. By hand with the `Repository` API, as in
+git2-rs's `pull` example, fetch, then fast-forward or merge as `mergeAnalysis`
+says. Here the clone is
 first reset one commit behind, so the pull fast-forwards. A merge with
 conflicts is not committed and stays in progress, as with `git pull`: resolve
 the conflicts in the index, then commit with both parents and call
@@ -341,7 +433,7 @@ try (Repository repository = Repository.clone(url, directory)) {
 assertThat(directory.resolve("three")).exists();
 ```
 
-## Checkout
+### Checkout
 
 A custom refspec fetches any ref, such as a pull request's head, which can
 then be checked out.
@@ -374,7 +466,7 @@ try (Repository repository = Repository.clone(url, directory);
 assertThat(directory.resolve("three")).doesNotExist();
 ```
 
-## Commit, branch and tag
+### Commit, branch and tag
 
 `Repository.commit` names its author and committer: it reads no `user.*`
 config, runs no hooks and signs nothing, so the same files, signatures and
@@ -509,7 +601,7 @@ try (Repository repository = Repository.init(directory, new InitOptions().bare(t
 }
 ```
 
-## Status and history
+### Status and history
 
 `Repository.statuses` lists what `git status --porcelain --untracked-files=all`
 lists, one `StatusEntry` per path; `StatusOptions` adds ignored files, rename
@@ -782,7 +874,7 @@ try (Repository repository = Repository.clone(url, directory);
 }
 ```
 
-## Push
+### Push
 
 A push destination is a full reference name. Until a libgit2 release sends
 git's `object-format` capability on push
@@ -834,7 +926,7 @@ try (Repository bare = Repository.init(origin, new InitOptions().bare(true).obje
 }
 ```
 
-## Filters
+### Filters
 
 A filter is git's `filter.<name>.clean` and `smudge` written in Java. It runs,
 in every repository of the process, on the files whose gitattributes say
@@ -872,7 +964,7 @@ try (FilterRegistration registration = Libgit4j.registerFilter("shout", shout);
 }
 ```
 
-## Submodules
+### Submodules
 
 <!-- DocsExamplesIT#updateSubmodules -->
 ```java
@@ -952,7 +1044,7 @@ try (Repository superproject = Repository.clone(superprojectUrl, directory)) {
 }
 ```
 
-## Pack references and objects
+### Pack references and objects
 
 `packRefs()` is `git pack-refs --all`. A `PackBuilder` writes the objects it is
 given into one pack, like `git repack -a`; libgit2 cannot delete loose objects
@@ -972,7 +1064,7 @@ try (Repository repository = Repository.clone(url, directory);
 }
 ```
 
-## Errors and version
+### Errors and version
 
 Every failure is an unchecked `GitException` with an `ErrorCode`.
 

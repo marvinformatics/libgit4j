@@ -122,6 +122,60 @@ a temporary file, deleted once the file is filtered. The filter then runs, and
 its output goes on to libgit2 in 64 KiB chunks, so no file is held in memory
 whole.
 
+## Git
+
+The documented front door: git's everyday commands on one repository, built on
+the git2-rs-shaped `Repository`, which `git.repo()` returns for everything else.
+
+`Git.local()` and `Git.builder()` return a `GitBuilder`: what `git -c` and the
+environment would give a git command. `Git.local()` starts from git as this
+machine runs it, `GIT_AUTHOR_*` and `GIT_COMMITTER_*` included;
+`Git.builder()` starts from nothing but the repository's config. Both can be
+overridden; its `open`, `init` and `clone` are the build methods.
+
+| `GitBuilder` method | git | Purpose |
+|---------------------|-----|---------|
+| `withIdentity(signature)` | `-c user.name=... -c user.email=...` | Author and committer, at the time of each commit |
+| `withSigner(signer)` | `-c user.signingKey=...` | Signs the commits that ask with `signed()` |
+| `withConfigs(map)` | `-c key=value` | In memory at the highest config level, never written to `.git/config` |
+| `withCredentials(username, password)`, `withFetchOptions(options)` | | Credentials, origin-bound, retries, logging and `allowFileProtocol` for every network command |
+| `open(path)`, `init(path[, InitOptions])` | `git init` | A `Git` that owns the repository and closes it |
+| `clone(url, dir[, CloneOptions])` | `git clone` | `CloneOptions`: `revision(rev)`, `branch(name)`, `bare()`, `depth(n)`, `fetchOptions(options)`, which the `Git` keeps |
+
+A `GitBuilder` is reusable: each build takes what is set at that moment. A
+`Git` keeps its credentials only in memory, never in a config file, and drops
+them on `close()`. One built by `open` or `init` without `withCredentials` uses
+SSH defaults and no HTTPS credentials.
+
+`Git`'s commands return records implementing `GitResult`: `command()`, the
+equivalent git command line, quoted for a POSIX shell, and `output()`, broadly
+what git prints; `toString()` is `$ <command>` and the output. Neither ever
+holds a password, a token in a URL, key material or a signature. A local
+command without arguments returns a builder run by `call()`; `addAll()` and
+the network commands run at once.
+
+| `Git` method | git | Result |
+|--------------|-----|--------|
+| `add()`, `add(pathspecs...)`, `addAll()` | `git add`, `git add -A` | `AddResult` |
+| `rm()`, `rm(paths...)` | `git rm`; `rm().recursive()` is `-r`, needed for a directory | `RmResult`: `removed()` |
+| `commit()`, `commit(message[, CommitOptions])` | `git commit` | `CommitResult`: `id()`, `branch()`, `summary()`, `filesChanged()`; `all()`, `signed()`, `signOff()`, `amend()`, `allowEmpty()`, `author(signature)` |
+| `push()`, `push(PushOptions)` | `git push` | `PushResult`: `url()`, `updates()`; `PushOptions`: `remote(name)`, `refspecs(...)`, `force()`, `fetchOptions(options)`; short names resolve as git resolves them (tags, then branches); a commit id or revision expression as the source fails with `INVALID` |
+| `fetch()` | `git fetch` | `FetchResult`: `url()`, `updates()` |
+| `pull()` | `git pull` | `PullResult`: `outcome()`, `fetch()`, `head()` |
+| `status()` | `git status` | `StatusResult`: `staged()`, `unstaged()`, `untracked()`, `conflicted()` |
+| `submoduleUpdate()` | `git submodule update --init` | `SubmoduleUpdateResult`: `updates()` |
+| `submodules()`, `head()`, `branch()`, `isShallow()`, `objectFormat()` | `git submodule status`, `git rev-parse` | The submodules to `init`, the HEAD commit and branch, whether shallow, SHA-1 or SHA-256 |
+| `repo()` | | The `Repository`, owned by the `Git` |
+
+`push()` is git's `push.default=simple`: the current branch to the branch of
+the same name it tracks, else to `origin` under its own name; a detached HEAD
+fails with `INVALID`.
+
+`Signer` signs a commit object and returns the armored signature.
+`Signer.ssh(key)` runs `ssh-keygen -Y sign -n git`, which is what git runs for
+`gpg.format=ssh`; use an ed25519 key. `signed()` without a signer fails with
+`IllegalStateException`; `commit.gpgSign` is not read yet.
+
 ## Repository
 
 `AutoCloseable`. One `Repository` per thread. Closing it closes every handle it
@@ -327,7 +381,9 @@ message is `reword`; changing the index between `next()` and `commit` is
 `edit`; `squash(committer, message)` and `fixup(committer)` fold the step into
 the previous commit, keeping its author and parents, in the work tree or in
 memory. A `null` squash message is git's default: both messages without the
-lines that start with `core.commentChar`, `#` by default; `fixup` keeps the
+lines that start with `core.commentChar`: `#` by default, any string such as
+`§` as git allows since 2.45, and none with `auto`, since git then picks a
+character that starts no line. `fixup` keeps the
 previous message as it is. Both fail with `IllegalStateException` before the
 rebase has written a commit, in memory too, as git refuses a leading `squash`.
 libgit2 replays the steps in their original order, so they cannot be reordered

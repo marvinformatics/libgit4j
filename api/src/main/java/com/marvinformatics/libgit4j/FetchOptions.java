@@ -154,6 +154,12 @@ public final class FetchOptions {
     return depth;
   }
 
+  FetchOptions copy() {
+    FetchOptions copy = withoutDepth();
+    copy.depth = depth;
+    return copy;
+  }
+
   FetchOptions withoutDepth() {
     FetchOptions copy = new FetchOptions();
     copy.tags = tags;
@@ -166,6 +172,19 @@ public final class FetchOptions {
     copy.allowFileProtocol = allowFileProtocol;
     copy.pushOptions = pushOptions;
     copy.pushNegotiation = pushNegotiation;
+    return copy;
+  }
+
+  FetchOptions recordingPushUpdates(List<PushUpdate> updates) {
+    FetchOptions copy = withoutDepth();
+    PushNegotiation callers = pushNegotiation;
+    copy.pushNegotiation = negotiated -> {
+      updates.clear();
+      updates.addAll(negotiated);
+      if (callers != null) {
+        callers.beforePush(negotiated);
+      }
+    };
     return copy;
   }
 

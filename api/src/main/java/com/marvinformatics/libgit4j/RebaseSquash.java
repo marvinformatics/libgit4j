@@ -14,7 +14,7 @@ import java.util.function.Supplier;
  * onto that commit's parents instead, with that commit's author and the squash message, so the
  * step folds into the previous commit as {@code git rebase -i} does.
  */
-final class RebaseSquash {
+class RebaseSquash {
 
   private final Repository repository;
   private String message;
@@ -53,6 +53,15 @@ final class RebaseSquash {
     if (message == null) {
       return ErrorCode.PASSTHROUGH.libgit2Value();
     }
+    try {
+      return createSquashed(out, committer, tree, parents);
+    } catch (RuntimeException | Error e) {
+      failure = e;
+      return ErrorCode.USER.libgit2Value();
+    }
+  }
+
+  int createSquashed(MemorySegment out, MemorySegment committer, MemorySegment tree, MemorySegment parents) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment previous = parents.reinterpret(ValueLayout.ADDRESS.byteSize()).get(ValueLayout.ADDRESS, 0);
       int count = git2().git_commit_parentcount(previous);
@@ -85,9 +94,6 @@ final class RebaseSquash {
           }
         }
       }
-    } catch (RuntimeException | Error e) {
-      failure = e;
-      return ErrorCode.USER.libgit2Value();
     }
   }
 }

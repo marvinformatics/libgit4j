@@ -38,6 +38,10 @@ final class SshSigner {
     }
   }
 
+  Path key() {
+    return key;
+  }
+
   String[] gitConfig() {
     return new String[] {
       "-c", "gpg.format=ssh",

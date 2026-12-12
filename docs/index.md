@@ -30,6 +30,35 @@ with a few conveniences inspired by
 libgit2 for every supported platform ships inside one jar, so no system git or
 libgit2 installation is needed.
 
+## Quick start
+
+`Git` is the front door: git's everyday commands on one repository.
+
+```java
+GitBuilder me = Git.local()
+    .withCredentials("x-access-token", token)
+    .withSigner(Signer.ssh(Path.of(System.getProperty("user.home"), ".ssh", "id_ed25519")));
+
+try (Git git = me.clone("https://github.com/octo/hello.git", Path.of("hello"))) {
+  git.addAll();
+  CommitResult commit = git.commit().all().signed().message("Update").call();
+  System.out.println(commit);
+  git.push();
+}
+```
+
+`Git.local()` is git as this machine runs it, with `user.name` and
+`user.email` from its config; `Git.builder()` starts from nothing but the
+repository's config. Both return a `GitBuilder` whose `open`, `init` and
+`clone` build a `Git` that owns the repository. A local command without
+arguments, such as `git.commit()`, is a builder that runs on `call()`;
+`git.commit("message")` runs at once, as do `push()`, `fetch()` and `pull()`,
+with the credentials given once. Every command returns a result that prints
+as the git command line and its output, such as `$ git commit -a -S -m Update`
+and `[main 1a2b3c4] Update`. For anything else, `git.repo()` is the
+git2-rs-shaped `Repository` underneath; see the
+[Examples]({{ site.baseurl }}{% link examples.md %}).
+
 ## Why
 
 GitHub serves SHA-256 repositories, in

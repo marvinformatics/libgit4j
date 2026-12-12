@@ -59,6 +59,14 @@ public final class Config extends NativeHandle {
     }
   }
 
+  static boolean parseBool(String value) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment parsed = arena.allocate(ValueLayout.JAVA_INT);
+      Native.check(git2().git_config_parse_bool(parsed, arena.allocateFrom(value)));
+      return parsed.get(ValueLayout.JAVA_INT, 0) != 0;
+    }
+  }
+
   /**
    * {@code git config get --type=int <key>}, so a {@code k}, {@code m} or {@code g} suffix scales the
    * value; empty if the key is not set.

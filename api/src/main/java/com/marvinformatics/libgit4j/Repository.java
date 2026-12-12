@@ -1094,11 +1094,19 @@ public final class Repository extends NativeHandle {
    *     rebase is already in progress; libgit2 reports both as {@link ErrorCode#GENERIC}
    */
   public Rebase rebase(AnnotatedCommit branch, AnnotatedCommit upstream, AnnotatedCommit onto, RebaseOptions options) {
+    return rebase(branch, upstream, onto, options, new RebaseSquash(this));
+  }
+
+  Rebase rebase(
+      AnnotatedCommit branch,
+      AnnotatedCommit upstream,
+      AnnotatedCommit onto,
+      RebaseOptions options,
+      RebaseSquash squash) {
     if (upstream == null && onto == null) {
       throw new IllegalArgumentException("A rebase needs an upstream or a commit to rebase onto");
     }
     Arena optionsArena = Arena.ofConfined();
-    RebaseSquash squash = new RebaseSquash(this);
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(
@@ -1321,6 +1329,75 @@ public final class Repository extends NativeHandle {
    */
   public void stateCleanup() {
     Native.check(git2().git_repository_state_cleanup(requireOpenPointer()));
+  }
+
+  List<Oid> mergeHeads() {
+    List<Oid> heads = new ArrayList<>();
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment callback =
+          git2().git_repository_mergehead_foreach_cb$allocate(
+              (id, payload) -> {
+                heads.add(Native.toOidOrNull(id));
+                return 0;
+              },
+              arena);
+      int result = git2().git_repository_mergehead_foreach(requireOpenPointer(), callback, MemorySegment.NULL);
+      if (result != ErrorCode.NOT_FOUND.libgit2Value()) {
+        Native.check(result);
+      }
+    }
+    return heads;
+  }
+
+  List<Signature> signaturesFromEnvironment() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment author = Native.allocateOutPointer(arena);
+      MemorySegment committer = Native.allocateOutPointer(arena);
+      Native.check(git2().git_signature_default_from_env(author, committer, requireOpenPointer()));
+      try {
+        return List.of(
+            Signature.fromNative(Native.readPointer(author)), Signature.fromNative(Native.readPointer(committer)));
+      } finally {
+        git2().git_signature_free(Native.readPointer(author));
+        git2().git_signature_free(Native.readPointer(committer));
+      }
+    }
+  }
+
+  Signature signatureFromConfig() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_signature_default(out, requireOpenPointer()));
+      try {
+        return Signature.fromNative(Native.readPointer(out));
+      } finally {
+        git2().git_signature_free(Native.readPointer(out));
+      }
+    }
+  }
+
+  void overrideConfig(List<String> keyValues) {
+    try (Arena arena = Arena.ofConfined();
+        Config config = config()) {
+      MemorySegment options = git2().git_config_backend_memory_options$allocate(arena);
+      Native.check(git2().git_config_backend_memory_options_init(
+          options, git2().GIT_CONFIG_BACKEND_MEMORY_OPTIONS_VERSION()));
+      git2().git_config_backend_memory_options$backend_type(options, arena.allocateFrom("command line"));
+      MemorySegment values = arena.allocate(ValueLayout.ADDRESS, keyValues.size());
+      for (int i = 0; i < keyValues.size(); i++) {
+        values.setAtIndex(ValueLayout.ADDRESS, i, arena.allocateFrom(keyValues.get(i)));
+      }
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_config_backend_from_values(out, values, keyValues.size(), options));
+      MemorySegment backend = Native.readPointer(out).reinterpret(git2().git_config_backend$sizeof());
+      int added = git2().git_config_add_backend(
+          config.requireOpenPointer(), backend, git2().GIT_CONFIG_LEVEL_APP(), requireOpenPointer(), 1);
+      if (added < 0) {
+        GitException failure = Native.lastError(added);
+        git2().git_config_backend$free$invoke(git2().git_config_backend$free(backend), backend);
+        throw failure;
+      }
+    }
   }
 
   /** {@code .git/MERGE_MSG}: the message git prepared for the commit that ends a merge; empty if none. */
@@ -2128,6 +2205,26 @@ public final class Repository extends NativeHandle {
               force ? 1 : 0,
               Native.allocateOrNull(arena, logMessage)));
       return new Reference(Native.readPointer(out), this);
+    }
+  }
+
+  void updateReference(String name, Oid target, Optional<Oid> current, String logMessage) {
+    if (current.isEmpty()) {
+      reference(name, target, false, logMessage).close();
+      return;
+    }
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_reference_create_matching(
+              out,
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              Native.allocateNativeOid(arena, target),
+              1,
+              Native.allocateNativeOid(arena, current.orElseThrow()),
+              Native.allocateOrNull(arena, logMessage)));
+      new Reference(Native.readPointer(out), this).close();
     }
   }
 

@@ -3,7 +3,12 @@ package com.marvinformatics.libgit4j;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Redacts remote URLs and reads their origin, failing closed when a URL is ambiguous. */
+/**
+ * Redacts remote URLs and reads their origin, failing closed when a URL is ambiguous. {@code
+ * anonymize} drops the user and password as git's {@code transport_anonymize_url} does for {@code
+ * FETCH_HEAD} and merge messages: {@code https://host/repo} for {@code https://user:token@host/repo},
+ * {@code host:repo} for {@code user@host:repo}.
+ */
 final class Urls {
 
   private static final String SCHEME_END = "://";
@@ -27,6 +32,27 @@ final class Urls {
     String user = colon < 0 ? "" : userInfo.substring(0, colon);
     boolean keepUser = !user.isEmpty() && user.chars().noneMatch(c -> AUTHORITY_END.indexOf(c) >= 0);
     return url.substring(0, start) + (keepUser ? user + ":***" : "***") + url.substring(at);
+  }
+
+  static String anonymize(String url) {
+    if (url == null) {
+      return null;
+    }
+    int scheme = url.indexOf(SCHEME_END);
+    if (scheme >= 0) {
+      int start = scheme + SCHEME_END.length();
+      int authorityEnd = start;
+      while (authorityEnd < url.length() && AUTHORITY_END.indexOf(url.charAt(authorityEnd)) < 0) {
+        authorityEnd++;
+      }
+      int at = url.lastIndexOf('@', authorityEnd - 1);
+      return at < start ? url : url.substring(0, start) + url.substring(at + 1);
+    }
+    if (isLocal(url)) {
+      return url;
+    }
+    int at = url.indexOf('@');
+    return at >= 0 && at < url.indexOf(':') ? url.substring(at + 1) : url;
   }
 
   static boolean sameOrigin(String expected, String actual) {

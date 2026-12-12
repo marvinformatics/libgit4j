@@ -16,7 +16,7 @@ public record CommitSignature(String signature, byte[] signedData) {
   /** Copies {@code signedData}, so later changes to the array do not reach this signature. */
   public CommitSignature {
     Objects.requireNonNull(signature, "signature");
-    signedData = signedData.clone();
+    signedData = Objects.requireNonNull(signedData, "signedData").clone();
   }
 
   /** A copy of the signed bytes. */
@@ -39,6 +39,6 @@ public record CommitSignature(String signature, byte[] signedData) {
 
   @Override
   public String toString() {
-    return "CommitSignature[signature=" + signature + ", signedData=" + Arrays.toString(signedData) + "]";
+    return "CommitSignature[signature=" + signature + ", signedData=<" + signedData.length + " bytes>]";
   }
 }
