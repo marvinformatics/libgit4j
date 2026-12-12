@@ -31,7 +31,8 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Build libgit2 once per version, in its own PR](decisions/build-libgit2-once.md)
 - [libgit4j-libgit2 copies libgit2's version plus a build number](decisions/libgit2-versioning.md)
 - [One jar with libgit2 for six platforms and per-OS bindings](decisions/per-os-bindings.md)
-- [SSH through the system ssh binary](decisions/ssh-exec.md)
+- [SSH through libssh2, following git2-rs, pygit2 and Rugged](decisions/ssh-libssh2.md)
+- [SSH through the system ssh binary, superseded by libssh2](decisions/ssh-exec.md)
 - [libgit2 bugs are fixed upstream, never patched locally](decisions/upstream-libgit2-fixes.md)
 
 ### Code and tests

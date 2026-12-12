@@ -265,3 +265,27 @@ Append-only. One entry per ingest, newest last.
   `NOT_SUPPORTED` (#56), and both go upstream. SSH design note: a
   per-operation wrapper program was judged not worth it; the owner is being
   asked. Recorded in the [master plan](plan/master-plan.md).
+- Owner, answering the SSH-keys dialog with a question: "Let's see if I
+  understand this. We picked a ssh implementation that lead into this
+  limitation?! And picking a different implementation (libssh2) is a very
+  of jail card?" Nothing decided. Recorded as an open question on
+  [SSH exec](decisions/ssh-exec.md): `exec` went against the four-bindings
+  consensus (git2-rs, pygit2 and Rugged use libssh2, only LibGit2Sharp uses
+  exec), with only "no new native dependency" as the reason. The manager
+  calls that its own slip in #22, not an owner conflict.
+- Owner dialog: "Switch to libssh2 (Recommended)". New
+  [SSH through libssh2](decisions/ssh-libssh2.md) supersedes
+  [SSH exec](decisions/ssh-exec.md), whose history stays; the open question
+  is resolved. The master plan lists the libssh2 `libgit2/` PR (rc.1-4, the
+  number may shift) and the SSH key and host-key API as 0.3.0 work for
+  agent A.
+- Owner: "Are there any other choices when building libgit2 that we must
+  revisit/draw inspiration/follow consensus from other projects that use
+  libgit2". Recorded in
+  [follow the other bindings](decisions/follow-other-bindings.md) and the
+  master plan: every libgit2 build option gets reviewed against the four
+  bindings' consensus. A research agent is comparing them; nothing decided.
+- From #60's review: the master plan's two SSH paragraphs are merged, with
+  `GIT_SSH`. The security follow-ups row is split by item, checked on
+  `main`: ownership and `safe.directory` done (#9, #11); the sideband line
+  buffer (no size limit) and libgit2 removing its working directory planned.

@@ -1,8 +1,9 @@
 ---
 type: decision
 title: Follow the consensus of git2-rs, LibGit2Sharp, pygit2 and Rugged
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
+  - owner 2026-12-12 "Are there any other choices when building libgit2"
   - owner 2026-12-11T16:30
   - owner dialog 2026-12-11 on libgit2 build options
   - https://github.com/marvinformatics/libgit4j/pull/21
@@ -33,6 +34,13 @@ LibGit2Sharp, pygit2 and Rugged to help orient design decisions"
   PR body (#21).
 - The research (#22) kept OpenSSL on Linux, SecureTransport on macOS, WinHTTP
   on Windows, NTLM on and Negotiate off, and changed only SSH; see
-  [SSH exec](ssh-exec.md).
+  [SSH exec](ssh-exec.md). Its SSH choice, `exec`, went against the
+  consensus and is replaced by [libssh2](ssh-libssh2.md).
+- 2026-12-12: "Are there any other choices when building libgit2 that we must
+  revisit/draw inspiration/follow consensus from other projects that use
+  libgit2". Every libgit2 build option is to be reviewed against the
+  consensus of the four, extending the decision behind libssh2. A research
+  agent is comparing them; no option is decided yet, and the master plan
+  tracks it.
 
 Related: [git2-rs core](git2-rs-core.md).
