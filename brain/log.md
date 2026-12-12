@@ -753,3 +753,24 @@ Append-only. One entry per ingest, newest last.
   follow-up (`Index.entry` for `.lfsconfig`, the pre-push skip when no
   `filter=lfs` exists anywhere, the round-5 should-fixes, `href`s restricted
   to absolute `http(s)`).
+- #96's snapshot deployed: libgit4j-libgit2 `2.0.0-rc.1-5-SNAPSHOT` is on
+  GitHub Packages (build `2.0.0-rc.1-5-20261212.165923-1`, Main run
+  48993098998).
+- [#107](https://github.com/marvinformatics/libgit4j/pull/107) merged as
+  cff189b: libgit4j-lfs joins the snapshot deploy and the release through
+  `release-artifact.yml`. Its follow-up is
+  [#109](https://github.com/marvinformatics/libgit4j/pull/109).
+- [#103](https://github.com/marvinformatics/libgit4j/pull/103) merged as
+  f81135b: commit signing. `commitCreateBuffer`, `commitSigned` with the
+  `gpgsig` or `gpgsig-sha256` header by object format, and
+  `extractSignature`; no keys in the library. Its should-fixes go to agent
+  B's follow-up PR.
+- Agent A opened [#110](https://github.com/marvinformatics/libgit4j/pull/110)
+  (the SSH key API) and
+  [#111](https://github.com/marvinformatics/libgit4j/pull/111) (musl at
+  `6-SNAPSHOT`).
+- #99 and #108 came back with changes requested again. #99 must close after
+  a failed write. #108's pre-push skip missed the work tree's and the
+  index's `.gitattributes`, and deduplicated blobs before the name check.
+  Manager's decision: if the fix is not modest, drop the skip and always
+  walk.

@@ -122,13 +122,17 @@ It built:
 - **Filter streaming**, below.
 - **The LFS follow-up PR**, [#108](https://github.com/marvinformatics/libgit4j/pull/108):
   `Index.entry` for `.lfsconfig`; the pre-push walk skipped when no
-  `filter=lfs` exists anywhere; #76's round-5 should-fixes
+  `filter=lfs` exists anywhere, counting the work tree's and the index's
+  `.gitattributes` and checking names before deduplicating blobs (manager's
+  decision: if that fix is not modest, the skip goes and pre-push always
+  walks); #76's round-5 should-fixes
   (`register()`'s Javadoc, no `href` in exceptions, the `ServiceLoader`
   class loader); and `href`s restricted to absolute `http(s)` URLs.
-- **Release wiring** for `libgit4j-lfs`, a follow-up after
-  [#66](https://github.com/marvinformatics/libgit4j/pull/66) (the snapshot
-  phase), in [#107](https://github.com/marvinformatics/libgit4j/pull/107): lfs joins the
-  snapshot deploy and the release through a reusable `release-artifact.yml`.
+- **Release wiring** for `libgit4j-lfs`: done in
+  [#107](https://github.com/marvinformatics/libgit4j/pull/107), merged as cff189b;
+  lfs joins the snapshot deploy and the release through a reusable
+  `release-artifact.yml`. Its follow-up is
+  [#109](https://github.com/marvinformatics/libgit4j/pull/109).
 
 ## Smudge downloads one file at a time
 

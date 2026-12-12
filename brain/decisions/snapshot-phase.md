@@ -73,7 +73,9 @@ eb87b0f, which put `main` on `2.0.0-rc.1-4-SNAPSHOT`. #82's own Main run
 and libgit4j-api `0.3.0-SNAPSHOT` on GitHub Packages, verified by a
 consumer with an empty `~/.m2`. Agent A's libssh2 PR,
 [#96](https://github.com/marvinformatics/libgit4j/pull/96), merged and put `main` on
-`2.0.0-rc.1-5-SNAPSHOT`. The musl PR follows at `2.0.0-rc.1-6-SNAPSHOT`,
+`2.0.0-rc.1-5-SNAPSHOT`, deployed by Main run 48993098998 (build
+`2.0.0-rc.1-5-20261212.165923-1`). The musl PR follows at
+`2.0.0-rc.1-6-SNAPSHOT`,
 then the generator PR at `2.0.0-rc.1-7-SNAPSHOT`.
 
 ## Proof run
