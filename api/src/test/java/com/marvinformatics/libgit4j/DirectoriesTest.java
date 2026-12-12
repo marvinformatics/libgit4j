@@ -17,7 +17,8 @@ class DirectoriesTest {
   @TempDir Path directory;
 
   @Test
-  void deletesReadOnlyFilesAndSubdirectoriesButKeepsTheDirectory() throws IOException {
+  void deletesFilesWithoutWritePermissionOrDosReadOnlyAndSubdirectoriesButKeepsTheDirectory()
+      throws IOException {
     Path pack = Files.writeString(Files.createDirectories(directory.resolve("objects/pack")).resolve("pack-1.pack"), "pack");
     makeReadOnly(pack);
 

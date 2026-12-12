@@ -12,7 +12,8 @@ import java.util.Set;
 /**
  * {@code git rev-list}: walks the commits reachable from the pushed ones and not from the hidden
  * ones ({@code git_revwalk}, git2-rs {@code Revwalk}). Configure it, then iterate it once; {@link
- * #reset()} empties it for another walk.
+ * #reset()} empties it, configuration included, for another walk. It owns a native handle: close
+ * it, and use it only on the thread of the {@link Repository} that made it.
  */
 public final class Revwalk extends NativeHandle implements Iterable<Oid> {
 
@@ -105,7 +106,10 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
     return this;
   }
 
-  /** Forgets what was pushed and hidden, and the sorting, so the walk can start again. */
+  /**
+   * Forgets what was pushed and hidden, the sorting and {@link #firstParentOnly()}, so the walk can
+   * start again.
+   */
   public Revwalk reset() {
     Native.check(git2().git_revwalk_reset(requireOpenPointer()));
     return this;
