@@ -25,7 +25,6 @@ import java.util.concurrent.Phaser;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Stream;
 import javax.net.ssl.SSLContext;
 
 /**
@@ -222,10 +221,21 @@ final class GitHttpBackend implements AutoCloseable {
     try (InputStream cgiOut = new BufferedInputStream(process.getInputStream());
         OutputStream body = respond(exchange, cgiOut)) {
       cgiOut.transferTo(body);
+    } catch (IOException | RuntimeException e) {
+      process.descendants().forEach(ProcessHandle::destroyForcibly);
+      process.destroyForcibly();
+      throw e;
     } finally {
-      List<ProcessHandle> backend = Stream.concat(process.descendants(), Stream.of(process.toHandle())).toList();
-      backend.forEach(ProcessHandle::destroy);
-      backend.forEach(handle -> handle.onExit().join());
+      awaitExit(process);
+    }
+  }
+
+  private static void awaitExit(Process process) {
+    try {
+      process.waitFor();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      process.destroyForcibly();
     }
   }
 
