@@ -88,7 +88,7 @@ sources:
 ## What #76 builds
 
 [#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2: round-4
-fixes pushed, re-review pending. These passed review:
+fixes pushed (0c9faf3), in round-5 review. These passed review:
 
 - the oid trust fix, the extension start rules and the size check above:
   `LocalStore` rejects anything but 64 lowercase hex, only batch answers
@@ -107,10 +107,12 @@ It builds:
 - a public `Extension` API with `beforePush`;
 - credentials scoped to the operation and handed only to same-origin URLs;
 - git-lfs endpoint discovery;
+- pre-push offers only objects the remote lacks: the remote tips' trees and
+  blobs are marked as seen, as `git rev-list --objects new ^old` does;
 - not supported: ssh `git-lfs-authenticate`, transfer adapters other than
   `basic`, locking, prune.
 
-Pushed for round 4, pending re-review:
+Pushed for round 4, in round-5 review:
 
 - **Pointer size:** a 19-digit size would overflow `Long` and break every
   clean, smudge and pre-push, so such a file is treated as a non-pointer,
@@ -138,7 +140,11 @@ That is interim. Agent C's `libgit2/` bindings PR,
 struct-field function types the generator skipped, `git_writestream`'s among
 them. Now the filter moves to the `stream` callback, which drops the
 deprecated calls and the full-file buffering that large LFS files can't
-afford. The move lands before 0.3.0.
+afford. The move lands before 0.3.0, in
+[#99](https://github.com/marvinformatics/libgit4j/pull/99), stacked on #76: input
+spills to a temp file past 1 MiB, output goes out in 64 KiB chunks, the
+deprecated `apply` callback and `git_buf_grow` are gone, and the public API
+is unchanged.
 
 LFS was first listed as something libgit2 cannot do; that was wrong. See the
 [master plan](../plan/master-plan.md) and

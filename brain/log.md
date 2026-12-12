@@ -695,3 +695,16 @@ Append-only. One entry per ingest, newest last.
   `applyToTree` and `ApplyOptions.check`, tested against `git apply`,
   `--cached`, `--index` and `--check` on SHA-1 and SHA-256. No `--reject`,
   `--3way` or hunk callbacks. Apply is done.
+- #76's round-4 fixes are pushed (0c9faf3), now in round-5 review. Agent
+  C's macOS CI also found that pre-push offered pointers the remote already
+  had; it now marks the remote tips' trees and blobs as seen, as
+  `git rev-list --objects new ^old` does.
+- [#99](https://github.com/marvinformatics/libgit4j/pull/99) is open,
+  stacked on #76: the filter moves to libgit2's `stream` callback. Input
+  spills to a temp file past 1 MiB, output goes out in 64 KiB chunks, the
+  deprecated `apply` callback and `git_buf_grow` are gone, and the public
+  API is unchanged.
+- [#105](https://github.com/marvinformatics/libgit4j/pull/105) is open:
+  interactive rebase (squash, fixup, reword, edit) plus the #100 and #101
+  follow-ups. The generator PR is prepared at `7-SNAPSHOT` and waits for
+  musl.
