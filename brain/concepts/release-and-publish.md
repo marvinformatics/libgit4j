@@ -72,13 +72,16 @@ asking Central, which rate-limits runners.
   - rc.1-2: on both registries; GitHub Packages lacks its `.asc` files. Its
     checksums match Central by value; only Central's trailing newline
     differs, which the owner accepted.
-  - rc.1-3: published to both by Main run 48909307494 (on 71196cc), under
-    the flow before #31, with the `libgit2-v2.0.0-rc.1-3` release. Its jar,
-    pom and their `.asc` are byte-identical on both.
+  - rc.1-3: Main run 48909307494 (on 71196cc) published it under the flow
+    before #31, with the `libgit2-v2.0.0-rc.1-3` release: signed on Central,
+    and on GitHub Packages without `.asc`. Main run 48912947131 added the
+    `.asc` files to GitHub Packages; its compare passed and all eight files
+    are identical on both.
 - libgit4j:
   - 0.1.0: on GitHub Packages only, with no `.asc`.
-  - 0.2.0: cut from `main` at 3b5dd1a against rc.1-2. On GitHub Packages
-    with `.asc`; being published to Central. The first publish run failed
+  - 0.2.0: cut from `main` at 3b5dd1a against rc.1-2. Published to both by
+    release run 48912961281: all eight files byte-identical, compare passed
+    with every checksum matching. The first publish run failed
     when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip`
     failed; #31 makes the package job restore the wrapper from the cache.
 - GitHub releases: `libgit2-v2.0.0-rc.1-1`, `-rc.1-2`, `-rc.1-3`, `v0.1.0`,
@@ -90,6 +93,7 @@ asking Central, which rate-limits runners.
 - Planned, with no deletions:
   - rc.1-1 gets a GitHub Packages copy: Central's exact files plus `.asc`;
   - rc.1-2 and 0.1.0 get their `.asc` files on GitHub Packages;
-  - 0.1.0 goes to Central with the same single signing.
+  - 0.1.0 is published to Central for the first time, with the same single
+    signing.
 
 See the [master plan](../plan/master-plan.md) milestones.
