@@ -5,6 +5,7 @@ updated: 2026-12-12
 sources:
   - owner 2026-12-12 "Keep working with snapshots"
   - owner dialog 2026-12-12 "Both as snapshots"
+  - https://github.com/marvinformatics/libgit4j/pull/66
 ---
 
 # Snapshots to GitHub Packages only until 0.3.0's examples are done
@@ -54,9 +55,10 @@ Agent A's CI PR updates the root AGENTS.md and `docs/` for the phase.
 
 ## Status
 
-Live on `main` since [#66](https://github.com/marvinformatics/libgit4j/pull/66) merged as a2b990e. The
-first libgit4j-libgit2 snapshot is agent C's bindings PR, at
-`2.0.0-rc.1-4-SNAPSHOT`; agent A's libssh2 PR follows at
+Live on `main` since
+[#66](https://github.com/marvinformatics/libgit4j/pull/66) merged as
+a2b990e. The first libgit4j-libgit2 snapshot is agent C's bindings PR,
+[#82](https://github.com/marvinformatics/libgit4j/pull/82), at `2.0.0-rc.1-4-SNAPSHOT`; agent A's libssh2 PR follows at
 `2.0.0-rc.1-5-SNAPSHOT`.
 
 ## Proof run

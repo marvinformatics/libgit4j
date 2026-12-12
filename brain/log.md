@@ -508,3 +508,10 @@ Append-only. One entry per ingest, newest last.
   default. [SSH through libssh2](decisions/ssh-libssh2.md) and the master
   plan now say: "MD5 and SHA-1 fingerprints are left out; OpenSSH has shown
   SHA-256 by default since 6.8, replacing MD5."
+- The fingerprint correction above (MD5 was OpenSSH's default before 6.8,
+  never SHA-1) came from #81's review. From #83's review:
+  [snapshot phase](decisions/snapshot-phase.md) cites #66 in its sources,
+  and agent C's bindings PR is linked as
+  [#82](https://github.com/marvinformatics/libgit4j/pull/82) in the master
+  plan, the snapshot phase, [SSH through libssh2](decisions/ssh-libssh2.md)
+  and [LFS module](decisions/lfs-module.md).
