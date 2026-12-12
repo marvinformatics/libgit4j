@@ -27,7 +27,7 @@ final class LfsFilter implements Filter {
       return;
     }
     Pointer pointer =
-        new LocalStore(source.gitDir()).insert(new SequenceInputStream(new ByteArrayInputStream(head), in));
+        new LocalStore(source.commonDir()).insert(new SequenceInputStream(new ByteArrayInputStream(head), in));
     out.write(pointer.toBytes());
   }
 
@@ -40,7 +40,7 @@ final class LfsFilter implements Filter {
       in.transferTo(out);
       return;
     }
-    LocalStore store = new LocalStore(source.gitDir());
+    LocalStore store = new LocalStore(source.commonDir());
     if (!store.contains(pointer.get())) {
       download(source, pointer.get(), store);
     }
@@ -48,12 +48,15 @@ final class LfsFilter implements Filter {
   }
 
   private static void download(FilterSource source, Pointer pointer, LocalStore store) throws IOException {
-    String endpoint;
+    LfsClient client;
     try (Repository repository = Repository.open(source.gitDir())) {
-      Optional<String> remote = Optional.of(Endpoint.DEFAULT_REMOTE);
-      endpoint =
-          Endpoint.resolve(repository, remote, Endpoint.remoteUrl(repository, Endpoint.DEFAULT_REMOTE).orElse(null));
+      client =
+          LfsClient.forRemote(
+              repository,
+              Optional.of(Endpoint.DEFAULT_REMOTE),
+              Endpoint.remoteUrl(repository, Endpoint.DEFAULT_REMOTE).orElse(null),
+              source::credentialsFor);
     }
-    new LfsClient(endpoint, source::credentialsFor).download(pointer, store);
+    client.download(pointer, store);
   }
 }

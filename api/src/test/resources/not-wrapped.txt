@@ -448,7 +448,6 @@ git_remote_update_tips # not wrapped yet
 git_remote_upload # not wrapped yet
 git_repository__cleanup # not wrapped yet
 git_repository_commit_parents # not wrapped yet
-git_repository_commondir # not wrapped yet
 git_repository_config_snapshot # not wrapped yet
 git_repository_detach_head # not wrapped yet
 git_repository_discover # not wrapped yet

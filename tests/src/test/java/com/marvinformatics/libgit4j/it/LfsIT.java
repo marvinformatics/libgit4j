@@ -4,6 +4,7 @@ import static com.marvinformatics.libgit4j.it.GitCli.git;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.marvinformatics.libgit4j.CheckoutOptions;
 import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
@@ -17,11 +18,13 @@ import com.marvinformatics.libgit4j.Status;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Random;
@@ -336,6 +339,72 @@ class LfsIT {
 
     assertThat(lfs.objects()).containsOnlyKeys(oid);
     assertThat(lfs.requests()).first().isEqualTo("POST /lfs/objects/batch upload");
+  }
+
+  @Test
+  void anUploadMayTakeLongerThanTheActivityTimeout() {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    git(workTree, "config", "lfs.activitytimeout", "1");
+    lfs.delayUploads(Duration.ofSeconds(2));
+
+    push(bare.toString(), new FetchOptions());
+
+    assertThat(lfs.objects()).containsOnlyKeys(oid);
+  }
+
+  @Test
+  void aBatchRequestSlowerThanTheActivityTimeoutFailsThePush() {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    git(workTree, "config", "lfs.activitytimeout", "1");
+    lfs.delayBatches(Duration.ofSeconds(2));
+
+    assertThatThrownBy(() -> push(bare.toString(), new FetchOptions()))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.USER))
+        .cause()
+        .hasMessage("cannot reach the Git LFS server: java.net.http.HttpTimeoutException");
+    assertThat(git(bare, "for-each-ref")).isEmpty();
+  }
+
+  @Test
+  void pushSendsBatchesOfAHundredObjects() throws IOException {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    try (Repository repository = Repository.open(workTree);
+        Index index = repository.index()) {
+      for (int i = 0; i < 150; i++) {
+        Files.writeString(workTree.resolve("small-" + i + ".bin"), "object " + i + "\n");
+        index.addPath("small-" + i + ".bin");
+      }
+      index.write();
+    }
+    git(workTree, "commit", "-q", "-m", "add small files");
+
+    push(bare.toString(), new FetchOptions());
+
+    assertThat(lfs.batchSizes()).containsExactly(100, 51);
+    assertThat(lfs.objects()).hasSize(151);
+  }
+
+  @Test
+  void aLinkedWorktreeSharesTheMainWorktreesObjects() throws IOException {
+    Path linked = directory.resolve("linked");
+    git(workTree, "worktree", "add", "-q", linked.toString(), "-b", "side");
+    Files.writeString(linked.resolve("side.bin"), "made in the linked worktree\n");
+
+    try (Repository repository = Repository.open(linked);
+        Index index = repository.index()) {
+      assertThat(repository.commonDir()).isEqualTo(workTree.resolve(".git"));
+      index.addPath("side.bin");
+      index.write();
+      Files.delete(linked.resolve("data.bin"));
+      repository.checkoutHead(new CheckoutOptions().force(true));
+    }
+
+    String sideOid = sha256("made in the linked worktree\n".getBytes(StandardCharsets.UTF_8));
+    assertThat(workTree.resolve(".git/lfs/objects/" + sideOid.substring(0, 2) + "/" + sideOid.substring(2, 4) + "/" + sideOid))
+        .hasContent("made in the linked worktree");
+    assertThat(linked.resolve("data.bin")).hasBinaryContent(content);
+    assertThat(linked.resolve(".git")).isRegularFile();
+    assertThat(lfs.requests()).isEmpty();
   }
 
   @Test
