@@ -108,7 +108,7 @@ class ApplyIT {
 
     try (Repository repository = Repository.open(ours);
         Diff diff = repository.diffFromBuffer(Files.readAllBytes(patch));
-        Index result = repository.applyToTree(Oid.fromString(treeBefore), diff, new ApplyOptions())) {
+        Index result = repository.applyToTree(Oid.fromString(treeBefore), diff)) {
       assertThat(result.writeTreeTo(repository).toString()).isEqualTo(headTree(author));
     }
     assertThat(git(ours, "status", "--porcelain")).isEmpty();
@@ -140,15 +140,20 @@ class ApplyIT {
   }
 
   @Test
-  void refusesAPatchThatDoesNotApplyAndChangesNothingLikeGitApply() throws IOException {
+  void refusesAPatchThatDoesNotApplyWithOrWithoutCheckAndChangesNothingLikeGitApply() throws IOException {
     for (Path workTree : new Path[] {ours, theirs}) {
       Files.writeString(workTree.resolve("a.txt"), "rewritten\n");
     }
     assertThatThrownBy(() -> git(theirs, "apply", patch.toString())).hasMessageContaining("patch does not apply");
     String statusBefore = git(ours, "status", "--porcelain");
 
+    assertThatThrownBy(() -> git(theirs, "apply", "--check", patch.toString()))
+        .hasMessageContaining("patch does not apply");
+
     try (Repository repository = Repository.open(ours);
         Diff diff = repository.diffFromBuffer(Files.readAllBytes(patch))) {
+      assertThatThrownBy(() -> repository.apply(diff, ApplyLocation.WORK_TREE, new ApplyOptions().check(true)))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.APPLY_FAIL));
       assertThatThrownBy(() -> repository.apply(diff, ApplyLocation.WORK_TREE))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.APPLY_FAIL));
     }

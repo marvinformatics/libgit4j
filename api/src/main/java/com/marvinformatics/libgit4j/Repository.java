@@ -910,10 +910,15 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** {@link #applyToTree(Oid, Diff, ApplyOptions)} with default options. */
+  public Index applyToTree(Oid tree, Diff diff) {
+    return applyToTree(tree, diff, new ApplyOptions());
+  }
+
   /**
    * Applies the patch to {@code tree} in memory, touching neither the index nor the work tree, and
    * returns the result as a new {@link Index} ({@code git_apply_to_tree}, git2-rs {@code
-   * Repository::apply_to_tree}); {@link Index#writeTreeTo} this repository writes its tree.
+   * Repository::apply_to_tree}); {@code index.writeTreeTo(this)} writes the result as a tree.
    *
    * @throws GitException {@link ErrorCode#APPLY_FAIL} if a hunk does not apply to {@code tree}
    */
