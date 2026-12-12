@@ -45,7 +45,6 @@ git_commit_create_from_tree # not wrapped yet
 git_commit_create_options_init # not wrapped yet
 git_commit_create_v # not wrapped yet
 git_commit_dup # not wrapped yet
-git_commit_free # not wrapped yet
 git_commit_graph_free # not wrapped yet
 git_commit_graph_open # not wrapped yet
 git_commit_graph_open_options_init # not wrapped yet
@@ -246,7 +245,6 @@ git_merge_file_input_init # not wrapped yet
 git_merge_file_options_init # not wrapped yet
 git_merge_file_result_free # not wrapped yet
 git_merge_init_options # deprecated in libgit2 (deprecated.h)
-git_message_prettify # not wrapped yet
 git_message_trailer_array_free # not wrapped yet
 git_message_trailers # not wrapped yet
 git_midx_writer_add # not wrapped yet

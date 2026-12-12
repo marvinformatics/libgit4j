@@ -281,7 +281,7 @@ public final class Submodule {
       reattachDeinitializedCheckout(workTree, gitdir);
       update.run();
     } catch (RuntimeException failure) {
-      Directories.cleanUpAfter(
+      Failures.cleanUpAfter(
           failure,
           () -> {
             Directories.removeWhatWasCreated(workTree, workTreeExisted);

@@ -50,16 +50,6 @@ final class Directories {
     }
   }
 
-  static void cleanUpAfter(Throwable failure, Runnable cleanup) {
-    try {
-      cleanup.run();
-    } catch (RuntimeException cleanupFailure) {
-      if (cleanupFailure != failure) {
-        failure.addSuppressed(cleanupFailure);
-      }
-    }
-  }
-
   static void deleteContents(Path directory) {
     if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
       return;

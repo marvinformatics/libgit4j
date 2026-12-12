@@ -753,6 +753,32 @@ try (Repository repository = Repository.clone(url, directory);
 }
 ```
 
+A rebase steps through the commits like `git rebase -i`: `commit` with a
+message rewords one, and `squash` folds a commit into the one before it, here
+with git's default message. Reordering and dropping commits aren't possible:
+libgit2 replays them in their original order.
+
+<!-- DocsExamplesIT#squashTheLastTwoCommits -->
+```java
+Signature committer = Signature.now("Jane Doe", "jane@example.com");
+
+try (Repository repository = Repository.clone(url, directory);
+    AnnotatedCommit upstream = repository.annotatedCommitFromRevspec("HEAD~2");
+    Rebase rebase = repository.rebase(null, upstream, null)) {
+  rebase.next();
+  rebase.commit(null, committer, "two, reworded\n");
+  rebase.next();
+  Oid squashed = rebase.squash(committer, null);
+  rebase.finish(null);
+
+  try (Commit commit = repository.findCommit(squashed);
+      GitObject head = repository.revParse("HEAD")) {
+    assertThat(commit.message()).isEqualTo("two, reworded\n\nthree\n");
+    assertThat(head.id()).isEqualTo(squashed);
+  }
+}
+```
+
 ## Push
 
 A push destination is a full reference name. Until a libgit2 release sends

@@ -321,6 +321,16 @@ read the plan; `originalHeadName()`, `originalHeadId()`, `ontoName()` and
 has fails `commit` with `APPLIED`; go on with `next()`. Merge commits are left
 out, as git does.
 
+The steps of `git rebase -i` work through the same loop: `commit` with a
+message is `reword`; changing the index between `next()` and `commit` is
+`edit`; `squash(committer, message)` and `fixup(committer)` fold the step into
+the previous commit, keeping its author and parents, in the work tree or in
+memory. A `null` squash message is git's default: both messages with `#` lines
+removed; `fixup` keeps the previous message. Both fail with
+`IllegalStateException` before the rebase has written a commit, as git refuses
+a leading `squash`. libgit2 replays the steps in their original order, so they
+cannot be reordered or dropped, and there is no `exec`.
+
 `RebaseOptions` is `git rebase --merge` by default. `inMemory(true)` touches
 neither HEAD, the index nor the work tree: each step lands in
 `inMemoryIndex()`. `mergeOptions`, `checkoutOptions`, `quiet` and

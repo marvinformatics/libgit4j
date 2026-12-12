@@ -173,31 +173,37 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
   /** The next commit, or empty when the walk is over. */
   public Optional<Oid> next() {
     if (paths.isEmpty()) {
-      Optional<Oid> next = nextWalked();
+      Optional<Oid> next = resetOnFailure(this::nextWalked);
       if (next.isEmpty()) {
         forgetConfiguration();
       }
       return next;
     }
     if (simplified == null) {
-      try {
-        List<Oid> walked = new ArrayList<>();
-        for (Optional<Oid> next = nextWalked(); next.isPresent(); next = nextWalked()) {
-          walked.add(next.orElseThrow());
-        }
-        simplified =
-            PathSimplification.shown(owner(), paths, firstParentOnly, walked, resolve(starts), resolve(bottoms))
-                .iterator();
-      } catch (RuntimeException failure) {
-        Directories.cleanUpAfter(failure, this::reset);
-        throw failure;
-      }
+      simplified = resetOnFailure(this::simplify).iterator();
     }
     if (simplified.hasNext()) {
       return Optional.of(simplified.next());
     }
     forgetConfiguration();
     return Optional.empty();
+  }
+
+  private List<Oid> simplify() {
+    List<Oid> walked = new ArrayList<>();
+    for (Optional<Oid> next = nextWalked(); next.isPresent(); next = nextWalked()) {
+      walked.add(next.orElseThrow());
+    }
+    return PathSimplification.shown(owner(), paths, firstParentOnly, walked, resolve(starts), resolve(bottoms));
+  }
+
+  private <T> T resetOnFailure(Supplier<T> step) {
+    try {
+      return step.get();
+    } catch (RuntimeException | Error failure) {
+      Failures.cleanUpAfter(failure, this::reset);
+      throw failure;
+    }
   }
 
   private Optional<Oid> nextWalked() {

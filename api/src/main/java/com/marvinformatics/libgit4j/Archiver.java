@@ -87,7 +87,7 @@ final class Archiver {
       try {
         write(repository, tree, directories, out, options, time, commit);
       } catch (RuntimeException | Error failure) {
-        Directories.cleanUpAfter(failure, () -> Directories.removeWhatWasCreated(directories, false));
+        Failures.cleanUpAfter(failure, () -> Directories.removeWhatWasCreated(directories, false));
         throw failure;
       }
       Directories.removeWhatWasCreated(directories, false);

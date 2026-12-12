@@ -85,6 +85,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Cherry-pick | `git.cherryPick().include(id).call()` | `repository.cherrypick(id, new CherrypickOptions())`, then commit with `message()` and `stateCleanup()`; `mainline(1)` for a merge commit; `cherrypickCommit(id, onto, 0, options)` in memory |
 | Revert | `git.revert().include(id).call()` | `repository.revert(id, new RevertOptions())`, then commit with `message()` and `stateCleanup()`; `revertCommit(id, onto, 0, options)` in memory |
 | Rebase | `git.rebase().setUpstream("main").call()`, `RebaseResult.Status` | `try (Rebase rebase = repository.rebase(null, upstream, null))`, then `while (rebase.next().isPresent()) rebase.commit(null, committer, null);` and `rebase.finish(null)`; on a conflict resolve and `commit`, or `abort()`; `openRebase()` resumes; `RebaseOptions.inMemory(true)` without a work tree |
+| Interactive rebase | `git.rebase().runInteractively(handler)` with `RebaseTodoLine.Action` `REWORD`, `EDIT`, `SQUASH`, `FIXUP` | The same loop: `rebase.commit(null, committer, message)` rewords, changing the index before `commit` edits, `rebase.squash(committer, null)` and `rebase.fixup(committer)` fold into the previous commit ([example]({{ site.baseurl }}{% link examples.md %}#status-and-history)) |
 | Stash | `git.stashCreate().call()`, `stashList()`, `stashApply()`, `stashDrop()` | `repository.stashSave(stasher)` (empty `Optional` when nothing changed), `stashes()`, `stashApply(0)`, `stashPop(0)`, `stashDrop(0)`; `StashSaveOptions` for `-m`, `--keep-index`, `-u` and paths, `StashApplyOptions.reinstateIndex(true)` for `--index` |
 | Reflog | `git.reflog().setRef("HEAD").call()`, `ReflogReader` | `try (Reflog reflog = repository.reflog("HEAD"))`, then `reflog.entries()`, newest first; `append`, `remove` and `write` to change it; `reflogRename`, `reflogDelete` |
 | Conflicts | `MergeResult.getConflicts()`, `DirCache` stages | `index.hasConflicts()`, `index.conflicts()`, `index.conflict(path)`; resolve with `index.addPath(path)`, or drop the conflict without staging with `index.conflictRemove(path)` |
@@ -190,7 +191,6 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 - SSH keys and credentials through the API. `ssh://` and scp-style URLs go
   through libssh2, which reads neither `~/.ssh/config` nor the system `ssh`'s
   keys, so they fail authentication until that API lands
-- Interactive rebase: squash, fixup, reword and edit
 
 ## Not supported
 
@@ -201,6 +201,8 @@ These JGit tasks have no libgit4j API because libgit2 cannot do them:
   merge.
 - Interactive rebase's `exec`: libgit2's rebase has no step that runs a
   command.
+- Interactive rebase's reordering and `drop`: libgit2 replays a branch's
+  commits in their original order and has no way to leave one out.
 - Stash untracked or ignored files of some paths only: libgit2 stashes every
   untracked or ignored file, whatever the paths.
 - Serve repositories (daemon, smart HTTP, upload-pack, receive-pack):

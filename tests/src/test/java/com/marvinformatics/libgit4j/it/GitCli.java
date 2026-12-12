@@ -35,6 +35,7 @@ final class GitCli {
           "GIT_COMMITTER_NAME", "libgit4j",
           "GIT_COMMITTER_EMAIL", "libgit4j@example.invalid",
           "GIT_CONFIG_NOSYSTEM", "1",
+          "GIT_EDITOR", "true",
           "GIT_CONFIG_GLOBAL", emptyConfig.toString());
     } catch (IOException e) {
       throw new UncheckedIOException(e);
@@ -57,6 +58,7 @@ final class GitCli {
     command.add("git");
     command.addAll(List.of(args));
     ProcessBuilder builder = new ProcessBuilder(command).directory(workDir.toFile());
+    builder.environment().remove("GIT_SEQUENCE_EDITOR");
     builder.environment().putAll(isolatedEnv());
     builder.redirectErrorStream(true);
     try {
