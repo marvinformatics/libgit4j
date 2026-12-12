@@ -7,6 +7,8 @@ sources:
   - owner dialog 2026-12-12 "In 0.3.0, last (Recommended)"
   - owner 2026-12-12 "If you need to write a LFS client, use feign"
   - manager 2026-12-12 on #57's deprecated filter calls
+  - owner dialog 2026-12-12 "Feign only, raise issue with feign project"
+  - https://github.com/marvinformatics/libgit4j/pull/76
 ---
 
 # LFS is an opt-in module with a Feign client, active through ServiceLoader
@@ -21,6 +23,13 @@ sources:
   waits for it."
 - 2026-12-12: "If you need to write a LFS client, use feign and consider
   doing LFS on its own module, so opt in".
+- Dialog, 2026-12-12, told that Feign sends a request body as one byte
+  array, so every LFS upload is read whole into memory and objects over
+  2 GiB can't be pushed (downloads already stream), and asked how uploads
+  should work. Options: "Feign + JDK upload (Recommended)" (Feign for the
+  batch API, only the upload PUT through the JDK HttpClient, streaming) and
+  "Feign only, keep limit". Answer: "Feign only, raise issue with feign
+  project to supported streaming for large files".
 
 ## Decision
 
@@ -28,8 +37,13 @@ sources:
   `com.marvinformatics.libgit4j.lfs`. Users opt in by adding it. The owner
   said "consider" a module of its own; the manager settled it as a separate
   module.
-- **Feign** writes its LFS HTTP client (the batch API), as the owner asked.
-  `libgit4j-api` takes no Feign dependency.
+- **Feign** carries all LFS HTTP, as the owner asked: the batch API,
+  downloads and uploads. `libgit4j-api` takes no Feign dependency.
+- **Uploads are held in memory**, since Feign sends a request body as one
+  byte array; downloads stream. An object over 2 GiB fails with a clear
+  error, and the limit is documented. The owner chose this over sending
+  uploads through the JDK HttpClient, and asked for an upstream Feign issue
+  requesting streaming request bodies; its URL is to follow.
 - **Public hooks in the api:** `libgit4j-api` grows a public filter hook and
   a pre-push hook for the module to build on.
 - **Zero-config once present:** the module is found through `ServiceLoader`
@@ -47,6 +61,21 @@ sources:
   libgit2 itself has no LFS and runs no external filter commands.
 - **When:** in 0.3.0, built after the other JGit-parity tasks, about 2 to 3
   PRs. 0.3.0 waits for it.
+
+## What #76 builds
+
+[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, in review:
+
+- the opt-in `libgit4j-lfs` module: Feign 13.19 on the JDK HttpClient,
+  Gson 2.15.0, extensions found through `ServiceLoader`;
+- a public `Extension` API with `beforePush`;
+- credentials scoped to the operation and handed only to same-origin URLs;
+- git-lfs endpoint discovery;
+- not supported: ssh `git-lfs-authenticate`, transfer adapters other than
+  `basic`, locking, prune.
+
+Release wiring for `libgit4j-lfs` is a follow-up after
+[#66](https://github.com/marvinformatics/libgit4j/pull/66) (the snapshot phase).
 
 ## Filter streaming, before 0.3.0
 
