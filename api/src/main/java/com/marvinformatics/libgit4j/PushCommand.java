@@ -62,11 +62,14 @@ final class PushCommand {
     return new PushResult(GitCommandLine.git(arguments), GitCommandLine.url(url), updates);
   }
 
-  private static String fullRefspec(String refspec) {
+  private String fullRefspec(String refspec) {
     if (refspec.startsWith("+")) {
       return "+" + fullRefspec(refspec.substring(1));
     }
     int colon = refspec.indexOf(':');
+    if (colon < 0 && refspec.equals("HEAD")) {
+      return "HEAD:" + git.currentBranch("push");
+    }
     if (colon < 0) {
       String name = fullName(refspec);
       return name + ":" + name;
@@ -75,6 +78,6 @@ final class PushCommand {
   }
 
   private static String fullName(String name) {
-    return name.isEmpty() || name.startsWith("refs/") ? name : "refs/heads/" + name;
+    return name.isEmpty() || name.equals("HEAD") || name.startsWith("refs/") ? name : "refs/heads/" + name;
   }
 }

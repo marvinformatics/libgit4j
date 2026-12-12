@@ -100,4 +100,20 @@ class UrlsTest {
   void tellsPlainLocalPathsFromFileUrls(String url, boolean localPath) {
     assertThat(Urls.isLocalPath(url)).isEqualTo(localPath);
   }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "https://x-access-token:s3cret@host/repo.git | https://host/repo.git",
+        "https://token@host:8443/repo.git?a=b@c | https://host:8443/repo.git?a=b@c",
+        "https://u:p@ss@host/repo.git | https://host/repo.git",
+        "https://host/repo@v1 | https://host/repo@v1",
+        "git@host:repo.git | host:repo.git",
+        "/srv/user@host:repo.git | /srv/user@host:repo.git",
+        "file:///srv/repo.git | file:///srv/repo.git"
+      })
+  void dropsTheUserAndPasswordLikeGitAnonymizesAUrl(String url, String anonymous) {
+    assertThat(Urls.anonymize(url)).isEqualTo(anonymous);
+  }
 }

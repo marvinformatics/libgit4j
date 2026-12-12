@@ -34,7 +34,10 @@ public final class CommitOptions {
     return this;
   }
 
-  /** {@code --amend}: replaces HEAD with a commit of the same parents, keeping its author. */
+  /**
+   * {@code --amend}: replaces HEAD with a commit of the same parents, keeping its author. Refused
+   * with {@link ErrorCode#INVALID} during a merge, as git refuses it.
+   */
   public CommitOptions amend() {
     amend = true;
     return this;

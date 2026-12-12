@@ -22,12 +22,12 @@ final class PullCommand {
     String branch = git.currentBranch("pull");
     String upstream = git.upstreamMerge(branch);
     String remoteName = git.upstreamRemote(branch);
+    Optional<Oid> before = git.headCommit();
     FetchResult fetch = new FetchCommand(git).call(remoteName);
     String url;
     try (Remote remote = repository.findRemote(remoteName)) {
-      url = remote.url();
+      url = Urls.anonymize(remote.url());
     }
-    Optional<Oid> before = git.headCommit();
     Oid theirs = repository.referenceNameToId(repository.branchUpstreamName(branch));
     try (AnnotatedCommit fetched = repository.annotatedCommitFromFetchHead(upstream, url, theirs)) {
       Set<MergeAnalysis> analysis = repository.mergeAnalysis(List.of(fetched)).analysis();
@@ -42,6 +42,10 @@ final class PullCommand {
       }
       boolean canFastForward = analysis.contains(MergeAnalysis.FASTFORWARD) || analysis.contains(MergeAnalysis.UNBORN);
       if (canFastForward && !fastForward.equals(Optional.of("false"))) {
+        if (!git.headCommit().equals(before)) {
+          throw Git.error(
+              ErrorCode.MODIFIED, ErrorClass.REFERENCE, "'" + branch + "' moved while pulling; pull again");
+        }
         try (GitObject commit = repository.revParse(theirs.toString())) {
           repository.checkoutTree(commit);
         }

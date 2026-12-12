@@ -14,8 +14,10 @@ import com.marvinformatics.libgit4j.FetchResult;
 import com.marvinformatics.libgit4j.Git;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitBuilder;
+import com.marvinformatics.libgit4j.Logger;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Oid;
+import com.marvinformatics.libgit4j.Operation;
 import com.marvinformatics.libgit4j.PullResult;
 import com.marvinformatics.libgit4j.PushOptions;
 import com.marvinformatics.libgit4j.PushResult;
@@ -34,6 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -347,6 +350,109 @@ class GitIT {
   }
 
   @Test
+  void keepsCredentialsInTheUrlOutOfTheMergeMessageAndFetchHeadLikeGitPull() throws IOException {
+    server.requireBasicAuth("origin.git", "x-access-token", TOKEN);
+    String anonymous = server.url("origin.git");
+    Path work = scratch.resolve("work");
+    Path other = scratch.resolve("other");
+    git(scratch, "clone", "-q", origin.toString(), other.toString());
+    Map<String, String> configs = new HashMap<>(pushUrl());
+    configs.put("pull.rebase", "false");
+    try (Git git = Git.builder().withIdentity(CLI).withConfigs(configs)
+        .clone(anonymous.replace("://", "://x-access-token:" + TOKEN + "@"), work)) {
+      commitAndPush(other, "theirs.txt");
+      git.commit().allowEmpty().message("ours").call();
+
+      PullResult pull = git.pull();
+
+      assertThat(pull.outcome()).isEqualTo(PullResult.Outcome.MERGE);
+      assertThat(pull.toString()).doesNotContain(TOKEN);
+    }
+    assertThat(git(work, "log", "-1", "--format=%B")).isEqualTo("Merge branch 'main' of " + anonymous);
+    assertThat(Files.readString(work.resolve(".git").resolve("FETCH_HEAD")))
+        .contains("branch 'main' of " + anonymous)
+        .doesNotContain(TOKEN);
+  }
+
+  @Test
+  void refusesToFastForwardABranchThatMovedWhileFetchingLikeGitPull() throws IOException {
+    Path work = scratch.resolve("work");
+    Path other = scratch.resolve("other");
+    git(scratch, "clone", "-q", origin.toString(), other.toString());
+    commitAndPush(other, "second.txt");
+    AtomicBoolean armed = new AtomicBoolean();
+    Logger movesMainBackWhileFetching = new Logger() {
+      @Override
+      protected void log(Operation operation, String format, Object... args) {}
+
+      @Override
+      protected void logStart(Operation operation) {
+        if (armed.getAndSet(false)) {
+          git(work, "update-ref", "refs/heads/main", "HEAD~1");
+        }
+      }
+    };
+    FetchOptions fetchOptions = new FetchOptions().logger(movesMainBackWhileFetching);
+    try (Git git = Git.builder().withIdentity(CLI).withFetchOptions(fetchOptions)
+        .clone(server.url("origin.git"), work)) {
+      commitAndPush(other, "third.txt");
+      armed.set(true);
+
+      assertThatThrownBy(git::pull)
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.MODIFIED));
+    }
+    assertThat(work.resolve("third.txt")).doesNotExist();
+    assertThat(git(work, "log", "-1", "--format=%s", "main")).isEqualTo("first");
+  }
+
+  @Test
+  void refusesToAmendDuringAMergeLikeGit() {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      git(work, "checkout", "-q", "-b", "side");
+      git.commit().allowEmpty().message("side").call();
+      git(work, "checkout", "-q", "main");
+      git.commit().allowEmpty().message("main").call();
+      git(work, "merge", "-q", "--no-ff", "--no-commit", "side");
+
+      assertThatThrownBy(() -> git.commit().amend().message("amended").call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+          .hasMessageStartingWith("You are in the middle of a merge -- cannot amend.");
+    }
+    assertThat(git(work, "log", "-1", "--format=%s")).isEqualTo("main");
+  }
+
+  @Test
+  void pushesHeadUnderTheBranchNameOrToANamedBranchLikeGitPush() {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).withConfigs(pushUrl()).clone(server.url("origin.git"), work)) {
+      git.commit().allowEmpty().message("on main").call();
+      assertThat(git.push(new PushOptions().refspecs("HEAD")).command()).isEqualTo("git push origin HEAD");
+      assertThat(git(origin, "rev-parse", "main")).isEqualTo(git.head().toString());
+
+      git(work, "checkout", "-q", "--detach");
+      git.commit().allowEmpty().message("detached").call();
+      git.push(new PushOptions().refspecs("HEAD:main"));
+      assertThat(git(origin, "rev-parse", "main")).isEqualTo(git.head().toString());
+    }
+  }
+
+  @Test
+  void reloadsTheIndexWhenRmCannotWriteIt() throws IOException {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      Path lock = Files.writeString(work.resolve(".git").resolve("index.lock"), "");
+
+      assertThatThrownBy(() -> git.rm("README"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.LOCKED));
+      Files.delete(lock);
+
+      assertThat(git.status().call().staged()).isEmpty();
+    }
+    assertThat(work.resolve("README")).exists();
+  }
+
+  @Test
   void fetchesAndPullsByFastForwardAndMergesDivergedBranchesOnlyWhenConfiguredLikeGitPull() throws IOException {
     Path work = scratch.resolve("work");
     Path other = scratch.resolve("other");
@@ -445,7 +551,9 @@ class GitIT {
       assertThat(git.isShallow()).isFalse();
       Submodule lib = git.submodules().getFirst();
       lib.init(false);
-      git.repo().config().set("submodule.lib.url", server.url("lib-mirror.git"));
+      try (Config config = git.repo().config()) {
+        config.set("submodule.lib.url", server.url("lib-mirror.git"));
+      }
 
       assertThat(git.submoduleUpdate().updates()).singleElement()
           .satisfies(update -> assertThat(update.path()).isEqualTo("lib"));

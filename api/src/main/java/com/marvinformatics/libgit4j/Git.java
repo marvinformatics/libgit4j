@@ -216,9 +216,17 @@ public final class Git implements AutoCloseable {
    * {@code git pull}, run at once: fetches the branch the current branch tracks and fast-forwards to
    * it. Like git since 2.33, when the two have diverged it merges only if {@code pull.rebase=false}
    * or {@code pull.ff=false} is set, committing the merge as {@link #commit(String)} does; a
-   * conflicted merge is left for the caller to resolve and commit.
+   * conflicted merge is left for the caller to resolve and commit. The merge message and {@code
+   * FETCH_HEAD} name the remote without its user and password, as git writes them.
    *
-   * @throws GitException {@link ErrorCode#NOT_FOUND} if the current branch tracks no remote branch;
+   * <p>A fast-forward checks that the branch still points where it was before the fetch, then checks
+   * out the fetched commit and moves the branch only from there. Another process that moves the
+   * branch between that check and the move, while the checkout runs, makes the move fail with
+   * {@link ErrorCode#MODIFIED} with the work tree already at the fetched commit; check it out again
+   * or reset to recover.
+   *
+   * @throws GitException {@link ErrorCode#MODIFIED} if the branch moved during the pull; {@link
+   *     ErrorCode#NOT_FOUND} if the current branch tracks no remote branch;
    *     {@link ErrorCode#NOT_FAST_FORWARD} if the branches diverged and {@code pull.ff=only}; {@link
    *     ErrorCode#INVALID} if HEAD is detached, or they diverged and neither {@code pull.rebase} nor
    *     {@code pull.ff} is set; {@link ErrorCode#MERGE_CONFLICT} if the merge conflicts; {@link

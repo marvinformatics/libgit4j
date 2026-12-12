@@ -102,6 +102,10 @@ public final class CommitCommand {
       List<Oid> parents = new ArrayList<>();
       String reflog;
       if (options.isAmend()) {
+        if (merging) {
+          throw Git.error(
+              ErrorCode.INVALID, ErrorClass.MERGE, "You are in the middle of a merge -- cannot amend.");
+        }
         Oid amended = head.orElseThrow(
             () -> Git.error(ErrorCode.UNBORN_BRANCH, ErrorClass.REFERENCE, "You have nothing to amend."));
         try (Commit previous = repository.findCommit(amended)) {

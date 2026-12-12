@@ -24,7 +24,8 @@ public final class PushOptions {
   /**
    * {@code <refspec>...}, such as {@code main}, {@code main:release} or {@code refs/tags/v1}; a
    * name without {@code refs/} is a branch, and a leading {@code +}, as in {@code +main:release},
-   * forces that refspec alone.
+   * forces that refspec alone. {@code HEAD} pushes the current branch under its own name, and
+   * {@code HEAD:main} pushes the commit HEAD points to, detached or not.
    */
   public PushOptions refspecs(String... refspecs) {
     this.refspecs.addAll(List.of(refspecs));

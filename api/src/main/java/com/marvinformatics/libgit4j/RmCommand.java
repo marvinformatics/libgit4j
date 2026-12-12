@@ -73,23 +73,12 @@ public final class RmCommand {
     }
     Set<String> removed = new TreeSet<>();
     try (Index index = repository.index()) {
-      index.entries().forEach(entry -> removed.add(entry.path()));
-      index.removeAll(pathspecs);
-      index.entries().forEach(entry -> removed.remove(entry.path()));
-      if (removed.isEmpty()) {
-        throw Git.error(
-            ErrorCode.NOT_FOUND, ErrorClass.INDEX, "pathspec '" + pathspecs.getFirst() + "' did not match any files");
+      try {
+        removeFromIndex(index, removed);
+      } catch (RuntimeException | Error failure) {
+        Failures.cleanUpAfter(failure, () -> index.read(true));
+        throw failure;
       }
-      if (!recursive) {
-        for (String pathspec : pathspecs) {
-          if (namesADirectory(pathspec, removed)) {
-            index.read(true);
-            throw Git.error(
-                ErrorCode.INVALID, ErrorClass.INDEX, "not removing '" + pathspec + "' recursively without -r");
-          }
-        }
-      }
-      index.write();
     }
     if (!cached) {
       removed.forEach(path -> deleteWithEmptyParents(workTree, workTree.resolve(path)));
@@ -104,6 +93,25 @@ public final class RmCommand {
     arguments.add("--");
     arguments.addAll(pathspecs);
     return new RmResult(GitCommandLine.git(arguments), List.copyOf(removed));
+  }
+
+  private void removeFromIndex(Index index, Set<String> removed) {
+    index.entries().forEach(entry -> removed.add(entry.path()));
+    index.removeAll(pathspecs);
+    index.entries().forEach(entry -> removed.remove(entry.path()));
+    if (removed.isEmpty()) {
+      throw Git.error(
+          ErrorCode.NOT_FOUND, ErrorClass.INDEX, "pathspec '" + pathspecs.getFirst() + "' did not match any files");
+    }
+    if (!recursive) {
+      for (String pathspec : pathspecs) {
+        if (namesADirectory(pathspec, removed)) {
+          throw Git.error(
+              ErrorCode.INVALID, ErrorClass.INDEX, "not removing '" + pathspec + "' recursively without -r");
+        }
+      }
+    }
+    index.write();
   }
 
   private static boolean namesADirectory(String pathspec, Set<String> removed) {
