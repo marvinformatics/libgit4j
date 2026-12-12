@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Apple Silicon CI rows run on macos-latest
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner 2026-12-11 "macos-latest it is"
   - https://github.com/marvinformatics/libgit4j/pull/22

@@ -1,7 +1,7 @@
 ---
 type: plan
 title: libgit4j master plan
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner 2026-12-11T15:32
   - owner 2026-12-11 dialog "How should the API phases be released?"

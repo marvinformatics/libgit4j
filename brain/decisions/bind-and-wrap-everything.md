@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Bind every libgit2 symbol at all times, and track what the API wraps
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner 2026-12-10T11:00
   - owner 2026-12-11T15:32

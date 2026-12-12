@@ -1,7 +1,7 @@
 ---
 type: decision
 title: 0.1.0, 0.2.0 from main as it stood, then JGit parity as one big 0.3.0
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner dialog 2026-12-10 "v0.1.0 after #15"
   - owner dialog 2026-12-11 "One big release"

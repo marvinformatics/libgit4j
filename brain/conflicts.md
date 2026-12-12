@@ -1,7 +1,7 @@
 ---
 type: conflicts
 title: Conflicting and reversed owner orders
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - every libgit4j owner message and dialog answer, 2026-12-10 to 2026-12-11
 ---

@@ -1,7 +1,7 @@
 ---
 type: decision
 title: CI on the most vanilla GitHub-hosted runners, with heavy caching
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner 2026-12-10T15:35
   - owner 2026-12-11T00:24

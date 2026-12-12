@@ -72,5 +72,6 @@ that proves it.
 ## Status
 
 The probe is done. Planned: the single signing, the GitHub-format Central
-checksums, the cross-registry check, and adding the missing `.asc` files. See the [master plan](../plan/master-plan.md) and
+checksums, the cross-registry check, and adding the missing `.asc` files.
+See the [master plan](../plan/master-plan.md) and
 [release and publish](../concepts/release-and-publish.md).

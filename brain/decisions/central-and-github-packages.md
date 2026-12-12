@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Publish to Maven Central and GitHub Packages in parallel
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner 2026-12-10T09:24
   - owner dialog 2026-12-11 "Reuse the working script"

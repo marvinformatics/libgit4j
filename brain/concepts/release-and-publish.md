@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Releasing and publishing
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/2
   - https://github.com/marvinformatics/libgit4j/pull/6
@@ -58,7 +58,9 @@ asking Central, which rate-limits runners.
   uploads again: the org got extra limits ("We got extra limits on central.
   Release central and ghrc").
 - Central: libgit4j-libgit2 rc.1-1 and rc.1-2.
-- GitHub releases: `libgit2-v2.0.0-rc.1-1`, `libgit2-v2.0.0-rc.1-2`, `v0.1.0`.
+- GitHub releases: `libgit2-v2.0.0-rc.1-1`, `libgit2-v2.0.0-rc.1-2`, `v0.1.0`,
+  `v0.2.0`. The v0.2.0 publish run failed, so its artifacts are in no
+  registry yet.
 - GitHub Packages: libgit4j-api 0.1.0, with no `.asc`; rc.1-1 and rc.1-2
   copied from Central after #19. rc.1-2 there has no `.asc`. Its checksums
   match Central by value; only Central's trailing newline differs, which the

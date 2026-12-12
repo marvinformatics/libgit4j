@@ -1,7 +1,7 @@
 ---
 type: concept
 title: CI and caching
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/6
   - https://github.com/marvinformatics/libgit4j/pull/8
