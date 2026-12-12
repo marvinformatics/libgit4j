@@ -458,6 +458,25 @@ class GitIT {
   }
 
   @Test
+  void refusesToUnstageContentFoundNowhereElseLikeGitRmCached() throws IOException {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      Files.writeString(work.resolve("README"), "staged\n");
+      git.add("README");
+      Files.writeString(work.resolve("README"), "in the work tree\n");
+
+      assertThatThrownBy(() -> git.rm().cached().paths("README").call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.MODIFIED))
+          .hasMessageStartingWith("'README' has staged content different from both the file and the HEAD");
+      assertThat(git(work, "show", ":README")).isEqualTo("staged");
+
+      Files.writeString(work.resolve("README"), "staged\n");
+      assertThat(git.rm().cached().paths("README").call().removed()).containsExactly("README");
+    }
+    assertThat(git(work, "status", "--porcelain")).isEqualTo("D  README\n?? README");
+  }
+
+  @Test
   void removesFilesWhoseDirectoriesAreAlreadyGoneLikeGitRm() throws IOException {
     Path work = scratch.resolve("work");
     try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {

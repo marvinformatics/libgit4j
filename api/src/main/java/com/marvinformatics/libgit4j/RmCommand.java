@@ -49,7 +49,9 @@ public final class RmCommand {
    * @throws IllegalArgumentException if no paths are given
    * @throws GitException {@link ErrorCode#NOT_FOUND} if they match no tracked file; {@link
    *     ErrorCode#MODIFIED} if, without {@link #cached()}, a matching file differs from HEAD in the
-   *     index or the working tree; {@link ErrorCode#INVALID} if, without {@link #recursive()}, a
+   *     index or the working tree, or, with it, its staged content differs from both HEAD and the
+   *     file, so removing it would lose that content; {@link ErrorCode#INVALID} if, without {@link
+   *     #recursive()}, a
    *     pathspec names a directory, as {@code git rm} refuses one without {@code -r}; in each case
    *     nothing is removed. {@link ErrorCode#BARE_REPO} in a bare repository
    */
@@ -70,6 +72,16 @@ public final class RmCommand {
                 ErrorCode.MODIFIED,
                 ErrorClass.INDEX,
                 "'" + changed.path() + "' has changes staged in the index or local modifications");
+          });
+    } else {
+      repository.statuses(new StatusOptions().pathspecs(pathspecs).includeUntracked(false)).stream()
+          .filter(RmCommand::stagedDiffersFromBothHeadAndFile)
+          .findFirst()
+          .ifPresent(changed -> {
+            throw Git.error(
+                ErrorCode.MODIFIED,
+                ErrorClass.INDEX,
+                "'" + changed.path() + "' has staged content different from both the file and the HEAD");
           });
     }
     Set<String> removed = new TreeSet<>();
@@ -113,6 +125,14 @@ public final class RmCommand {
       }
     }
     index.write();
+  }
+
+  private static boolean stagedDiffersFromBothHeadAndFile(StatusEntry entry) {
+    Set<Status> status = entry.status();
+    boolean staged = status.contains(Status.INDEX_NEW) || status.contains(Status.INDEX_MODIFIED)
+        || status.contains(Status.INDEX_TYPECHANGE) || status.contains(Status.INDEX_RENAMED);
+    boolean fileDiffers = status.contains(Status.WORKTREE_MODIFIED) || status.contains(Status.WORKTREE_TYPECHANGE);
+    return staged && fileDiffers;
   }
 
   private static boolean namesADirectory(String pathspec, Set<String> removed) {
