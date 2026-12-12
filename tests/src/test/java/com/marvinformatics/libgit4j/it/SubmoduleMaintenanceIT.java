@@ -14,6 +14,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -75,6 +77,53 @@ class SubmoduleMaintenanceIT {
   }
 
   @Test
+  void deinitRemovesKeysWithoutAValueLikeGit() throws IOException {
+    for (Path superproject : List.of(parent, twin)) {
+      Files.writeString(
+          superproject.resolve(".git/config"), "[submodule \"lib\"]\n\tflag\n", StandardOpenOption.APPEND);
+    }
+
+    try (Repository repository = Repository.open(parent)) {
+      repository.submodules().getFirst().deinit(false);
+    }
+    git(twin, "submodule", "deinit", "-q", "lib");
+
+    assertThat(localConfig(parent)).isEqualTo(localConfig(twin)).doesNotContain("submodule.");
+  }
+
+  @Test
+  void deinitRefusesAKeyWithSeveralEntriesOneWithoutAValueBeforeChangingAnything() throws IOException {
+    Files.writeString(
+        parent.resolve(".git/config"), "[submodule \"lib\"]\n\tflag = yes\n\tflag\n", StandardOpenOption.APPEND);
+    String configBefore = localConfig(parent);
+
+    try (Repository repository = Repository.open(parent)) {
+      Submodule submodule = repository.submodules().getFirst();
+      assertThatThrownBy(() -> submodule.deinit(true))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
+    }
+
+    assertThat(parent.resolve("lib/lib.txt")).exists();
+    assertThat(localConfig(parent)).isEqualTo(configBefore);
+  }
+
+  @Test
+  void deinitRefusesAWorkTreeThatResolvesOutsideTheParent() throws IOException {
+    Path outside = Files.createDirectories(scratch.resolve("outside"));
+    Files.writeString(outside.resolve("keep.txt"), "keep\n");
+    delete(parent.resolve("lib"));
+    Files.createSymbolicLink(parent.resolve("lib"), outside);
+
+    try (Repository repository = Repository.open(parent)) {
+      Submodule submodule = repository.submodules().getFirst();
+      assertThatThrownBy(() -> submodule.deinit(true))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID));
+    }
+
+    assertThat(outside.resolve("keep.txt")).hasContent("keep");
+  }
+
+  @Test
   void deinitTwiceDoesNothingTheSecondTime() {
     try (Repository repository = Repository.open(parent)) {
       Submodule submodule = repository.submodules().getFirst();
@@ -114,6 +163,7 @@ class SubmoduleMaintenanceIT {
     String missing = "1".repeat(format == ObjectFormat.SHA1 ? 40 : 64);
     git(parent, "update-index", "--cacheinfo", "160000," + missing + ",lib");
     git(parent, "commit", "-q", "-m", "record a commit lib does not have");
+    git(parent, "config", "submodule.lib.branch", "main");
     String deinitializedConfig = localConfig(parent);
     String moduleConfig = git(parent, "config", "--file", ".git/modules/lib/config", "--list");
 
@@ -124,12 +174,15 @@ class SubmoduleMaintenanceIT {
     }
 
     assertThat(parent.resolve("lib")).isEmptyDirectory();
-    assertThat(localConfig(parent)).isEqualTo(deinitializedConfig).doesNotContain("submodule.");
+    assertThat(localConfig(parent))
+        .isEqualTo(deinitializedConfig)
+        .contains("submodule.lib.branch=main")
+        .doesNotContain("submodule.lib.url");
     assertThat(git(parent, "config", "--file", ".git/modules/lib/config", "--list")).isEqualTo(moduleConfig);
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"untracked", "modified", "staged", "committed"})
+  @ValueSource(strings = {"untracked", "modified", "staged", "committed", "without .git"})
   void deinitRefusesLocalChangesLikeGitUnlessForced(String change) throws IOException {
     Consumer<Path> makeChange =
         superproject -> {
@@ -141,7 +194,8 @@ class SubmoduleMaintenanceIT {
               write(workTree.resolve("lib.txt"));
               git(workTree, "add", "lib.txt");
             }
-            default -> git(workTree, "commit", "-q", "--allow-empty", "-m", "local");
+            case "without .git" -> delete(workTree.resolve(".git"));
+            default ->git(workTree, "commit", "-q", "--allow-empty", "-m", "local");
           }
         };
     makeChange.accept(parent);

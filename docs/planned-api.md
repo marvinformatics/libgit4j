@@ -617,8 +617,10 @@ name, `sha1` or `sha256`.
 
 `get(key)` returns an `Optional`; `set(key, value)` takes dotted keys like
 `submodule.lib.url`. `remove(key)` is `git config unset`, and
-`removeMultivar(key, regexp)` removes the values of a multivar that match.
-`Config.open(path)` reads a file directly.
+`removeMultivar(key, regexp)` removes the values of a multivar that match. A
+key with an entry that has no value, such as a bare `active` line, fails
+`removeMultivar` with `NOT_SUPPORTED`, since libgit2 would crash matching it;
+`remove` removes such a key when it has that one entry. `Config.open(path)` reads a file directly.
 
 ## Submodule
 
@@ -657,11 +659,13 @@ both. `deinit(force)` is `git submodule deinit`: it empties the working tree,
 removes every `submodule.<name>.*` key, leaving an empty section header that
 libgit2 never drops and git ignores, unsets the module's `core.worktree`, and
 keeps `.git/modules/<path>`, from which the next update checks out again; if
-that update fails, it is undone and the submodule stays deinitialized. Without
-`force` it fails with `MODIFIED` on staged or unstaged changes, untracked files
-or another checked-out commit, as git does. A working tree with its own `.git`
-directory fails with `NOT_SUPPORTED`, where git would first move it into
-`.git/modules`.
+that update fails, it is undone, removing only the keys the update added, and
+the submodule stays deinitialized. Without `force` it fails with `MODIFIED` on
+staged or unstaged changes, untracked files, another checked-out commit, or
+files in a directory without `.git`, as git does. A working tree with its own
+`.git` directory, or a key with several entries one of which has no value,
+fails with `NOT_SUPPORTED` before anything changes; a working tree that
+resolves outside the parent's, through a symbolic link, fails with `INVALID`.
 
 ## PackBuilder
 

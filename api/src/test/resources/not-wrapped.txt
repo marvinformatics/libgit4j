@@ -91,7 +91,6 @@ git_config_get_string # not wrapped yet
 git_config_init_backend # not wrapped yet
 git_config_lock # not wrapped yet
 git_config_lookup_map_value # not wrapped yet
-git_config_multivar_iterator_new # not wrapped yet
 git_config_new # not wrapped yet
 git_config_open_default # not wrapped yet
 git_config_open_global # not wrapped yet
