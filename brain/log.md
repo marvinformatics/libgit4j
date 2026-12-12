@@ -848,3 +848,15 @@ Append-only. One entry per ingest, newest last.
   `Git.of` reversal stays out of [conflicts.md](conflicts.md) by the
   manager's decision: "Maybe constructor methods." was tentative, and the
   `Git.of` shape was the manager's reading of it.
+- From #118's review: [Git facade](decisions/git-facade.md) says the
+  front-door line goes into the root AGENTS.md alongside the git2-rs rule,
+  whose wording stays as it is.
+- Owner, on the Git facade: "Now that I though a bit more, both local()
+  and builder() return a GitBuilder. local() just has a lot populated. And
+  both open and clone methods operate like a build method".
+  [Git facade](decisions/git-facade.md) drops the context object and
+  `build()`: `GitBuilder`'s `open`, `init` and `clone` are the terminal
+  build methods returning the `AutoCloseable` repository-bound object. The
+  manager's choices: that object is named `Git`, `clone` takes a
+  `CloneOptions` parameter, and `GitBuilder` is reusable. The context shape
+  moves to the page's Replaced section; the master-plan row follows.

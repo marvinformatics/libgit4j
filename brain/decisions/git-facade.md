@@ -10,6 +10,7 @@ sources:
   - owner 2026-12-12 "I was thinking an api like this"
   - owner 2026-12-12 "for each command, return a result type"
   - owner 2026-12-12 "Let's make that the main public API"
+  - owner 2026-12-12 "both local() and builder() return a GitBuilder"
 ---
 
 # The Git facade is the main public API, over the git2-rs core
@@ -66,32 +67,42 @@ sources:
   make that the main public API we will present on the documentation,
   with possibility to dig into internals using repo().index() and all the
   schenanigans you did before."
+- 2026-12-12, refining the shape: "Now that I though a bit more, both
+  local() and builder() return a GitBuilder. local() just has a lot
+  populated. And both open and clone methods operate like a build method"
 
 ## Decision
 
 - **A `Git` facade**, layered on top, JGit-porcelain style, so
   `Repository` does not grow.
-- **The main public API:** the facade (`Git.local()` or `Git.builder()`,
-  the repository-bound session, `call()` builders and `GitResult` types)
-  is what `docs/` presents first.
-- **Digging deeper:** the git2-rs-shaped layer stays and is reached from a
-  session through `repo()`, as in `session.repo().index()`. `docs/`
+- **The main public API:** the facade (`GitBuilder`, the
+  repository-bound `Git`, `call()` builders and `GitResult` types) is what
+  `docs/` presents first.
+- **Digging deeper:** the git2-rs-shaped layer stays and is reached from
+  the bound `Git` through `repo()`, as in `git.repo().index()`. `docs/`
   presents it as the way into the internals.
 - **Root AGENTS.md:** the API rules gain a matching line, that the facade
   is the documented front door and the git2-rs core underneath is
-  unchanged. Agent B adds it in facade PR 1.
+  unchanged. Agent B adds it in facade PR 1, alongside the git2-rs rule,
+  whose wording stays as it is.
 - **`Index` stays a class**, and `Repository` keeps its git2-rs core. The
   owner chose the facade instead of folding `Index` in, so the root
   AGENTS.md rule ("The core is git2-rs-shaped… never replacing the git2-rs
   layer") stands unchanged ([git2-rs core](git2-rs-core.md)).
-- **Context:**
-  - `Git.local()` takes the environment's context: identity from
+- **`GitBuilder`:**
+  - `Git.local()` and `Git.builder()` both return a `GitBuilder`.
+    `local()` comes pre-populated from the environment: identity from
     `user.name` and `user.email` in config or the `GIT_AUTHOR_*` and
-    `GIT_COMMITTER_*` variables, as git does.
-  - `Git.builder().withIdentity(...).withSigner(...).withConfigs(...)
-    .build()` sets it explicitly.
-  - The context's `.open(path)` and `.clone(url)` return the
-    `AutoCloseable` object bound to that repository.
+    `GIT_COMMITTER_*` variables, as git does. `builder()` starts empty and
+    is set through `withIdentity(...)`, `withSigner(...)` and
+    `withConfigs(...)`.
+  - There is no separate context object and no `build()`: `open(path)`,
+    `init(path)` and `clone(url)` are the terminal build methods and
+    return the `AutoCloseable` object bound to that repository.
+  - The manager's choices, open to the owner's override: the bound object
+    is named `Git`; `clone` takes its options through a `CloneOptions`
+    parameter; a `GitBuilder` is reusable, so one builder can open,
+    init or clone more than one repository.
 - **Commands:**
   - A no-argument command method returns a command builder that acts only
     on `call()`: `git.commit().all().signed().message("...").call()`,
@@ -125,6 +136,11 @@ sources:
   stash, remote.
 
 ## Replaced
+
+The context-object shape, from "I was thinking an api like this":
+`Git.local()` returned the environment's context, `Git.builder()...
+.build()` built one explicitly, and that context's `open(path)` and
+`clone(url)` returned the repository-bound object.
 
 The earlier shape, from "Maybe constructor methods.": `Git.of(repo)`,
 `Git.of(repo, identity)` and `Git.of(repo, identity, signer)` factories,
