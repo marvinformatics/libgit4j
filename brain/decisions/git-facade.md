@@ -96,7 +96,9 @@ sources:
   `git.repo()`, with its complexity in the open: `Index` versus in-memory
   indexes, handle ownership and `close()`, one `Repository` per thread,
   `TreeBuilder`, low-level and signed commits, callbacks, SHA-256 limits
-  and errors. Agent B writes it in #116 or in a docs PR right after it.
+  and errors. Agent B writes it in
+  [#122](https://github.com/marvinformatics/libgit4j/pull/122), stacked
+  on #116.
 - **Root AGENTS.md:** the API rules gain a matching line, that the facade
   is the documented front door and the git2-rs core underneath is
   unchanged. Agent B adds it in facade PR 1, alongside the git2-rs rule,
