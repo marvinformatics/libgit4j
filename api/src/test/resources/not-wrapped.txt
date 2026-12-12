@@ -466,7 +466,6 @@ git_submodule_dup # not wrapped yet
 git_submodule_fetch_recurse_submodules # not wrapped yet
 git_submodule_ignore # not wrapped yet
 git_submodule_index_id # not wrapped yet
-git_submodule_location # not wrapped yet
 git_submodule_owner # not wrapped yet
 git_submodule_reload # not wrapped yet
 git_submodule_resolve_url # not wrapped yet
