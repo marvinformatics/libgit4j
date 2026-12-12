@@ -465,3 +465,6 @@ Append-only. One entry per ingest, newest last.
   than run without LFS and commit files raw; no `start()` under the class
   lock; the first failure is recorded and rethrown, not retried on every
   call.
+- From #79's review: [LFS module](decisions/lfs-module.md) cites the
+  manager's input on #76's review, #78 and #57 in its sources; the master
+  plan's filter-move row marks #57 merged.
