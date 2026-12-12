@@ -12,7 +12,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Every session launches a dedicated brain agent at its start and keeps it running for the whole session. The session forwards it every owner message and dialog answer verbatim, after removing any mention of other projects; the agent records decisions and keeps the master plan current.
 - The brain agent is libgit4j-only: it is never told about, and never records, any other project.
 - A new owner order that conflicts with the brain or this file goes to the owner, quoting both sides, before anyone acts on it.
-- Brain changes go through a PR like everything else; `BrainTest` validates the folder.
+- Brain changes go through a PR like everything else; `.github/scripts/CheckBrain.java` validates the folder, run by CI's `brain` job and by `BrainTest`.
 
 ## Modules
 
@@ -92,4 +92,4 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Commit with `git commit -s -S` and a single-line message, no co-author or attribution lines.
 - Never push to `main`; work on a branch and open a PR.
 - PRs merge by squash, with the PR title as the one-line message.
-- The "Protect main" ruleset enforces this: `main` only changes through squash-merged PRs with green CI, keeps a linear history, and cannot be deleted or force-pushed. The required check is the `ci` job in `build.yml`, which fails unless every test row passed, so a new row needs no ruleset change.
+- The "Protect main" ruleset enforces this: `main` only changes through squash-merged PRs with green CI, keeps a linear history, and cannot be deleted or force-pushed. The required check is the `ci` job in `build.yml`, which fails unless the brain check and every test row passed, so a new row needs no ruleset change. A PR that changes only `.md` files, except `docs/examples.md` and anything under `libgit2/`, skips the build and test rows and runs only the brain check.

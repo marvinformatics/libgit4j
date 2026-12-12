@@ -15,7 +15,42 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      markdown-only: ${{ steps.filter.outputs.markdown-only || 'false' }}
+    steps:
+      - name: Find whether the pull request changes only markdown that no Java code reads
+        id: filter
+        if: github.event_name == 'pull_request'
+        env:
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "${REPOSITORY}"
+          git fetch -q --depth 2 --filter=blob:none origin "${SHA}"
+          git checkout -q FETCH_HEAD -- .github/scripts/markdown-only.sh
+          changed="$(git diff --name-only --no-renames FETCH_HEAD^1 FETCH_HEAD)"
+          markdown_only="$(.github/scripts/markdown-only.sh <<<"${changed}")"
+          echo "Markdown only: ${markdown_only}; changed: ${changed//$'\n'/, }"
+          echo "markdown-only=${markdown_only}" >> "${GITHUB_OUTPUT}"
+
+  brain:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that brain/ is a well-formed OKF folder, with the runner's JDK 21
+        run: |
+          test -x "${JAVA_HOME_21_X64}/bin/java" || { echo "::error::The runner has no JDK 21 at JAVA_HOME_21_X64"; exit 1; }
+          "${JAVA_HOME_21_X64}/bin/java" .github/scripts/CheckBrain.java brain
+
   libgit2:
+    needs: changes
+    if: needs.changes.outputs.markdown-only != 'true'
     uses: ./.github/workflows/libgit2.yml
 
   warm-up:
@@ -144,12 +179,21 @@ jobs:
             **/target/failsafe-reports
 
   ci:
-    needs: [warm-up, test]
+    needs: [changes, brain, warm-up, test]
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Fail unless the warm-up and every test row succeeded
+      - name: Fail unless the brain check passed, and the warm-up and every test row too unless only markdown changed
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BRAIN_RESULT: ${{ needs.brain.result }}
+          MARKDOWN_ONLY: ${{ needs.changes.outputs.markdown-only }}
           WARM_UP_RESULT: ${{ needs.warm-up.result }}
           TEST_RESULT: ${{ needs.test.result }}
-        run: test "${WARM_UP_RESULT}" = success && test "${TEST_RESULT}" = success
+        run: |
+          test "${CHANGES_RESULT}" = success && test "${BRAIN_RESULT}" = success
+          if [[ "${MARKDOWN_ONLY}" == true ]]; then
+            test "${WARM_UP_RESULT}" = skipped && test "${TEST_RESULT}" = skipped
+          else
+            test "${WARM_UP_RESULT}" = success && test "${TEST_RESULT}" = success
+          fi
