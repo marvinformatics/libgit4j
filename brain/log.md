@@ -994,3 +994,8 @@ Append-only. One entry per ingest, newest last.
   stays, the manager's reading: while `main` is red a PR runs every row.
   Agent A reworks #127. [Full suite on main](decisions/full-suite-on-main.md)
   is retitled, with its index link and master-plan row.
+- Correction to the first warm-up entry above ("Can we run warm up and
+  build in the same runner?"): its "test row" means "job", deploy and
+  release jobs included.
+- From #128's review: the "Where applied" line in
+  [Git facade](decisions/git-facade.md) is re-wrapped.
