@@ -50,8 +50,9 @@ Objects and pointers follow the
 [Git LFS specification](https://github.com/git-lfs/git-lfs/blob/main/docs/spec.md):
 SHA-256 object ids in repositories of either object format, and the same
 layout under `.git/lfs` as git-lfs, so git-lfs and libgit4j can work on the same
-clone. A file that is already a pointer is staged unchanged, and a blob that is
-not a pointer is checked out unchanged.
+clone. Linked worktrees (`git worktree add`) share the main one's
+`.git/lfs`, as with git-lfs. A file that is already a pointer is staged
+unchanged, and a blob that is not a pointer is checked out unchanged.
 
 ## The server
 
@@ -68,7 +69,15 @@ Checkout uses the `origin` remote; a push uses the remote it pushes to. A
 remote that is a local path needs `lfs.url`.
 
 Requests use the batch API and the `basic` transfer adapter, with each
-action's `href` and headers as the server gives them.
+action's `href` and headers as the server gives them. A push asks about 100
+objects per batch request, git-lfs's default `lfs.transfer.batchSize`. Only
+answers for the objects asked about are acted on, so a server cannot make
+libgit4j read or write any other file.
+
+Batch requests, verifications and the response headers of downloads time out
+after `lfs.activitytimeout` seconds, 60 unless set; git-lfs's own default is
+30. An upload gets that much plus one second for every 64 KiB of the object,
+so a large object on a slow link is not cut off.
 
 ## Credentials
 
