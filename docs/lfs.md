@@ -13,9 +13,8 @@ nav_order: 2.7
 
 ## Add the dependency
 
-Git LFS is the opt-in `libgit4j-lfs` module. It is not published yet: it will
-release with `libgit4j-api`, under the same version, from the next release
-after its release wiring lands. Add it next to the API and there is nothing to call or
+Git LFS is the opt-in `libgit4j-lfs` module, released with `libgit4j-api` under
+the same version. Add it next to the API and there is nothing to call or
 configure:
 
 ```xml

@@ -6,7 +6,7 @@ on:
       artifact:
         required: true
         type: choice
-        options: [libgit4j-api, libgit4j-libgit2]
+        options: [libgit4j-api, libgit4j-lfs, libgit4j-libgit2]
       version:
         description: A version one registry already has, to copy with its signatures to the other
         required: true

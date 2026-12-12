@@ -118,7 +118,7 @@ without a signature anywhere are signed.
 
 The copy refuses to start while a run of the workflow that publishes the
 artifact has not finished: `main.yml` for libgit4j-libgit2, `release.yml` for
-libgit4j-api. Run it again once that run is done. The check happens only when
+libgit4j-api and libgit4j-lfs. Run it again once that run is done. The check happens only when
 the copy starts. A Main or Release run that begins after that can still
 publish beside the copy, so hold merges to `main` and releases until the copy
 finishes.
@@ -141,10 +141,12 @@ libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<pa
 2. The CI [platform matrix]({{ site.baseurl }}{% link architecture.md %}#platforms) runs
    every test on each platform's runner against the libgit4j-libgit2 in
    `<libgit4j-libgit2.version>`.
-3. The `package` job builds the api jar, its sources and Javadoc jars and its
-   consumer POM once with `-Drevision=<version>`, from the JDK, Maven wrapper
-   and dependencies the build cached. `publish.yml` signs and publishes them,
-   as above.
+3. `release-artifact.yml` runs once for libgit4j-api and once for
+   libgit4j-lfs, under the same version. Each finds which registries already
+   have its artifact. Its `package` job builds the jar, its sources and Javadoc
+   jars and its consumer POM once with `-Drevision=<version>`, from the JDK,
+   Maven wrapper and dependencies the build cached. `publish.yml` signs and
+   publishes them, as above.
 
    Once either registry has them, the `attach` job attaches the jars from
    that same source to the release.

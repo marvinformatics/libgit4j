@@ -46,7 +46,7 @@ jobs:
         run: .github/scripts/deploy-snapshot.sh "${RUNNER_TEMP}/libgit4j-libgit2" libgit4j-libgit2 "${VERSION}"
 
   api-snapshot:
-    name: deploy the libgit4j-api snapshot to GitHub Packages
+    name: deploy the libgit4j-api and libgit4j-lfs snapshots to GitHub Packages
     needs: [build, libgit2-snapshot]
     if: >-
       !cancelled() && needs.build.result == 'success' && endsWith(needs.build.outputs.version, '-SNAPSHOT')
@@ -65,15 +65,18 @@ jobs:
           cache: restore
           platform: linux
 
-      - name: Build the api jar, its sources and Javadoc, and its consumer POM, and deploy them
+      - name: Build the api and lfs jars, their sources and Javadoc, and their consumer POMs, and deploy them
         run: |
           version="$(.github/scripts/pom-property.sh revision)"
-          ./mvnw -B -ntp install -Prelease -DskipTests -pl api -am
-          files="${RUNNER_TEMP}/libgit4j-api"
-          mkdir -p "${files}"
-          cp api/target/libgit4j-api-"${version}"{.jar,-sources.jar,-javadoc.jar} "${files}/"
-          cp "${HOME}/.m2/repository/com/marvinformatics/libgit4j/libgit4j-api/${version}/libgit4j-api-${version}.pom" "${files}/"
-          .github/scripts/deploy-snapshot.sh "${files}" libgit4j-api "${version}"
+          ./mvnw -B -ntp install -Prelease -DskipTests -pl api,lfs -am
+          for module in api lfs; do
+            artifact="libgit4j-${module}"
+            files="${RUNNER_TEMP}/${artifact}"
+            mkdir -p "${files}"
+            cp "${module}/target/${artifact}-${version}"{.jar,-sources.jar,-javadoc.jar} "${files}/"
+            cp "${HOME}/.m2/repository/com/marvinformatics/libgit4j/${artifact}/${version}/${artifact}-${version}.pom" "${files}/"
+            .github/scripts/deploy-snapshot.sh "${files}" "${artifact}" "${version}"
+          done
 
   state:
     name: libgit4j-libgit2 ${{ needs.build.outputs.version }} release state

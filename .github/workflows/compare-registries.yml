@@ -14,7 +14,7 @@ on:
       artifact:
         required: true
         type: choice
-        options: [libgit4j-api, libgit4j-libgit2]
+        options: [libgit4j-api, libgit4j-lfs, libgit4j-libgit2]
       version:
         description: The published version to compare, e.g. 0.2.0 or 2.0.0-rc.1-3
         required: true
