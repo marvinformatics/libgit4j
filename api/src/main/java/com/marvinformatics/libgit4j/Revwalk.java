@@ -43,7 +43,7 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
     try (Arena arena = Arena.ofConfined()) {
       Native.check(git2().git_revwalk_push(requireOpenPointer(), Native.allocateNativeOid(arena, commit)));
     }
-    starts.add(() -> List.of(commit));
+    starts.add(() -> commitOf(commit.toString()));
     return this;
   }
 
@@ -94,7 +94,7 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
     try (Arena arena = Arena.ofConfined()) {
       Native.check(git2().git_revwalk_hide(requireOpenPointer(), Native.allocateNativeOid(arena, commit)));
     }
-    bottoms.add(() -> List.of(commit));
+    bottoms.add(() -> commitOf(commit.toString()));
     return this;
   }
 
@@ -148,7 +148,9 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
    * the paths; a merge that matches one parent follows only that parent, so changes that came in
    * only through its other parents are left out too, as in git and JGit. A path is a pathspec as
    * in {@link DiffOptions#pathspecs}: a file, a directory, or a pattern such as {@code *.c}.
-   * Renames are not followed. The whole walk is read on the first {@link #next()}.
+   * Renames are not followed. The whole walk is read on the first {@link #next()}. Like the rest of
+   * the configuration, the paths are forgotten when the walk ends or fails, and {@link
+   * PackBuilder#insertWalk} refuses a walk that has them.
    *
    * @param paths relative to the work tree, with {@code /} as separator; empty walks every commit
    */
@@ -178,13 +180,18 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
       return next;
     }
     if (simplified == null) {
-      List<Oid> walked = new ArrayList<>();
-      for (Optional<Oid> next = nextWalked(); next.isPresent(); next = nextWalked()) {
-        walked.add(next.orElseThrow());
+      try {
+        List<Oid> walked = new ArrayList<>();
+        for (Optional<Oid> next = nextWalked(); next.isPresent(); next = nextWalked()) {
+          walked.add(next.orElseThrow());
+        }
+        simplified =
+            PathSimplification.shown(owner(), paths, firstParentOnly, walked, resolve(starts), resolve(bottoms))
+                .iterator();
+      } catch (RuntimeException failure) {
+        Directories.cleanUpAfter(failure, this::reset);
+        throw failure;
       }
-      simplified =
-          PathSimplification.shown(owner(), paths, firstParentOnly, walked, resolve(starts), resolve(bottoms))
-              .iterator();
     }
     if (simplified.hasNext()) {
       return Optional.of(simplified.next());
@@ -205,7 +212,11 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
     }
   }
 
-  private void forgetConfiguration() {
+  boolean hasPaths() {
+    return !paths.isEmpty();
+  }
+
+  void forgetConfiguration() {
     starts.clear();
     bottoms.clear();
     paths = List.of();

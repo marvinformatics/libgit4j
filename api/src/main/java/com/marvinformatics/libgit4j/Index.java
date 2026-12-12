@@ -136,12 +136,15 @@ public final class Index extends NativeHandle {
    * @param path relative to the working tree, with {@code /} as separator
    * @param stage 0 for a file without a conflict; 1, 2 and 3 for the ancestor, ours and theirs of a
    *     conflict
+   * @throws IllegalArgumentException if {@code stage} is not 0 to 3
    */
   public Optional<IndexEntry> entry(String path, int stage) {
     try (Arena arena = Arena.ofConfined()) {
       return Optional.ofNullable(
           IndexEntry.fromNativeOrNull(
-              git2().git_index_get_bypath(requireOpenPointer(), arena.allocateFrom(path), stage)));
+              git2()
+                  .git_index_get_bypath(
+                      requireOpenPointer(), arena.allocateFrom(path), IndexEntry.requireStage(stage))));
     }
   }
 
@@ -166,10 +169,12 @@ public final class Index extends NativeHandle {
    * {@code stage} ({@code git_index_remove}, git2-rs {@code Index::remove}).
    *
    * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such entry
+   * @throws IllegalArgumentException if {@code stage} is not 0 to 3
    */
   public void remove(String path, int stage) {
     try (Arena arena = Arena.ofConfined()) {
-      Native.check(git2().git_index_remove(requireOpenPointer(), arena.allocateFrom(path), stage));
+      Native.check(
+          git2().git_index_remove(requireOpenPointer(), arena.allocateFrom(path), IndexEntry.requireStage(stage)));
     }
   }
 

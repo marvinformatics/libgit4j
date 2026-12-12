@@ -2,6 +2,7 @@ package com.marvinformatics.libgit4j.it;
 
 import static com.marvinformatics.libgit4j.it.GitCli.git;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Oid;
@@ -78,6 +79,22 @@ class PackIT {
     git(workTree, "prune-packed");
     assertThat(git(workTree, "count-objects", "-v")).contains("count: 0\n");
     git(workTree, "fsck", "--full", "--strict");
+  }
+
+  @Test
+  void refusesAWalkLimitedToPathsAndForgetsAWalkItRan() {
+    try (Repository repository = Repository.open(workTree);
+        PackBuilder packBuilder = repository.packBuilder();
+        Revwalk limited = repository.revwalk().pushGlob("*").paths(List.of("a.txt"));
+        Revwalk everything = repository.revwalk().pushGlob("*")) {
+      assertThatThrownBy(() -> packBuilder.insertWalk(limited)).isInstanceOf(IllegalArgumentException.class);
+      assertThat(packBuilder.objectCount()).isZero();
+
+      packBuilder.insertWalk(everything);
+
+      assertThat(everything.next()).isEmpty();
+      assertThat(packBuilder.objectCount()).isPositive();
+    }
   }
 
   @Test

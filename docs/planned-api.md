@@ -246,7 +246,8 @@ it.
 stage, size and modification time. `add(IndexEntry)` is `git update-index
 --add --cacheinfo`, at any stage, without touching the work tree; `remove(path,
 stage)` drops one stage, `removeAll(pathspecs)` is `git rm --cached -r`,
-`updateAll(pathspecs)` is `git add -u`, and `clear()` empties the index.
+`updateAll(pathspecs)` is `git add -u`, and `clear()` empties the index. A
+stage outside 0 to 3 fails with `IllegalArgumentException`.
 
 ## MergeOptions
 
@@ -482,8 +483,10 @@ takes `TOPOLOGICAL`, `TIME` and `REVERSE`; `firstParentOnly()` is
 commits that change a path, with git's default history simplification, so a
 merge that matches one parent under the paths follows only that parent.
 libgit2's own path filter follows every parent, so libgit4j ports git's rule.
-`reset()` clears the pushed and hidden commits, the sorting,
-`firstParentOnly()` and the paths. A missing reference fails with
+A commit hidden through an annotated tag counts as hidden directly, as with
+git's `^tag`. `PackBuilder.insertWalk` refuses a walk with paths.
+`reset()`, the end of a walk and a failed walk clear the pushed and hidden
+commits, the sorting, `firstParentOnly()` and the paths. A missing reference fails with
 `errorClass()` `REFERENCE`, and a glob reaching outside `refs/` matches
 nothing.
 
