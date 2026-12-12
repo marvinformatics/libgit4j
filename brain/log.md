@@ -337,3 +337,6 @@ Append-only. One entry per ingest, newest last.
   `known_hosts` is spelled out. In the master plan, group 4's "history
   graphs" means wrapping the commit-graph writer, and JGit's `PlotWalk` is
   under what libgit2 cannot do, since libgit2 has no graph layout.
+  `no-autoload-config` gives the manager's reason: a user-creatable
+  `OPENSSLDIR` on Windows (the CVE-2019-1552 class), while Linux's
+  root-owned `/etc/ssl` keeps autoload.

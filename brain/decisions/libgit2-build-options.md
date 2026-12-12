@@ -38,8 +38,11 @@ Linux CA certificates also stay as they are. The static OpenSSL looks only in
 - **OpenSSL built with `no-autoload-config`** on macOS and Windows. Departs
   from the four, which use the OS's TLS there and ship no OpenSSL to
   configure. Reason: a static OpenSSL would otherwise read `openssl.cnf`
-  from the directory baked in at build time, which nobody controls on the
-  user's machine. Linux keeps the root-owned distro config.
+  from the `OPENSSLDIR` baked in at build time. On Windows that can be a
+  directory any local user may create, the CVE-2019-1552 class: a planted
+  `openssl.cnf` could load a malicious provider or engine into the process.
+  Linux keeps autoload, because `/etc/ssl` is root-owned and carries the
+  distro's crypto-policies.
 - **DSA and SHA-1 `ssh-rsa` off.** Follows OpenSSH, which disabled both.
 - **Strict `known_hosts`.** Follows libgit2's default and git2-rs. With no
   certificate-check callback, libgit2 accepts only hosts listed in
