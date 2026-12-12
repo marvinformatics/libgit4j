@@ -52,8 +52,11 @@ sources:
 - 0.3.0 is now the one big release, with no intermediate API releases
   before it: JGit parity ([feature complete](feature-complete.md)),
   interactive rebase included. `v0.3.0` is cut once every JGit task libgit2
-  can do works, against libgit4j-libgit2 rc.1-3 (#32), and goes to Central
-  and GitHub Packages with signatures checked on both. #40 to #49 are
+  can do works, against the libssh2 build of libgit4j-libgit2
+  ([SSH through libssh2](ssh-libssh2.md)), and goes to Central and GitHub
+  Packages with signatures checked on both, together with that
+  libgit4j-libgit2. Until then both publish snapshots to GitHub Packages only
+  ([snapshot phase](snapshot-phase.md)). #40 to #49 are
   merged; the remaining tasks from `docs/coming-from-jgit.md` follow one PR
   at a time. The master plan's
   [0.3.0 work list](../plan/master-plan.md#still-needed-for-030) tracks them.

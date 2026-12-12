@@ -289,3 +289,17 @@ Append-only. One entry per ingest, newest last.
   `GIT_SSH`. The security follow-ups row is split by item, checked on
   `main`: ownership and `safe.directory` done (#9, #11); the sideband line
   buffer (no size limit) and libgit2 removing its working directory planned.
+- Owner: "Keep working with snapshots until all examples we are going to
+  implement are implemented. Publish snapshots to ghrc only." Owner dialog,
+  asked whether that covers libgit4j-libgit2 despite the AGENTS.md line on
+  publishing every new version to Central: "Both as snapshots". New
+  [snapshot phase](decisions/snapshot-phase.md): libgit4j `0.3.0-SNAPSHOT`
+  and libgit4j-libgit2 snapshots go to GitHub Packages only until every
+  planned 0.3.0 example works, then both go to Central together. It amends
+  [libgit2 versioning](decisions/libgit2-versioning.md) for the phase;
+  recorded as resolved in [conflicts.md](conflicts.md). Agent A owns the CI
+  change, before the libssh2 PR.
+- From #61's review: 0.3.0 targets the libssh2 build of libgit4j-libgit2,
+  not rc.1-3; agent B's SSH design note is done and dropped from its list;
+  [SSH exec](decisions/ssh-exec.md)'s resolved question is cut to one
+  line, its history kept here.

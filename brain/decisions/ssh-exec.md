@@ -28,27 +28,11 @@ this? ... Handle it the same way."
 dependency. LibGit2Sharp does the same; git2-rs, pygit2 and Rugged use
 libssh2.
 
-## Question, resolved on 2026-12-12
+## Superseded
 
-This decision went against the four-bindings consensus it was meant to
-follow ("Handle it the same way"): three of the four use libssh2, and the only
-reason given for exec was no new native dependency. That was the manager's
-slip in #22, not an owner conflict.
-
-It surfaced with the JGit task "SSH keys through the API". libgit2 runs
-`core.sshCommand` and `GIT_SSH` without a shell, so `ssh -i key` can't be set
-per repository, and `GIT_SSH_COMMAND` is process-wide (Java can't set
-environment variables). A generated per-operation wrapper script is fragile:
-`noexec` temp folders, and `cmd.exe` argument injection on Windows.
-
-Dialog, 2026-12-12, asked what 0.3.0 should do (options: "Document + upstream
-(Recommended)", "Build with libssh2", "Wrapper script"). The owner answered:
-"Let's see if I understand this. We picked a ssh implementation that lead
-into this limitation?! And picking a different implementation (libssh2) is a
-very of jail card?"
-
-Resolved: the owner answered "Switch to libssh2 (Recommended)"; see
-[SSH through libssh2](ssh-libssh2.md).
+Superseded on 2026-12-12 because it went against the four-bindings consensus;
+see [SSH through libssh2](ssh-libssh2.md) and the 2026-12-12 entries in
+[log.md](../log.md).
 
 ## Status
 

@@ -52,6 +52,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Brain-only and markdown-only PRs run a light build](decisions/light-ci-for-docs-only.md)
 - [Publish to Maven Central and GitHub Packages in parallel](decisions/central-and-github-packages.md)
 - [Every registry holds the same files, checksums and signatures](decisions/identical-artifacts-and-signatures.md)
+- [Snapshots to GitHub Packages only until 0.3.0's examples are done](decisions/snapshot-phase.md)
 - [0.1.0, 0.2.0 from main, then JGit parity as one big 0.3.0](decisions/one-big-release.md)
 - [Bump PRs come from the marvinformatics GitHub App](decisions/org-bot.md)
 - [Squash-only merges, and no rewrite of main](decisions/squash-only.md)
