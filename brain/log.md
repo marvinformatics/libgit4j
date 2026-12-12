@@ -540,3 +540,32 @@ Append-only. One entry per ingest, newest last.
   requested oid and size are acted on; an IT covers a hostile path) and the
   fail-closed extension start (the first failure cached and rethrown,
   without the class lock). #76 is fixed, in re-review, not outstanding.
+- From #88's review: pages keep the current state and history stays here.
+  [LFS module](decisions/lfs-module.md) drops how the Feign issue was found
+  and its comment count, and #76's head SHA.
+- [#82](https://github.com/marvinformatics/libgit4j/pull/82), agent C's
+  bindings PR, came back with changes requested: an implementation Javadoc
+  on a private generator method, and a possible silent overload drop when
+  widening. Agent C is fixing both.
+- #76's re-review came back with changes requested; the security fixes
+  passed. Must-fix: Feign's 60 s read timeout covers the whole upload, so
+  any upload over 60 s fails; uploads get no total timeout or one scaled to
+  size, while batch, verify and download keep 60 s. Should-fix: the LFS
+  store goes in the common dir (`.git/lfs/objects`, as git-lfs), batch
+  requests in chunks of 100 (git-lfs's `lfs.transfer.batchSize`), and
+  `PushContext.credentialsFor`'s Javadoc must match its behaviour. Agent C
+  does #82 first, then these. Recorded in
+  [LFS module](decisions/lfs-module.md).
+- [#72](https://github.com/marvinformatics/libgit4j/pull/72) merged as
+  a13242c: submodule deinit and sync, pack references and `PackBuilder` are
+  done, with a row in "API wrapped so far".
+  [#85](https://github.com/marvinformatics/libgit4j/pull/85) merged as
+  d46f276: the GitHub Packages repository moved to `.mvn/settings.xml`,
+  which keeps Maven's origin-bound credentials and has no warning.
+  [#86](https://github.com/marvinformatics/libgit4j/pull/86) merged as
+  68d2e37: registry calls honour 429 `Retry-After`, bounded to 5 minutes per
+  request. Both are in [snapshot phase](decisions/snapshot-phase.md).
+- Statuses: #77 (archive, re-done) and
+  [#87](https://github.com/marvinformatics/libgit4j/pull/87) (name-rev, a
+  port of git's `name_rev`) are in review. Agent B took over group 3
+  (amend, index entries, log by path) from agent A.

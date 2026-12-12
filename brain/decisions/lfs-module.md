@@ -45,13 +45,11 @@ sources:
   downloads and uploads. `libgit4j-api` takes no Feign dependency.
 - **Uploads are held in memory**, since Feign sends a request body as one
   byte array; downloads stream. The owner chose this over sending uploads
-  through the JDK HttpClient, and asked for an upstream Feign issue
-  requesting streaming request bodies. Agent C found it already tracked, so
-  none was opened: [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)
-  is the tracking issue (open, 51 comments), with
-  [OpenFeign/feign#220](https://github.com/OpenFeign/feign/issues/220) open
-  since 2015. Feign PRs #3360 and #3396, merged in the 14.x branch, make
-  `Request.Body` streaming-ready. `docs/lfs.md` and the over-limit error
+  through the JDK HttpClient. Streaming is tracked upstream in
+  [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)
+  (with [feign#220](https://github.com/OpenFeign/feign/issues/220)); Feign
+  PRs #3360 and #3396 in 14.x make `Request.Body` streaming-ready.
+  `docs/lfs.md` and the over-limit error
   link #2734.
 - **Upload size limit** (the manager's addition): #76 checks the size, so an
   object over 2,147,483,639 bytes fails the push before any reference moves,
@@ -87,12 +85,14 @@ sources:
 
 ## What #76 builds
 
-[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2. The
-oid trust fix, the extension start rules and the size check above are fixed
-in #76, in re-review (head b689082): `LocalStore` rejects anything but 64
-lowercase hex, only batch answers matching the requested oid and size are
-acted on, an IT covers a hostile path, and the first extension failure is
-cached and rethrown without the class lock. It builds:
+[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, has
+changes requested; agent C takes them after
+[#82](https://github.com/marvinformatics/libgit4j/pull/82). The oid trust
+fix, the extension start rules and the size check above passed review:
+`LocalStore` rejects anything but 64 lowercase hex, only batch answers
+matching the requested oid and size are acted on, an IT covers a hostile
+path, and the first extension failure is cached and rethrown without the
+class lock. It builds:
 
 - the opt-in `libgit4j-lfs` module: Feign 13.19 on the JDK HttpClient,
   Gson 2.15.0, extensions found through `ServiceLoader`;
@@ -101,6 +101,18 @@ cached and rethrown without the class lock. It builds:
 - git-lfs endpoint discovery;
 - not supported: ssh `git-lfs-authenticate`, transfer adapters other than
   `basic`, locking, prune.
+
+Still to fix in #76:
+
+- **Upload timeout** (must-fix): Feign's 60 s read timeout covers the whole
+  upload, so any upload over 60 s fails. Uploads get no total timeout or one
+  scaled to size; batch, verify and download keep 60 s.
+- **Store location:** the LFS store goes in the common dir,
+  `.git/lfs/objects`, as git-lfs does, not the per-worktree gitdir.
+- **Batch size:** batch requests go in chunks of 100, as git-lfs's
+  `lfs.transfer.batchSize` does.
+- **Javadoc:** `PushContext.credentialsFor`'s Javadoc must match its
+  behaviour.
 
 Release wiring for `libgit4j-lfs` is a follow-up after
 [#66](https://github.com/marvinformatics/libgit4j/pull/66) (the snapshot phase).

@@ -36,7 +36,12 @@ sources:
   the [identical artifacts and signatures](identical-artifacts-and-signatures.md)
   flow.
 - **Cost:** GitHub Packages needs a token even for public packages, so every
-  local and CI build needs GitHub credentials during the phase.
+  local and CI build needs GitHub credentials during the phase. The
+  repository is declared in `.mvn/settings.xml`, which keeps Maven's
+  origin-bound credentials and gives no warning
+  ([#85](https://github.com/marvinformatics/libgit4j/pull/85)). Registry
+  calls honour a 429's `Retry-After`, bounded to 5 minutes per request
+  ([#86](https://github.com/marvinformatics/libgit4j/pull/86)).
 - **Who and when:** agent A owns the CI change, and it lands before the
   libssh2 `libgit2/` PR ([SSH through libssh2](ssh-libssh2.md)).
 
