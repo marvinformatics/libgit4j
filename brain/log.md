@@ -213,3 +213,11 @@ Append-only. One entry per ingest, newest last.
   sends `object-format` on push, fails early when the object formats differ,
   and adds tests over `git://`, not HTTP or SSH. Linked from
   [upstream fixes](decisions/upstream-libgit2-fixes.md) and the master plan.
+- Owner: "How many agents working in parallel on examples?" Owner dialog:
+  "Two agents (Recommended)". Agent A takes groups 1, 3 and 5 and
+  interactive rebase; agent B takes groups 2, 4 and 6, the LFS filter and
+  pre-push hooks, and the SSH design note. That split is the manager's; the
+  option text put diffs on the read side, but they are in group 4. Recorded in
+  the [master plan](plan/master-plan.md)'s Delivery section. Raised with the
+  manager: the plan's question counted interactive rebase in the 0.3.0 work,
+  while the brain records it as deferred past 0.3.0.
