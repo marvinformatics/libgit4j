@@ -133,13 +133,22 @@ takes the light path (only `.md` files, not `docs/examples.md`,
 `docs/introduction.md` or `docs/advanced.md`, nothing under `libgit2/`;
 [light build for markdown-only PRs](light-ci-for-docs-only.md))
 skips the gate and merges normally, the owner's decision ("Except docs and
-brain only prs"). The detection is the manager's reading, open to the
-owner's override: a required job checks the latest completed Main run,
-and cancelled runs are ignored. "Red" means Main's `build / ci` test result
-failed; a deploy or publish failure, or a macOS row cancelled without a
-runner, doesn't block PRs (a follow-up gate PR from agent A). Because the
-gate runs only at PR CI time, the merger also confirms that `main`'s
-latest finished tests are green before merging.
+brain only prs").
+
+The detection, the manager's readings within "Fail, admin bypass", open
+to the owner's override, refined in
+[#135](https://github.com/marvinformatics/libgit4j/pull/135):
+
+- "Red" means the latest finished, non-cancelled Main run's tests failed:
+  its `build / ci` check isn't success and a test row failed or was
+  skipped. A failed deploy or publish job, or a macOS row cancelled
+  before any step ran, isn't red.
+- A Main run still in progress for the PR's base only adds a notice; the
+  gate still reads the latest finished run.
+- If the GitHub API fails, or a run has no recognisable test jobs, the
+  gate fails (fails closed).
+- The gate runs only at PR CI time, so the merger checks `main`'s latest
+  finished tests before every merge.
 
 Rows and gate are applied in
 [#127](https://github.com/marvinformatics/libgit4j/pull/127), merged as
@@ -162,10 +171,16 @@ each libgit2 native key is saved per classifier.
 
 Maven `-T` stays off, the owner's decision ("Keep -T off (Recommended)"):
 the modules form a chain (api, then lfs, then tests), so #125 measured no
-gain. It can be turned on if independent modules appear. This is pending:
-the owner then asked whether Maven 4 parallelizes per phase, and agent A
-is measuring Maven 4's concurrent builder (`-b concurrent`, per-phase
-scheduling), so the decision may change.
+gain. It can be turned on if independent modules appear. The owner then
+asked whether Maven 4 parallelizes per phase, and agent A measured on
+Maven 4.0.0-rc-7. The decision stands:
+
+- the default builder and `-T 1C` are equal: about 29 s locally, and
+  about 59 s against 61 s on 4 CPUs. The ITs module takes 75 to 80% of
+  the wall time and depends on api;
+- the concurrent builder (`-b concurrent`) is defective: on
+  `clean install` it skips testCompile, surefire and failsafe while
+  reporting BUILD SUCCESS, and with `verify` it installs without jars.
 
 The rest of the design, the manager's, open to the owner's override:
 
@@ -177,8 +192,9 @@ The rest of the design, the manager's, open to the owner's override:
   71b7bb6, builds the test fixtures with `git fast-import`.
 - Who and when: agent A, as the top priority ("Make faster build top
   priority.", then "Do PR speed up first"). #125, #126 and #127 merged in
-  that order, then #116; #110 and #111 are next. Left:
-  the gate follow-up and the concurrent-builder measurement.
+  that order, then #116; #110 and #111 are next. The gate follow-up,
+  [#135](https://github.com/marvinformatics/libgit4j/pull/135), merged as
+  dbdb708.
 
 ## Replaced
 

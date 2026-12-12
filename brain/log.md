@@ -1136,3 +1136,77 @@ Append-only. One entry per ingest, newest last.
   [CI and caching](concepts/ci-and-caching.md),
   [testing](concepts/testing.md) and the [brain schema](AGENTS.md).
   [Git facade](decisions/git-facade.md) and the facade row record both.
+- Manager: agent A measured on Maven 4.0.0-rc-7. The default builder and
+  `-T 1C` are equal, about 29 s locally and 59 s against 61 s on 4 CPUs;
+  the ITs module takes 75 to 80% of the wall time and depends on api.
+  `-b concurrent` skips testCompile, surefire and failsafe on
+  `clean install` while reporting BUILD SUCCESS, and with `verify` installs
+  without jars. The owner's "Keep -T off" stands and is no longer pending
+  ([full suite on main](decisions/full-suite-on-main.md), the faster-build
+  row, [CI and caching](concepts/ci-and-caching.md)). The gate follow-up
+  is #135, open.
+- Manager's decisions for facade PR 2 (agent B, `api/facade-history`),
+  applying the owner's "Methods without args on git will act like a
+  builder, and only do anything after `call()`": every no-argument
+  builder ends in `call()`, with modes as flags mirroring git's
+  (`tag().delete().name(n).call()`, `branch().list().call()`) and INVALID
+  for contradictory settings; shortcuts with arguments run at once
+  (`tag(name)`, `branch(name)`, `checkout(rev)`, `restore(paths)`,
+  `reset(rev, type)`, `show(rev)`); the method is `checkout` because
+  `switch` is a Java keyword, and results report `git switch` where git
+  would. Commands: log, show, diff, tag, branch, checkout, restore, reset.
+  The credential-helper follow-up is #139, open: `git credential fill`,
+  needing git on the `PATH`, with an approve and reject follow-up planned.
+  [Git facade](decisions/git-facade.md) and the facade row follow.
+- Manager's readings within the owner's "Fail, admin bypass", refined in
+  #135 (open): "red" means the latest finished, non-cancelled Main run's
+  tests failed (its `build / ci` check isn't success and a test row failed
+  or was skipped), not a failed deploy or publish job or a macOS row
+  cancelled before any step ran; a Main run in progress for the PR's base
+  only adds a notice; an API failure or a run with no recognisable test
+  jobs fails the gate closed; the merger checks `main`'s latest finished
+  tests before every merge, since the gate runs only at PR CI time.
+  [Full suite on main](decisions/full-suite-on-main.md), the faster-build
+  row and [CI and caching](concepts/ci-and-caching.md) follow.
+- Manager: #139 merged as 0ed7119, the credential helper through
+  `git credential fill` (git on the `PATH`), non-interactive with
+  `GCM_INTERACTIVE=never` and `GCM_GUI_PROMPT=false` (the macOS keychain
+  and libsecret may still prompt); interruptible, credentials counted per
+  origin, and `withFetchOptions` keeping given credentials in either
+  order, a gap found as the first consumer moved to the facade. Approve
+  and reject are planned. The first consumer now uses `Git.builder()`.
+  #141, facade PR 2, is open: log, show, diff, tag, branch, checkout,
+  restore and reset with builder flags and INVALID refusals; the manager
+  renamed the query `Git.branch()` to `currentBranch()`, since `branch()`
+  is now the builder and the snapshot isn't released; `restore` of an
+  unmatched pathspec fails like git. #142 is open:
+  `Submodule.setUrl(String)` writes the local config, not `.gitmodules`,
+  because the first consumer rewrites submodule URLs before update, plus
+  #139's follow-ups. [Git facade](decisions/git-facade.md) and the facade
+  row follow.
+- Manager's decisions for facade PR 3 (agent B): merge, rebase, stash,
+  remote, mv, cherry-pick and revert. Content conflicts return the outcome
+  CONFLICTS with the paths and leave the repository mid-operation, as git
+  and JGit do; local changes in the way throw CONFLICT and change nothing.
+  `--continue` is `resume()`, since `continue` is a Java keyword.
+  `rebase -i` is out of PR 3, planned as a typed todo list on top of
+  `RebaseSquash`. Cherry-pick and revert sequences persist in git's own
+  `.git/sequencer` format, so the git CLI and a new `Git` can both
+  continue them. `merge` takes one revision (libgit2 has no octopus);
+  `mv` is a file move plus an index update (libgit2 has no `mv`).
+  [Git facade](decisions/git-facade.md) and the facade row follow.
+- Manager: #135 merged as dbdb708, the gate follow-up.
+  #141, facade PR 2, merged as b496b8a, with the manager's readings:
+  `restore --staged` on an unborn branch fails with UNBORN_BRANCH like
+  git; `checkout("HEAD")` stays on the branch; `show()` gives the commit
+  header plus the first-parent patch, with no tag header and no combined
+  diff; a mixed reset doesn't print git's "Unstaged changes" list. #142
+  merged as 56a785d (`Submodule.setUrl`). #140 merged as f6d9ec6: Maven's
+  HTTP retry count is raised to 10, about 4.6 minutes, because resolver
+  2.0.23's default of 3 retries, about 30 s, was shorter than Central's
+  429 window; the earlier re-run on #110 was a retry, not a fix. #139's
+  first Main run, on 0ed7119, was green on Windows and macOS.
+  [Git facade](decisions/git-facade.md),
+  [full suite on main](decisions/full-suite-on-main.md),
+  [CI and caching](concepts/ci-and-caching.md) and the master-plan rows
+  follow.

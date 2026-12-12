@@ -128,6 +128,14 @@ sources:
   - `git.addAll()` is a no-argument shortcut that runs at once, the
     owner's own example and an exception to "Methods without args on git
     will act like a builder".
+  - For facade PR 2, the manager's decisions applying that rule:
+    - every no-argument builder ends in `call()`, and its modes are flags
+      mirroring git's (`tag().delete().name(n).call()`,
+      `branch().list().call()`), with INVALID for contradictory settings;
+    - shortcuts with arguments run at once: `tag(name)`, `branch(name)`,
+      `checkout(rev)`, `restore(paths)`, `reset(rev, type)`, `show(rev)`;
+    - the method is named `checkout` because `switch` is a Java keyword;
+      results report `git switch` where git would.
 - **Push, fetch and pull need no arguments:** `git.push()`, `git.fetch()`
   and `git.pull()` run at once, like `addAll()`, the owner's exceptions to
   "Methods without args on git will act like a builder". Advanced
@@ -197,9 +205,50 @@ sources:
   0c44e40, with two should-fixes from #116 folded in, and docs follow-ups
   in [#137](https://github.com/marvinformatics/libgit4j/pull/137), merged
   as e62c1e2 (a runnable introduction, local push examples, a pull
-  pointer, a handle-closing example). PR 2 (log, diff, show, branch,
-  checkout/switch, restore, reset, tag) and PR 3 come next, after the
-  credential-helper follow-up.
+  pointer, a handle-closing example).
+
+  The credential helper landed in
+  [#139](https://github.com/marvinformatics/libgit4j/pull/139), merged as
+  0ed7119. It runs `git credential fill`, so it needs git on the `PATH`,
+  non-interactively with `GCM_INTERACTIVE=never` and
+  `GCM_GUI_PROMPT=false`; the macOS keychain and libsecret may still
+  prompt. It is interruptible, credentials are counted per origin, and
+  `withFetchOptions` keeps given credentials in either order, a gap found
+  as the first consumer moved to the facade. Approve and reject are
+  planned. The first consumer now uses `Git.builder()`.
+
+  PR 2, [#141](https://github.com/marvinformatics/libgit4j/pull/141),
+  merged as b496b8a: log, show, diff, tag, branch, checkout, restore and
+  reset, with builder flags and INVALID refusals. The manager renamed the
+  query `Git.branch()` to `currentBranch()`, because `branch()` is now the
+  builder and the snapshot isn't released. `restore` of an unmatched
+  pathspec fails like git. The manager's readings:
+  - `restore --staged` on an unborn branch fails with UNBORN_BRANCH, like
+    git;
+  - `checkout("HEAD")` stays on the branch;
+  - `show()` gives the commit header plus the first-parent patch, with no
+    tag header and no combined diff;
+  - a mixed reset doesn't print git's "Unstaged changes" list.
+
+  PR 3, agent B, brings merge, rebase, stash, remote, mv, cherry-pick and
+  revert. The manager's decisions for it:
+  - content conflicts return the outcome CONFLICTS with the paths and
+    leave the repository mid-operation, as git and JGit do; local changes
+    in the way throw CONFLICT and change nothing;
+  - `--continue` is named `resume()`, because `continue` is a Java
+    keyword;
+  - `rebase -i` is out of PR 3, planned as a typed todo list on top of
+    `RebaseSquash`;
+  - cherry-pick and revert sequences persist in git's own `.git/sequencer`
+    format, so the git CLI and a new `Git` can both continue them;
+  - `merge` takes one revision, since libgit2 has no octopus merge;
+  - `mv` is a file move plus an index update, since libgit2 has no `mv`.
+
+  [#142](https://github.com/marvinformatics/libgit4j/pull/142), merged as
+  56a785d: `Submodule.setUrl(String)` writes the local config
+  (`git config submodule.<name>.url`), not `.gitmodules`, because the
+  first consumer rewrites submodule URLs before update; it also carries
+  #139's follow-ups.
 
 ## Replaced
 
