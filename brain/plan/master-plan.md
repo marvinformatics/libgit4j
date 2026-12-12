@@ -17,6 +17,10 @@ sources:
   - owner 2026-12-12 "One extra agent to LFS"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
+  - owner dialog 2026-12-11 "v0.1.0 after #15 (Recommended)"
+  - owner 2026-12-10T09:15 (pasted handoff)
+  - README.md
+  - https://github.com/marvinformatics/libgit4j/pull/56
 ---
 
 # libgit4j master plan
@@ -70,6 +74,9 @@ The per-area counts below are from #26.
 | Area | Status | Where |
 |:-----|:-------|:------|
 | libgit2 2.0.0-rc.1 built for six platforms, one jar | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [libgit2 module](../concepts/libgit2-module.md) |
+| Move to libgit2 2.0.0 final once it is released (the handoff the owner pasted on 2026-12-10: "2.0.0-rc.1 now; move to 2.0.0 final when released") | planned | [libgit2 versioning](../decisions/libgit2-versioning.md) |
+| Security follow-ups deferred from the first review: untrusted checkout and `safe.directory`, the sideband buffer, libgit2 removing its working directory | listed as open on 2026-12-11; current status to check | dialog 2026-12-11 "v0.1.0 after #15" |
+| An OpenRewrite pass over the code | listed as open on 2026-12-11; not started | dialog 2026-12-11 "v0.1.0 after #15" |
 | Every libgit2 symbol bound, `BindingsCoverageTest` | done in rc.1-3: all 989 exported symbols bound, checked against the export table; see [the gap](../decisions/bind-and-wrap-everything.md) | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [#21](https://github.com/marvinformatics/libgit4j/pull/21), [#22](https://github.com/marvinformatics/libgit4j/pull/22) |
 | Native loading: cache, temp fallback, `LIBGIT4J_LIBRARY_PATH` | done | [#7](https://github.com/marvinformatics/libgit4j/pull/7), [native loading](../concepts/native-loading.md) |
 | Handle ownership, `GitException` from `git_error_last()` | done | [#6](https://github.com/marvinformatics/libgit4j/pull/6), [handle ownership](../concepts/handle-ownership.md) |
@@ -149,9 +156,9 @@ in the manager's question that libgit2 can do:
 | Read trees and walk them; file modes of tree entries | planned |
 | A file's contents at a commit | planned |
 | List the files of a commit or tag | planned |
-| List remotes, remove a remote, change its URL | planned |
-| Fetch with prune | planned |
-| Pull (fetch then merge; libgit2 has no single call) | planned |
+| List remotes, remove a remote, change its URL | in progress ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) |
+| Fetch with prune | in progress ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) |
+| Pull (fetch then merge; libgit2 has no single call) | in progress ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) |
 | Amend a commit | planned |
 | Inspect or update index entries | planned |
 | Log limited to paths | planned |
@@ -173,7 +180,7 @@ the system `ssh`). Tasks libgit2 cannot do are listed under
 |:-----|:-------|:------|
 | Docs site on GitHub Pages | done | [#1](https://github.com/marvinformatics/libgit4j/pull/1), [docs site](../decisions/docs-site.md) |
 | Tested examples page and "Coming from JGit" | done | [#15](https://github.com/marvinformatics/libgit4j/pull/15), [#20](https://github.com/marvinformatics/libgit4j/pull/20) |
-| Docs refresh: `index.md`, `roadmap.md` and `architecture.md` still show the spike as in progress and a `libgit4j-jgit` module as planned | planned | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
+| Docs refresh: `index.md`, `roadmap.md` and `architecture.md` still show the spike as in progress and a `libgit4j-jgit` module as planned. `README.md` on `main` still says libgit2 ships "as per-platform native jars", "nothing is published yet", and announces the `libgit4j-jgit` module | planned | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
 | Aggregated Javadoc at `/libgit4j/api/` | planned | `docs/releasing.md` |
 | Vanilla GitHub-hosted runners, cached JDK, wrapper and repository | done | [#16](https://github.com/marvinformatics/libgit4j/pull/16), [#18](https://github.com/marvinformatics/libgit4j/pull/18), [CI and caching](../concepts/ci-and-caching.md) |
 | Only `main` saves caches; PRs restore main's nearest cache and pass a pack to the test rows | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [CI and caching](../concepts/ci-and-caching.md) |
@@ -219,6 +226,10 @@ The SSH design note decides whether a per-operation SSH identity and
 `known_hosts` are worth a generated wrapper program. libgit2's `exec`
 transport runs `core.sshCommand` without a shell, and `GIT_SSH_COMMAND` is
 process-wide.
+
+Agent B's finding: libgit2 runs `core.sshCommand` and `GIT_SSH` without a
+shell, and `GIT_SSH_COMMAND` is process-wide, so a per-operation wrapper
+program was judged not worth it. The owner is being asked.
 
 Each agent has its own worktree, Maven repository and ports. Each rebases on
 `main` before review, and the manager merges in order.
@@ -280,6 +291,12 @@ Found while wrapping the 0.3.0 areas:
   tracked files, which `git clean` never does. A `HARD` reset ignores the
   caller's strategy flags and forces
   ([#42](https://github.com/marvinformatics/libgit4j/pull/42)).
+- **`git_remote_rename` in 2.0.0-rc.1 has two bugs.** A remote with extra
+  fetch refspecs ends up half renamed, and config values are written back
+  unescaped, so a backslash, quote or control character corrupts
+  `.git/config`. libgit4j refuses both cases with `NOT_SUPPORTED`
+  ([#56](https://github.com/marvinformatics/libgit4j/pull/56)); both are
+  going upstream.
 - **A rename or copy threshold of 0 means the default, 50**
   (`USE_DEFAULT` in `diff_tform.c`), so libgit4j accepts only 1 to 100
   ([#38](https://github.com/marvinformatics/libgit4j/pull/38)).
@@ -310,8 +327,9 @@ libgit2 bugs are fixed upstream and never patched locally
 ([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Pending:
 [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), which sends
 `object-format` on push, fails early when the object formats differ, and adds
-tests over `git://` (not HTTP or SSH). Other candidates: the shallow SHA-256
-grafts bug and the local transport ignoring the push URL.
+tests over `git://` (not HTTP or SSH). Going upstream: the two
+`git_remote_rename` bugs (#56). Other candidates: the shallow SHA-256 grafts
+bug and the local transport ignoring the push URL.
 
 ## Open questions
 
