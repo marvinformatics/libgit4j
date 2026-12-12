@@ -325,11 +325,15 @@ The steps of `git rebase -i` work through the same loop: `commit` with a
 message is `reword`; changing the index between `next()` and `commit` is
 `edit`; `squash(committer, message)` and `fixup(committer)` fold the step into
 the previous commit, keeping its author and parents, in the work tree or in
-memory. A `null` squash message is git's default: both messages with `#` lines
-removed; `fixup` keeps the previous message. Both fail with
-`IllegalStateException` before the rebase has written a commit, as git refuses
-a leading `squash`. libgit2 replays the steps in their original order, so they
-cannot be reordered or dropped, and there is no `exec`.
+memory. A `null` squash message is git's default: both messages without the
+lines that start with `core.commentChar`, `#` by default; `fixup` keeps the
+previous message as it is. Both fail with `IllegalStateException` before the
+rebase has written a commit, in memory too, as git refuses a leading `squash`.
+libgit2 replays the steps in their original order, so they cannot be reordered
+or dropped, and there is no `exec`. After a squash or fixup, `finish` copies
+the notes of the folded commits to the commit the squash replaced, not to the
+squashed one, since libgit2 rewrites notes from its own list of written
+commits.
 
 `RebaseOptions` is `git rebase --merge` by default. `inMemory(true)` touches
 neither HEAD, the index nor the work tree: each step lands in

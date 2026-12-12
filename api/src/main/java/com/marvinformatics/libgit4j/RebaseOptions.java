@@ -35,6 +35,10 @@ public final class RebaseOptions {
     return this;
   }
 
+  boolean isInMemory() {
+    return inMemory;
+  }
+
   /** The notes reference, such as {@code refs/notes/commits}, whose notes follow rewritten commits. */
   public RebaseOptions rewriteNotesRef(String rewriteNotesRef) {
     this.rewriteNotesRef = rewriteNotesRef;

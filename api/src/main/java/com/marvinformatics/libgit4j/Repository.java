@@ -1109,7 +1109,7 @@ public final class Repository extends NativeHandle {
               pointerOrNull(upstream),
               pointerOrNull(onto),
               options.toNative(optionsArena, squash)));
-      return new Rebase(Native.readPointer(out), this, optionsArena, squash);
+      return new Rebase(Native.readPointer(out), this, optionsArena, squash, options.isInMemory());
     } catch (RuntimeException e) {
       optionsArena.close();
       throw e;
@@ -1133,7 +1133,7 @@ public final class Repository extends NativeHandle {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(git2().git_rebase_open(out, requireOpenPointer(), options.toNative(optionsArena, squash)));
-      return new Rebase(Native.readPointer(out), this, optionsArena, squash);
+      return new Rebase(Native.readPointer(out), this, optionsArena, squash, false);
     } catch (RuntimeException e) {
       optionsArena.close();
       throw e;

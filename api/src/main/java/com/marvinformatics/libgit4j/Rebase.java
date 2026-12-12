@@ -21,9 +21,10 @@ import java.util.OptionalLong;
 public final class Rebase extends NativeHandle {
 
   private final RebaseSquash squash;
+  private final boolean inMemory;
   private Oid lastCommit;
 
-  Rebase(MemorySegment pointer, Repository owner, Arena options, RebaseSquash squash) {
+  Rebase(MemorySegment pointer, Repository owner, Arena options, RebaseSquash squash, boolean inMemory) {
     super(
         pointer,
         owner,
@@ -32,6 +33,7 @@ public final class Rebase extends NativeHandle {
           options.close();
         });
     this.squash = squash;
+    this.inMemory = inMemory;
   }
 
   /** How many steps the rebase has. */
@@ -127,7 +129,8 @@ public final class Rebase extends NativeHandle {
    *
    * @param committer the committer; required
    * @param message the message, or {@code null} for git's default: the previous commit's message, a
-   *     blank line and this step's message, with {@code #} comment lines removed
+   *     blank line and this step's message, without the lines that start with {@code core.commentChar}, {@code #}
+   *     by default
    * @return the commit that replaces the previous one
    * @throws IllegalStateException if no step is applied or this rebase has written no commit yet to
    *     squash into, as git refuses a {@code squash} first in the list
@@ -143,7 +146,7 @@ public final class Rebase extends NativeHandle {
 
   /**
    * {@code fixup} in {@code git rebase -i}: {@link #squash} that keeps the previous commit's message
-   * and drops this step's.
+   * as it is, comment lines included, and drops this step's.
    *
    * @param committer the committer; required
    * @return the commit that replaces the previous one
@@ -153,7 +156,7 @@ public final class Rebase extends NativeHandle {
   public Oid fixup(Signature committer) {
     Objects.requireNonNull(committer, "committer");
     currentStep();
-    return squashInto(committer, prettify(messageOf(previousCommit("fixup"))));
+    return squashInto(committer, messageOf(previousCommit("fixup")));
   }
 
   private Oid squashInto(Signature committer, String message) {
@@ -169,7 +172,7 @@ public final class Rebase extends NativeHandle {
   private Oid previousCommit(String command) {
     Optional<Oid> onto = ontoId();
     Oid previous = lastCommit;
-    if (previous == null && onto.isPresent()) {
+    if (previous == null && !inMemory && onto.isPresent()) {
       try (GitObject head = owner().revParse("HEAD")) {
         previous = head.id();
       }
@@ -186,11 +189,18 @@ public final class Rebase extends NativeHandle {
     }
   }
 
-  private static String prettify(String message) {
+  private String prettify(String message) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
-      Native.check(git2().git_message_prettify(buffer, arena.allocateFrom(message), 1, (byte) '#'));
+      Native.check(git2().git_message_prettify(buffer, arena.allocateFrom(message), 1, (byte) commentChar()));
       return Native.readAndDisposeGitBuf(buffer);
+    }
+  }
+
+  private char commentChar() {
+    try (Config config = owner().config()) {
+      return config.get("core.commentChar").filter(value -> value.length() == 1).map(value -> value.charAt(0))
+          .orElse('#');
     }
   }
 

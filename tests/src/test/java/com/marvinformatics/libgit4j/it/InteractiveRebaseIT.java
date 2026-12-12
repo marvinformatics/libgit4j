@@ -49,9 +49,9 @@ class InteractiveRebaseIT {
     commitAll("base");
     git(workTree, "switch", "-q", "-c", "feature");
     write("b.txt", "b\n");
-    feature.add(commitAll("add b"));
+    feature.add(commitAll("add b\n\n#123 keep"));
     write("b.txt", "b\nmore\n");
-    feature.add(commitAll("more b\n\nWith a body that\nspans lines."));
+    feature.add(commitAll("more b\n\nWith a body that\nspans lines.\n;a comment only where core.commentChar is ;"));
     write("b.txt", "b\nmore\nfixed\n");
     feature.add(commitAll("fix b"));
     write("c.txt", "c\n");
@@ -142,6 +142,71 @@ class InteractiveRebaseIT {
 
     assertThat(history("main.." + last)).isEqualTo(expected);
     assertThat(git(workTree, "rev-parse", "feature")).isEqualTo(feature.getLast().toString());
+  }
+
+  @Test
+  void fixesUpKeepingThePreviousMessageAsItIsLikeGitRebaseInteractive() throws IOException {
+    String expected = gitRebaseInteractive("pick 0\nfixup 1\npick 2\npick 3\n");
+    git(workTree, "switch", "-q", "feature");
+
+    try (Repository repository = Repository.open(workTree);
+        AnnotatedCommit upstream = annotated(repository, "main");
+        Rebase rebase = repository.rebase(null, upstream, null)) {
+      rebase.next();
+      rebase.commit(null, COMMITTER, null);
+      rebase.next();
+      rebase.fixup(COMMITTER);
+      rebase.next();
+      rebase.commit(null, COMMITTER, null);
+      rebase.next();
+      rebase.commit(null, COMMITTER, null);
+      rebase.finish(null);
+    }
+
+    assertThat(history("main..feature")).isEqualTo(expected).contains("#123 keep");
+  }
+
+  @Test
+  void squashesWithoutTheLinesOfTheConfiguredCommentCharLikeGitRebaseInteractive() throws IOException {
+    git(workTree, "config", "core.commentChar", ";");
+    String expected = gitRebaseInteractive("pick 0\nsquash 1\npick 2\npick 3\n");
+    git(workTree, "switch", "-q", "feature");
+
+    try (Repository repository = Repository.open(workTree);
+        AnnotatedCommit upstream = annotated(repository, "main");
+        Rebase rebase = repository.rebase(null, upstream, null)) {
+      rebase.next();
+      rebase.commit(null, COMMITTER, null);
+      rebase.next();
+      rebase.squash(COMMITTER, null);
+      rebase.next();
+      rebase.commit(null, COMMITTER, null);
+      rebase.next();
+      rebase.commit(null, COMMITTER, null);
+      rebase.finish(null);
+    }
+
+    assertThat(history("main..feature")).isEqualTo(expected).doesNotContain(";a comment").contains("#123 keep");
+  }
+
+  @Test
+  void refusesALeadingSquashInMemoryWhileHeadIsOnTheBranch() {
+    git(workTree, "switch", "-q", "feature");
+
+    try (Repository repository = Repository.open(workTree);
+        AnnotatedCommit branch = annotated(repository, "feature");
+        AnnotatedCommit upstream = annotated(repository, "main");
+        Rebase rebase = repository.rebase(branch, upstream, null, new RebaseOptions().inMemory(true))) {
+      rebase.next();
+
+      assertThatThrownBy(() -> rebase.squash(COMMITTER, null))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("without a previous commit");
+      assertThatThrownBy(() -> rebase.fixup(COMMITTER))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("without a previous commit");
+    }
+    assertThat(git(workTree, "rev-parse", "HEAD")).isEqualTo(feature.getLast().toString());
   }
 
   @Test
