@@ -8,7 +8,6 @@ git_attr_foreach_ext # not wrapped yet
 git_attr_get # not wrapped yet
 git_attr_get_many # not wrapped yet
 git_attr_get_many_ext # not wrapped yet
-git_attr_options_init # not wrapped yet
 git_blame_get_hunk_byindex # older name of git_blame_hunk_byindex, which the api calls
 git_blame_get_hunk_byline # older name of git_blame_hunk_byline, which the api calls
 git_blame_get_hunk_count # older name of git_blame_hunkcount, which the api calls
@@ -78,7 +77,6 @@ git_config_foreach_match # not wrapped yet
 git_config_get_bool # not wrapped yet
 git_config_get_entry # not wrapped yet
 git_config_get_int32 # not wrapped yet
-git_config_get_int64 # not wrapped yet
 git_config_get_mapped # not wrapped yet
 git_config_get_multivar_foreach # not wrapped yet
 git_config_get_path # not wrapped yet

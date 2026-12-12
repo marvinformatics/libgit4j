@@ -15,7 +15,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Removes keys with {@link Config#remove} and {@link Config#removeMultivar} and reads the file back with git. */
+/**
+ * Removes keys with {@link Config#remove} and {@link Config#removeMultivar} and reads the file back
+ * with git, and reads integers with {@link Config#getLong} as {@code git config --type=int} does.
+ */
 class ConfigIT {
 
   @TempDir Path scratch;
@@ -117,6 +120,22 @@ class ConfigIT {
     }
 
     assertThat(list()).contains("submodule.lib.flag", "submodule.lib.mixed=yes", "submodule.lib.mixed\n");
+  }
+
+  @Test
+  void readsAnIntegerWithASuffixLikeGitConfigTypeInt() {
+    for (String value : new String[] {"7", "2k", "3m", "1g"}) {
+      git(scratch, "config", "--file", file.toString(), "core.bigFileThreshold", value);
+      String theirs = git(scratch, "config", "--file", file.toString(), "--type=int", "core.bigFileThreshold");
+
+      try (Config config = Config.open(file)) {
+        assertThat(config.getLong("core.bigFileThreshold")).hasValue(Long.parseLong(theirs));
+      }
+    }
+    try (Config config = Config.open(file)) {
+      assertThat(config.getLong("core.missing")).isEmpty();
+      assertThatThrownBy(() -> config.getLong("remote.origin.fetch")).isInstanceOf(GitException.class);
+    }
   }
 
   private String list() {

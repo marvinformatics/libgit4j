@@ -24,6 +24,7 @@ import java.util.zip.GZIPOutputStream;
  * git, it reads {@code .gitattributes} from the archived tree alone: a second handle on the
  * repository holds an in-memory index of that tree, and an empty work tree in which each directory
  * is created before its attributes are read, since libgit2 knows a directory only by finding it there.
+ * A blob over {@code core.bigFileThreshold} is streamed unfiltered, as git streams it.
  */
 final class Archiver {
 
@@ -34,22 +35,41 @@ final class Archiver {
     SYMLINK
   }
 
-  record Entry(String path, Kind kind, Oid id, byte[] content) {}
+  record Entry(String path, Kind kind, Oid id) {}
 
   interface ArchiveWriter {
-    void write(Entry entry) throws IOException;
+    void write(Entry entry, MemorySegment content, boolean streamed) throws IOException;
 
     void finish() throws IOException;
   }
 
+  interface ChunkConsumer {
+    void accept(byte[] chunk, int length) throws IOException;
+  }
+
+  private static final long DEFAULT_BIG_FILE_THRESHOLD = 512L * 1024 * 1024;
+  private static final int CHUNK = 64 * 1024;
+  private static final MemorySegment NO_CONTENT = MemorySegment.ofArray(new byte[0]);
+
   private final Repository treeView;
   private final Path directories;
   private final ArchiveOptions options;
+  private final long bigFileThreshold;
 
-  private Archiver(Repository treeView, Path directories, ArchiveOptions options) {
+  private Archiver(Repository treeView, Path directories, ArchiveOptions options, long bigFileThreshold) {
     this.treeView = treeView;
     this.directories = directories;
     this.options = options;
+    this.bigFileThreshold = bigFileThreshold;
+  }
+
+  static void forEachChunk(MemorySegment content, ChunkConsumer consumer) throws IOException {
+    byte[] chunk = new byte[(int) Math.min(CHUNK, content.byteSize())];
+    for (long offset = 0; offset < content.byteSize(); offset += chunk.length) {
+      int length = (int) Math.min(chunk.length, content.byteSize() - offset);
+      MemorySegment.copy(content, ValueLayout.JAVA_BYTE, offset, chunk, 0, length);
+      consumer.accept(chunk, length);
+    }
   }
 
   static void archive(Repository repository, GitObject treeish, OutputStream out, ArchiveOptions options) {
@@ -66,7 +86,7 @@ final class Archiver {
       Path directories = createTemporaryDirectory();
       try {
         write(repository, tree, directories, out, options, time, commit);
-      } catch (RuntimeException failure) {
+      } catch (RuntimeException | Error failure) {
         Directories.cleanUpAfter(failure, () -> Directories.removeWhatWasCreated(directories, false));
         throw failure;
       }
@@ -83,7 +103,7 @@ final class Archiver {
       Instant time,
       Oid commit) {
     try (Repository treeView = treeView(repository, tree, directories)) {
-      Archiver archiver = new Archiver(treeView, directories, options);
+      Archiver archiver = new Archiver(treeView, directories, options, bigFileThreshold(repository));
       List<Entry> entries = archiver.entriesOf(tree);
       switch (options.format()) {
         case TAR -> archiver.writeAll(new TarArchiveWriter(out, time, commit), entries);
@@ -96,6 +116,12 @@ final class Archiver {
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);
+    }
+  }
+
+  private static long bigFileThreshold(Repository repository) {
+    try (Config config = repository.config()) {
+      return config.getLong("core.bigFileThreshold").orElse(DEFAULT_BIG_FILE_THRESHOLD);
     }
   }
 
@@ -186,7 +212,7 @@ final class Archiver {
     List<Entry> entries = new ArrayList<>();
     String prefix = options.prefix();
     if (prefix.endsWith("/")) {
-      entries.add(new Entry(prefix, Kind.DIRECTORY, tree.id(), null));
+      entries.add(new Entry(prefix, Kind.DIRECTORY, tree.id()));
     }
     tree.walk(
         TreeWalkMode.PRE_ORDER,
@@ -203,7 +229,7 @@ final class Archiver {
                 case LINK -> Kind.SYMLINK;
                 default -> Kind.FILE;
               };
-          entries.add(new Entry(prefix + path + (directory ? "/" : ""), kind, entry.id(), null));
+          entries.add(new Entry(prefix + path + (directory ? "/" : ""), kind, entry.id()));
           return TreeWalkResult.OK;
         });
     return entries;
@@ -226,34 +252,33 @@ final class Archiver {
     String prefix = options.prefix();
     for (Entry entry : entries) {
       if (entry.kind() == Kind.DIRECTORY) {
-        writer.write(entry);
-      } else {
-        writer.write(
-            new Entry(entry.path(), entry.kind(), entry.id(), content(entry, entry.path().substring(prefix.length()))));
+        writer.write(entry, NO_CONTENT, false);
+        continue;
+      }
+      try (Blob blob = treeView.findBlob(entry.id())) {
+        if (entry.kind() == Kind.SYMLINK) {
+          writer.write(entry, MemorySegment.ofArray(blob.content()), false);
+        } else if (blob.size() > bigFileThreshold) {
+          writer.write(entry, git2().git_blob_rawcontent(blob.requireOpenPointer()).reinterpret(blob.size()), true);
+        } else {
+          writeFiltered(writer, entry, blob, entry.path().substring(prefix.length()));
+        }
       }
     }
     writer.finish();
   }
 
-  private byte[] content(Entry entry, String path) {
-    try (Blob blob = treeView.findBlob(entry.id())) {
-      if (entry.kind() == Kind.SYMLINK) {
-        return blob.content();
-      }
-      try (Arena arena = Arena.ofConfined()) {
-        MemorySegment options = git2().git_blob_filter_options$allocate(arena);
-        Native.check(git2().git_blob_filter_options_init(options, git2().GIT_BLOB_FILTER_OPTIONS_VERSION()));
-        git2().git_blob_filter_options$flags(options, 0);
-        MemorySegment buffer = git2().git_buf$allocate(arena);
-        Native.check(git2().git_blob_filter(buffer, blob.requireOpenPointer(), arena.allocateFrom(path), options));
-        try {
-          return git2()
-              .git_buf$ptr(buffer)
-              .reinterpret(git2().git_buf$size(buffer))
-              .toArray(ValueLayout.JAVA_BYTE);
-        } finally {
-          git2().git_buf_dispose(buffer);
-        }
+  private static void writeFiltered(ArchiveWriter writer, Entry entry, Blob blob, String path) throws IOException {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment options = git2().git_blob_filter_options$allocate(arena);
+      Native.check(git2().git_blob_filter_options_init(options, git2().GIT_BLOB_FILTER_OPTIONS_VERSION()));
+      git2().git_blob_filter_options$flags(options, 0);
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      Native.check(git2().git_blob_filter(buffer, blob.requireOpenPointer(), arena.allocateFrom(path), options));
+      try {
+        writer.write(entry, git2().git_buf$ptr(buffer).reinterpret(git2().git_buf$size(buffer)), false);
+      } finally {
+        git2().git_buf_dispose(buffer);
       }
     }
   }
@@ -276,8 +301,8 @@ final class Archiver {
     }
     try {
       Files.createDirectories(directory);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+    } catch (IOException unrepresentable) {
+      return;
     }
   }
 
@@ -287,7 +312,7 @@ final class Archiver {
     }
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment options = git2().git_attr_options$allocate(arena);
-      git2().git_attr_options$version(options, git2().GIT_ATTR_OPTIONS_VERSION());
+      Native.check(git2().git_attr_options_init(options, git2().GIT_ATTR_OPTIONS_VERSION()));
       git2().git_attr_options$flags(options, git2().GIT_ATTR_CHECK_INDEX_ONLY());
       MemorySegment value = Native.allocateOutPointer(arena);
       Native.check(

@@ -456,12 +456,14 @@ entries, modes, times and comment, though another zlib may deflate them
 differently. Like git, the archive applies the `.gitattributes` filters and
 leaves out `export-ignore` paths, reading `.gitattributes` from the archived
 tree alone, never the index or the work tree; `export-subst` is not expanded. A
-path in `paths` that matches nothing fails with `NOT_FOUND`, as git does, and a
-zip needing ZIP64 fails with `NOT_SUPPORTED`. A tree entry named `.` or `..`,
-or holding `/` or `\`, fails with `INVALID` before anything is written. A
-directory whose name the host file system cannot hold, such as `a:b` on
-Windows, is archived, but only patterns that need no directory, like `*.log`,
-match beneath it.
+path in `paths` that matches nothing fails with `NOT_FOUND`, as git does. Past
+65535 entries or 4 GiB the zip gets git's ZIP64 records, and a tar entry past
+8 GiB gets a pax `size`. A blob larger than `core.bigFileThreshold` (512 MiB
+unless configured) is streamed without the `.gitattributes` filters, as git
+streams it. A tree entry named `.` or `..`, or holding `/` or `\`, fails with
+`INVALID` before anything is written. A directory whose name the host file
+system cannot hold or create, such as `a:b` or `nul` on Windows, is archived,
+but only patterns that need no directory, like `*.log`, match beneath it.
 
 ## DescribeOptions
 
@@ -660,7 +662,8 @@ name, `sha1` or `sha256`.
 
 ## Config
 
-`get(key)` returns an `Optional`; `set(key, value)` takes dotted keys like
+`get(key)` returns an `Optional`, and `getLong(key)` an `OptionalLong` read
+like `git config --type=int`, so `512m` is 536870912; `set(key, value)` takes dotted keys like
 `submodule.lib.url`. `remove(key)` is `git config unset`, and
 `removeMultivar(key, regexp)` removes the values of a multivar that match. A
 key with an entry that has no value, such as a bare `active` line, fails

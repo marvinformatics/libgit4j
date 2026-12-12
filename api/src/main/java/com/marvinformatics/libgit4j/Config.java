@@ -4,12 +4,14 @@ import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * Git configuration with dotted keys like {@code remote.origin.url} ({@code git_config}, git2-rs
@@ -54,6 +56,25 @@ public final class Config extends NativeHandle {
       } finally {
         git2().git_buf_dispose(buf);
       }
+    }
+  }
+
+  /**
+   * {@code git config get --type=int <key>}, so a {@code k}, {@code m} or {@code g} suffix scales the
+   * value; empty if the key is not set.
+   *
+   * @throws GitException {@link ErrorCode#INVALID_SPEC} if {@code key} is malformed, or a {@link
+   *     GitException} if the value is not an integer
+   */
+  public OptionalLong getLong(String key) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment value = arena.allocate(ValueLayout.JAVA_LONG);
+      int errorCode = git2().git_config_get_int64(value, requireOpenPointer(), arena.allocateFrom(key));
+      if (errorCode == ErrorCode.NOT_FOUND.libgit2Value()) {
+        return OptionalLong.empty();
+      }
+      Native.check(errorCode);
+      return OptionalLong.of(value.get(ValueLayout.JAVA_LONG, 0));
     }
   }
 
