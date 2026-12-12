@@ -13,6 +13,11 @@ nav_order: 7
 
 ## Release flow
 
+In the
+[snapshot phase]({{ site.baseurl }}{% link building.md %}#snapshot-phase),
+nothing below runs: `main.yml` deploys snapshots to GitHub Packages only, and
+`release.yml` refuses to release while the api depends on a snapshot.
+
 libgit4j-libgit2 and libgit4j are released separately, with independent
 versions; see
 [Two release cycles]({{ site.baseurl }}{% link building.md %}#two-release-cycles).

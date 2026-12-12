@@ -53,7 +53,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           dependency="$(.github/scripts/pom-property.sh libgit4j-libgit2.version)"
-          dependency_published="$(.github/scripts/libgit2-released.sh "${dependency}")"
+          if [[ "${dependency}" == *-SNAPSHOT ]]; then
+            echo "::error::libgit4j depends on libgit4j-libgit2 ${dependency}, a snapshot; end the snapshot phase by dropping -SNAPSHOT from <libgit2.build> and <libgit4j-libgit2.version>, merge, wait for its publication, then release again"
+            exit 1
+          fi
+          dependency_published="$(.github/scripts/libgit2-published.sh "${dependency}")"
           if [[ "${dependency_published}" == false ]]; then
             echo "::error::libgit4j depends on libgit4j-libgit2 ${dependency}, which has no libgit2-v${dependency} release, so it is not on Maven Central yet; merge or wait for its publication, then release again"
             exit 1
@@ -92,6 +96,9 @@ jobs:
     needs: version
     if: github.event_name == 'release'
     uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      packages: read
 
   package:
     needs: [version, build]

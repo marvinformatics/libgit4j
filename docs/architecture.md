@@ -116,7 +116,7 @@ base: every one ends in `.md` and none is `docs/examples.md`, which
 `DocsExamplesTest` compiles, or under `libgit2/`, whose changes bump
 libgit4j-libgit2. Pushes to `main` and releases always run everything. The
 `brain` job runs on every build: one Linux job that checks `brain/` with
-`.github/scripts/CheckBrain.java` and the runner's own JDK 21, building
+`.github/scripts/CheckBrain.java` and the runner's own JDK 25, building
 nothing. The `ci` job passes when the brain check passed and, unless only
 markdown changed, the warm-ups and every test row passed too.
 
@@ -147,7 +147,10 @@ cache instead.
 
 The repository cache is filled by the go-offline plugin plus an `install`
 that runs one unit test and one integration test, so the test plugins resolve
-too, and the project's own SNAPSHOTs are dropped before saving or packing. A
+too, and the project's own SNAPSHOTs, except a published libgit4j-libgit2
+snapshot, are dropped before saving or packing. The `main` run that assembles
+the libgit4j-libgit2 snapshot the api depends on packs instead of saving, as
+that snapshot is deployed only after the build. A
 failed warm-up saves and packs nothing. Test rows restore the JDK, and the
 wrapper and repository with `cache: require`, so a miss that the pack does not
 cover fails rather than downloading, and build with `-o`. Only the warm-up can

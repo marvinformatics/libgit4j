@@ -24,6 +24,50 @@ parent pom's modules. See
 - JDK 25
 - Nothing else: the Maven wrapper (`./mvnw`, `mvnw.cmd` on Windows) fetches
   Maven 4, and the api uses libgit4j-libgit2 from Maven Central
+- In the [snapshot phase](#snapshot-phase), when `<libgit4j-libgit2.version>`
+  ends in `-SNAPSHOT`, either a GitHub token in `~/.m2/settings.xml` or a
+  native build with `-Plibgit2`
+
+## Snapshot phase
+
+Until every example planned for 0.3.0 works, libgit4j publishes snapshots
+only, and only to GitHub Packages: `<libgit2.build>` ends in `-SNAPSHOT`, such
+as `4-SNAPSHOT`, and the api depends on that same snapshot. Every merge into
+`main` deploys `libgit4j-api` at `<revision>`, and a merge that builds a new
+libgit4j-libgit2 deploys it first. Nothing goes to Maven Central, and no
+`libgit2-v<version>` GitHub release or bump pull request is made. Releases
+already on Central, such as `2.0.0-rc.1-3`, stay as they are.
+
+GitHub Packages asks for a token even for public packages. The parent pom
+declares it as the repository `github`, for snapshots only, so a build reads
+the token from a `server` of that id in `~/.m2/settings.xml`. A classic token
+with only the `read:packages` scope is enough:
+
+```xml
+<settings>
+  <servers>
+    <server>
+      <id>github</id>
+      <username>your GitHub login</username>
+      <password>your token</password>
+    </server>
+  </servers>
+</settings>
+```
+
+Without a token, build libgit4j-libgit2 on your machine instead, with
+`-Plibgit2`; see [Building libgit4j-libgit2](#building-libgit4j-libgit2). A consumer of the
+snapshots declares the same repository and server in its own build.
+
+In CI, `setup-java` writes that `github` server with the job's
+`GITHUB_TOKEN`, and the warm-up resolves the snapshot with `packages: read`,
+while test rows stay offline. Pull requests from forks get a read-only
+`GITHUB_TOKEN`, which still reads this repository's packages.
+
+The phase ends with one pull request that drops `-SNAPSHOT` from
+`<libgit2.build>` and `<libgit4j-libgit2.version>`. Merging it releases
+libgit4j-libgit2 to both registries as below, and `release.yml` refuses to
+release libgit4j while the api depends on a snapshot.
 
 ## Two release cycles
 

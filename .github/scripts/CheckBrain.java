@@ -29,7 +29,7 @@ public class CheckBrain {
     System.exit(problems.isEmpty() ? 0 : 1);
   }
 
-  static List<String> problems(Path brain) throws IOException {
+  private static List<String> problems(Path brain) throws IOException {
     Path index = brain.resolve("index.md");
     Set<Path> reserved = Set.of(index, brain.resolve("log.md"));
     List<Path> docs = docs(brain);

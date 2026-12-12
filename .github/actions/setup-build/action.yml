@@ -18,7 +18,7 @@ inputs:
     description: The setup-java distribution
     default: temurin
   unpublished-libgit2-version:
-    description: A libgit4j-libgit2 version assembled by this run, kept out of the saved cache because it is not on Maven Central
+    description: A libgit4j-libgit2 version assembled by this run, kept out of the saved cache because it is not published
     default: ""
 
 runs:
@@ -33,7 +33,7 @@ runs:
         WRAPPER_KEY: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
         DEPS_PREFIX: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-
         DEPS_HASH: ${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
-        SAVE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        SAVE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.unpublished-libgit2-version == '' }}
       run: |
         jdk_version="$(tr -d '\r\n' < .java-version)"
         {
@@ -201,6 +201,7 @@ runs:
         MVNW: ${{ inputs.mvnw }}
         PLATFORM: ${{ inputs.platform }}
         UNPUBLISHED_LIBGIT2_VERSION: ${{ inputs.unpublished-libgit2-version }}
+        GITHUB_TOKEN: ${{ github.token }}
       run: |
         "${MVNW}" -B -ntp -Pdev de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
         "${MVNW}" -B -ntp -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
@@ -216,7 +217,7 @@ runs:
         "${MVNW}" -B -ntp clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
           -Dit.test=FirstLibgit2CallIT -Dfailsafe.failIfNoSpecifiedTests=false
         project="${HOME}/.m2/repository/com/marvinformatics/libgit4j"
-        find "${project}" -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
+        find "${project}" -path "${project}/libgit4j-libgit2" -prune -o -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
         if [[ -n "${UNPUBLISHED_LIBGIT2_VERSION}" ]]; then
           rm -rf "${project}/libgit4j-libgit2/${UNPUBLISHED_LIBGIT2_VERSION}"
         fi

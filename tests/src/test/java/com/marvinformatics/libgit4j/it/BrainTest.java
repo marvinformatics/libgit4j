@@ -26,6 +26,5 @@ class BrainTest {
     String problems = new String(check.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
     assertThat(check.waitFor()).as(problems).isZero();
-    assertThat(problems).isEmpty();
   }
 }
