@@ -42,8 +42,15 @@ jobs:
             echo "The pull request already moves libgit4j-libgit2 to ${version}-${build}."
             exit 0
           fi
-          next=$((base_build + 1))
+          suffix=""
+          if [[ "${base_build}" == *-SNAPSHOT ]]; then
+            suffix=-SNAPSHOT
+          fi
+          next="$((${base_build%-SNAPSHOT} + 1))${suffix}"
           sed -i "s|<libgit2.build>[^<]*</libgit2.build>|<libgit2.build>${next}</libgit2.build>|" pom.xml
+          if [[ -n "${suffix}" ]]; then
+            sed -i "s|<libgit4j-libgit2.version>[^<]*</libgit4j-libgit2.version>|<libgit4j-libgit2.version>${version}-${next}</libgit4j-libgit2.version>|" pom.xml
+          fi
           git diff
           echo "next=${version}-${next}" >> "${GITHUB_OUTPUT}"
 

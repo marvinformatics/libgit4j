@@ -6,9 +6,12 @@ on:
     outputs:
       version:
         value: ${{ jobs.libgit2.outputs.version }}
+      published:
+        value: ${{ jobs.libgit2.outputs.published }}
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
@@ -43,10 +46,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check that brain/ is a well-formed OKF folder, with the runner's JDK 21
+      - name: Check that brain/ is a well-formed OKF folder, with the runner's JDK 25
         run: |
-          test -x "${JAVA_HOME_21_X64}/bin/java" || { echo "::error::The runner has no JDK 21 at JAVA_HOME_21_X64"; exit 1; }
-          "${JAVA_HOME_21_X64}/bin/java" .github/scripts/CheckBrain.java brain
+          test -x "${JAVA_HOME_25_X64}/bin/java" || { echo "::error::The runner has no JDK 25 at JAVA_HOME_25_X64"; exit 1; }
+          "${JAVA_HOME_25_X64}/bin/java" .github/scripts/CheckBrain.java brain
 
   libgit2:
     needs: changes

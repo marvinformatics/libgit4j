@@ -14,10 +14,71 @@ concurrency:
 jobs:
   build:
     uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      packages: read
+
+  libgit2-snapshot:
+    name: deploy libgit4j-libgit2 ${{ needs.build.outputs.version }} to GitHub Packages
+    needs: build
+    if: endsWith(needs.build.outputs.version, '-SNAPSHOT') && needs.build.outputs.published == 'false'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-build
+        with:
+          cache: restore
+          platform: linux
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: libgit4j-libgit2
+          path: ${{ runner.temp }}/libgit4j-libgit2
+
+      - name: Deploy the snapshot this run assembled
+        run: .github/scripts/deploy-snapshot.sh "${RUNNER_TEMP}/libgit4j-libgit2" libgit4j-libgit2 "${VERSION}"
+
+  api-snapshot:
+    name: deploy the libgit4j-api snapshot to GitHub Packages
+    needs: [build, libgit2-snapshot]
+    if: >-
+      !cancelled() && needs.build.result == 'success' && endsWith(needs.build.outputs.version, '-SNAPSHOT')
+      && needs.libgit2-snapshot.result != 'failure'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-build
+        with:
+          cache: restore
+          platform: linux
+
+      - name: Build the api jar, its sources and Javadoc, and its consumer POM, and deploy them
+        run: |
+          version="$(.github/scripts/pom-property.sh revision)"
+          ./mvnw -B -ntp install -Prelease -DskipTests -pl api -am
+          files="${RUNNER_TEMP}/libgit4j-api"
+          mkdir -p "${files}"
+          cp api/target/libgit4j-api-"${version}"{.jar,-sources.jar,-javadoc.jar} "${files}/"
+          cp "${HOME}/.m2/repository/com/marvinformatics/libgit4j/libgit4j-api/${version}/libgit4j-api-${version}.pom" "${files}/"
+          .github/scripts/deploy-snapshot.sh "${files}" libgit4j-api "${version}"
 
   state:
     name: libgit4j-libgit2 ${{ needs.build.outputs.version }} release state
     needs: build
+    if: ${{ !endsWith(needs.build.outputs.version, '-SNAPSHOT') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -45,7 +106,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          released="$(.github/scripts/libgit2-released.sh "${VERSION}")"
+          released="$(.github/scripts/libgit2-published.sh "${VERSION}")"
           bumped=false
           open_bump_prs="$(gh pr list --head "libgit4j/libgit4j-libgit2-${VERSION}" --state open --json number --jq length)"
           if [[ "$(.github/scripts/pom-property.sh libgit4j-libgit2.version)" == "${VERSION}" || "${open_bump_prs}" != 0 ]]; then

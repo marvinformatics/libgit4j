@@ -46,12 +46,17 @@ jobs:
         run: |
           git -C libgit2/libgit2 fetch --depth 1 origin tag "${LATEST}"
           git -C libgit2/libgit2 checkout --detach "${LATEST}"
+          build=1
+          if [[ "$(.github/scripts/pom-property.sh libgit2.build)" == *-SNAPSHOT ]]; then
+            build=1-SNAPSHOT
+            sed -i "s|<libgit4j-libgit2.version>[^<]*</libgit4j-libgit2.version>|<libgit4j-libgit2.version>${LATEST#v}-${build}</libgit4j-libgit2.version>|" pom.xml
+          fi
           sed -i \
             -e "s|<libgit2.version>[^<]*</libgit2.version>|<libgit2.version>${LATEST#v}</libgit2.version>|" \
-            -e "s|<libgit2.build>[^<]*</libgit2.build>|<libgit2.build>1</libgit2.build>|" \
+            -e "s|<libgit2.build>[^<]*</libgit2.build>|<libgit2.build>${build}</libgit2.build>|" \
             pom.xml
           {
-            echo "Bumps [libgit2](https://github.com/libgit2/libgit2) from ${CURRENT} to ${LATEST}, released as libgit4j-libgit2 ${LATEST#v}-1."
+            echo "Bumps [libgit2](https://github.com/libgit2/libgit2) from ${CURRENT} to ${LATEST}, released as libgit4j-libgit2 ${LATEST#v}-${build}."
             echo
             echo "libgit4j-libgit2 binds every libgit2 symbol. Before merging, an agent reviews the new headers:"
             echo

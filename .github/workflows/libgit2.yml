@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   version:
@@ -24,19 +25,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Find whether the built and the depended-on libgit4j-libgit2 versions are published, by their GitHub releases
+      - name: Find whether the built and the depended-on libgit4j-libgit2 versions are published
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          FORK_PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           version="$(.github/scripts/pom-property.sh libgit2.version)-$(.github/scripts/pom-property.sh libgit2.build)"
           dependency="$(.github/scripts/pom-property.sh libgit4j-libgit2.version)"
-          published="$(.github/scripts/libgit2-released.sh "${version}")"
-          dependency_published="$(.github/scripts/libgit2-released.sh "${dependency}")"
+          if [[ "${version}" == *-SNAPSHOT && "${dependency}" != "${version}" ]]; then
+            echo "::error::In the snapshot phase the api depends on the libgit4j-libgit2 this build assembles: set <libgit4j-libgit2.version> to ${version}, not ${dependency}."
+            exit 1
+          fi
+          published="$(.github/scripts/libgit2-published.sh "${version}")"
+          dependency_published="$(.github/scripts/libgit2-published.sh "${dependency}")"
           dependency_assembled=false
           if [[ "${dependency_published}" == false ]]; then
             if [[ "${dependency}" != "${version}" ]]; then
-              echo "::error::The api depends on libgit4j-libgit2 ${dependency}, which has no libgit2-v${dependency} release (made only once it is on Maven Central) and is not the ${version} this build assembles."
+              echo "::error::The api depends on libgit4j-libgit2 ${dependency}, which is not published (a release has a libgit2-v${dependency} GitHub release once it is on Maven Central) and is not the ${version} this build assembles."
               exit 1
             fi
             dependency_assembled=true
@@ -121,10 +128,8 @@ jobs:
           submodules: true
 
       - name: Check the submodule matches libgit2.version
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          expected="v${VERSION%-*}"
+          expected="v$(.github/scripts/pom-property.sh libgit2.version)"
           git -C libgit2/libgit2 fetch -q --depth 1 origin tag "${expected}"
           tagged="$(git -C libgit2/libgit2 rev-parse "${expected}^{commit}")"
           actual="$(git -C libgit2/libgit2 rev-parse HEAD)"
