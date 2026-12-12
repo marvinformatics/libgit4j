@@ -178,7 +178,9 @@ equivalent git command line, quoted for a POSIX shell, and `output()`, broadly
 what git prints; `toString()` is `$ <command>` and the output. Neither ever
 holds a password, a token in a URL, key material or a signature. A local
 command without arguments returns a builder run by `call()`; `addAll()` and
-the network commands run at once.
+the network commands run at once. A builder's modes, such as `delete()` or
+`list()`, are flags like git's options; settings that contradict each other,
+or a missing name, fail at `call()` with `INVALID`.
 
 | `Git` method | git | Result |
 |--------------|-----|--------|
@@ -190,7 +192,15 @@ the network commands run at once.
 | `pull()` | `git pull` | `PullResult`: `outcome()`, `fetch()`, `head()` |
 | `status()` | `git status` | `StatusResult`: `staged()`, `unstaged()`, `untracked()`, `conflicted()` |
 | `submoduleUpdate()` | `git submodule update --init` | `SubmoduleUpdateResult`: `updates()` |
-| `submodules()`, `head()`, `branch()`, `isShallow()`, `objectFormat()` | `git submodule status`, `git rev-parse` | The submodules to `init`, the HEAD commit and branch, whether shallow, SHA-1 or SHA-256 |
+| `log()` | `git log --oneline` | `LogResult`: `entries()`, each a `LogEntry` with `id()`, `author()`, `committer()`, `message()`, `summary()`; `from(rev)`, `maxCount(n)`, `firstParent()`, `paths(...)` |
+| `show(rev)` | `git show` | `ShowResult`: `id()`, `author()`, `message()`, `stats()`, `patch()`; the commit header and first-parent patch only, with no tag header and no combined diff for a merge; a tag shows the commit it names, a tree or blob fails with `INVALID` |
+| `diff()` | `git diff` | `DiffResult`: `deltas()`, `stats()`, `patch()`; `cached()`, `against(rev)`, `paths(...)` |
+| `branch()`, `branch(name)` | `git branch` | `BranchResult`: `branches()`, `current()`, `id()`; `name(n)`, `startPoint(rev)`, `track()`, `force()`, `delete()` (`-d`, `-D` with `force()`), `list()` |
+| `tag()`, `tag(name)` | `git tag` | `TagResult`: `tags()`, `id()`; `name(n)`, `message(m)` (annotated), `target(rev)`, `force()`, `delete()`, `list()`, `pattern(p)` |
+| `checkout()`, `checkout(name)` | `git switch`, `git checkout <commit>` | `CheckoutResult`: `branch()`, `head()`, `created()`; `name(n)`, `create()` (`-c`), `startPoint(rev)`, `detach()`, `force()` (`--discard-changes`); a name only one remote has creates a tracking branch; local changes in the way fail with `CONFLICT` and change nothing |
+| `restore()`, `restore(paths...)` | `git restore` | `RestoreResult`: `paths()`; `staged()`, `worktree()`, `source(rev)`, `paths(...)`; a pathspec that matches nothing in the index or the source fails with `NOT_FOUND` and nothing is restored |
+| `reset()` | `git reset` | `ResetResult`: `head()`, `paths()`; `soft()`, `hard()`, `target(rev)`, `paths(...)`; `--mixed HEAD` by default; with `paths(...)` the target may be any tree-ish; on a branch with no commit yet it resets to nothing, as git does |
+| `submodules()`, `head()`, `currentBranch()`, `isShallow()`, `objectFormat()` | `git submodule status`, `git rev-parse`, `git branch --show-current` | The submodules to `init`, the HEAD commit and branch, whether shallow, SHA-1 or SHA-256 |
 | `repo()` | | The `Repository`, owned by the `Git` |
 
 `push()` is git's `push.default=simple`: the current branch to the branch of

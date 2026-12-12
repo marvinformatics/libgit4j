@@ -41,7 +41,7 @@ that owns the repository and closes it.
 new CloneBuilder().clone(url, directory).close();
 
 try (Git git = Git.local().open(directory)) {
-  assertThat(git.branch()).contains("refs/heads/main");
+  assertThat(git.currentBranch()).contains("refs/heads/main");
   assertThat(git.objectFormat()).isEqualTo(format);
 }
 ```
@@ -136,7 +136,7 @@ later network commands.
 <!-- DocsExamplesIT#cloneABranchShallowWithGit -->
 ```java
 try (Git git = Git.local().clone(url, directory, new CloneOptions().branch("feature").depth(1))) {
-  assertThat(git.branch()).contains("refs/heads/feature");
+  assertThat(git.currentBranch()).contains("refs/heads/feature");
   assertThat(git.isShallow()).isTrue();
 }
 ```
@@ -145,7 +145,7 @@ try (Git git = Git.local().clone(url, directory, new CloneOptions().branch("feat
 ```java
 try (Git git = Git.local().clone(url, directory, new CloneOptions().revision(commitId).depth(1))) {
   assertThat(git.head().toString()).isEqualTo(commitId);
-  assertThat(git.branch()).isEmpty();
+  assertThat(git.currentBranch()).isEmpty();
   assertThat(git.isShallow()).isTrue();
 }
 ```
@@ -214,6 +214,59 @@ try (Git git = Git.local().clone(url, directory)) {
   assertThat(status.unstaged()).containsExactly("one");
   assertThat(status.untracked()).containsExactly("new");
   assertThat(status.output()).isEqualTo("## main\n M one\n?? new");
+}
+```
+
+## Log, show and diff
+
+`log()` walks from HEAD, or `from(rev)`, newest first; `maxCount(n)`,
+`firstParent()` and `paths(...)` narrow it, and its output is `git log
+--oneline`. `show(rev)` gives the commit header and its patch against the
+first parent; a tag shows the commit it names, without the tag's own header,
+and a merge gets no combined diff. `diff()` compares the index with the working
+tree; `cached()` compares HEAD with the index, and `against(rev)` compares that
+commit instead.
+
+<!-- DocsExamplesIT#readTheHistoryAndChangesWithGit -->
+```java
+try (Git git = Git.local().clone(url, directory)) {
+  Files.writeString(directory.resolve("one"), "one, changed\n");
+
+  LogResult log = git.log().maxCount(2).call();
+  ShowResult head = git.show("HEAD");
+  DiffResult diff = git.diff().call();
+
+  assertThat(log.entries()).hasSize(2);
+  assertThat(head.id()).isEqualTo(git.head());
+  assertThat(diff.deltas()).extracting(delta -> delta.newFile().path()).containsExactly("one");
+}
+```
+
+## Branches, tags, switching and undo
+
+`branch()`, `tag()` and `checkout()` are builders: set them up, then `call()`.
+They create unless `delete()` or `list()` says otherwise, and settings that
+contradict each other, such as `list()` with a name, fail with `INVALID`.
+A branch started from a remote-tracking branch tracks it, and `checkout(name)`
+of a branch only a remote has creates one that tracks it, as `git switch`
+does. Local changes in the way make a switch fail with `CONFLICT` unless
+`force()`. `restore(paths...)` discards unstaged changes; `restore().staged()`
+unstages. `reset()` is `--mixed` unless `soft()` or `hard()`.
+
+<!-- DocsExamplesIT#branchTagSwitchAndUndoWithGit -->
+```java
+try (Git git = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com")).clone(url, directory)) {
+  git.branch().name("topic").startPoint("HEAD~1").call();
+  git.tag().name("v1").message("First release").call();
+  CheckoutResult switched = git.checkout("topic");
+  Files.writeString(directory.resolve("one"), "scratch\n");
+  git.restore("one");
+  git.reset().hard().target("main").call();
+
+  assertThat(switched.output()).isEqualTo("Switched to branch 'topic'");
+  assertThat(git.status().call().unstaged()).isEmpty();
+  assertThat(git.currentBranch()).contains("refs/heads/topic");
+  assertThat(git.head()).isEqualTo(git.show("v1").id());
 }
 ```
 

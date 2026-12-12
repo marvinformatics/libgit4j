@@ -740,7 +740,7 @@ class GitIT {
     CloneOptions atLib = new CloneOptions().revision(withLib.substring(0, 12));
     try (Git git = Git.local().clone(server.url("origin.git"), work, atLib)) {
       assertThat(git.head().toString()).isEqualTo(withLib);
-      assertThat(git.branch()).isEmpty();
+      assertThat(git.currentBranch()).isEmpty();
       assertThat(git.objectFormat()).isEqualTo(format);
       assertThat(git.isShallow()).isFalse();
       Submodule lib = git.submodules().getFirst();

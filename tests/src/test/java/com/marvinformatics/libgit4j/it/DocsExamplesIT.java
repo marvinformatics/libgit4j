@@ -12,6 +12,7 @@ import com.marvinformatics.libgit4j.ArchiveFormat;
 import com.marvinformatics.libgit4j.ArchiveOptions;
 import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.CheckoutOptions;
+import com.marvinformatics.libgit4j.CheckoutResult;
 import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.CloneOptions;
 import com.marvinformatics.libgit4j.Commit;
@@ -25,6 +26,7 @@ import com.marvinformatics.libgit4j.DiffLine;
 import com.marvinformatics.libgit4j.DiffLineStats;
 import com.marvinformatics.libgit4j.DiffLineType;
 import com.marvinformatics.libgit4j.DiffOptions;
+import com.marvinformatics.libgit4j.DiffResult;
 import com.marvinformatics.libgit4j.DiffStats;
 import com.marvinformatics.libgit4j.ErrorClass;
 import com.marvinformatics.libgit4j.ErrorCode;
@@ -42,6 +44,7 @@ import com.marvinformatics.libgit4j.Index;
 import com.marvinformatics.libgit4j.IndexEntry;
 import com.marvinformatics.libgit4j.InitOptions;
 import com.marvinformatics.libgit4j.Libgit4j;
+import com.marvinformatics.libgit4j.LogResult;
 import com.marvinformatics.libgit4j.Logger;
 import com.marvinformatics.libgit4j.MergeAnalysis;
 import com.marvinformatics.libgit4j.MergeAnalysisResult;
@@ -65,6 +68,7 @@ import com.marvinformatics.libgit4j.ResetType;
 import com.marvinformatics.libgit4j.Retryer;
 import com.marvinformatics.libgit4j.Revwalk;
 import com.marvinformatics.libgit4j.RmResult;
+import com.marvinformatics.libgit4j.ShowResult;
 import com.marvinformatics.libgit4j.Signature;
 import com.marvinformatics.libgit4j.Signer;
 import com.marvinformatics.libgit4j.Sort;
@@ -603,7 +607,7 @@ class DocsExamplesIT {
     new CloneBuilder().clone(url, directory).close();
 
     try (Git git = Git.local().open(directory)) {
-      assertThat(git.branch()).contains("refs/heads/main");
+      assertThat(git.currentBranch()).contains("refs/heads/main");
       assertThat(git.objectFormat()).isEqualTo(format);
     }
   }
@@ -641,7 +645,7 @@ class DocsExamplesIT {
   @Test
   void cloneABranchShallowWithGit() {
     try (Git git = Git.local().clone(url, directory, new CloneOptions().branch("feature").depth(1))) {
-      assertThat(git.branch()).contains("refs/heads/feature");
+      assertThat(git.currentBranch()).contains("refs/heads/feature");
       assertThat(git.isShallow()).isTrue();
     }
   }
@@ -690,6 +694,38 @@ class DocsExamplesIT {
       assertThat(status.unstaged()).containsExactly("one");
       assertThat(status.untracked()).containsExactly("new");
       assertThat(status.output()).isEqualTo("## main\n M one\n?? new");
+    }
+  }
+
+  @Test
+  void readTheHistoryAndChangesWithGit() throws IOException {
+    try (Git git = Git.local().clone(url, directory)) {
+      Files.writeString(directory.resolve("one"), "one, changed\n");
+
+      LogResult log = git.log().maxCount(2).call();
+      ShowResult head = git.show("HEAD");
+      DiffResult diff = git.diff().call();
+
+      assertThat(log.entries()).hasSize(2);
+      assertThat(head.id()).isEqualTo(git.head());
+      assertThat(diff.deltas()).extracting(delta -> delta.newFile().path()).containsExactly("one");
+    }
+  }
+
+  @Test
+  void branchTagSwitchAndUndoWithGit() throws IOException {
+    try (Git git = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com")).clone(url, directory)) {
+      git.branch().name("topic").startPoint("HEAD~1").call();
+      git.tag().name("v1").message("First release").call();
+      CheckoutResult switched = git.checkout("topic");
+      Files.writeString(directory.resolve("one"), "scratch\n");
+      git.restore("one");
+      git.reset().hard().target("main").call();
+
+      assertThat(switched.output()).isEqualTo("Switched to branch 'topic'");
+      assertThat(git.status().call().unstaged()).isEmpty();
+      assertThat(git.currentBranch()).contains("refs/heads/topic");
+      assertThat(git.head()).isEqualTo(git.show("v1").id());
     }
   }
 
@@ -913,7 +949,7 @@ class DocsExamplesIT {
   void cloneARevisionWithGit() {
     try (Git git = Git.local().clone(url, directory, new CloneOptions().revision(commitId).depth(1))) {
       assertThat(git.head().toString()).isEqualTo(commitId);
-      assertThat(git.branch()).isEmpty();
+      assertThat(git.currentBranch()).isEmpty();
       assertThat(git.isShallow()).isTrue();
     }
   }
