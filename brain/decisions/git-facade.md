@@ -93,16 +93,16 @@ sources:
   - `Git.local()` and `Git.builder()` both return a `GitBuilder`.
     `local()` comes pre-populated from the environment: identity from
     `user.name` and `user.email` in config or the `GIT_AUTHOR_*` and
-    `GIT_COMMITTER_*` variables, as git does. `builder()` starts empty and
-    is set through `withIdentity(...)`, `withSigner(...)` and
-    `withConfigs(...)`.
-  - There is no separate context object and no `build()`: `open(path)`,
-    `init(path)` and `clone(url)` are the terminal build methods and
-    return the `AutoCloseable` object bound to that repository.
-  - The manager's choices, open to the owner's override: the bound object
-    is named `Git`; `clone` takes its options through a `CloneOptions`
-    parameter; a `GitBuilder` is reusable, so one builder can open,
-    init or clone more than one repository.
+    `GIT_COMMITTER_*` variables, as git does. `builder()` is set through
+    `withIdentity(...)`, `withSigner(...)` and `withConfigs(...)`.
+  - There is no separate context object and no `build()`: `open(path)` and
+    `clone(url)` are the terminal build methods and return the
+    `AutoCloseable` object bound to that repository.
+  - The manager's choices, open to the owner's override: `init(path)` is a
+    third terminal method; `builder()` starts empty; the bound object is
+    named `Git`; `clone` takes its options through a `CloneOptions`
+    parameter; a `GitBuilder` is reusable, so one builder can open, init
+    or clone more than one repository.
 - **Commands:**
   - A no-argument command method returns a command builder that acts only
     on `call()`: `git.commit().all().signed().message("...").call()`,
@@ -138,9 +138,9 @@ sources:
 ## Replaced
 
 The context-object shape, from "I was thinking an api like this":
-`Git.local()` returned the environment's context, `Git.builder()...
-.build()` built one explicitly, and that context's `open(path)` and
-`clone(url)` returned the repository-bound object.
+`Git.local()` returned the environment's context,
+`Git.builder()...build()` built one explicitly, and that context's
+`open(path)` and `clone(url)` returned the repository-bound object.
 
 The earlier shape, from "Maybe constructor methods.": `Git.of(repo)`,
 `Git.of(repo, identity)` and `Git.of(repo, identity, signer)` factories,

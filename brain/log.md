@@ -860,3 +860,10 @@ Append-only. One entry per ingest, newest last.
   manager's choices: that object is named `Git`, `clone` takes a
   `CloneOptions` parameter, and `GitBuilder` is reusable. The context shape
   moves to the page's Replaced section; the master-plan row follows.
+- From #119's review: [Git facade](decisions/git-facade.md) and the
+  master-plan row label `init(path)` as a third terminal method, and
+  `builder()` starting empty, as the manager's choices; the owner named
+  only `open` and `clone`. A code span split across lines in the Replaced
+  section is joined.
+- Dropping `build()` stays out of [conflicts.md](conflicts.md): the owner
+  refined their own sketch in a follow-up thought, so no order conflicts.
