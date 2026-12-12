@@ -126,9 +126,9 @@ no longer push the repository past its cache quota and evict the entries
 `pom.xml` edit, the warm-up first restores the newest saved repository of its
 family (`restore-keys`), so only what changed since comes from Maven Central:
 usually nothing, where it used to download every dependency into an empty
-repository and draw 429s. It then packs the files it fetched, plus the
-wrapper distribution if that was missing, into a one-day
-`maven-pack-<module>-<family>` artifact naming the cache it builds on. Test
+repository and draw 429s. It then packs the files it fetched, plus the wrapper
+distribution if that was missing, into a one-day `maven-pack-<module>-<family>`
+artifact naming the cache it builds on. Test
 rows restore exactly that cache and unpack the artifact over it. Fetched files
 are those whose change time is later than the restore. Their modification time
 cannot be used, because Maven sets it to the server's `Last-Modified`. On `main`

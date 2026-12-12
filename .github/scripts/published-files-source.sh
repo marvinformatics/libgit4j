@@ -4,9 +4,9 @@ set -euo pipefail
 if [[ $# -ne 3 ]]; then
   echo "usage: $0 <groupId> <artifactId> <version>" >&2
   echo "  writes on-central, complete (both registries have every file and signature) and source to" >&2
-  echo "  GITHUB_OUTPUT. source names where every" >&2
-  echo "  registry and the GitHub release take the version's files from, so all of them hold the same bytes:" >&2
-  echo "  central or github-packages, whichever already has it, Central first, else build;" >&2
+  echo "  GITHUB_OUTPUT. source names where every registry and the GitHub release take the version's" >&2
+  echo "  files from, so all of them hold the same bytes: central or github-packages, whichever already" >&2
+  echo "  has it, Central first, else build;" >&2
   echo "  needs GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_OUTPUT" >&2
   exit 2
 fi

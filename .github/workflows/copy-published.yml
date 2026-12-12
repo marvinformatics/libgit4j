@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ inputs.artifact == 'libgit4j-libgit2' && 'main' || 'release-libgit4j' }}
+  cancel-in-progress: false
+
 jobs:
   state:
     name: find where ${{ inputs.artifact }} ${{ inputs.version }} is published
