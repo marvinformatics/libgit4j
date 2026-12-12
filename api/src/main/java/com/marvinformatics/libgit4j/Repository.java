@@ -2,6 +2,8 @@ package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
 
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
@@ -1697,6 +1699,25 @@ public final class Repository extends NativeHandle {
       Native.check(git2().git_blame_file(out, requireOpenPointer(), arena.allocateFrom(path), options.toNative(arena)));
       return new Blame(Native.readPointer(out), this);
     }
+  }
+
+  /** {@link #archive(GitObject, OutputStream, ArchiveOptions)} as a tar of the whole tree. */
+  public void archive(GitObject treeish, OutputStream out) {
+    archive(treeish, out, new ArchiveOptions());
+  }
+
+  /**
+   * {@code git archive}: writes a commit's or a tree's files to {@code out}, which stays open. Like
+   * git, it applies the {@code .gitattributes} filters, line endings included, and leaves out paths
+   * marked {@code export-ignore}, reading the attributes of the commit and the index; it does not
+   * expand {@code export-subst}. A commit, or a tag of one, gives every entry its committer time and
+   * records its id, as the tar's pax comment or the zip's comment; a tree gets the current time.
+   *
+   * @throws GitException {@link ErrorCode#NOT_SUPPORTED} for a zip that would need ZIP64
+   * @throws UncheckedIOException if writing to {@code out} fails
+   */
+  public void archive(GitObject treeish, OutputStream out, ArchiveOptions options) {
+    Archiver.archive(this, treeish, Objects.requireNonNull(out, "out"), options);
   }
 
   /** An empty {@link Revwalk}; push at least one commit, such as with {@link Revwalk#pushHead()}. */

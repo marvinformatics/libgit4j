@@ -44,6 +44,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
 | Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
 | Name a commit | `git.nameRev().add(id).addPrefix("refs/tags/").call().get(id)` | `repository.nameRev(id, new NameRevOptions().tags(true))`, an `Optional` |
+| Archive | `ArchiveCommand.registerFormat("zip", new ZipFormat())`, then `git.archive().setTree(id).setFormat("zip").setOutputStream(out).call()` | `repository.archive(treeish, out, new ArchiveOptions().format(ArchiveFormat.ZIP))`, no format to register |
 | Notes | `git.notesAdd().setObjectId(commit).setMessage(m).call()`, `notesShow()`, `notesList()`, `notesRemove()` | `repository.note(null, author, committer, id, m, false)`, `findNote`, `notes`, `noteDelete` |
 | Diff two commits | `git.diff().setOldTree(oldIter).setNewTree(newIter).call()`, `DiffFormatter` | `repository.diffTreeToTree(old.treeId(), new.treeId(), options).deltas()`, `toText(DiffFormat.PATCH)` |
 | Diff the work tree | `git.diff().call()`, `.setCached(true)` | `repository.diffIndexToWorkTree(options)`, `diffTreeToIndex(tree, options)` |
@@ -151,6 +152,11 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   config values unescaped, breaking `.git/config` when one holds a backslash,
   as a Windows path does, a double quote or a control character.
   `remoteRename` refuses both with `NOT_SUPPORTED` before changing anything.
+- **Archives are git's.** `repository.archive` writes what `git archive`
+  writes: the tar byte for byte, `.gitattributes` filters and `export-ignore`
+  applied, where JGit's `ArchiveCommand` writes the blobs as stored. Formats
+  are tar, tar.gz and zip, all with the JDK alone; JGit's tar.bz2 and tar.xz
+  need Commons Compress, which libgit4j does not depend on.
 - **One exception type.** Every failure is an unchecked `GitException`.
   Instead of JGit's exception types, check `code()`: a missing repository,
   revision or remote is `NOT_FOUND`. A missing config key is an empty
@@ -176,7 +182,6 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 - Log limited to paths
 - Interactive rebase: squash, fixup, reword and edit
 - Apply a patch
-- Archive
 - Signed commits and signature verification
 - LFS, as the opt-in `libgit4j-lfs` module
 

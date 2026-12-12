@@ -152,6 +152,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `blameFile(path)`, `blameFile(path, BlameOptions)` | `git blame -- <path>` | A `Blame` of the committed file |
 | `describe(oid, DescribeOptions)`, `describeWorkTree(DescribeOptions)` | `git describe [--dirty]` | The nearest tag; see `DescribeOptions` |
 | `nameRev(oid)`, `nameRev(oid, NameRevOptions)` | `git name-rev --name-only` | A name such as `main~2` or `tags/v1.0^0`, empty for `undefined`; see `NameRevOptions` |
+| `archive(treeish, out)`, `archive(treeish, out, ArchiveOptions)` | `git archive` | A tar, tar.gz or zip of a commit or tree; see `ArchiveOptions` |
 | `note(ref, author, committer, target, message, force)`, `findNote(ref, target)`, `notes(ref)`, `noteDelete(ref, author, committer, target)`, `noteDefaultRef()` | `git notes add/show/list/remove/get-ref` | A `null` ref is `core.notesRef`, else `refs/notes/commits`; a missing note or notes ref reads as empty |
 | `config()`, `submodules()`, `objectFormat()`, `isShallow()`, `isBare()` | | |
 
@@ -432,6 +433,21 @@ name the commit. `tags` (`--tags`), `refs` (`--refs`) and `exclude`
 after a `/`, and a match of only a part shortens the names, as git does.
 libgit2 has no name-rev, so `nameRev` ports git's walk and tie-breaks, and
 `NameRevIT` compares every name with git's on a generated history.
+
+## ArchiveOptions
+
+By default `git archive <tree-ish>`: a tar of the whole tree. `format`
+(`TAR`, `TGZ`, `ZIP`), `prefix` (`--prefix`) and `paths` (files and
+directories, without wildcards) deviate. The tar is byte for byte the one git
+writes, including the pax comment holding the commit id; the zip holds the same
+entries, modes, times and comment, though another zlib may deflate them
+differently. Like git, the archive applies the `.gitattributes` filters and
+leaves out `export-ignore` paths, with the attributes of the commit and the
+index; `export-subst` is not expanded. libgit2 knows a path is a directory only
+from the work tree, so a pattern ending in `/`, such as `build/ export-ignore`,
+applies only to directories the work tree has, and never in a bare repository;
+`build export-ignore` works everywhere. A zip needing ZIP64 fails with
+`NOT_SUPPORTED`.
 
 ## DescribeOptions
 

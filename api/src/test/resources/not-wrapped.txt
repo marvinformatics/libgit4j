@@ -6,11 +6,9 @@ git_attr_cache_flush # not wrapped yet
 git_attr_foreach # not wrapped yet
 git_attr_foreach_ext # not wrapped yet
 git_attr_get # not wrapped yet
-git_attr_get_ext # not wrapped yet
 git_attr_get_many # not wrapped yet
 git_attr_get_many_ext # not wrapped yet
 git_attr_options_init # not wrapped yet
-git_attr_value # not wrapped yet
 git_blame_get_hunk_byindex # older name of git_blame_hunk_byindex, which the api calls
 git_blame_get_hunk_byline # older name of git_blame_hunk_byline, which the api calls
 git_blame_get_hunk_count # older name of git_blame_hunkcount, which the api calls
@@ -26,8 +24,6 @@ git_blob_create_fromstream_commit # deprecated in libgit2 (deprecated.h)
 git_blob_create_fromworkdir # deprecated in libgit2 (deprecated.h)
 git_blob_data_is_binary # not wrapped yet
 git_blob_dup # not wrapped yet
-git_blob_filter # not wrapped yet
-git_blob_filter_options_init # not wrapped yet
 git_blob_filtered_content # deprecated in libgit2 (deprecated.h)
 git_blob_free # not wrapped yet
 git_blob_lookup_prefix # not wrapped yet
