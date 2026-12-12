@@ -70,7 +70,12 @@ libgit2 starts: the api's module-info `uses` the interface and a module
 whole setup. `Libgit4j.registerExtension` is the deviation, and starts an
 extension of a class only once.
 
-- `start()` runs once, for example to register filters.
+- `start()` runs once, for example to register filters. Discovery is
+  fail-closed: if a discovered extension's `start()` throws, that libgit4j call
+  and every later one throw an `IllegalStateException` naming the extension,
+  with its exception as the cause, rather than run without it, which would
+  commit LFS files raw. `registerExtension` throws the same exception and
+  leaves libgit4j working.
 - `beforePush(PushContext)` runs on every `Remote.push`, on the pushing thread,
   after `FetchOptions.pushNegotiation` and before any reference moves. Throwing
   aborts the push, as `pushNegotiation` does.

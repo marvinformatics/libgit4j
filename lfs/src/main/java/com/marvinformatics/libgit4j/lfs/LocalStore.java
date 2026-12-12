@@ -11,6 +11,7 @@ import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.regex.Pattern;
 
 /**
  * The repository's Git LFS objects, under {@code <git dir>/lfs/objects/<oid[0:2]>/<oid[2:4]>/<oid>}
@@ -19,13 +20,24 @@ import java.util.HexFormat;
  */
 final class LocalStore {
 
+  private static final Pattern OID = Pattern.compile("[0-9a-f]{64}");
+
   private final Path lfsDir;
 
   LocalStore(Path gitDir) {
     this.lfsDir = gitDir.resolve("lfs");
   }
 
+  /**
+   * Where the object of {@code oid} is kept.
+   *
+   * @throws IllegalArgumentException unless {@code oid} is 64 lowercase hex digits, so no oid, such
+   *     as one a server sends, can name a path outside the store
+   */
   Path path(String oid) {
+    if (oid == null || !OID.matcher(oid).matches()) {
+      throw new IllegalArgumentException("not a Git LFS SHA-256 object id: " + oid);
+    }
     return lfsDir.resolve("objects").resolve(oid.substring(0, 2)).resolve(oid.substring(2, 4)).resolve(oid);
   }
 

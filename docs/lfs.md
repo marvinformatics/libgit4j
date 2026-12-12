@@ -13,8 +13,9 @@ nav_order: 2.7
 
 ## Add the dependency
 
-Git LFS is the opt-in `libgit4j-lfs` module, released with `libgit4j-api` under
-the same version. Add it next to the API and there is nothing to call or
+Git LFS is the opt-in `libgit4j-lfs` module. It is not published yet: it will
+release with `libgit4j-api`, under the same version, from the next release
+after its release wiring lands. Add it next to the API and there is nothing to call or
 configure:
 
 ```xml
@@ -90,7 +91,10 @@ no operation credentials, so they download only from servers that need none.
 - Only the `basic` transfer adapter; no locking, `fetch --all`, `prune` or
   `migrate`.
 - An upload is read into memory whole, as Feign sends request bodies from a
-  byte array, so objects over 2 GiB cannot be pushed yet; downloads stream.
+  byte array. So a push with an object over 2,147,483,639 bytes (just under
+  2 GiB) fails before any reference moves, with an error naming the object and
+  its size; downloads stream. Feign tracks streaming request bodies in
+  [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734).
 - JGit's `BuiltinLFS.register()` plus `lfs.install` or
   `filter.lfs.useJGitBuiltin` becomes the dependency alone.
 

@@ -15,8 +15,11 @@ import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Status;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -243,6 +246,96 @@ class LfsIT {
         .isInstanceOf(IOException.class)
         .hasMessage("Git LFS server answered 403 to POST: batch refused by the test server");
     assertThat(git(bare, "for-each-ref")).isEmpty();
+  }
+
+  @Test
+  void anObjectOverTheUploadLimitFailsThePushWithAClearError() throws IOException {
+    String bigOid = "b".repeat(64);
+    long size = Integer.MAX_VALUE - 7L;
+    Path object = workTree.resolve(".git/lfs/objects/bb/bb/" + bigOid);
+    Files.createDirectories(object.getParent());
+    try (FileChannel sparse = FileChannel.open(object, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, StandardOpenOption.SPARSE)) {
+      sparse.write(ByteBuffer.wrap(new byte[] {0}), size - 1);
+    }
+    Files.writeString(
+        workTree.resolve("huge.bin"),
+        "version https://git-lfs.github.com/spec/v1\noid sha256:" + bigOid + "\nsize " + size + "\n");
+    git(workTree, "add", "huge.bin");
+    git(workTree, "commit", "-q", "-m", "add a huge file");
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+
+    assertThatThrownBy(() -> push(bare.toString(), new FetchOptions()))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.USER))
+        .cause()
+        .hasMessage(
+            "Git LFS object " + bigOid + " is 2147483640 bytes; libgit4j-lfs uploads at most 2147483639 bytes, as"
+                + " Feign sends a request body from one byte array (https://github.com/OpenFeign/feign/issues/2734)");
+    assertThat(lfs.requests()).doesNotContain("PUT /" + REPOSITORY + "/info/lfs/objects/" + bigOid);
+    assertThat(git(bare, "for-each-ref")).isEmpty();
+  }
+
+  @Test
+  void aServerAnsweringForAnObjectItWasNotAskedForGetsNoFile() throws IOException {
+    Path secret = Files.writeString(directory.resolve("secret.txt"), "not for the server\n");
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    lfs.answerUploadsAlsoFor(secret.toString(), Files.size(secret));
+
+    assertThatThrownBy(() -> push(bare.toString(), new FetchOptions()))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.USER))
+        .cause()
+        .hasMessage("Git LFS server answered the upload batch request for an object it was not asked for");
+    assertThat(lfs.requests()).containsExactly("POST /" + REPOSITORY + "/info/lfs/objects/batch upload");
+    assertThat(lfs.objects()).isEmpty();
+    assertThat(git(bare, "for-each-ref")).isEmpty();
+  }
+
+  @Test
+  void aDownloadWhoseContentDoesNotMatchItsPointerIsRejected() {
+    git(workTree, "push", "-q", bare.toString(), "main:main");
+    lfs.objects().put(oid, content);
+    lfs.corruptDownloads();
+    Path clone = directory.resolve("clone");
+
+    assertThatThrownBy(() -> new CloneBuilder().clone(gitServer.url(REPOSITORY), clone))
+        .isInstanceOf(GitException.class)
+        .rootCause()
+        .hasMessageStartingWith("Git LFS object " + oid + " of " + content.length + " bytes arrived as ")
+        .hasMessageEndingWith(" of " + content.length + " bytes");
+    assertThat(clone).doesNotExist();
+  }
+
+  @Test
+  void aRequestCarryingCredentialsFollowsNoRedirect() {
+    git(workTree, "push", "-q", bare.toString(), "main:main");
+    lfs.objects().put(oid, content);
+    lfs.redirectDownloads();
+    gitServer.requireBasicAuth(REPOSITORY, USERNAME, PASSWORD);
+    lfs.requireBasicAuth(USERNAME, PASSWORD);
+    FetchOptions options = new FetchOptions().credentials(USERNAME, PASSWORD);
+
+    assertThatThrownBy(
+            () -> new CloneBuilder().fetchOptions(options).clone(gitServer.url(REPOSITORY), directory.resolve("clone")))
+        .isInstanceOf(GitException.class)
+        .rootCause()
+        .hasMessage("Git LFS server answered 302 to GET");
+    assertThat(lfs.requests())
+        .containsExactly(
+            "POST /" + REPOSITORY + "/info/lfs/objects/batch download",
+            "GET /" + REPOSITORY + "/info/lfs/objects/redirect/" + oid);
+  }
+
+  @Test
+  void pushUploadsToTheRemotesLfsurl() throws IOException {
+    String endpoint = lfs.start();
+    try (Repository repository = Repository.open(workTree);
+        Remote origin = repository.addRemote("origin", bare.toString())) {
+      git(workTree, "config", "remote.origin.lfsurl", endpoint);
+
+      origin.push(List.of("refs/heads/main:refs/heads/main"), new FetchOptions());
+    }
+
+    assertThat(lfs.objects()).containsOnlyKeys(oid);
+    assertThat(lfs.requests()).first().isEqualTo("POST /lfs/objects/batch upload");
   }
 
   @Test

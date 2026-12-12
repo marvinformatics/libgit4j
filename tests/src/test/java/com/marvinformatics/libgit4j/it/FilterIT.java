@@ -129,19 +129,25 @@ class FilterIT {
               e -> {
                 assertThat(e.code()).isEqualTo(ErrorCode.USER);
                 assertThat(e.errorClass()).isEqualTo(ErrorClass.FILTER);
-                assertThat(e).hasMessageContaining("filter " + name + " failed to smudge hello.txt");
+                assertThat(e)
+                    .hasMessageContaining("filter " + name + " failed to smudge hello.txt: the object store is offline");
                 assertThat(e).hasCause(offline);
               });
     }
   }
 
   @Test
-  void anExceptionWhoseToStringThrowsStillFailsTheCheckoutCleanly() throws IOException {
+  void anExceptionWhoseGetMessageThrowsStillFailsTheCheckoutCleanly() throws IOException {
     git(workTree, "add", "-A");
     git(workTree, "commit", "-q", "-m", "filtered");
     Files.delete(workTree.resolve("hello.txt"));
     IOException unprintable =
         new IOException() {
+          @Override
+          public String getMessage() {
+            throw new IllegalStateException("getMessage runs user code");
+          }
+
           @Override
           public String toString() {
             throw new IllegalStateException("toString runs user code");

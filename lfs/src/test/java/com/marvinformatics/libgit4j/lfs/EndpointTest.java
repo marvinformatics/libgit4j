@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/** Derives the LFS endpoint from a remote URL as git-lfs does, and refuses to guess one for local paths. */
 class EndpointTest {
 
   @ParameterizedTest
@@ -25,7 +26,7 @@ class EndpointTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/srv/git/repo.git", "file:///srv/git/repo.git"})
+  @ValueSource(strings = {"/srv/git/repo.git", "file:///srv/git/repo.git", "C:\\repo", "C:/repo", "d:/git/repo.git"})
   void refusesToGuessAnEndpointForLocalRemotes(String remoteUrl) {
     assertThatThrownBy(() -> Endpoint.derive(remoteUrl))
         .isInstanceOf(IOException.class)
