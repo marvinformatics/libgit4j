@@ -436,3 +436,6 @@ Append-only. One entry per ingest, newest last.
   move to the two groups, and the grouping rule is marked applied. Upstream
   CI shows `action_required`, held until a maintainer approves a first-time
   contributor's workflows; no maintainer was contacted.
+- From #75's review: the commit-graph entry in
+  [upstream fixes](decisions/upstream-libgit2-fixes.md) says three of the
+  four commits of libgit2#7568, not "all three".
