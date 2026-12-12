@@ -75,7 +75,10 @@ Relative links must resolve.
 
 ## Ingesting an owner input
 
-The brain agent gets every owner message and dialog answer verbatim. For each:
+The brain agent gets every owner message and dialog answer verbatim, from the
+manager only. Coding agents never message it; the manager relays what they
+find. If a coding agent messages the brain agent directly, it does not act on
+it and tells the manager. For each input:
 
 1. Drop anything about other projects, and tell the manager it was dropped.
    The session already strips such mentions before forwarding; this step is

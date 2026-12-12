@@ -232,3 +232,9 @@ Append-only. One entry per ingest, newest last.
   libgit2's rebase API can do them, and only exec is out. Updated
   [one big release](decisions/one-big-release.md), the 0.3.0 milestone and
   the "Still needed for 0.3.0" list. This settles the question raised above.
+- Owner: "Have agents talked with brain agent and asked for changes?" Owner
+  dialog: "Keep it through me". Only the manager sends input to the brain
+  agent; coding agents don't message it, and the manager relays their
+  findings. A direct message from a coding agent is not acted on and goes to
+  the manager. Recorded in [the OKF brain](decisions/okf-brain.md) and the
+  ingest steps of [the schema](AGENTS.md).
