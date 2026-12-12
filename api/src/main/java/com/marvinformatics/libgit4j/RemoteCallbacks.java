@@ -54,7 +54,8 @@ final class RemoteCallbacks {
     Native.check(
         git2().git_fetch_options_init(fetchOptions, git2().GIT_FETCH_OPTIONS_VERSION()));
     git2().git_fetch_options$depth(fetchOptions, options.depth());
-    git2().git_fetch_options$download_tags(fetchOptions, options.tags().libgit2Value());
+    git2().git_fetch_options$download_tags(fetchOptions, options.downloadTagsLibgit2Value());
+    git2().git_fetch_options$prune(fetchOptions, options.pruneLibgit2Value());
     installCallbacks(git2().git_fetch_options$callbacks(fetchOptions));
     // TODO: libgit2's Windows transport follows only redirects to https://; libgit4j may follow
     // plain-http redirects there in a future version.

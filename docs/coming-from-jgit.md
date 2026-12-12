@@ -59,6 +59,12 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Fetch | `git.fetch().setRemote("origin").call()` | `remote.fetch()` |
 | Fetch refspecs, no tags | `.setRefSpecs(...).setTagOpt(TagOpt.NO_TAGS)` | `remote.fetch(refspecs, new FetchOptions().tags(Tags.NONE))` |
 | Shallow fetch | `.setDepth(1)` | `remote.fetch(refspecs, new FetchOptions().depth(1))` |
+| Fetch with prune | `.setRemoveDeletedRefs(true)` | `remote.fetch(new FetchOptions().prune(true))`; by default `remote.<name>.prune` and `fetch.prune` decide |
+| List remotes | `git.remoteList().call()` | `repository.remotes()`, then `findRemote(name)` for its `url()`, `fetchRefspecs()` and `pushRefspecs()` |
+| Remove a remote | `git.remoteRemove().setRemoteName("origin").call()` | `repository.remoteDelete("origin")` |
+| Change a remote's URL | `git.remoteSetUrl().setRemoteName("origin").setRemoteUri(uri).call()`, `.setUriType(PUSH)` | `repository.remoteSetUrl("origin", url)`, `repository.remoteSetPushUrl("origin", url)` |
+| Rename a remote | edit `StoredConfig` and rename the refs yourself | `repository.remoteRename("origin", "upstream")` |
+| Pull | `git.pull().call()` | `remote.fetch()`, then `repository.mergeAnalysis(...)` and a fast-forward or `merge`; see [Pull]({{ site.baseurl }}{% link examples.md %}#pull) |
 | Check out a commit, detached | `git.checkout().setName(id).call()` | `repository.checkoutTree(object)`, then `repository.setHeadDetached(object.id())` |
 | Check out a branch | `git.checkout().setName("feature").call()`, `.setCreateBranch(true)` | `repository.checkoutTree(object)`, then `repository.setHead("refs/heads/feature")`; `repository.branch(...)` first to create it |
 | Discard local changes | `git.checkout().addPath(path).call()` | `repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of(path)))` |
@@ -125,6 +131,13 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568); until a
   libgit2 release includes it, a SHA-256 repository pushes only to a local
   path or a `file://` URL.
+- **No pull command.** libgit2 has none; fetch, then fast-forward or merge, as
+  the [Pull]({{ site.baseurl }}{% link examples.md %}#pull) example does.
+- **Renaming some remotes.** libgit2 fails halfway through renaming a remote
+  that has its default fetch refspec and others, and writes the remote's
+  config values unescaped, breaking `.git/config` when one holds a backslash,
+  as a Windows path does, a double quote or a control character.
+  `remoteRename` refuses both with `NOT_SUPPORTED` before changing anything.
 - **One exception type.** Every failure is an unchecked `GitException`.
   Instead of JGit's exception types, check `code()`: a missing repository,
   revision or remote is `NOT_FOUND`. A missing config key is an empty
@@ -152,9 +165,6 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 - Children of a commit, and history graphs
 - Show an object
 - Diff hunks and lines one by one, and diffs of two blobs or buffers
-- List remotes, remove a remote or change its URL
-- Fetch with prune
-- Pull
 - Interactive rebase: squash, fixup, reword and edit
 - Apply a patch
 - Submodule deinit and sync

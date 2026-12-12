@@ -262,6 +262,67 @@ try (Repository repository = Repository.init(directory, new InitOptions().object
 }
 ```
 
+`remotes()`, `remoteSetUrl`, `remoteSetPushUrl`, `remoteRename` and
+`remoteDelete` are `git remote`; `prune(true)` is `git fetch --prune`.
+
+<!-- DocsExamplesIT#manageRemotesAndFetchWithPrune -->
+```java
+try (Repository repository = Repository.init(directory, new InitOptions().objectFormat(format))) {
+  repository.addRemote("origin", "https://example.com/old.git").close();
+  repository.remoteSetUrl("origin", url);
+  repository.addRemote("backup", url).close();
+  repository.remoteDelete("backup");
+
+  assertThat(repository.remotes()).containsExactly("origin");
+  try (Remote origin = repository.findRemote("origin")) {
+    origin.fetch(new FetchOptions().prune(true));
+  }
+}
+```
+
+## Pull
+
+libgit2 has no pull, and neither has libgit4j: like git2-rs's `pull` example,
+fetch, then fast-forward or merge as `mergeAnalysis` says. Here the clone is
+first reset one commit behind, so the pull fast-forwards. A merge with
+conflicts is not committed and stays in progress, as with `git pull`: resolve
+the conflicts in the index, then commit with both parents and call
+`stateCleanup()`.
+
+<!-- DocsExamplesIT#pull -->
+```java
+try (Repository repository = Repository.clone(url, directory)) {
+  try (GitObject behind = repository.revParse(commitId)) {
+    repository.reset(behind, ResetType.HARD);
+  }
+
+  try (Remote origin = repository.findRemote("origin")) {
+    origin.fetch();
+  }
+  try (Reference head = repository.head();
+      AnnotatedCommit theirs = repository.annotatedCommitFromRevspec("refs/remotes/origin/main")) {
+    MergeAnalysisResult analysis = repository.mergeAnalysis(List.of(theirs));
+    if (analysis.analysis().contains(MergeAnalysis.FASTFORWARD)) {
+      try (GitObject target = repository.revParse(theirs.id().toString())) {
+        repository.checkoutTree(target);
+      }
+      head.setTarget(theirs.id(), "pull: Fast-forward").close();
+    } else if (analysis.analysis().contains(MergeAnalysis.NORMAL)) {
+      repository.merge(List.of(theirs), new MergeOptions(), new CheckoutOptions());
+      try (Index index = repository.index()) {
+        if (!index.hasConflicts()) {
+          Signature me = Signature.now("Jane Doe", "jane@example.com");
+          List<Oid> parents = List.of(head.target().orElseThrow(), theirs.id());
+          repository.commit("HEAD", me, me, "Merge origin/main", index.writeTree(), parents);
+          repository.stateCleanup();
+        }
+      }
+    }
+  }
+}
+assertThat(directory.resolve("three")).exists();
+```
+
 ## Checkout
 
 A custom refspec fetches any ref, such as a pull request's head, which can
