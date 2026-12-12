@@ -999,3 +999,14 @@ Append-only. One entry per ingest, newest last.
   release jobs included.
 - From #128's review: the "Where applied" line in
   [Git facade](decisions/git-facade.md) is re-wrapped.
+- Owner dialog, settling #130's review: when `main` is red, "Fail, admin
+  bypass" (not "Run every row (Recommended)"): the required `ci` check
+  fails on every PR, and only the fix PR merges, with admin bypass. PRs
+  touching `libgit2/` run "Full suite (Recommended)" on every row. The
+  manager reads `.md`-only PRs as skipping the gate, since they can't
+  break or fix `main`. [Full suite on main](decisions/full-suite-on-main.md)
+  is retitled "Full suite on main, one Ubuntu row on PRs, red main fails
+  every PR", its gate is one statement, and the every-row-while-red
+  reading moves to Replaced; the index link and master-plan row follow.
+  Agent A implements it in #127, updating the root AGENTS.md's merge
+  exception.
