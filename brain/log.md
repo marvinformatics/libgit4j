@@ -496,3 +496,10 @@ Append-only. One entry per ingest, newest last.
   covers every case, and the caller sees libgit2's `known_hosts` verdict.
   MD5 and SHA-1 fingerprints are left out, as OpenSSH stopped showing them by
   default in 6.8.
+- [#66](https://github.com/marvinformatics/libgit4j/pull/66) merged as
+  a2b990e: the [snapshot phase](decisions/snapshot-phase.md) is live on
+  `main`. Agent C's bindings PR is the first libgit4j-libgit2 snapshot,
+  `2.0.0-rc.1-4-SNAPSHOT`, and agent A's libssh2 PR follows at
+  `2.0.0-rc.1-5-SNAPSHOT`; the master plan and
+  [SSH through libssh2](decisions/ssh-libssh2.md) now expect rc.1-5 for
+  libssh2.
