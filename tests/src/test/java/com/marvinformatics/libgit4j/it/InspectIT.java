@@ -99,6 +99,18 @@ class InspectIT {
   }
 
   @Test
+  void aResetWalkFollowsEveryParentAgain() {
+    try (Repository repository = Repository.open(directory);
+        Revwalk walk = repository.revwalk()) {
+      walk.firstParentOnly().sorting(EnumSet.of(Sort.TIME)).push(merge);
+      assertThat(walk).containsExactly(merge, c, b, a);
+      walk.reset().sorting(EnumSet.of(Sort.TIME)).push(merge);
+
+      assertThat(walk).containsExactly(merge, d, c, b, a);
+    }
+  }
+
+  @Test
   void aWalkWithNothingPushedIsEmptyAndAnUnknownReferenceFails() {
     try (Repository repository = Repository.open(directory);
         Revwalk walk = repository.revwalk()) {

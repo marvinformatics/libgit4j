@@ -67,7 +67,7 @@ final class Directories {
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes)
                 throws IOException {
               if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                makeWritable(file);
+                clearDosReadOnly(file);
               }
               Files.delete(file);
               return FileVisitResult.CONTINUE;
@@ -90,7 +90,7 @@ final class Directories {
     }
   }
 
-  private static void makeWritable(Path file) throws IOException {
+  private static void clearDosReadOnly(Path file) throws IOException {
     if (Files.getFileAttributeView(file, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS) != null) {
       return;
     }

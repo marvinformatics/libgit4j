@@ -183,9 +183,11 @@ similarity); `stats()` is `--shortstat`; `toText(DiffFormat)` prints `PATCH`,
 `PATCH_HEADER`, `RAW`, `NAME_ONLY`, `NAME_STATUS` or `PATCH_ID`.
 `findSimilar()` and `findSimilar(DiffFindOptions)` turn deletes and adds into
 renames and copies (`-M`, `-C`, `-B`), following `diff.renames` when nothing
-is set; `merge(other)` appends another diff. `DiffOptions` sets pathspecs,
-context, untracked and ignored files, `-R`, whitespace and submodule handling;
-by default it is `git diff`.
+is set. `DiffFindOptions` thresholds are percentages, 1 to 100; libgit2 reads
+0 as the default, so 0 and anything outside the range throw
+`IllegalArgumentException`. `merge(other)` appends another diff. `DiffOptions`
+sets pathspecs, context, untracked and ignored files, `-R`, whitespace and
+submodule handling; by default it is `git diff`.
 
 ## Blame
 
@@ -213,8 +215,9 @@ By default `git describe`: annotated tags only, 7-character ids. `tags`,
 pick the starting commits; `hide(oid)`, `hideHead()`, `hideReference(name)`
 and `hideGlob(glob)` leave commits and their ancestors out. `sorting(Set<Sort>)`
 takes `TOPOLOGICAL`, `TIME` and `REVERSE`; `firstParentOnly()` is
-`--first-parent`; `reset()` clears the pushed and hidden commits and the
-sorting. A missing reference fails with `errorClass()` `REFERENCE`.
+`--first-parent`. `reset()` clears the pushed and hidden commits, the sorting
+and `firstParentOnly()`. A missing reference fails with `errorClass()`
+`REFERENCE`.
 
 ## TreeBuilder
 

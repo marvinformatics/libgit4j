@@ -47,16 +47,31 @@ public final class DiffFindOptions {
     return flag(git2().GIT_DIFF_FIND_EXACT_MATCH_ONLY(), exactMatchOnly);
   }
 
-  /** {@code -M<n>%}: the similarity a rename needs, {@code 50} by default. */
+  /**
+   * {@code -M<n>%}: the similarity a rename needs, {@code 50} by default.
+   *
+   * @throws IllegalArgumentException unless it is {@code 1} to {@code 100}; libgit2 reads {@code 0} as the default
+   */
   public DiffFindOptions renameThreshold(int renameThreshold) {
-    this.renameThreshold = renameThreshold;
+    this.renameThreshold = percentage("renameThreshold", renameThreshold);
     return this;
   }
 
-  /** {@code -C<n>%}: the similarity a copy needs, {@code 50} by default. */
+  /**
+   * {@code -C<n>%}: the similarity a copy needs, {@code 50} by default.
+   *
+   * @throws IllegalArgumentException unless it is {@code 1} to {@code 100}; libgit2 reads {@code 0} as the default
+   */
   public DiffFindOptions copyThreshold(int copyThreshold) {
-    this.copyThreshold = copyThreshold;
+    this.copyThreshold = percentage("copyThreshold", copyThreshold);
     return this;
+  }
+
+  private static int percentage(String name, int value) {
+    if (value < 1 || value > 100) {
+      throw new IllegalArgumentException(name + " must be 1 to 100, not " + value);
+    }
+    return value;
   }
 
   /** {@code -l<n>}: gives up on inexact renames past this many candidates, {@code diff.renameLimit}. */
