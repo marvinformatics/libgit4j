@@ -14,6 +14,8 @@ sources:
   - owner dialog 2026-12-12 "In 0.3.0, last (Recommended)"
   - owner 2026-12-12 "If you need to write a LFS client, use feign"
   - owner dialog 2026-12-12 "Two agents (Recommended)"
+  - owner dialog 2026-12-12 "Switch to libssh2 (Recommended)"
+  - owner 2026-12-12 "Are there any other choices when building libgit2"
   - owner 2026-12-12 "One extra agent to LFS"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
@@ -75,14 +77,18 @@ The per-area counts below are from #26.
 |:-----|:-------|:------|
 | libgit2 2.0.0-rc.1 built for six platforms, one jar | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [libgit2 module](../concepts/libgit2-module.md) |
 | Move to libgit2 2.0.0 final once it is released (the handoff the owner pasted on 2026-12-10: "2.0.0-rc.1 now; move to 2.0.0 final when released") | planned | [libgit2 versioning](../decisions/libgit2-versioning.md) |
-| Security follow-ups deferred from the first review: untrusted checkout and `safe.directory`, the sideband buffer, libgit2 removing its working directory | listed as open on 2026-12-11; current status to check | dialog 2026-12-11 "v0.1.0 after #15" |
+| Security follow-up: untrusted checkout and `safe.directory` | done: a repository owned by another user fails with `OWNER` and git's `safe.directory` hint; a symlinked `.gitmodules` and local submodule URLs are refused, like git | [#9](https://github.com/marvinformatics/libgit4j/pull/9), [#11](https://github.com/marvinformatics/libgit4j/pull/11), `docs/coming-from-jgit.md` |
+| Security follow-up: the sideband buffer | planned: `RemoteCallbacks` still collects a remote's sideband line in a `StringBuilder` with no size limit | dialog 2026-12-11 "v0.1.0 after #15" |
+| Security follow-up: libgit2 removing its working directory | planned: nothing on `main` handles it yet | dialog 2026-12-11 "v0.1.0 after #15" |
 | An OpenRewrite pass over the code | listed as open on 2026-12-11; not started | dialog 2026-12-11 "v0.1.0 after #15" |
 | Every libgit2 symbol bound, `BindingsCoverageTest` | done in rc.1-3: all 989 exported symbols bound, checked against the export table; see [the gap](../decisions/bind-and-wrap-everything.md) | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [#21](https://github.com/marvinformatics/libgit4j/pull/21), [#22](https://github.com/marvinformatics/libgit4j/pull/22) |
 | Native loading: cache, temp fallback, `LIBGIT4J_LIBRARY_PATH` | done | [#7](https://github.com/marvinformatics/libgit4j/pull/7), [native loading](../concepts/native-loading.md) |
 | Handle ownership, `GitException` from `git_error_last()` | done | [#6](https://github.com/marvinformatics/libgit4j/pull/6), [handle ownership](../concepts/handle-ownership.md) |
 | `ApiCoverageTest` and `not-wrapped.txt` | done | [#23](https://github.com/marvinformatics/libgit4j/pull/23) |
 | HTTPS: OpenSSL on Linux, SecureTransport on macOS, WinHTTP on Windows | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [follow the other bindings](../decisions/follow-other-bindings.md) |
-| SSH through the system `ssh` (`USE_SSH=exec`) | done in rc.1-3 | [#22](https://github.com/marvinformatics/libgit4j/pull/22), [SSH exec](../decisions/ssh-exec.md) |
+| SSH through the system `ssh` (`USE_SSH=exec`) | done in rc.1-3; superseded by libssh2 | [#22](https://github.com/marvinformatics/libgit4j/pull/22), [SSH exec](../decisions/ssh-exec.md) |
+| Review every libgit2 build option against the consensus of git2-rs, pygit2, Rugged and LibGit2Sharp (owner, 2026-12-12) | in progress: a research agent is comparing them; nothing decided | [follow the other bindings](../decisions/follow-other-bindings.md) |
+| SSH through libssh2 (WinCNG on Windows; OpenSSL or mbedTLS statically on Linux and macOS), one `libgit2/` PR publishing rc.1-4 (the number shifts if another `libgit2/` PR lands first) | planned for 0.3.0, agent A | [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | `java.io.File` removed from api and tests, rule in AGENTS.md | done | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
 
 ### API wrapped so far
@@ -164,14 +170,14 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
+| SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the rc.1-4 PR | planned, agent A; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
 | LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 
 The rest of that list, each to check against the headers: tags reachable
 from a branch, children of a commit and history graphs, show an object, diff
 hunks and lines and diffs of blobs or buffers, submodule sync, pack-refs,
-clone into memory, and SSH keys through the API (libgit2's `exec` SSH uses
-the system `ssh`). Tasks libgit2 cannot do are listed under
+and clone into memory. Tasks libgit2 cannot do are listed under
 [what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
 
 ### Delivery
@@ -206,7 +212,8 @@ but small."
 The option text was loose: diffs are in group 4. Then, 2026-12-12: "One
 extra agent to LFS". The split as the manager runs it:
 
-- **Agent A:** groups 1, 3 and 5, and interactive rebase.
+- **Agent A:** groups 1, 3 and 5, interactive rebase, and SSH through
+  libssh2: the `libgit2/` PR, then the key and host-key API.
 - **Agent B:** groups 2, 4 and 6, and the SSH design note.
 - **Agent C:** LFS end to end: the api's filter and pre-push hooks, then the
   `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks
@@ -222,15 +229,12 @@ The groups:
 5. Apply a patch, signed commits.
 6. Submodule deinit and sync, archive, pack-refs and gc, name-rev.
 
-The SSH design note decides whether a per-operation SSH identity and
+The SSH design note asked whether a per-operation SSH identity and
 `known_hosts` are worth a generated wrapper program. libgit2's `exec`
-transport runs `core.sshCommand` without a shell, and `GIT_SSH_COMMAND` is
-process-wide.
-
-Agent B's finding: libgit2 runs `core.sshCommand` and `GIT_SSH` without a
-shell, and `GIT_SSH_COMMAND` is process-wide, so a per-operation wrapper
-program was judged not worth it. The owner's question back is open; see
-[open questions](#open-questions).
+transport runs `core.sshCommand` and `GIT_SSH` without a shell, and
+`GIT_SSH_COMMAND` is process-wide, so agent B judged a wrapper not worth it.
+The owner then chose to switch to libssh2
+([SSH through libssh2](../decisions/ssh-libssh2.md)); agent A owns that work.
 
 Each agent has its own worktree, Maven repository and ports. Each rebases on
 `main` before review, and the manager merges in order.
@@ -336,10 +340,10 @@ bug and the local transport ignoring the push URL.
 
 See [conflicts.md](../conflicts.md) for orders that still need the owner.
 
-Open on 2026-12-12: SSH keys through the API. libgit2's `exec` SSH can't take
-a per-repository identity, and `exec` itself went against the four-bindings
-consensus (three use libssh2). The owner asked whether libssh2 is the way out;
-nothing is decided. See [SSH exec](../decisions/ssh-exec.md).
+Closed on 2026-12-12: SSH keys through the API. libgit2's `exec` SSH can't
+take a per-repository identity, and `exec` went against the four-bindings
+consensus. The owner chose "Switch to libssh2 (Recommended)"; see
+[SSH through libssh2](../decisions/ssh-libssh2.md).
 
 Closed on 2026-12-11: the JGit examples (68 tasks) are the bar for the API;
 see [feature complete](../decisions/feature-complete.md). About a dozen were

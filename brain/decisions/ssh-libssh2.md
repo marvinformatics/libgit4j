@@ -1,0 +1,50 @@
+---
+type: decision
+title: SSH through libssh2, following git2-rs, pygit2 and Rugged
+updated: 2026-12-12
+sources:
+  - owner dialog 2026-12-12 on SSH keys through the API
+  - owner dialog 2026-12-12 "Switch to libssh2 (Recommended)"
+---
+
+# SSH through libssh2, following git2-rs, pygit2 and Rugged
+
+## Orders
+
+- Dialog, 2026-12-12, asked what 0.3.0 should do about SSH keys through the
+  API, which libgit2's `exec` SSH can't take: "Let's see if I understand
+  this. We picked a ssh implementation that lead into this limitation?! And
+  picking a different implementation (libssh2) is a very of jail card?"
+- The manager answered: yes, the `exec` choice in #22 caused the limitation
+  and went against the consensus (git2-rs, pygit2 and Rugged use libssh2;
+  only LibGit2Sharp uses `exec`). libssh2 is the way out for keys, at the
+  cost of no `~/.ssh/config`, no FIDO keys, and libssh2 plus a crypto
+  library to build.
+- Dialog, 2026-12-12, "libgit2 is built with one or the other. Which way?":
+  "Switch to libssh2 (Recommended)". The option read: "Follow the
+  git2-rs/pygit2/Rugged consensus. One libgit2/ PR builds libssh2 (with
+  WinCNG on Windows; OpenSSL or mbedTLS statically on Linux and macOS),
+  publishes rc.1-4, then the api wraps SSH keys and host-key checks for JGit
+  parity in 0.3.0."
+
+## Decision
+
+- libgit4j-libgit2 builds libgit2 with libssh2 instead of `exec`: WinCNG on
+  Windows, OpenSSL or mbedTLS linked statically on Linux and macOS.
+- What it gives: keys from a file or from memory, ssh-agent, and
+  per-operation host-key checks. What it loses: `~/.ssh/config` and FIDO
+  keys.
+- One `libgit2/` PR builds it and publishes the next libgit4j-libgit2,
+  expected as `2.0.0-rc.1-4`; the number shifts if another `libgit2/` PR
+  lands first ([libgit2 versioning](libgit2-versioning.md)).
+- Then the api wraps SSH keys and host-key checks, for JGit parity in 0.3.0.
+  Agent A owns both; see the [master plan](../plan/master-plan.md).
+
+## Replaced
+
+[SSH through the system ssh binary](ssh-exec.md), from #22. That choice went
+against the four-bindings consensus with only "no new native dependency" as
+the reason; the manager calls it its own slip.
+
+Related: [follow the other bindings](follow-other-bindings.md),
+[bind and wrap everything](bind-and-wrap-everything.md).

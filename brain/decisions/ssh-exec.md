@@ -1,14 +1,18 @@
 ---
 type: decision
-title: SSH through the system ssh binary (USE_SSH=exec)
+title: SSH through the system ssh binary (USE_SSH=exec), superseded by libssh2
 updated: 2026-12-12
 sources:
   - owner dialog 2026-12-11 on SSH
   - https://github.com/marvinformatics/libgit4j/pull/22
   - owner dialog 2026-12-12 on SSH keys through the API
+  - owner dialog 2026-12-12 "Switch to libssh2 (Recommended)"
 ---
 
-# SSH through the system ssh binary (USE_SSH=exec)
+# SSH through the system ssh binary (USE_SSH=exec), superseded by libssh2
+
+**Superseded on 2026-12-12** by [SSH through libssh2](ssh-libssh2.md). The
+history below is kept.
 
 ## Order
 
@@ -24,7 +28,7 @@ this? ... Handle it the same way."
 dependency. LibGit2Sharp does the same; git2-rs, pygit2 and Rugged use
 libssh2.
 
-## Open question (2026-12-12)
+## Question, resolved on 2026-12-12
 
 This decision went against the four-bindings consensus it was meant to
 follow ("Handle it the same way"): three of the four use libssh2, and the only
@@ -43,8 +47,8 @@ Dialog, 2026-12-12, asked what 0.3.0 should do (options: "Document + upstream
 into this limitation?! And picking a different implementation (libssh2) is a
 very of jail card?"
 
-Nothing is decided yet; the manager is answering the owner and will relay
-the decision.
+Resolved: the owner answered "Switch to libssh2 (Recommended)"; see
+[SSH through libssh2](ssh-libssh2.md).
 
 ## Status
 
