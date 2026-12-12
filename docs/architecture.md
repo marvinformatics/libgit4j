@@ -128,11 +128,11 @@ family (`restore-keys`), so only what changed since comes from Maven Central:
 usually nothing, where it used to download every dependency into an empty
 repository and draw 429s. It then packs the files it fetched, plus the wrapper
 distribution if that was missing, into a one-day `maven-pack-<module>-<family>`
-artifact naming the cache it builds on. Test
-rows restore exactly that cache and unpack the artifact over it. Fetched files
-are those whose change time is later than the restore. Their modification time
-cannot be used, because Maven sets it to the server's `Last-Modified`. On `main`
-the warm-up saves the new cache instead.
+artifact naming the cache it builds on. Test rows restore exactly that cache
+and unpack the artifact over it. Fetched files are those whose change time is
+later than the restore. Their modification time cannot be used, because Maven
+sets it to the server's `Last-Modified`. On `main` the warm-up saves the new
+cache instead.
 
 The repository cache is filled by the go-offline plugin plus an `install`
 that runs one unit test and one integration test, so the test plugins resolve

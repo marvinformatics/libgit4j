@@ -15,15 +15,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ inputs.artifact == 'libgit4j-libgit2' && 'main' || 'release-libgit4j' }}
-  cancel-in-progress: false
-
 jobs:
   state:
     name: find where ${{ inputs.artifact }} ${{ inputs.version }} is published
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: read
       packages: read
     outputs:
@@ -32,6 +29,18 @@ jobs:
       source: ${{ steps.registries.outputs.source }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Refuse to run beside the workflow that publishes the artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW: ${{ inputs.artifact == 'libgit4j-libgit2' && 'main.yml' || 'release.yml' }}
+        run: |
+          for status in queued in_progress waiting pending requested; do
+            if [[ "$(gh run list --workflow "${WORKFLOW}" --status "${status}" --json databaseId --jq length)" != 0 ]]; then
+              echo "::error::A ${WORKFLOW} run is ${status}; run this again once it has finished."
+              exit 1
+            fi
+          done
 
       - name: Find which registries have it, and refuse a version neither has, as only its release builds it
         id: registries
