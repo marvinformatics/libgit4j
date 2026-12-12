@@ -184,17 +184,32 @@ jobs:
             test "${ROWS_RESULT}" = success && test "${TEST_RESULT}" = success
           fi
 
-      - name: Reject the pull request while main is red, unless only markdown changed
+      - name: Reject the pull request while main's tests are red, unless only markdown changed
         if: github.event_name == 'pull_request' && needs.changes.outputs.markdown-only != 'true'
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          latest="$(gh run list -R "${GITHUB_REPOSITORY}" --workflow main.yml --branch main --status completed -L 20 \
-            --json conclusion,url -q '[.[] | select(.conclusion != "cancelled")][0] // {conclusion: "none", url: ""}')"
-          conclusion="$(jq -r .conclusion <<<"${latest}")"
-          url="$(jq -r .url <<<"${latest}")"
-          if [[ "${conclusion}" != success ]]; then
-            echo "::error::main is red: its latest finished Main run ended ${conclusion} (${url}). Only the pull request that fixes it merges, with admin bypass."
+          runs="repos/${GITHUB_REPOSITORY}/actions/workflows/main.yml/runs"
+          if [[ -n "$(gh api "${runs}?head_sha=${BASE_SHA}" --jq '.workflow_runs[] | select(.status != "completed") | .id')" ]]; then
+            echo "::notice::main's Main run for ${BASE_SHA} is still running, so its tests do not gate this pull request yet; the merger checks them before merging."
+            exit 0
+          fi
+          if ! read -r id url < <(gh api --paginate "${runs}?branch=main&status=completed&per_page=100" \
+            --jq '.workflow_runs[] | select(.conclusion != "cancelled") | [.id, .html_url] | @tsv'); then
+            echo "::notice::main has no finished Main run that was not cancelled, so no test result gates this pull request."
+            exit 0
+          fi
+          jobs="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?per_page=100" \
+            --jq '.jobs[] | [.name, .conclusion, (.steps | length)] | @tsv')"
+          if [[ "$(awk -F '\t' '$1 == "build / ci" {print $2}' <<<"${jobs}")" == success ]]; then
+            echo "main's tests are green: ${url}"
+            exit 0
+          fi
+          red="$(awk -F '\t' '$1 ~ /^build \/ test / && $2 != "success" && !($2 == "cancelled" && $3 == 0) {print $1 " " $2}' <<<"${jobs}")"
+          if [[ -n "${red}" ]]; then
+            echo "::error::main's tests are red in its latest finished Main run (${url}): ${red//$'\n'/, }. Only the pull request that fixes them merges, with admin bypass."
             exit 1
           fi
-          echo "main is green: ${url}"
+          echo "main's tests are green, though its latest finished Main run's ci check is not, for a reason other than a test row: ${url}"

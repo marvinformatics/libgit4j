@@ -21,9 +21,12 @@ for people and coding agents alike. In short:
 - A pull request runs one test row, linux-x86_64, or every platform, as
   `main` does, when it changes `libgit2/`. Run the suite on your own OS
   before opening one.
-- While `main`'s latest Main run is red, `ci` fails on every pull request
-  that changes more than markdown. Only the pull request that fixes `main`
-  merges then, with an admin's bypass.
+- While a test row failed in `main`'s latest finished Main run, `ci` fails
+  on every pull request that changes more than markdown. Only the pull request
+  that fixes `main` merges then, with an admin's bypass. A failed deploy or
+  publish, or a macOS row cancelled without a runner, does not count. While
+  the Main run of the pull request's base is still running, `ci` only notes
+  it.
 - Sign off and sign commits: `git commit -s -S`.
 - Every API or build change updates `docs/` in the same pull request.
 - `brain/` records the owner's decisions and the master plan of features;
