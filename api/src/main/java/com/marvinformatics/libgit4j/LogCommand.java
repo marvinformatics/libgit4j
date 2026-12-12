@@ -10,7 +10,7 @@ public final class LogCommand {
   private final Git git;
   private final List<String> pathspecs = new ArrayList<>();
   private String revision;
-  private int maxCount = -1;
+  private Integer maxCount;
   private boolean firstParent;
 
   LogCommand(Git git) {
@@ -49,7 +49,7 @@ public final class LogCommand {
    *     ErrorCode#NOT_FOUND} if the revision matches nothing
    */
   public LogResult call() {
-    if (maxCount < -1) {
+    if (maxCount != null && maxCount < 0) {
       throw Git.error(ErrorCode.INVALID, ErrorClass.INVALID, "-n takes a count of zero or more, not " + maxCount);
     }
     Repository repository = git.repo();
@@ -61,7 +61,7 @@ public final class LogCommand {
       }
       walk.paths(pathspecs);
       for (Oid id : walk) {
-        if (entries.size() == maxCount) {
+        if (maxCount != null && entries.size() == maxCount) {
           break;
         }
         try (Commit commit = repository.findCommit(id)) {
@@ -81,8 +81,8 @@ public final class LogCommand {
 
   private List<String> arguments() {
     List<String> arguments = new ArrayList<>(List.of("log", "--oneline"));
-    if (maxCount >= 0) {
-      arguments.addAll(List.of("-n", Integer.toString(maxCount)));
+    if (maxCount != null) {
+      arguments.addAll(List.of("-n", maxCount.toString()));
     }
     if (firstParent) {
       arguments.add("--first-parent");

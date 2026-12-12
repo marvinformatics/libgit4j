@@ -50,7 +50,9 @@ public final class RestoreCommand {
    *
    * @throws GitException {@link ErrorCode#INVALID} if there are no {@link #paths}; {@link
    *     ErrorCode#NOT_FOUND} if the source matches nothing, or a pathspec matches no path in the index
-   *     or the source, and then nothing is restored; {@link ErrorCode#BARE_REPO} in a bare repository
+   *     or the source, and then nothing is restored; {@link ErrorCode#UNBORN_BRANCH} for {@link
+   *     #staged()} without a {@link #source} while HEAD has no commit, as git fails; {@link
+   *     ErrorCode#BARE_REPO} in a bare repository
    */
   public RestoreResult call() {
     if (paths.isEmpty()) {
@@ -58,6 +60,9 @@ public final class RestoreCommand {
     }
     Repository repository = git.repo();
     git.reloadIndex();
+    if (staged && source == null && git.headCommit().isEmpty()) {
+      throw Git.error(ErrorCode.UNBORN_BRANCH, ErrorClass.REFERENCE, "could not resolve HEAD");
+    }
     requireKnown(repository);
     boolean restoresWorktree = worktree || !staged;
     if (staged) {
@@ -102,12 +107,7 @@ public final class RestoreCommand {
   }
 
   private void unstage(Repository repository) {
-    Optional<String> from = sourceRevision();
-    if (from.isEmpty()) {
-      repository.resetDefault(null, paths);
-      return;
-    }
-    try (GitObject object = repository.revParse(from.get())) {
+    try (GitObject object = repository.revParse(sourceRevision().orElseThrow())) {
       repository.resetDefault(object, paths);
     }
   }

@@ -19,6 +19,7 @@ import com.marvinformatics.libgit4j.TagResult;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,7 +75,9 @@ class GitHistoryIT {
       assertThat(git.log().from("HEAD~1").paths("a.txt").call().output())
           .isEqualTo(git(work, "log", "--oneline", "HEAD~1", "--", "a.txt"));
       assertThat(git.log().from("origin/feature").call().command()).isEqualTo("git log --oneline origin/feature");
+      assertThatInvalid(() -> git.log().maxCount(-1).call());
       assertThatInvalid(() -> git.log().maxCount(-2).call());
+      assertThat(git.log().maxCount(0).call().entries()).isEmpty();
       assertThatThrownBy(() -> git.log().from("no-such-branch").call())
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
     }
@@ -332,6 +335,74 @@ class GitHistoryIT {
 
       assertThatInvalid(() -> git.reset().soft().hard().call());
       assertThatInvalid(() -> git.reset().hard().paths("a.txt").call());
+    }
+  }
+
+  @Test
+  void resetsPathsToATreeLikeGitResetTreeIsh() throws IOException {
+    Files.writeString(work.resolve("a.txt"), "staged\n");
+    git(work, "add", "a.txt");
+    String tree = git(work, "rev-parse", "HEAD~2^{tree}");
+
+    try (Git git = Git.local().open(work)) {
+      ResetResult paths = git.reset().target(tree).paths("a.txt").call();
+
+      assertThat(paths.command()).isEqualTo("git reset " + tree + " -- a.txt");
+      assertThat(git(work, "ls-files", "-s", "a.txt")).isEqualTo(git(work, "ls-tree", "HEAD~2", "a.txt")
+          .replaceFirst("^(\\d+) blob (\\w+)\\t", "$1 $2 0\t"));
+      assertThat(work.resolve("a.txt")).hasContent("staged");
+      assertThatThrownBy(() -> git.reset().target(tree).call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID_SPEC));
+    }
+  }
+
+  @Test
+  void resetsRestoresDiffsAndLogsOnABranchWithNoCommitLikeGit() throws IOException {
+    Path unborn = scratch.resolve("unborn");
+    git(scratch, "init", "-q", "--object-format=" + format.name().toLowerCase(Locale.ROOT), "-b", "main",
+        unborn.toString());
+    Path twin = scratch.resolve("twin");
+    git(scratch, "init", "-q", "--object-format=" + format.name().toLowerCase(Locale.ROOT), "-b", "main",
+        twin.toString());
+    for (Path repository : List.of(unborn, twin)) {
+      Files.writeString(repository.resolve("a.txt"), "a\n");
+      Files.writeString(repository.resolve("b.txt"), "b\n");
+      Files.writeString(repository.resolve("c.txt"), "c\n");
+      git(repository, "add", "a.txt", "b.txt", "c.txt");
+    }
+
+    try (Git git = Git.local().open(unborn)) {
+      assertThat(git.diff().cached().call().output()).isEqualTo(git(twin, "diff", "--cached"));
+      assertThatThrownBy(() -> git.log().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.UNBORN_BRANCH));
+
+      git.reset().paths("a.txt").call();
+      git(twin, "reset", "-q", "--", "a.txt");
+      assertThat(git(unborn, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+
+      assertThatThrownBy(() -> git.restore().staged().paths("b.txt").call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.UNBORN_BRANCH))
+          .hasMessageContaining("could not resolve HEAD");
+      assertThatThrownBy(() -> git(twin, "restore", "--staged", "b.txt"))
+          .hasMessageContaining("could not resolve HEAD");
+      assertThat(git(unborn, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+
+      git.reset().soft().call();
+      git(twin, "reset", "-q", "--soft");
+      assertThat(git(unborn, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+
+      git.reset().call();
+      git(twin, "reset", "-q");
+      assertThat(git(unborn, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+          .isEqualTo("?? a.txt\n?? b.txt\n?? c.txt");
+
+      git(unborn, "add", "c.txt");
+      git(twin, "add", "c.txt");
+      git.reset().hard().call();
+      git(twin, "reset", "-q", "--hard");
+      assertThat(git(unborn, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+          .isEqualTo("?? a.txt\n?? b.txt");
+      assertThat(unborn.resolve("c.txt")).doesNotExist();
     }
   }
 
