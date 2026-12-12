@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.PasswordAuthentication;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -38,6 +39,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * Talks to one Git LFS server: batch requests on its endpoint, then the basic transfer adapter's
@@ -57,6 +59,7 @@ final class LfsClient {
   private static final List<String> BASIC_TRANSFER = List.of("basic");
   private static final int MAX_ERROR_BODY = 4096;
   private static final String FEIGN_STREAMING_ISSUE = "https://github.com/OpenFeign/feign/issues/2734";
+  private static final Pattern URL = Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*:/|/[^\\s/]+/|[?#]");
   private static final Gson GSON =
       new GsonBuilder().setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();
   private static final Http2Client HTTP = new Http2Client();
@@ -221,16 +224,32 @@ final class LfsClient {
     return answers;
   }
 
-  private static <T> T call(FeignCall<T> request) throws IOException {
+  private <T> T call(FeignCall<T> request) throws IOException {
     try {
       return request.run();
     } catch (UncheckedIOException e) {
       throw e.getCause();
     } catch (FeignException e) {
       Throwable reason = e.getCause() != null ? e.getCause() : e;
+      Optional<String> origin = origin(e.request() != null ? e.request().url() : endpoint).or(() -> origin(endpoint));
+      String message = reason.getMessage();
       throw new IOException(
-          "cannot reach the Git LFS server: " + reason.getClass().getName(),
+          "cannot reach the Git LFS server" + origin.map(at -> " at " + at).orElse("") + ": "
+              + reason.getClass().getName() + (message == null || URL.matcher(message).find() ? "" : ": " + message),
           new IOException(reason.getClass().getName() + (e.status() > 0 ? ", HTTP " + e.status() : "")));
+    }
+  }
+
+  /** The scheme, host and port of {@code url}, never its user info, path or query. */
+  static Optional<String> origin(String url) {
+    try {
+      URI uri = new URI(url);
+      if (uri.getScheme() == null || uri.getHost() == null) {
+        return Optional.empty();
+      }
+      return Optional.of(uri.getScheme() + "://" + uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort()));
+    } catch (URISyntaxException e) {
+      return Optional.empty();
     }
   }
 

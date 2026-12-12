@@ -268,6 +268,21 @@ class LfsIT {
   }
 
   @Test
+  void pushingTagsOfATreeAndABlobUploadsNothing() {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    git(workTree, "tag", "-a", "tree-tag", "-m", "a tree", "HEAD^{tree}");
+    git(workTree, "tag", "blob-tag", "HEAD:readme.txt");
+
+    try (Repository repository = Repository.open(workTree);
+        Remote remote = repository.remoteAnonymous(bare.toString())) {
+      remote.push(List.of("refs/tags/tree-tag:refs/tags/tree-tag", "refs/tags/blob-tag:refs/tags/blob-tag"), new FetchOptions());
+    }
+
+    assertThat(git(bare, "for-each-ref", "--format=%(refname)")).isEqualTo("refs/tags/blob-tag\nrefs/tags/tree-tag");
+    assertThat(lfs.requests()).isEmpty();
+  }
+
+  @Test
   void aFailedUploadStopsThePushBeforeItsReferencesMove() {
     git(workTree, "config", "lfs.url", lfsEndpoint());
     lfs.answerBatchRequestsWith(403);
@@ -407,7 +422,9 @@ class LfsIT {
     assertThatThrownBy(() -> push(bare.toString(), new FetchOptions()))
         .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.USER))
         .cause()
-        .hasMessage("cannot reach the Git LFS server: java.net.http.HttpTimeoutException");
+        .hasMessage(
+            "cannot reach the Git LFS server at " + gitServer.url("").replaceAll("/$", "")
+                + ": java.net.http.HttpTimeoutException: request timed out");
     assertThat(git(bare, "for-each-ref")).isEmpty();
   }
 

@@ -52,7 +52,11 @@ record Pointer(String oid, long size) {
     if (oid == null || size == null || !OID.matcher(oid).matches() || !SIZE.matcher(size).matches()) {
       return Optional.empty();
     }
-    return Optional.of(new Pointer(oid.substring("sha256:".length()), Long.parseLong(size)));
+    try {
+      return Optional.of(new Pointer(oid.substring("sha256:".length()), Long.parseLong(size)));
+    } catch (NumberFormatException overLongMaxValue) {
+      return Optional.empty();
+    }
   }
 
   byte[] toBytes() {

@@ -40,6 +40,8 @@ class PointerTest {
         "version https://git-lfs.github.com/spec/v1\noid sha256:" + OID + "\n",
         "version https://git-lfs.github.com/spec/v1\noid sha1:" + OID + "\nsize 3\n",
         "version https://git-lfs.github.com/spec/v1\noid sha256:" + OID + "\nsize -3\n",
+        "version https://git-lfs.github.com/spec/v1\noid sha256:" + OID + "\nsize 9223372036854775808\n",
+        "version https://git-lfs.github.com/spec/v1\noid sha256:" + OID + "\nsize 9999999999999999999\n",
         "version https://git-lfs.github.com/spec/v2\noid sha256:" + OID + "\nsize 3\n",
       })
   void rejectsWhatIsNotAPointer(String text) {

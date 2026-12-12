@@ -4,6 +4,7 @@ import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.GitObject;
 import com.marvinformatics.libgit4j.ObjectType;
 import com.marvinformatics.libgit4j.Odb;
 import com.marvinformatics.libgit4j.Oid;
@@ -18,6 +19,7 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -47,12 +49,8 @@ final class PrePush {
     try (Revwalk walk = repository.revwalk();
         Odb odb = repository.odb()) {
       for (PushUpdate update : push.updates()) {
-        if (!update.newId().isZero()) {
-          walk.push(update.newId());
-        }
-        if (!update.oldId().isZero() && hasCommit(repository, update.oldId())) {
-          walk.hide(update.oldId());
-        }
+        commitOf(repository, update.newId()).ifPresent(walk::push);
+        commitOf(repository, update.oldId()).ifPresent(walk::hide);
       }
       push.remoteName().ifPresent(remote -> walk.hideGlob("refs/remotes/" + remote + "/*"));
       for (Oid commitId : walk) {
@@ -77,12 +75,17 @@ final class PrePush {
     return pointers;
   }
 
-  private static boolean hasCommit(Repository repository, Oid id) {
-    try (Commit commit = repository.findCommit(id)) {
-      return true;
+  /** The commit {@code id} peels to; empty for the zero id, an object missing here, or a tree or blob. */
+  private static Optional<Oid> commitOf(Repository repository, Oid id) {
+    if (id.isZero()) {
+      return Optional.empty();
+    }
+    try (GitObject object = repository.revParse(id.toString());
+        Commit commit = object.peelToCommit()) {
+      return Optional.of(commit.id());
     } catch (GitException e) {
-      if (e.code() == ErrorCode.NOT_FOUND) {
-        return false;
+      if (e.code() == ErrorCode.NOT_FOUND || e.code() == ErrorCode.INVALID_SPEC || e.code() == ErrorCode.PEEL) {
+        return Optional.empty();
       }
       throw e;
     }
