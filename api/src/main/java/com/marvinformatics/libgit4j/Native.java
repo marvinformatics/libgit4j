@@ -93,6 +93,18 @@ final class Native {
     return cString.equals(MemorySegment.NULL) ? null : cString.reinterpret(Long.MAX_VALUE).getString(0);
   }
 
+  static MemorySegment allocateOrNull(Arena arena, String text) {
+    return text == null ? MemorySegment.NULL : arena.allocateFrom(text);
+  }
+
+  static String readAndDisposeGitBuf(MemorySegment gitBuf) {
+    try {
+      return readCStringOrNull(git2().git_buf$ptr(gitBuf));
+    } finally {
+      git2().git_buf_dispose(gitBuf);
+    }
+  }
+
   static MemorySegment allocateOutPointer(Arena arena) {
     return arena.allocate(ADDRESS);
   }

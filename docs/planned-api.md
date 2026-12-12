@@ -78,6 +78,12 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `branch(name, commit, force)` | `git branch [--force]` | Create a branch at a commit |
 | `tag(name, target, tagger, message, force)`, `tagLightweight(name, target, force)` | `git tag -a`, `git tag` | Create an annotated or a lightweight tag |
 | `reference(name, target, force, logMessage)` | `git update-ref` | Create or move a direct reference |
+| `referenceSymbolic(name, target, force, logMessage)`, `setHead(name)` | `git symbolic-ref` | Create a symbolic reference; point `HEAD` at a reference |
+| `findReference(name)`, `resolveReferenceFromShortName(name)`, `referenceNameToId(name)` | `git show-ref`, `git rev-parse --verify` | Look up a reference by full or short name, or just its id |
+| `referenceNames(glob)` | `git for-each-ref` | Every reference name, or those matching a glob; `null` for all |
+| `branches(BranchType)`, `findBranch(name, BranchType)` | `git branch --list`, `-r`, `-a` | `Branch` handles; a `null` type lists both |
+| `branchUpstreamName(ref)`, `branchUpstreamRemote(ref)`, `branchUpstreamMerge(ref)`, `branchRemoteName(ref)` | `git rev-parse <b>@{upstream}`, `git config branch.<b>.remote`, `.merge` | A branch's upstream, from full reference names |
+| `graphAheadBehind(local, upstream)`, `graphDescendantOf(commit, ancestor)`, `graphReachableFromAny(commit, tips)` | `git rev-list --left-right --count`, `git merge-base --is-ancestor` | An `AheadBehind`; whether one commit is in another's history |
 | `blob(bytes)`, `treeBuilder()` | `git hash-object -w`, `git mktree` | Write blobs and trees without an index; see `TreeBuilder` |
 | `remoteAnonymous(url)` | `git push <url>` | A remote that is not saved in the config |
 | `addSubmodule(url, path)`, `addSubmodule(url, path, FetchOptions)` | `git submodule add` | Clone a submodule and stage it with `.gitmodules` |
@@ -166,6 +172,25 @@ seconds. `Signature.now(name, email)` uses the current time.
 
 `message()`, `summary()`, `author()`, `committer()`, `parentIds()` (empty for
 a root commit) and `treeId()`, like `git log -1 --format=%B/%s/%an/%cn/%P/%T`.
+
+## Reference
+
+`name()`, `shorthand()`, `kind()` (`DIRECT` or `SYMBOLIC`), `target()`,
+`symbolicTarget()`, and `isBranch()`, `isRemote()`, `isTag()`, `isNote()`.
+`resolve()` follows symbolic references; `peelToCommit()` is
+`<ref>^{commit}`. `setTarget(oid, logMessage)` and `rename(name, force,
+logMessage)` return a new handle and leave this one at the old value;
+`delete()` removes the reference and leaves this handle open.
+
+## Branch
+
+`AutoCloseable`, owning its `reference()`. `name()` is the short name, such as
+`main` or `origin/main`. `isHead()`; `isCheckedOut()` also looks at linked
+worktrees, and not at the main HEAD of a bare repository. `rename(name,
+force)` is `git branch -m` and returns the renamed branch; `delete()` is `git
+branch -D`. `upstream()` is empty without one; `setUpstream("origin/main")`
+sets it and `setUpstream(null)` unsets it. `Branch.nameIsValid(name)` is `git
+check-ref-format --branch`.
 
 ## StatusOptions
 
