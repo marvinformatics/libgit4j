@@ -79,8 +79,12 @@ manager's decisions, except explicit RSA, which is the owner's:
   does. MD5 and SHA-1 fingerprints are left out; OpenSSH has shown SHA-256
   by default since 6.8, replacing MD5.
 - **Home directory:** `Libgit4j.setHomeDirectory`, `resetHomeDirectory` and
-  `homeDirectory` wrap libgit2's homedir option, following pygit2's
-  `settings.homedir`.
+  `homeSearchPath()` wrap libgit2's homedir option, following pygit2's
+  `settings.homedir`. The getter is `homeSearchPath()`, returning a
+  `List<Path>`, not `homeDirectory`, because on Windows libgit2's home is
+  a search path ([#110](https://github.com/marvinformatics/libgit4j/pull/110)).
+- **Key user:** `sshKey(username, key)` uses the URL's user when the URL
+  names one, and the given user otherwise, as git and ssh do (#110).
 - **Credentials per host:** a password over SSH is used only for the
   original host; keys are offered to any SSH host, as ssh does.
 - **Errors:** a rejected host key throws `CERTIFICATE` with class `SSH`; no

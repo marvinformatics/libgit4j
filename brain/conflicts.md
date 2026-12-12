@@ -218,6 +218,24 @@ must not rise. See [Javadoc and the comment ratio](decisions/javadoc-and-comment
 
 These extend or adjust an earlier order without contradicting it.
 
+- **No retries, then one re-run of #110's fill step.** AGENTS.md (Code
+  style): "No retries, `@Disabled` or timeout bumps for flaky tests; fix
+  the mechanism." Dialog, 2026-12-12, after Maven Central rate-limited
+  #110's CI fill step for more than 4.6 minutes even with #140's 10
+  retries, asked how CI should handle that (options: "Google mirror
+  fallback (Recommended)", "Longer waits", "Accept it"): "Try it now". The
+  manager's reading: the owner authorized a re-run of #110's failed job
+  now, a one-off exception to the no-retries rule. The lasting answer
+  came later: one shared cache and no mirror; see
+  [Maven Central cache](decisions/maven-central-cache.md).
+- **Only `main` saves caches, then one cache any build saves.** AGENTS.md
+  (Build and test): "Only `main` saves caches, from one job per cache
+  key." Dialog, 2026-12-12, asked "Should PRs save their own caches?",
+  naming that rule: "One single cache shared by all builds based on pom.xm
+  hash." The manager reads it as one Maven repository cache keyed on the
+  `pom.xml` hash, which any build that misses saves; the owner changed
+  the rule knowingly. Agent A updates AGENTS.md. See
+  [Maven Central cache](decisions/maven-central-cache.md).
 - **Central, then GitHub Packages too.** 2026-12-10T09:24: "github release to
   generate jar releases targeting central"; 2026-12-11T15:09: "please
   manually release to ghrc for me"; 2026-12-11T17:04: "GitHub Packages and

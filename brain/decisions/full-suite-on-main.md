@@ -137,12 +137,16 @@ brain only prs").
 
 The detection, the manager's readings within "Fail, admin bypass", open
 to the owner's override, refined in
-[#135](https://github.com/marvinformatics/libgit4j/pull/135):
+[#135](https://github.com/marvinformatics/libgit4j/pull/135) and
+[#145](https://github.com/marvinformatics/libgit4j/pull/145), merged as
+c26ffa1:
 
-- "Red" means the latest finished, non-cancelled Main run's tests failed:
-  its `build / ci` check isn't success and a test row failed or was
-  skipped. A failed deploy or publish job, or a macOS row cancelled
-  before any step ran, isn't red.
+- "Red" means the latest finished Main run's tests failed: its
+  `build / ci` check isn't success and a test row failed or was skipped.
+  A cancelled Main run is passed over only when none of its test rows ran
+  a step. A failed deploy or publish job isn't red, nor is a macOS row
+  cancelled before any step ran; that zero-steps exception covers macOS
+  rows only.
 - A Main run still in progress for the PR's base only adds a notice; the
   gate still reads the latest finished run.
 - If the GitHub API fails, or a run has no recognisable test jobs, the

@@ -1210,3 +1210,60 @@ Append-only. One entry per ingest, newest last.
   [full suite on main](decisions/full-suite-on-main.md),
   [CI and caching](concepts/ci-and-caching.md) and the master-plan rows
   follow.
+- From #144's review: the Gate paragraph in
+  [CI and caching](concepts/ci-and-caching.md) is re-wrapped, and the
+  faster-build row drops its old gate-detection parenthetical, so the
+  #135 readings say it once.
+- Manager: #145 merged as c26ffa1, implementing #135's review
+  should-fixes as manager's readings: a cancelled Main run is passed over
+  only when none of its test rows ran a step, and the zero-steps-cancelled
+  exception covers macOS rows only.
+  [Full suite on main](decisions/full-suite-on-main.md),
+  [CI and caching](concepts/ci-and-caching.md) and the faster-build row
+  follow. #145 also required Main's `build / changes` to succeed; #146
+  dropped it, because a failed `changes` job leaves the test rows
+  skipped, which already counts as red.
+- Manager's decisions from #110, recorded in
+  [SSH through libssh2](decisions/ssh-libssh2.md) and the SSH keys row:
+  the home getter is `homeSearchPath()`, returning a `List<Path>`, not
+  `homeDirectory`, because on Windows libgit2's home is a search path;
+  `sshKey(username, key)` uses the URL's user when the URL names one, and
+  the given user otherwise, as git and ssh do.
+- Owner dialog. Question: "Maven Central rate-limited (HTTP 429) the SSH
+  keys PR #110's CI fill step for more than 4.6 minutes, even after #140
+  raised Maven to 10 retries. It only failed because it needed two new
+  test dependencies not yet in the cache. How should CI handle Central
+  throttling a runner for that long?" Options: "Google mirror fallback
+  (Recommended)", "Longer waits (15 s interval, about 14 min)", "Accept
+  it". Answer: "Try it now". The manager's reading: the owner authorized
+  a re-run of #110's failed job now, a one-off exception to the
+  no-retries rule, without choosing a lasting mechanism. Recorded in
+  [conflicts.md](conflicts.md) under changed orders, with the mechanism
+  left open in the [master plan](plan/master-plan.md) and
+  [CI and caching](concepts/ci-and-caching.md).
+- Owner: "Make sure GHA in the project heavily cache central", after
+  Central throttled #110's cache-fill step past #140's 10 retries; the
+  throttling question stays open. Agent A proposes the design; if it ever
+  conflicts with AGENTS.md's "Only `main` saves caches", the manager takes
+  it to the owner. A planned master-plan row,
+  [CI and caching](concepts/ci-and-caching.md) and the open question
+  record it.
+- Owner dialog on Maven Central caching, three answers quoted in the new
+  [Maven Central cache](decisions/maven-central-cache.md): "One single
+  cache shared by all builds based on pom.xm hash."; "Yes, 4 rows
+  (Recommended)"; "No" to a Google mirror after a 429. The manager reads
+  the first as one Maven repository cache keyed on the `pom.xml` hash,
+  shared by every build, which any build that misses saves; it replaces
+  AGENTS.md's "Only `main` saves caches", knowingly, since the question
+  named that rule. GitHub scopes a cache saved from a PR to that PR. The
+  third closes the throttling question. Agent A updates AGENTS.md in the
+  implementing PR. [conflicts.md](conflicts.md), the master plan, the
+  index and [CI and caching](concepts/ci-and-caching.md) follow.
+- Manager's reading of Q2 against Q1: Q2 assumed per-family caches, which
+  the single cache removes. Q2's intent was fewer Central fetches after a
+  merge, so with one shared cache, on `main` only the job that saves the
+  cache fills it, and the other rows wait for or restore it. If agent A
+  finds something OS-specific that forces per-family caches, Q2's
+  four-row form applies as answered, and the manager takes it to the
+  owner first. [Maven Central cache](decisions/maven-central-cache.md)
+  and the master-plan row follow.
