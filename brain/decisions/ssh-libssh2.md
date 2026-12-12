@@ -72,8 +72,8 @@ manager's decisions, except explicit RSA, which is the owner's:
   and `|| pinned.equals(key.fingerprint())` trusts a pinned key. A yes/no
   answer covers every case without a status enum, and the caller sees
   libgit2's `known_hosts` verdict instead of guessing what passthrough
-  does. MD5 and SHA-1 fingerprints are left out, as OpenSSH stopped showing
-  them by default in 6.8.
+  does. MD5 and SHA-1 fingerprints are left out; OpenSSH has shown SHA-256
+  by default since 6.8, replacing MD5.
 - **Home directory:** `Libgit4j.setHomeDirectory`, `resetHomeDirectory` and
   `homeDirectory` wrap libgit2's homedir option, following pygit2's
   `settings.homedir`.

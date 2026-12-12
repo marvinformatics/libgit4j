@@ -503,3 +503,8 @@ Append-only. One entry per ingest, newest last.
   `2.0.0-rc.1-5-SNAPSHOT`; the master plan and
   [SSH through libssh2](decisions/ssh-libssh2.md) now expect rc.1-5 for
   libssh2.
+- Correction to the #80 review entry above: before 6.8 OpenSSH showed MD5
+  fingerprints by default, and 6.8 switched to SHA-256; SHA-1 was never the
+  default. [SSH through libssh2](decisions/ssh-libssh2.md) and the master
+  plan now say: "MD5 and SHA-1 fingerprints are left out; OpenSSH has shown
+  SHA-256 by default since 6.8, replacing MD5."
