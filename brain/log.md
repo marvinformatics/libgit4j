@@ -878,3 +878,13 @@ Append-only. One entry per ingest, newest last.
   config, dropped on `close()`; SSH defaults and no HTTPS credentials for
   an `open(path)` without them; `push.default=simple` targeting. The
   master-plan row follows.
+- Manager's choices for the [Git facade](decisions/git-facade.md): a `Git`
+  from `Git.local()` without `withCredentials` falls back to git's
+  credential helper for HTTPS, as git2-rs's `Cred::credential_helper` and
+  git do, so an opened HTTPS clone pushes with zero config; `Git.builder()`
+  has no helper unless asked for. This refines the entry above, where an
+  `open(path)` without credentials had none for HTTPS. `pull()` follows
+  `pull.rebase` and `pull.ff`; unset, it fast-forwards or fails clearly on
+  divergent branches, as modern git does. From #120's review, the page's
+  Replaced section notes that the sketch's `git.push().call()` gave way to
+  push, fetch and pull running at once.

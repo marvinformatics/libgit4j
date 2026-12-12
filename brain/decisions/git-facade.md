@@ -130,7 +130,14 @@ sources:
   - a `Git` holds credentials only in memory, never writes them to config,
     and drops them on `close()`;
   - a `Git` from `open(path)` without `withCredentials` uses the SSH
-    defaults and no HTTPS credentials.
+    defaults; for HTTPS, one built from `Git.local()` falls back to git's
+    configured credential helper, as git2-rs's `Cred::credential_helper`
+    and git itself do, so an opened HTTPS clone pushes with zero config,
+    following the bindings' consensus; one built from `Git.builder()` has
+    no helper unless asked for;
+  - `pull()` follows `pull.rebase` and `pull.ff` from config; when they
+    are unset it fast-forwards if it can, and otherwise fails clearly on
+    divergent branches, as modern git does.
 - **Signing:** the signer comes from `withSigner`, and from the environment
   for `Git.local()`. Which environment settings drive it (for example
   `commit.gpgSign`, `gpg.format=ssh`, `user.signingKey`) is still open: the
@@ -160,6 +167,9 @@ The context-object shape, from "I was thinking an api like this":
 `Git.local()` returned the environment's context,
 `Git.builder()...build()` built one explicitly, and that context's
 `open(path)` and `clone(url)` returned the repository-bound object.
+
+From the same sketch, `git.push().call()`: push, fetch and pull now run at
+once with no arguments.
 
 The earlier shape, from "Maybe constructor methods.": `Git.of(repo)`,
 `Git.of(repo, identity)` and `Git.of(repo, identity, signer)` factories,
