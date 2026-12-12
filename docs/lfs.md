@@ -72,8 +72,13 @@ Requests use the batch API and the `basic` transfer adapter, with each
 action's `href` and headers as the server gives them. A push asks about 100
 objects per batch request, git-lfs's default `lfs.transfer.batchSize`. Only
 answers for the objects asked about are acted on, so a server cannot make
-libgit4j read or write any other file. A download stops one byte past the
-object's size and fails, so a server cannot fill the disk.
+libgit4j read or write any other file. An `href` must be an absolute `http` or
+`https` URL; any other fails naming only the object. A download stops one byte
+past the object's size and fails, so a server cannot fill the disk.
+
+A push looks for LFS objects only when `filter=lfs` appears in a
+`.gitattributes` of a pushed commit, in `info/attributes` or in the user's
+attributes file; otherwise it sends no LFS request.
 
 Batch requests, verifications and the response headers of downloads time out
 after `lfs.activitytimeout` seconds, 60 unless set; git-lfs's own default is
