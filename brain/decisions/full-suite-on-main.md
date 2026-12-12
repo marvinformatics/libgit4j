@@ -4,6 +4,7 @@ title: Full suite on main, a platform-sensitive subset on PRs, red main blocks m
 updated: 2026-12-12
 sources:
   - owner dialog 2026-12-12 "Full suite on main only"
+  - owner 2026-12-12 "Enable parallel tests and threads on maven modules"
 ---
 
 # Full suite on main, a platform-sensitive subset on PRs, red main blocks merges
@@ -21,6 +22,8 @@ Windows/macOS coverage."
 
 Answer: "Full suite on main only. But broken main should reject merges."
 
+2026-12-12: "Enable parallel tests and threads on maven modules"
+
 ## Decision
 
 The manager's design, open to the owner's override:
@@ -31,7 +34,11 @@ The manager's design, open to the owner's override:
 - A required PR job checks the latest completed Main run, ignoring
   cancelled ones. While `main` is red, PRs run the full suite on every
   row, so only a PR that passes everything can merge, a fix included.
-- Who and when: agent A, after #110 and #111.
+- Maven builds modules in parallel, with `-T` in `.mvn/maven.config`.
+- JUnit runs tests concurrently in every module. Shared state is fixed
+  with per-test resources or `@ResourceLock`/`@Isolated`, never with
+  retries or disabled tests.
+- Who and when: agent A, after #110 and #111, both parts together.
 
 See [CI and caching](../concepts/ci-and-caching.md),
 [protect main](protect-main.md) and

@@ -921,3 +921,10 @@ Append-only. One entry per ingest, newest last.
   PR job checks the latest completed Main run, ignoring cancelled ones;
   while `main` is red, PRs run the full suite everywhere. Agent A, after
   #110 and #111; a master-plan row and an index link follow.
+- Owner: "Enable parallel tests and threads on maven modules".
+  [Full suite on main](decisions/full-suite-on-main.md) adds: Maven builds
+  modules in parallel (`-T` in `.mvn/maven.config`), and JUnit runs tests
+  concurrently in every module, with shared state fixed through per-test
+  resources or `@ResourceLock`/`@Isolated`, never retries or disabling.
+  Agent A does it together with the CI speed-up; the master-plan row
+  follows.
