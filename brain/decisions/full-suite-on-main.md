@@ -13,6 +13,7 @@ sources:
   - owner dialog 2026-12-12 "Full suite (Recommended)"
   - owner dialog 2026-12-12 "Except docs and brain only prs"
   - owner 2026-12-12 "Do PR speed up first"
+  - owner dialog 2026-12-12 "Keep -T off (Recommended)"
 ---
 
 # Full suite on main, one Ubuntu row on PRs, red main fails every PR
@@ -94,6 +95,19 @@ Answer (free text): "Except docs and brain only prs".
 
 2026-12-12: "Do PR speed up first"
 
+2026-12-12, owner dialog. Question: "You asked to "Enable parallel tests
+and threads on maven modules". #125 enabled parallel tests but left Maven
+-T off: the modules form a chain (api → lfs → tests), so -T measured no
+gain. Keep it off?"
+
+- "Keep -T off (Recommended)": "No measured benefit while every module
+  depends on the previous one; it can be turned on if independent modules
+  appear."
+- "Turn -T on anyway": "Add -T 1C to .mvn/maven.config; harmless today,
+  and ready if modules ever stop being a chain."
+
+Answer: "Keep -T off (Recommended)".
+
 ## Decision
 
 The target, the owner's: "2 minutes it's your goal on PRs". Reading it as
@@ -131,11 +145,12 @@ A did it in [#125](https://github.com/marvinformatics/libgit4j/pull/125),
 merged as 6759b43: on `main` the x86_64 row of each OS saves its cache,
 and each libgit2 native key is saved per classifier.
 
+Maven `-T` stays off, the owner's decision ("Keep -T off (Recommended)"):
+the modules form a chain (api, then lfs, then tests), so #125 measured no
+gain. It can be turned on if independent modules appear.
+
 The rest of the design, the manager's, open to the owner's override:
 
-- Maven modules: #125 runs Maven without `-T`, because the reactor is a
-  chain and parallel modules measured no gain. This departs from the
-  owner's "threads on maven modules", and the manager has been told.
 - JUnit runs tests concurrently in every module (#125). Tests that touch
   process-wide state live in small `@Isolated` classes, and named locks
   serialize the filter-temp and "shout" filter cases, never retries or

@@ -1056,8 +1056,12 @@ Append-only. One entry per ingest, newest last.
   each job's first step, then `-o`; on `main` the x86_64 row of each OS
   saves, plus each libgit2 native key per classifier; `GitHttpBackend`
   waits for every backend and refuses late requests with 503; no Maven
-  `-T`, since the reactor is a chain (measured). The last departs from the
-  owner's "threads on maven modules"; the manager is told.
+  `-T`, since the reactor is a chain (measured).
   [CI and caching](concepts/ci-and-caching.md) drops the warm-up jobs,
   `cache: require`, the pack artifacts and "ci needs the warm-up". The
   faster-build row has #125 and #126 done, #127 next.
+- Owner dialog, on #125 leaving Maven `-T` off against "Enable parallel
+  tests and threads on maven modules": "Keep -T off (Recommended)". The
+  modules form a chain, so `-T` measured no gain; it can be turned on if
+  independent modules appear. [Full suite on main](decisions/full-suite-on-main.md)
+  and the faster-build row record it as the owner's decision.
