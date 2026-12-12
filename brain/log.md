@@ -932,3 +932,8 @@ Append-only. One entry per ingest, newest last.
   and parallel tests before anything else
   ([full suite on main](decisions/full-suite-on-main.md)); #110 and #111
   wait, and their master-plan rows say so.
+- Correction to the full-suite entry above: its master-plan row and index
+  link landed in #123, not later.
+- From #123's review: [full suite on main](decisions/full-suite-on-main.md)
+  explains its departure from a literal "broken main should reject
+  merges", the manager's reading.

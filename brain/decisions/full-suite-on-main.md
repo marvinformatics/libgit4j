@@ -37,6 +37,11 @@ The manager's design, open to the owner's override:
 - A required PR job checks the latest completed Main run, ignoring
   cancelled ones. While `main` is red, PRs run the full suite on every
   row, so only a PR that passes everything can merge, a fix included.
+  This departs from a literal reading of "broken main should reject
+  merges", which would also block the PR that fixes `main`; with the full
+  suite on every row, a deterministic break fails every PR, so in practice
+  only a fix can merge. That is the manager's reading, open to the owner's
+  override.
 - Maven builds modules in parallel, with `-T` in `.mvn/maven.config`.
 - JUnit runs tests concurrently in every module. Shared state is fixed
   with per-test resources or `@ResourceLock`/`@Isolated`, never with
