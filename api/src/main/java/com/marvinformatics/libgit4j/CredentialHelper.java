@@ -4,14 +4,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.stream.Stream;
 
 /**
  * git's credential helpers, asked through {@code git credential fill} as the git CLI asks them for an
@@ -23,6 +29,8 @@ import java.util.concurrent.ExecutionException;
  */
 final class CredentialHelper {
 
+  private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
+  private static final Duration EXIT_TIMEOUT = Duration.ofSeconds(10);
   private static final List<String> COMMAND = List.of("git", "-c", "core.askPass=", "credential", "fill");
   private static final List<String> REPOSITORY_VARIABLES =
       List.of("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_ASKPASS", "SSH_ASKPASS");
@@ -40,32 +48,40 @@ final class CredentialHelper {
   private CredentialHelper() {}
 
   static Optional<Credential> fill(String url, String username) {
-    if (breaksALine(url) || (username != null && breaksALine(username))) {
+    return fill(url, username, System.getenv());
+  }
+
+  static Optional<Credential> fill(String url, String username, Map<String, String> inherited) {
+    Optional<String> request = request(url, username);
+    if (request.isEmpty()) {
       return Optional.empty();
     }
-    String request = "url=" + Urls.anonymize(url) + "\n" + (username == null ? "" : "username=" + username + "\n");
     Path outsideAnyRepository;
     try {
       outsideAnyRepository = Files.createTempDirectory("libgit4j-credential");
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot create a directory to run git credential fill in", e);
     }
-    Optional<Credential> answer;
     try {
-      answer = run(request + "\n", outsideAnyRepository);
-    } catch (RuntimeException | Error failure) {
-      Failures.cleanUpAfter(failure, () -> deleteIfExists(outsideAnyRepository));
-      throw failure;
+      return run(request.get(), outsideAnyRepository, inherited);
+    } finally {
+      deleteOrWarn(outsideAnyRepository);
     }
-    deleteIfExists(outsideAnyRepository);
-    return answer;
   }
 
-  private static void deleteIfExists(Path directory) {
+  static Optional<String> request(String url, String username) {
+    if (breaksALine(url) || (username != null && breaksALine(username))) {
+      return Optional.empty();
+    }
+    String user = username == null ? "" : "username=" + username + "\n";
+    return Optional.of("url=" + Urls.anonymize(url) + "\n" + user + "\n");
+  }
+
+  private static void deleteOrWarn(Path directory) {
     try {
       Files.deleteIfExists(directory);
     } catch (IOException e) {
-      throw new UncheckedIOException("Cannot delete " + directory, e);
+      LOG.log(Level.WARNING, "Cannot delete {0}: {1}", directory, e);
     }
   }
 
@@ -73,9 +89,11 @@ final class CredentialHelper {
     return value.chars().anyMatch(c -> c == '\n' || c == '\r' || c == '\0');
   }
 
-  private static Optional<Credential> run(String request, Path directory) {
+  private static Optional<Credential> run(String request, Path directory, Map<String, String> inherited) {
     ProcessBuilder builder = new ProcessBuilder(COMMAND).directory(directory.toFile());
     Map<String, String> environment = builder.environment();
+    environment.clear();
+    environment.putAll(inherited);
     REPOSITORY_VARIABLES.forEach(environment::remove);
     environment.putAll(NON_INTERACTIVE);
     environment.put("GIT_CEILING_DIRECTORIES", directory.getParent().toString());
@@ -100,8 +118,25 @@ final class CredentialHelper {
     } catch (ExecutionException unreadable) {
       return Optional.empty();
     } finally {
-      process.descendants().forEach(ProcessHandle::destroyForcibly);
-      process.destroyForcibly();
+      stop(process);
+    }
+  }
+
+  private static void stop(Process process) {
+    List<ProcessHandle> started = Stream.concat(process.descendants(), Stream.of(process.toHandle())).toList();
+    started.forEach(ProcessHandle::destroyForcibly);
+    boolean interrupted = Thread.interrupted();
+    try {
+      CompletableFuture.allOf(started.stream().map(ProcessHandle::onExit).toArray(CompletableFuture[]::new))
+          .get(EXIT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (InterruptedException e) {
+      interrupted = true;
+    } catch (ExecutionException | TimeoutException e) {
+      LOG.log(Level.WARNING, "git credential fill did not exit within {0}: {1}", EXIT_TIMEOUT, e);
+    } finally {
+      if (interrupted) {
+        Thread.currentThread().interrupt();
+      }
     }
   }
 

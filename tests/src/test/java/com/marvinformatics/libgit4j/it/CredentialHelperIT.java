@@ -84,22 +84,6 @@ class CredentialHelperIT {
   }
 
   @Test
-  void ignoresAHelperInTheRepositoryConfig() {
-    Path clone = scratch.resolve("clone");
-    Git.builder().withCredentials(USERNAME, PASSWORD).clone(url, clone).close();
-    Path ran = scratch.resolve("helper-ran");
-    configure(clone.resolve(".git").resolve("config"), "!f() { echo ran > '" + forwardSlashes(ran) + "'; }; f");
-    git(clone, "config", "--add", "credential.helper", "store --file=" + forwardSlashes(storedCredentials(PASSWORD)));
-
-    try (Git git = Git.local().open(clone)) {
-      assertThatThrownBy(git::fetch)
-          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
-          .hasMessageContaining("asked for credentials and none were given");
-    }
-    assertThat(ran).doesNotExist();
-  }
-
-  @Test
   void failsOnceWhenTheServerRejectsTheHelpersCredentials() {
     configure(globalConfig, "store --file=" + forwardSlashes(storedCredentials("wrong")));
 

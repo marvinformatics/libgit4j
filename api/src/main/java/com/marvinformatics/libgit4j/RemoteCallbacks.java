@@ -291,7 +291,9 @@ final class RemoteCallbacks {
       }
       return send(credentialOut, challengeUrl, options.username(), options.password());
     } catch (Throwable e) {
-      failure = e;
+      if (cancelIfInterrupted() == 0) {
+        failure = e;
+      }
       return git2().GIT_EUSER();
     }
   }

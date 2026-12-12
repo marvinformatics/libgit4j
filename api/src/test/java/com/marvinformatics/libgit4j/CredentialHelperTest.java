@@ -3,10 +3,21 @@ package com.marvinformatics.libgit4j;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.marvinformatics.libgit4j.CredentialHelper.Credential;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Checks how {@link CredentialHelper} reads git's answer and what it refuses to ask. */
 class CredentialHelperTest {
+
+  private static final String URL = "https://example.com/repo.git";
+  private static final String ANSWERING_HELPER = "!f() { echo username=jane; echo password=s3cret; }; f";
 
   @Test
   void readsTheUsernameAndPasswordOfGitsAnswer() {
@@ -22,8 +33,52 @@ class CredentialHelperTest {
   }
 
   @Test
-  void asksNothingForAUrlOrUsernameThatWouldAddALineToTheRequest() {
-    assertThat(CredentialHelper.fill("https://example.com/\nhost=evil.example", null)).isEmpty();
-    assertThat(CredentialHelper.fill("https://example.com/repo.git", "jane\npassword=x")).isEmpty();
+  void hasNoRequestForAUrlOrUsernameThatWouldAddALineToIt() {
+    assertThat(CredentialHelper.request("https://example.com/\nhost=evil.example", null)).isEmpty();
+    assertThat(CredentialHelper.request(URL, "jane\rpassword=x")).isEmpty();
+    assertThat(CredentialHelper.request(URL, "jane\0")).isEmpty();
+    assertThat(CredentialHelper.request(URL, "jane")).contains("url=" + URL + "\nusername=jane\n\n");
+  }
+
+  @Test
+  void ignoresTheRepositoryThatGitDirAndGitWorkTreeName(@TempDir Path scratch)
+      throws IOException, InterruptedException {
+    Path globalConfig = Files.writeString(scratch.resolve("gitconfig"), "");
+    Map<String, String> environment = isolatedFrom(scratch, globalConfig);
+    Path repository = scratch.resolve("repository");
+    git(environment, scratch, "init", "-q", repository.toString());
+    configureHelper(environment, scratch, repository.resolve(".git").resolve("config"));
+    environment.put("GIT_DIR", repository.resolve(".git").toString());
+    environment.put("GIT_WORK_TREE", repository.toString());
+
+    assertThat(CredentialHelper.fill(URL, null, environment)).isEmpty();
+
+    configureHelper(environment, scratch, globalConfig);
+    assertThat(CredentialHelper.fill(URL, null, environment)).contains(new Credential("jane", "s3cret"));
+  }
+
+  private static Map<String, String> isolatedFrom(Path home, Path globalConfig) {
+    Map<String, String> environment = new HashMap<>(System.getenv());
+    environment.keySet().removeIf(name -> name.toUpperCase().startsWith("GIT_"));
+    environment.put("GIT_CONFIG_NOSYSTEM", "1");
+    environment.put("GIT_CONFIG_GLOBAL", globalConfig.toString());
+    environment.put("HOME", home.toString());
+    environment.put("XDG_CONFIG_HOME", home.toString());
+    return environment;
+  }
+
+  private static void configureHelper(Map<String, String> environment, Path directory, Path config)
+      throws IOException, InterruptedException {
+    git(environment, directory, "config", "--file", config.toString(), "credential.helper", ANSWERING_HELPER);
+  }
+
+  private static void git(Map<String, String> environment, Path directory, String... arguments)
+      throws IOException, InterruptedException {
+    List<String> command = new ArrayList<>(List.of("git"));
+    command.addAll(List.of(arguments));
+    ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile()).inheritIO();
+    builder.environment().clear();
+    builder.environment().putAll(environment);
+    assertThat(builder.start().waitFor()).as("exit status of %s", command).isZero();
   }
 }
