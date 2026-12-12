@@ -11,7 +11,7 @@ class FetchOptionsTest {
 
   @Test
   void keepsPushOptionsThatFitAPktLine() {
-    String longest = "é".repeat(FetchOptions.MAX_PUSH_OPTION_BYTES / 2);
+    String longest = "é".repeat(65516 / 2);
 
     FetchOptions options = new FetchOptions().pushOptions(List.of("ci.skip", "topic=one two", longest, ""));
 
@@ -29,7 +29,7 @@ class FetchOptionsTest {
 
   @Test
   void refusesOptionsLongerThanAPktLineInUtf8Bytes() {
-    String tooLong = "é".repeat(FetchOptions.MAX_PUSH_OPTION_BYTES / 2) + "x";
+    String tooLong = "é".repeat(65516 / 2) + "x";
 
     assertThatThrownBy(() -> new FetchOptions().pushOptions(List.of(tooLong)))
         .isInstanceOf(IllegalArgumentException.class)

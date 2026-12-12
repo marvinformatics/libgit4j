@@ -8,9 +8,13 @@ import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
+
+  private static final int UNAUTHORIZED = 401;
+  private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
 
   private final Arena arena;
   private final NetworkOperationRunner runner;
@@ -104,24 +108,31 @@ final class RemoteCallbacks {
           "the remote rejected " + String.join(", ", rejectedReferences),
           false);
     }
-    if (refusedUrl != null) {
+    GitException error = Native.lastError(result);
+    OptionalInt httpStatus = error.httpStatus();
+    boolean authenticationFailed =
+        result == git2().GIT_EAUTH()
+            || (error.errorClass() == ErrorClass.HTTP
+                && (httpStatus.isEmpty()
+                    || httpStatus.getAsInt() == UNAUTHORIZED
+                    || httpStatus.getAsInt() == PROXY_AUTHENTICATION_REQUIRED));
+    if (refusedUrl != null && authenticationFailed) {
       String origin = Urls.origin(credentialUrl);
       throw new GitException(
           ErrorCode.AUTH,
           ErrorClass.HTTP,
           refusedUrl + " asked for credentials, which are only sent to "
               + (origin == null ? "the origin of the operation, and it has none" : origin),
-          false);
+          error);
     }
     if (rejectedUrl != null && result == git2().GIT_EAUTH()) {
       throw new GitException(
           ErrorCode.AUTH,
           ErrorClass.HTTP,
           rejectedUrl + " rejected the credentials for user '" + options.username() + "'",
-          false);
+          error);
     }
-    GitException error = Native.lastError(result);
-    if (unansweredUrl != null && (result == git2().GIT_EAUTH() || error.errorClass() == ErrorClass.HTTP)) {
+    if (unansweredUrl != null && authenticationFailed) {
       throw new GitException(
           ErrorCode.AUTH,
           ErrorClass.HTTP,
@@ -129,7 +140,7 @@ final class RemoteCallbacks {
               + (urlHasPassword
                   ? " asked for credentials beyond those in its URL"
                   : " asked for credentials and none were given"),
-          false);
+          error);
     }
     throw connecting && !reachedServer && error.errorClass() == ErrorClass.OS ? error.unreachable() : error;
   }
@@ -216,10 +227,8 @@ final class RemoteCallbacks {
       }
       String challengeUrl = Native.readCStringOrNull(url);
       if (options.username() == null) {
-        if ((allowedCredentialTypes & git2().GIT_CREDENTIAL_DEFAULT()) == 0) {
-          unansweredUrl = Urls.redact(challengeUrl);
-          urlHasPassword = Urls.hasPassword(challengeUrl);
-        }
+        unansweredUrl = Urls.redact(challengeUrl);
+        urlHasPassword = Urls.hasPassword(challengeUrl);
         return git2().GIT_PASSTHROUGH();
       }
       if (!Urls.sameOrigin(credentialUrl, challengeUrl)) {

@@ -388,10 +388,21 @@ over HTTP basic authentication. If the server rejects them, the operation fails
 with `AUTH` instead of asking again. Without credentials, a server that asks
 for them fails the operation with `AUTH` on every platform, naming the
 redacted URL; any later failure that is not about authentication keeps its own
-code. On Windows, a server that offers NTLM or Negotiate may still accept the
-user's Windows credentials, which libgit2 tries on its own. Also on Windows, a
-server that offers only authentication schemes libgit2 does not know fails with
-`GENERIC`, because libgit2 rejects it before asking libgit4j.
+code. Here a failure is about authentication when libgit2 returns `GIT_EAUTH`,
+or when its error class is `HTTP` and its message either names status 401 or
+407, or names no status at all, such as "too many redirects or authentication
+replays".
+
+On Windows, a server that offers NTLM or Negotiate may still accept the user's
+Windows credentials. libgit2 tries them on its own, for Local Machine, Intranet
+and Trusted zone hosts only. If the server rejects them, libgit2 replays the
+request until it gives up with "too many redirects or authentication replays",
+and the operation fails with `AUTH`; the cause carries libgit2's message. The
+same holds for a request from another origin. If the server accepts them and
+the operation later fails with any other HTTP status, such as a 404, a 413 or
+a 500, that failure keeps its own error; a 429 or a 5xx stays retryable. Also
+on Windows, a server that offers only authentication schemes libgit2 does not
+know fails with `GENERIC`, because libgit2 rejects it before asking libgit4j.
 
 Credentials go only to the origin (scheme, host and port, not path) of the
 operation's URL:
@@ -402,7 +413,8 @@ operation's URL:
   submodule hosted elsewhere, and nowhere if the parent has no `origin` remote.
 
 A request for credentials from any other origin fails the operation with `AUTH`,
-naming the redacted URL. While credentials are set, redirects to another host
+naming the redacted URL, unless the operation then fails for a reason other
+than authentication. While credentials are set, redirects to another host
 are not followed; redirects on the same host are, except on Windows. There
 libgit2's own transport (`transports/winhttp.c`) turns off WinHTTP's
 redirects and follows a redirect only when its `Location` starts with

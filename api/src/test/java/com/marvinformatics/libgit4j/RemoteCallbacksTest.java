@@ -12,12 +12,110 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Checks which failures {@link RemoteCallbacks#check} reports as {@link ErrorCode#AUTH} after a
- * credentials request it left unanswered because the caller gave no credentials.
+ * credentials request it left unanswered, because the caller gave no credentials or the request
+ * came from another origin.
  */
 class RemoteCallbacksTest {
 
   private static final String URL = "https://host/repo.git";
+  private static final String OTHER_ORIGIN_URL = "https://other.example/repo.git";
   private static final Operation OPERATION = new Operation.LsRemote(URL);
+
+  @Test
+  void keepsLibgit2sErrorAsTheCauseOfAnAuthFailure() {
+    GitException error =
+        failure(URL, userpass(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+
+    assertThat(error.getCause())
+        .isInstanceOf(GitException.class)
+        .hasMessageStartingWith("request failed with status code: 401");
+  }
+
+  @Test
+  void reportsAnAuthenticationFailureAfterARefusedOriginAsAuth() {
+    GitException fromHttp = refusal(userpass(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+    GitException fromResult =
+        refusal(userpass(), git2().GIT_ERROR_HTTP(), "remote authentication required", git2().GIT_EAUTH());
+
+    for (GitException error : List.of(fromHttp, fromResult)) {
+      assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+      assertThat(error.isTransientNetworkFailure()).isFalse();
+      assertThat(error)
+          .hasMessageStartingWith(OTHER_ORIGIN_URL + " asked for credentials, which are only sent to https://host:443")
+          .hasCauseInstanceOf(GitException.class);
+    }
+  }
+
+  @Test
+  void keepsAFailureAfterARefusedOriginThatIsNotAboutAuthentication() {
+    GitException reset = refusal(userpass(), git2().GIT_ERROR_NET(), "connection reset", -1);
+    GitException rejected =
+        refusal(userpass(), git2().GIT_ERROR_REFERENCE(), "not fast-forward", git2().GIT_ENONFASTFORWARD());
+
+    assertThat(reset.code()).isEqualTo(ErrorCode.GENERIC);
+    assertThat(reset.errorClass()).isEqualTo(ErrorClass.NET);
+    assertThat(reset).hasMessageStartingWith("connection reset");
+    assertThat(rejected.code()).isEqualTo(ErrorCode.NOT_FAST_FORWARD);
+  }
+
+  @Test
+  void reportsA401AfterARefusedRequestThatAlsoOfferedWindowsCredentialsAsAuth() {
+    GitException error =
+        refusal(withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+
+    assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+    assertThat(error).hasMessageStartingWith(OTHER_ORIGIN_URL + " asked for credentials");
+  }
+
+  @Test
+  void keepsATransientHttpFailureAfterAcceptedWindowsCredentialsRetryable() {
+    GitException unanswered =
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 500", -1);
+    GitException refused =
+        refusal(withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 500", -1);
+
+    for (GitException error : List.of(unanswered, refused)) {
+      assertThat(error.code()).isEqualTo(ErrorCode.GENERIC);
+      assertThat(error.errorClass()).isEqualTo(ErrorClass.HTTP);
+      assertThat(error.isTransientNetworkFailure()).isTrue();
+      assertThat(error).hasMessageStartingWith("request failed with status code: 500");
+    }
+  }
+
+  @Test
+  void keepsAClientErrorAfterAcceptedWindowsCredentials() {
+    for (String message : List.of("request failed with status code: 404", "request failed with status code: 413")) {
+      GitException unanswered = failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), message, -1);
+      GitException refused = refusal(withDefault(), git2().GIT_ERROR_HTTP(), message, -1);
+
+      for (GitException error : List.of(unanswered, refused)) {
+        assertThat(error.code()).isEqualTo(ErrorCode.GENERIC);
+        assertThat(error.errorClass()).isEqualTo(ErrorClass.HTTP);
+        assertThat(error).hasMessageStartingWith(message);
+      }
+    }
+  }
+
+  @Test
+  void reportsAProxyAuthenticationFailureAsAuth() {
+    GitException error =
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 407", -1);
+
+    assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+  }
+
+  @Test
+  void reportsRejectedWindowsCredentialsAsAuth() {
+    GitException unanswered =
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "too many redirects or authentication replays", -1);
+    GitException refused =
+        refusal(withDefault(), git2().GIT_ERROR_HTTP(), "too many redirects or authentication replays", -1);
+
+    for (GitException error : List.of(unanswered, refused)) {
+      assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+      assertThat(error.getCause()).hasMessageStartingWith("too many redirects or authentication replays");
+    }
+  }
 
   @Test
   void reportsAnHttpFailureAfterAnUnansweredRequestAsAuth() {
@@ -53,17 +151,12 @@ class RemoteCallbacksTest {
   }
 
   @Test
-  void leavesARequestThatDefaultCredentialsMayAnswerToLibgit2() {
+  void reportsA401AfterAnUnansweredRequestThatAlsoOfferedWindowsCredentialsAsAuth() {
     GitException error =
-        failure(
-            URL,
-            userpass() | git2().GIT_CREDENTIAL_DEFAULT(),
-            git2().GIT_ERROR_HTTP(),
-            "request failed with status code: 500",
-            -1);
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
 
-    assertThat(error.code()).isEqualTo(ErrorCode.GENERIC);
-    assertThat(error).hasMessageStartingWith("request failed with status code: 500");
+    assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+    assertThat(error).hasMessageStartingWith(URL + " asked for credentials and none were given");
   }
 
   @Test
@@ -81,8 +174,28 @@ class RemoteCallbacksTest {
     return git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT();
   }
 
+  private static int withDefault() {
+    return userpass() | git2().GIT_CREDENTIAL_DEFAULT();
+  }
+
   private static GitException failure(String url, int allowedTypes, int errorClass, String message, int result) {
-    FetchOptions options = new FetchOptions().logLevel(Logger.Level.NONE);
+    return failure(new FetchOptions(), url, url, allowedTypes, errorClass, message, result);
+  }
+
+  private static GitException refusal(int allowedTypes, int errorClass, String message, int result) {
+    FetchOptions credentials = new FetchOptions().credentials("user", "secret");
+    return failure(credentials, URL, OTHER_ORIGIN_URL, allowedTypes, errorClass, message, result);
+  }
+
+  private static GitException failure(
+      FetchOptions options,
+      String credentialUrl,
+      String challengeUrl,
+      int allowedTypes,
+      int errorClass,
+      String message,
+      int result) {
+    options.logLevel(Logger.Level.NONE);
     return catchThrowableOfType(
         GitException.class,
         () ->
@@ -91,11 +204,11 @@ class RemoteCallbacksTest {
                 options,
                 runner -> {
                   try (Arena arena = Arena.ofConfined()) {
-                    RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, url);
+                    RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, credentialUrl);
                     int answer =
                         callbacks.acquireCredentialOnce(
                             arena.allocate(ADDRESS),
-                            arena.allocateFrom(url),
+                            arena.allocateFrom(challengeUrl),
                             MemorySegment.NULL,
                             allowedTypes,
                             MemorySegment.NULL);

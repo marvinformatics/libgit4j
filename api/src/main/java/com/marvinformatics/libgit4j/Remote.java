@@ -167,8 +167,8 @@ public final class Remote extends NativeHandle {
    *
    * @param options how to connect
    * @throws GitException {@link ErrorCode#AUTH} if credentials are rejected, or asked for and none
-   *     are given; see {@link
-   *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
+   *     are given; see {@link GitException#isTransientNetworkFailure()} and {@link
+   *     GitException#isCancelled()}
    */
   public List<RemoteHead> list(FetchOptions options) {
     String url = url();
