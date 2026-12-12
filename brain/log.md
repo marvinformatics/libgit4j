@@ -648,3 +648,7 @@ Append-only. One entry per ingest, newest last.
   verification) and interactive rebase move from agent A to agent B. Agent
   A keeps libssh2 #96, SSH PR 2, musl and the OpenSSL and libssh2
   auto-bump.
+- The four earlier #76 items (upload timeout, the store in the common dir,
+  batches of 100, `credentialsFor`'s Javadoc) were fixed in round 2 and
+  checked with their ITs in round 3, so
+  [LFS module](decisions/lfs-module.md) lists only round 4's.
