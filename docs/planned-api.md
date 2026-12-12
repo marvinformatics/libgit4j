@@ -70,6 +70,10 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `revParse(spec)` | `git rev-parse` | Resolve ids, abbreviated ids, `origin/<branch>`, `<rev>^{commit}` |
 | `head()` | `git symbolic-ref HEAD` | The `HEAD` reference |
 | `checkoutTree(obj)`, `checkoutTree(obj, CheckoutOptions)` | `git checkout <rev> -- .` | Update the work tree without moving `HEAD` |
+| `checkoutHead(CheckoutOptions)`, `checkoutIndex(index, CheckoutOptions)` | `git checkout -- <path>`, `git checkout-index`, `git clean` | Discard local changes, restore from an index (`null` for the repository's), clean untracked files |
+| `reset(obj, ResetType)`, `reset(obj, ResetType, CheckoutOptions)` | `git reset --soft/--mixed/--hard` | Move HEAD's branch, and reset the index and work tree as the type says |
+| `resetDefault(obj, pathspecs)` | `git reset <obj> -- <path>` | Unstage paths; a `null` object removes them from the index |
+| `mergeBase(a, b)`, `mergeBases(a, b)`, `mergeBaseMany(ids)`, `mergeBasesMany(ids)`, `mergeBaseOctopus(ids)` | `git merge-base [--all] [--octopus]` | Common ancestors; empty when the histories share none |
 | `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
 | `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
 | `workTree()` | `git rev-parse --show-toplevel` | The work tree; empty when bare |
@@ -200,6 +204,16 @@ force)` is `git branch -m` and returns the renamed branch; `delete()` is `git
 branch -D`. `upstream()` is empty without one; `setUpstream("origin/main")`
 sets it and `setUpstream(null)` unsets it. `Branch.nameIsValid(name)` is `git
 check-ref-format --branch`.
+
+## CheckoutOptions
+
+Safe by default, like `git checkout`: it refuses to overwrite local changes.
+`force(true)` overwrites them; `paths(list)` limits the checkout to pathspecs,
+or exact paths with `disablePathspecMatch(true)`. `removeUntracked(true)` and
+`removeIgnored(true)` clean like `git clean -f` and `-fX`. `recreateMissing`,
+`allowConflicts`, `useOurs` and `useTheirs` follow libgit2's strategy flags.
+A `HARD` reset always forces its checkout: libgit2 replaces the strategy
+flags, so of these options only `paths` applies there.
 
 ## StatusOptions
 

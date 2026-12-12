@@ -55,6 +55,12 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Fetch refspecs, no tags | `.setRefSpecs(...).setTagOpt(TagOpt.NO_TAGS)` | `remote.fetch(refspecs, new FetchOptions().tags(Tags.NONE))` |
 | Shallow fetch | `.setDepth(1)` | `remote.fetch(refspecs, new FetchOptions().depth(1))` |
 | Check out a commit, detached | `git.checkout().setName(id).call()` | `repository.checkoutTree(object)`, then `repository.setHeadDetached(object.id())` |
+| Check out a branch | `git.checkout().setName("feature").call()`, `.setCreateBranch(true)` | `repository.checkoutTree(object)`, then `repository.setHead("refs/heads/feature")`; `repository.branch(...)` first to create it |
+| Discard local changes | `git.checkout().addPath(path).call()` | `repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of(path)))` |
+| Clean untracked files | `git.clean().call()` | `repository.checkoutHead(new CheckoutOptions().force(true).removeUntracked(true))`; `removeIgnored(true)` for `-x` |
+| Reset | `git.reset().setMode(ResetType.HARD).setRef("HEAD~1").call()` | `repository.reset(repository.revParse("HEAD~1"), ResetType.HARD)`, closing the `GitObject` |
+| Unstage changes to a path | `git.reset().addPath(path).call()` | `repository.resetDefault(headCommit, List.of(path))` |
+| Merge base | `RevFilter.MERGE_BASE` on a `RevWalk` | `repository.mergeBase(a, b)`, `mergeBases(a, b)`, `mergeBaseMany(ids)`, `mergeBaseOctopus(ids)` |
 | List submodules | `git.submoduleStatus().call()` | `repository.submodules()` |
 | Update submodules | `git.submoduleInit().call()`, then `git.submoduleUpdate().call()` | `submodule.update()` for each |
 | Shallow submodule update | not supported | `submodule.update(new FetchOptions().depth(1))` |
@@ -75,7 +81,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Point HEAD at a branch | `RefUpdate.link("refs/heads/main")` | `repository.setHead("refs/heads/main")` |
 | Update a ref | `repository.updateRef("refs/heads/main").update()` | `repository.reference("refs/heads/main", id, true, null)`, `reference.setTarget(id, null)`, `referenceSymbolic(...)` |
 | Create a tag | `git.tag().setName("v1").setObjectId(commit).call()` | `repository.tag("v1", id, tagger, message, false)`, `repository.tagLightweight("v1", id, false)` |
-| List tags | `git.tagList().call()`, `.setPattern("v1.*")` on newer JGit | `repository.tagNames(null)`, `repository.tagNames("v1.*")` |
+| List tags | `git.tagList().call()`, filtering the returned `List<Ref>` yourself for a pattern | `repository.tagNames(null)`, `repository.tagNames("v1.*")` |
 | Delete a tag | `git.tagDelete().setTags("v1").call()` | `repository.tagDelete("v1")` |
 | Read an annotated tag | `revWalk.parseTag(id).getFullMessage()`, `getTaggerIdent()`, `getObject()` | `try (Tag tag = repository.findTag(id))`, then `tag.message()`, `tagger()`, `targetId()`, `peel()` |
 | Push | `git.push().setRemote(url).setRefSpecs(new RefSpec("+main:main")).call()` | `repository.remoteAnonymous(url).push(List.of("+refs/heads/main:refs/heads/main"))` |
@@ -121,13 +127,8 @@ The JGit tasks below have no libgit4j API yet:
   the system `ssh`, which uses its own keys, agent and `known_hosts`
 - List tags reachable from a branch
 - Amend a commit
-- Check out a branch, or create one on checkout
-- Discard local changes to paths
-- Reset (soft, mixed, hard)
-- Clean untracked files
 - Inspect or update index entries
 - Log limited to paths
-- Merge base
 - Children of a commit, and history graphs
 - Read trees and walk them
 - Read a file's contents at a commit
