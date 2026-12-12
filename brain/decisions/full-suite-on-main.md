@@ -1,0 +1,38 @@
+---
+type: decision
+title: Full suite on main, a platform-sensitive subset on PRs, red main blocks merges
+updated: 2026-12-12
+sources:
+  - owner dialog 2026-12-12 "Full suite on main only"
+---
+
+# Full suite on main, a platform-sensitive subset on PRs, red main blocks merges
+
+## Order
+
+2026-12-12, owner dialog. Question: "A full PR build takes ~34 min. Test
+rows: windows-aarch64 24m, windows-x86_64 13m, macos-x86_64 13m,
+macos-aarch64 4m, linux 2m each; the rest is waiting for runners. Which
+speed-up should an agent do first?"
+
+The option read: "PRs run the full suite on Linux and a platform-sensitive
+subset on Windows/macOS; main runs everything. Fastest, but PRs lose some
+Windows/macOS coverage."
+
+Answer: "Full suite on main only. But broken main should reject merges."
+
+## Decision
+
+The manager's design, open to the owner's override:
+
+- Linux PR rows run the full suite. Windows and macOS PR rows run only the
+  tests tagged platform-sensitive.
+- `main` runs the full suite on every row.
+- A required PR job checks the latest completed Main run, ignoring
+  cancelled ones. While `main` is red, PRs run the full suite on every
+  row, so only a PR that passes everything can merge, a fix included.
+- Who and when: agent A, after #110 and #111.
+
+See [CI and caching](../concepts/ci-and-caching.md),
+[protect main](protect-main.md) and
+[light build for markdown-only PRs](light-ci-for-docs-only.md).

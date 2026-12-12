@@ -913,3 +913,11 @@ Append-only. One entry per ingest, newest last.
   `TreeBuilder`, low-level and signed commits, callbacks, SHA-256 limits
   and errors. Agent B does it in #116 or a docs PR right after it; #116's
   "Going deeper" sections in `docs/examples.md` move there.
+- Owner dialog, on the ~34-minute PR build: "Full suite on main only. But
+  broken main should reject merges." New
+  [full suite on main](decisions/full-suite-on-main.md) records the
+  manager's design: Linux PR rows stay full, Windows and macOS PR rows run
+  tagged platform-sensitive tests, `main` runs everything, and a required
+  PR job checks the latest completed Main run, ignoring cancelled ones;
+  while `main` is red, PRs run the full suite everywhere. Agent A, after
+  #110 and #111; a master-plan row and an index link follow.
