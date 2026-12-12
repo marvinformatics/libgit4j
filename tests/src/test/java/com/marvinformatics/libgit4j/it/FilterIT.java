@@ -24,8 +24,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -201,8 +204,9 @@ class FilterIT {
     write("big.txt", large);
     git(workTree, "add", ".gitattributes", "notes.md");
     List<FilterSource> cleaned = new CopyOnWriteArrayList<>();
+    Rot13 cleaning = new Rot13(cleaned);
 
-    try (FilterRegistration registration = Libgit4j.registerFilter(name, new Rot13(cleaned));
+    try (FilterRegistration registration = Libgit4j.registerFilter(name, cleaning);
         Repository repository = Repository.open(workTree);
         Index index = repository.index()) {
       index.addPath("big.txt");
@@ -219,8 +223,9 @@ class FilterIT {
     Files.delete(workTree.resolve("big.txt"));
     Files.delete(workTree.resolve("hello.txt"));
     List<FilterSource> smudged = new CopyOnWriteArrayList<>();
+    Rot13 smudging = new Rot13(smudged);
 
-    try (FilterRegistration registration = Libgit4j.registerFilter(name, new Rot13(smudged));
+    try (FilterRegistration registration = Libgit4j.registerFilter(name, smudging);
         Repository repository = Repository.open(workTree)) {
       repository.checkoutHead(new CheckoutOptions().force(true));
     }
@@ -228,6 +233,18 @@ class FilterIT {
     assertThat(smudged).extracting(FilterSource::path).containsExactly("big.txt", "hello.txt");
     assertThat(Files.readString(workTree.resolve("big.txt"))).isEqualTo(large);
     assertThat(Files.readString(workTree.resolve("hello.txt"))).isEqualTo(PLAIN);
+    for (Rot13 filter : List.of(cleaning, smudging)) {
+      assertThat(filter.temporaryFilesWhileFiltering().get("big.txt")).hasSize(1);
+      assertThat(filter.temporaryFilesWhileFiltering().get("hello.txt")).isEmpty();
+    }
+    assertThat(filterTemporaryFiles()).isEmpty();
+  }
+
+  private static List<Path> filterTemporaryFiles() throws IOException {
+    String ofThisJvm = "libgit4j-filter-" + ProcessHandle.current().pid() + "-";
+    try (Stream<Path> files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
+      return files.filter(file -> file.getFileName().toString().startsWith(ofThisJvm)).toList();
+    }
   }
 
   @Test
@@ -268,7 +285,7 @@ class FilterIT {
 
   private static String largeText() {
     StringBuilder text = new StringBuilder();
-    for (int line = 0; text.length() < 600 * 1024; line++) {
+    for (int line = 0; text.length() < 3 * 1024 * 1024; line++) {
       text.append("Line ").append(line).append(": The Quick Brown Fox Jumps Over The Lazy Dog\n");
     }
     return text.toString();
@@ -278,7 +295,12 @@ class FilterIT {
     Files.writeString(workTree.resolve(path), content);
   }
 
-  private record Rot13(List<FilterSource> sources) implements Filter {
+  private record Rot13(List<FilterSource> sources, Map<String, List<Path>> temporaryFilesWhileFiltering)
+      implements Filter {
+
+    Rot13(List<FilterSource> sources) {
+      this(sources, new ConcurrentHashMap<>());
+    }
 
     @Override
     public void clean(FilterSource source, InputStream input, OutputStream output) throws IOException {
@@ -292,6 +314,7 @@ class FilterIT {
 
     private void rotate(FilterSource source, InputStream input, OutputStream output) throws IOException {
       sources.add(source);
+      temporaryFilesWhileFiltering.put(source.path(), filterTemporaryFiles());
       byte[] rotated = input.readAllBytes();
       for (int i = 0; i < rotated.length; i++) {
         byte b = rotated[i];
