@@ -229,10 +229,10 @@ extra agent to LFS". The split as the manager runs it:
 - **Agent B:** groups 2, 4 and 6.
 - **Agent C:** LFS end to end: the api's filter and pre-push hooks, then the
   `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks
-  moved here from agent B. The filter and pre-push hooks are in
-  ([#57](https://github.com/marvinformatics/libgit4j/pull/57)); next, a
-  `libgit2/` PR binding the skipped struct-field function types, then the
-  filter's move to the `stream` callback.
+  moved here from agent B. The filter and pre-push hooks are approved, merging
+  after rebase ([#57](https://github.com/marvinformatics/libgit4j/pull/57));
+  next, a `libgit2/` PR binding the skipped struct-field function types, then
+  the filter's move to the `stream` callback.
 
 The groups:
 

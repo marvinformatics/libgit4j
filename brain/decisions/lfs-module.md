@@ -52,7 +52,7 @@ sources:
 
 Manager's decision, 2026-12-12.
 [#57](https://github.com/marvinformatics/libgit4j/pull/57) (filters and push
-negotiation, merged) uses libgit2's deprecated filter `apply` callback and
+negotiation, approved, merging after rebase) uses libgit2's deprecated filter `apply` callback and
 `git_buf_grow`, against the master plan's "deprecated aliases: won't do".
 That is interim. Agent C's `libgit2/` bindings PR generates the 91
 struct-field function types the generator skipped, `git_writestream`'s among
