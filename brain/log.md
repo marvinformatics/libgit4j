@@ -725,3 +725,8 @@ Append-only. One entry per ingest, newest last.
   `mode_t`-style platform-width parameters widened even in single-family
   builds, `group()` and `widest()` renamed to `widthErasedKey()` and
   `widenInto()`, and a `Git2GeneratorTest` unit test.
+- [#102](https://github.com/marvinformatics/libgit4j/pull/102) merged as
+  c9e4a4a: ZIP64 byte for byte with git, blobs over 2 GiB in chunks,
+  `core.bigFileThreshold` streaming and `Config.getLong`. The archive
+  follow-up is done. Its should-fixes go into #105: only Windows
+  device-name errors count as unrepresentable, and other IO errors fail.
