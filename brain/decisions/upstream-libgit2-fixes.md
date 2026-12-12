@@ -8,6 +8,8 @@ sources:
   - https://github.com/libgit2/libgit2/pull/7568
   - https://github.com/libgit2/libgit2/pull/7569
   - https://github.com/libgit2/libgit2/pull/7570
+  - https://github.com/libgit2/libgit2/pull/7571
+  - https://github.com/libgit2/libgit2/pull/7572
 ---
 
 # libgit2 bugs are fixed upstream, never patched locally
@@ -52,8 +54,20 @@ sources:
   `NOT_SUPPORTED` until a libgit2 release contains the fixes.
 - **SHA-256 commit-graph files** get a header that says SHA-1, which git
   rejects. `commitGraphWriter()` refuses SHA-256 repositories with
-  `NOT_SUPPORTED` ([#69](https://github.com/marvinformatics/libgit4j/pull/69));
-  the libgit2 fix is being prepared.
+  `NOT_SUPPORTED` ([#69](https://github.com/marvinformatics/libgit4j/pull/69))
+  until a libgit2 release has the fixes, both pending upstream:
+  - [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571) fixes the commit-graph header's hash version, and a
+    20-byte checksum buffer overflow when opening a SHA-256 commit-graph;
+  - [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572) fixes the SHA-256 pack index object-id stride in
+    `pack.c`, which caused the `NOT_FOUND` from
+    `git_commit_graph_writer_add_index_file` and also breaks
+    `git_odb_foreach` on packed SHA-256 repositories. libgit4j does not wrap
+    `git_odb_foreach` yet (`not-wrapped.txt`); when it does, it needs the
+    same refusal for packed SHA-256 repositories until that release.
+  - The multi-pack-index (`midx.c`) hard-codes hash version 1 the same way; a
+    follow-up upstream PR is being prepared.
+- None of these upstream PRs has had CI run yet; it probably waits for a
+  maintainer's approval.
 - Clone and fetch of SHA-256 need no push to test: the fixtures come from the
   git CLI and are served by `git http-backend`, end to end over HTTP
   ([both object formats](both-object-formats.md),

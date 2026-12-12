@@ -330,8 +330,13 @@ Found while wrapping the 0.3.0 areas:
 - **libgit2 2.0 writes SHA-256 commit-graph files with a SHA-1 header**,
   which git rejects. libgit4j's `commitGraphWriter()` refuses SHA-256
   repositories with `NOT_SUPPORTED`
-  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)); a libgit2
-  fix is being prepared under "Upstream only, wait".
+  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) until a
+  libgit2 release has [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571) (the header's hash version and a
+  20-byte checksum overflow when opening one) and [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572)
+  (the SHA-256 pack index stride in `pack.c`, which also breaks
+  `git_odb_foreach` on packed SHA-256 repositories; libgit4j doesn't wrap it
+  yet, and will need the same refusal when it does). The multi-pack-index
+  (`midx.c`) hard-codes hash version 1 too; that fix is being prepared.
 - **A rename or copy threshold of 0 means the default, 50**
   (`USE_DEFAULT` in `diff_tform.c`), so libgit4j accepts only 1 to 100
   ([#38](https://github.com/marvinformatics/libgit4j/pull/38)).
@@ -367,9 +372,12 @@ tests over `git://` (not HTTP or SSH). Also pending, from the
 [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), renaming a
 remote with several fetch refspecs, and
 [libgit2#7570](https://github.com/libgit2/libgit2/pull/7570),
-`git_config_set_multivar` writing values unescaped. Being prepared: the
-SHA-1 header in SHA-256 commit-graph files
-([#69](https://github.com/marvinformatics/libgit4j/pull/69)).
+`git_config_set_multivar` writing values unescaped. And from
+[#69](https://github.com/marvinformatics/libgit4j/pull/69): [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571), the
+SHA-256 commit-graph header and checksum, and [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572), the
+SHA-256 pack index stride; the multi-pack-index fix is being prepared.
+Upstream CI has not run on any of these yet; it probably waits for a
+maintainer's approval.
 Other candidates: the shallow SHA-256 grafts bug and the local transport
 ignoring the push URL.
 

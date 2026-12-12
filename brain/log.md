@@ -386,3 +386,15 @@ Append-only. One entry per ingest, newest last.
 - Re-wrapped long lines left from #70.
 - #62 is approved and merging after a rebase, not yet merged. Bare #69
   references in the master plan are now links.
+- Commit-graph fixes sent upstream under "Upstream only, wait":
+  [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571) (SHA-256
+  commit-graph header hash version, and a 20-byte checksum overflow when
+  opening one) and [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572)
+  (SHA-256 pack index stride in `pack.c`, behind the `NOT_FOUND` from
+  `git_commit_graph_writer_add_index_file`, and also breaking
+  `git_odb_foreach` on packed SHA-256 repositories). A multi-pack-index
+  (`midx.c`) fix is being prepared. `commitGraphWriter()` keeps refusing
+  SHA-256. libgit4j doesn't wrap `git_odb_foreach` (it is in
+  `not-wrapped.txt` on `main` and on every open branch), so nothing else
+  needs a refusal now; wrapping it later needs one. Upstream CI hasn't run on
+  the five libgit2 PRs yet, likely awaiting a maintainer's approval.
