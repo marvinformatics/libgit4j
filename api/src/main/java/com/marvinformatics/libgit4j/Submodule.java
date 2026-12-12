@@ -10,7 +10,6 @@ import java.lang.foreign.ValueLayout;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -120,15 +119,19 @@ public final class Submodule {
           "Submodule work tree '" + path + "' contains local modifications; deinit(true) discards them",
           false);
     }
-    requireRemovableConfigKeys();
-    Path gitdir = null;
-    if (checkedOut) {
-      try (Repository checkout = withLookedUpSubmodule(Submodule::open)) {
-        gitdir = checkout.gitDir();
+    try (Config config = Config.open(repository.gitDir().resolve("config"))) {
+      Map<String, Integer> keys = config.entryCountsOfSubsection("submodule", name);
+      requireRemovable(config, keys);
+      Path gitdir = null;
+      if (checkedOut) {
+        try (Repository checkout = withLookedUpSubmodule(Submodule::open)) {
+          gitdir = checkout.gitDir();
+        }
       }
+      Directories.deleteContents(workTree);
+      forgetWorkTree(gitdir);
+      remove(config, keys);
     }
-    emptyCheckout(workTree, gitdir);
-    removeConfigKeys(configKeys().keySet());
   }
 
   private void requireInsideParentWorkTree(Path workTree) {
@@ -150,8 +153,7 @@ public final class Submodule {
     }
   }
 
-  private static void emptyCheckout(Path workTree, Path gitdir) {
-    Directories.deleteContents(workTree);
+  private static void forgetWorkTree(Path gitdir) {
     if (gitdir != null && Files.isRegularFile(gitdir.resolve("config"))) {
       try (Config config = Config.open(gitdir.resolve("config"))) {
         if (config.get("core.worktree").isPresent()) {
@@ -167,30 +169,24 @@ public final class Submodule {
     }
   }
 
-  private void requireRemovableConfigKeys() {
-    try (Config config = Config.open(repository.gitDir().resolve("config"))) {
-      for (Map.Entry<String, Integer> key : config.entryCountsOfSubsection("submodule", name).entrySet()) {
-        if (key.getValue() > 1 && config.hasEntryWithoutValue(key.getKey())) {
-          throw new GitException(
-              ErrorCode.NOT_SUPPORTED,
-              ErrorClass.CONFIG,
-              "'" + key.getKey() + "' has several entries, one without a value, which libgit2 cannot remove",
-              false);
-        }
+  private static void requireRemovable(Config config, Map<String, Integer> keys) {
+    for (Map.Entry<String, Integer> key : keys.entrySet()) {
+      if (key.getValue() > 1 && config.hasEntryWithoutValue(key.getKey())) {
+        throw new GitException(
+            ErrorCode.NOT_SUPPORTED,
+            ErrorClass.CONFIG,
+            "'" + key.getKey() + "' has several entries, one without a value, which libgit2 cannot remove",
+            false);
       }
     }
   }
 
-  private void removeConfigKeys(Set<String> keys) {
-    try (Config config = Config.open(repository.gitDir().resolve("config"))) {
-      Map<String, Integer> counts = config.entryCountsOfSubsection("submodule", name);
-      for (String key : keys) {
-        int count = counts.getOrDefault(key, 0);
-        if (count == 1) {
-          config.remove(key);
-        } else if (count > 1) {
-          config.removeMultivar(key, ".*");
-        }
+  private static void remove(Config config, Map<String, Integer> keys) {
+    for (Map.Entry<String, Integer> key : keys.entrySet()) {
+      if (key.getValue() == 1) {
+        config.remove(key.getKey());
+      } else {
+        config.removeMultivar(key.getKey(), ".*");
       }
     }
   }
@@ -287,10 +283,13 @@ public final class Submodule {
       Directories.cleanUpAfter(
           failure,
           () -> {
-            emptyCheckout(workTree, gitdir);
-            Set<String> added = new HashSet<>(configKeys().keySet());
-            added.removeAll(keysBefore);
-            removeConfigKeys(added);
+            Directories.removeWhatWasCreated(workTree, workTreeExisted);
+            forgetWorkTree(gitdir);
+            try (Config config = Config.open(repository.gitDir().resolve("config"))) {
+              Map<String, Integer> added = config.entryCountsOfSubsection("submodule", name);
+              added.keySet().removeAll(keysBefore);
+              remove(config, added);
+            }
           });
       throw failure;
     }

@@ -57,18 +57,27 @@ public final class Config extends NativeHandle {
     }
   }
 
-  List<String> valuesOfKeysMatching(String regexp) {
-    List<String> values = new ArrayList<>();
+  private record Entry(String name, String value) {}
+
+  private interface IteratorFactory {
+    int create(MemorySegment out, Arena arena);
+  }
+
+  private List<Entry> entries(IteratorFactory factory) {
+    List<Entry> entries = new ArrayList<>();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
-      Native.check(git2().git_config_iterator_glob_new(out, requireOpenPointer(), arena.allocateFrom(regexp)));
+      Native.check(factory.create(out, arena));
       MemorySegment iterator = Native.readPointer(out);
       try {
         MemorySegment entry = Native.allocateOutPointer(arena);
         int next;
         while ((next = git2().git_config_next(entry, iterator)) == 0) {
           MemorySegment fields = Native.readPointer(entry).reinterpret(git2().git_config_entry$sizeof());
-          values.add(Native.readCStringOrNull(git2().git_config_entry$value(fields)));
+          entries.add(
+              new Entry(
+                  Native.readCStringOrNull(git2().git_config_entry$name(fields)),
+                  Native.readCStringOrNull(git2().git_config_entry$value(fields))));
         }
         if (next != git2().GIT_ITEROVER()) {
           Native.check(next);
@@ -77,60 +86,36 @@ public final class Config extends NativeHandle {
         git2().git_config_iterator_free(iterator);
       }
     }
-    return values;
+    return entries;
+  }
+
+  List<String> valuesOfKeysMatching(String regexp) {
+    return entries(
+            (out, arena) ->
+                git2().git_config_iterator_glob_new(out, requireOpenPointer(), arena.allocateFrom(regexp)))
+        .stream()
+        .map(Entry::value)
+        .toList();
   }
 
   Map<String, Integer> entryCountsOfSubsection(String section, String subsection) {
     String prefix = section + "." + subsection + ".";
     Map<String, Integer> counts = new LinkedHashMap<>();
-    try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Native.allocateOutPointer(arena);
-      Native.check(git2().git_config_iterator_new(out, requireOpenPointer()));
-      MemorySegment iterator = Native.readPointer(out);
-      try {
-        MemorySegment entry = Native.allocateOutPointer(arena);
-        int next;
-        while ((next = git2().git_config_next(entry, iterator)) == 0) {
-          MemorySegment fields = Native.readPointer(entry).reinterpret(git2().git_config_entry$sizeof());
-          String key = Native.readCStringOrNull(git2().git_config_entry$name(fields));
-          if (key.startsWith(prefix) && key.indexOf('.', prefix.length()) < 0) {
-            counts.merge(key, 1, Integer::sum);
-          }
-        }
-        if (next != git2().GIT_ITEROVER()) {
-          Native.check(next);
-        }
-      } finally {
-        git2().git_config_iterator_free(iterator);
+    for (Entry entry : entries((out, arena) -> git2().git_config_iterator_new(out, requireOpenPointer()))) {
+      if (entry.name().startsWith(prefix) && entry.name().indexOf('.', prefix.length()) < 0) {
+        counts.merge(entry.name(), 1, Integer::sum);
       }
     }
     return counts;
   }
 
   boolean hasEntryWithoutValue(String key) {
-    try (Arena arena = Arena.ofConfined()) {
-      MemorySegment out = Native.allocateOutPointer(arena);
-      Native.check(
-          git2().git_config_multivar_iterator_new(
-              out, requireOpenPointer(), arena.allocateFrom(key), MemorySegment.NULL));
-      MemorySegment iterator = Native.readPointer(out);
-      try {
-        MemorySegment entry = Native.allocateOutPointer(arena);
-        int next;
-        while ((next = git2().git_config_next(entry, iterator)) == 0) {
-          MemorySegment fields = Native.readPointer(entry).reinterpret(git2().git_config_entry$sizeof());
-          if (git2().git_config_entry$value(fields).equals(MemorySegment.NULL)) {
-            return true;
-          }
-        }
-        if (next != git2().GIT_ITEROVER()) {
-          Native.check(next);
-        }
-        return false;
-      } finally {
-        git2().git_config_iterator_free(iterator);
-      }
-    }
+    return entries(
+            (out, arena) ->
+                git2().git_config_multivar_iterator_new(
+                    out, requireOpenPointer(), arena.allocateFrom(key), MemorySegment.NULL))
+        .stream()
+        .anyMatch(entry -> entry.value() == null);
   }
 
   /**

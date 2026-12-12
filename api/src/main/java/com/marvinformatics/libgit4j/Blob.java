@@ -4,6 +4,7 @@ import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
 import java.lang.foreign.MemorySegment;
+import java.util.function.Supplier;
 
 /** A file's contents read from a repository, owned by it ({@code git_blob}, git2-rs {@code Blob}). */
 public final class Blob extends NativeHandle {
@@ -23,16 +24,16 @@ public final class Blob extends NativeHandle {
    *     Integer.MAX_VALUE} bytes); check {@link #size()} first for files that may be that large
    */
   public byte[] content() {
-    int size = arrayLength(describeOpen(), size());
+    int size = arrayLength(this::describeOpen, size());
     return size == 0
         ? new byte[0]
         : git2().git_blob_rawcontent(requireOpenPointer()).reinterpret(size).toArray(JAVA_BYTE);
   }
 
-  static int arrayLength(String blob, long size) {
+  static int arrayLength(Supplier<String> blob, long size) {
     if (size > Integer.MAX_VALUE) {
       throw new IllegalStateException(
-          blob + " is " + size + " bytes, more than the " + Integer.MAX_VALUE + " a byte array can hold");
+          blob.get() + " is " + size + " bytes, more than the " + Integer.MAX_VALUE + " a byte array can hold");
     }
     return (int) size;
   }

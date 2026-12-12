@@ -72,6 +72,8 @@ final class NameRev {
 
   private List<Tip> tips(NameRevOptions options) {
     List<String> all = repository.referenceNames(null).stream().sorted().toList();
+    Set<String> existing = new HashSet<>(all);
+    existing.add("HEAD");
     Set<String> excluded = new HashSet<>();
     for (String pattern : options.exclude()) {
       excluded.addAll(repository.referenceNames(pattern));
@@ -80,7 +82,7 @@ final class NameRev {
     Set<String> matched = new HashSet<>();
     Set<String> matchedOnlyInPart = new HashSet<>();
     for (String pattern : options.refs()) {
-      List<String> whole = repository.referenceNames(pattern);
+      Set<String> whole = new HashSet<>(repository.referenceNames(pattern));
       matched.addAll(whole);
       for (String reference : repository.referenceNames("*/" + pattern)) {
         matched.add(reference);
@@ -101,9 +103,12 @@ final class NameRev {
       try {
         target = repository.referenceNameToId(reference);
       } catch (GitException e) {
+        if (e.code() != ErrorCode.NOT_FOUND) {
+          throw e;
+        }
         continue;
       }
-      tips.add(tip(reference, shorten ? shortened(reference, all) : withoutPrefix(reference), target));
+      tips.add(tip(reference, shorten ? shortened(reference, existing) : withoutPrefix(reference), target));
     }
     return tips;
   }
@@ -220,9 +225,7 @@ final class NameRev {
     return reference.startsWith("refs/") ? reference.substring("refs/".length()) : reference;
   }
 
-  private static String shortened(String reference, List<String> references) {
-    Set<String> existing = new HashSet<>(references);
-    existing.add("HEAD");
+  private static String shortened(String reference, Set<String> existing) {
     for (int rule = SHORTEN_RULES.size() - 1; rule > 0; rule--) {
       String[] parts = SHORTEN_RULES.get(rule).split("%s", -1);
       if (!reference.startsWith(parts[0])

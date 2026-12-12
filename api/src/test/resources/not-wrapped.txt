@@ -40,9 +40,8 @@ git_buf_set # deprecated in libgit2 (deprecated.h)
 git_checkout_init_options # deprecated in libgit2 (deprecated.h)
 git_cherrypick_init_options # deprecated in libgit2 (deprecated.h)
 git_clone_init_options # deprecated in libgit2 (deprecated.h)
-git_commit_amend # not wrapped yet
-git_commit_amend_from_stage # not wrapped yet
-git_commit_amend_from_tree # not wrapped yet
+git_commit_amend_from_stage # Commit.amend with Index.writeTree; this one reads user.* config and the clock
+git_commit_amend_from_tree # Commit.amend; this one reads user.* config and the clock
 git_commit_author_with_mailmap # not wrapped yet
 git_commit_committer_with_mailmap # not wrapped yet
 git_commit_create_buffer # not wrapped yet
@@ -187,26 +186,20 @@ git_hashsig_free # not wrapped yet
 git_ignore_add_rule # not wrapped yet
 git_ignore_clear_internal_rules # not wrapped yet
 git_ignore_path_is_ignored # not wrapped yet
-git_index_add # not wrapped yet
 git_index_add_from_buffer # not wrapped yet
 git_index_add_frombuffer # deprecated in libgit2 (deprecated.h)
 git_index_caps # not wrapped yet
 git_index_checksum # not wrapped yet
-git_index_clear # not wrapped yet
 git_index_conflict_add # not wrapped yet
 git_index_entry_is_conflict # not wrapped yet
-git_index_entry_stage # not wrapped yet
-git_index_entrycount # not wrapped yet
 git_index_extension_add # not wrapped yet
 git_index_extension_lookup # not wrapped yet
 git_index_extension_remove # not wrapped yet
 git_index_find # not wrapped yet
 git_index_find_prefix # not wrapped yet
-git_index_get_byindex # not wrapped yet
-git_index_get_bypath # not wrapped yet
-git_index_iterator_free # not wrapped yet
-git_index_iterator_new # not wrapped yet
-git_index_iterator_next # not wrapped yet
+git_index_iterator_free # Index.entries reads entries by position
+git_index_iterator_new # Index.entries reads entries by position
+git_index_iterator_next # Index.entries reads entries by position
 git_index_name_add # not wrapped yet
 git_index_name_clear # not wrapped yet
 git_index_name_entrycount # not wrapped yet
@@ -219,8 +212,6 @@ git_index_options_init # not wrapped yet
 git_index_owner # not wrapped yet
 git_index_path # not wrapped yet
 git_index_read_tree # not wrapped yet
-git_index_remove # not wrapped yet
-git_index_remove_all # not wrapped yet
 git_index_remove_directory # not wrapped yet
 git_index_reuc_add # not wrapped yet
 git_index_reuc_clear # not wrapped yet
@@ -231,7 +222,6 @@ git_index_reuc_get_bypath # not wrapped yet
 git_index_reuc_remove # not wrapped yet
 git_index_set_caps # not wrapped yet
 git_index_set_version # not wrapped yet
-git_index_update_all # not wrapped yet
 git_index_version # not wrapped yet
 git_indexer_append # not wrapped yet
 git_indexer_commit # not wrapped yet
@@ -489,7 +479,7 @@ git_revert_init_options # deprecated in libgit2 (deprecated.h)
 git_revparse # not wrapped yet
 git_revparse_ext # not wrapped yet
 git_revwalk_add_hide_cb # not wrapped yet
-git_revwalk_pathspec # not wrapped yet
+git_revwalk_pathspec # Revwalk.paths ports git's history simplification; this follows every parent of a merge
 git_revwalk_repository # not wrapped yet
 git_signature_default # not wrapped yet
 git_signature_default_from_env # not wrapped yet

@@ -13,6 +13,7 @@ import com.marvinformatics.libgit4j.Submodule;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
@@ -195,7 +196,7 @@ class SubmoduleMaintenanceIT {
               git(workTree, "add", "lib.txt");
             }
             case "without .git" -> delete(workTree.resolve(".git"));
-            default ->git(workTree, "commit", "-q", "--allow-empty", "-m", "local");
+            default -> git(workTree, "commit", "-q", "--allow-empty", "-m", "local");
           }
         };
     makeChange.accept(parent);
@@ -305,7 +306,7 @@ class SubmoduleMaintenanceIT {
 
   private static void delete(Path path) {
     try {
-      if (Files.isDirectory(path)) {
+      if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
         try (Stream<Path> children = Files.list(path)) {
           children.forEach(SubmoduleMaintenanceIT::delete);
         }

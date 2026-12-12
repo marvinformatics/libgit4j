@@ -157,11 +157,15 @@ public final class Repository extends NativeHandle {
 
   /**
    * {@code git for-each-ref --format=%(refname) [<glob>]}: the full name of every reference, HEAD
-   * excluded.
+   * excluded. A glob whose leading directories lie outside {@code refs/}, such as {@code ../*},
+   * matches nothing, without reading those directories.
    *
    * @param glob such as {@code refs/tags/*}, or {@code null} for all
    */
   public List<String> referenceNames(String glob) {
+    if (glob != null && !literalDirectoriesStayUnderRefs(glob)) {
+      return List.of();
+    }
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment iteratorOut = Native.allocateOutPointer(arena);
       Native.check(
@@ -184,6 +188,19 @@ public final class Repository extends NativeHandle {
         git2().git_reference_iterator_free(iterator);
       }
     }
+  }
+
+  static boolean literalDirectoriesStayUnderRefs(String glob) {
+    int literalEnd = 0;
+    while (literalEnd < glob.length() && "?*[\\".indexOf(glob.charAt(literalEnd)) < 0) {
+      literalEnd++;
+    }
+    String directories = glob.substring(0, glob.lastIndexOf('/', literalEnd - 1) + 1);
+    if (directories.isEmpty()) {
+      return true;
+    }
+    List<String> segments = List.of(directories.split("/"));
+    return directories.startsWith("refs/") && !segments.contains("..") && !segments.contains(".");
   }
 
   /**
@@ -2078,7 +2095,7 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  private MemorySegment lookupFreedWith(Arena arena, Oid id, int libgit2ObjectType) {
+  MemorySegment lookupFreedWith(Arena arena, Oid id, int libgit2ObjectType) {
     MemorySegment out = Native.allocateOutPointer(arena);
     Native.check(
         git2().git_object_lookup(

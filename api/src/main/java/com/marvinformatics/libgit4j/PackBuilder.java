@@ -95,8 +95,8 @@ public final class PackBuilder extends NativeHandle {
   public byte[] writeToBytes() {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
-      Native.check(git2().git_packbuilder_write_buf(buffer, requireOpenPointer()));
       try {
+        Native.check(git2().git_packbuilder_write_buf(buffer, requireOpenPointer()));
         return git2()
             .git_buf$ptr(buffer)
             .reinterpret(git2().git_buf$size(buffer))

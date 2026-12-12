@@ -30,6 +30,7 @@ import com.marvinformatics.libgit4j.FilterSource;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitObject;
 import com.marvinformatics.libgit4j.Index;
+import com.marvinformatics.libgit4j.IndexEntry;
 import com.marvinformatics.libgit4j.InitOptions;
 import com.marvinformatics.libgit4j.Libgit4j;
 import com.marvinformatics.libgit4j.Logger;
@@ -510,6 +511,44 @@ class DocsExamplesIT {
   }
 
   @Test
+  void amendACommit() throws IOException {
+    Signature committer = new Signature("Jane Doe", "jane@example.com", OffsetDateTime.parse("2026-01-02T03:04:05Z"));
+
+    try (Repository repository = Repository.clone(url, directory);
+        Index index = repository.index();
+        Reference head = repository.head();
+        Commit tip = head.peelToCommit()) {
+      Files.writeString(directory.resolve("three"), "three, fixed\n");
+      index.addPath("three");
+      index.write();
+
+      Oid amended = tip.amend("HEAD", null, committer, "three, fixed\n", index.writeTree());
+
+      try (Commit commit = repository.findCommit(amended)) {
+        assertThat(commit.parentIds()).isEqualTo(tip.parentIds());
+        assertThat(commit.author()).isEqualTo(tip.author());
+        assertThat(commit.summary()).isEqualTo("three, fixed");
+      }
+    }
+  }
+
+  @Test
+  void readAndChangeIndexEntries() {
+    try (Repository repository = Repository.clone(url, directory);
+        Index index = repository.index()) {
+      assertThat(index.entries()).extracting(IndexEntry::path).containsExactly("one", "three", "two");
+      IndexEntry three = index.entry("three").orElseThrow();
+
+      index.add(new IndexEntry("copy-of-three", three.id(), FileMode.BLOB_EXECUTABLE));
+      index.remove("one", 0);
+      index.write();
+
+      assertThat(index.entry("copy-of-three").map(IndexEntry::id)).contains(three.id());
+      assertThat(index.entryCount()).isEqualTo(3);
+    }
+  }
+
+  @Test
   void createABranchAndTags() {
     Signature tagger = Signature.now("Jane Doe", "jane@example.com");
 
@@ -568,6 +607,22 @@ class DocsExamplesIT {
     }
 
     assertThat(log).containsExactly("three by libgit4j, 1 parent(s)", "two by libgit4j, 1 parent(s)", "one by libgit4j, 0 parent(s)");
+  }
+
+  @Test
+  void logThePathsACommitChanged() {
+    List<String> log = new ArrayList<>();
+
+    try (Repository repository = Repository.clone(url, directory);
+        Revwalk walk = repository.revwalk().pushHead().paths(List.of("two"))) {
+      for (Oid id : walk) {
+        try (Commit commit = repository.findCommit(id)) {
+          log.add(commit.summary());
+        }
+      }
+    }
+
+    assertThat(log).containsExactly("two");
   }
 
   @Test

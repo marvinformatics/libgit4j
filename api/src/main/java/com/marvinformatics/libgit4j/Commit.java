@@ -142,6 +142,40 @@ public final class Commit extends NativeHandle {
     }
   }
 
+  /**
+   * {@code git commit --amend}: writes a commit with this one's parents and, for each argument left
+   * {@code null}, this one's value, then moves {@code updateRef} to it ({@code git_commit_amend},
+   * git2-rs {@code Commit::amend}). Like {@link Repository#commit} it runs no hooks and reads no
+   * {@code user.*} config: a {@code null} committer keeps this commit's committer and time, where
+   * {@code git commit --amend} records a new one, so pass the committer git would use.
+   *
+   * @param updateRef such as {@code HEAD} or {@code refs/heads/main}, which must point at this
+   *     commit, or {@code null} to move no reference
+   * @param tree such as {@link Index#writeTree()} returns, or {@code null} to keep this commit's
+   * @return the new commit's id
+   * @throws GitException {@link ErrorClass#REFERENCE} if {@code updateRef} does not point at this
+   *     commit, {@link ErrorCode#NOT_FOUND} if it does not exist or {@code tree} is not a tree of
+   *     this repository
+   */
+  public Oid amend(String updateRef, Signature author, Signature committer, String message, Oid tree) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment id = git2().git_oid$allocate(arena);
+      Native.check(
+          git2().git_commit_amend(
+              id,
+              requireOpenPointer(),
+              Native.allocateOrNull(arena, updateRef),
+              author == null ? MemorySegment.NULL : author.toNativeFreedWith(arena),
+              committer == null ? MemorySegment.NULL : committer.toNativeFreedWith(arena),
+              MemorySegment.NULL,
+              Native.allocateOrNull(arena, message),
+              tree == null
+                  ? MemorySegment.NULL
+                  : owner().lookupFreedWith(arena, tree, ObjectType.TREE.libgit2Value())));
+      return Native.toOidOrNull(id);
+    }
+  }
+
   @Override
   String describeOpen() {
     return "commit " + id();
