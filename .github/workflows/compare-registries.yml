@@ -33,12 +33,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Restore the files Maven Central served for this version before, as it never changes them
+      - name: Restore Maven Central's file list and files for this version, as it never changes them
         id: central-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/central
-          key: central-${{ inputs.artifact }}-${{ inputs.version }}
+          key: central-listed-${{ inputs.artifact }}-${{ inputs.version }}
 
       - name: Fail unless both registries serve the same files, signatures and checksums
         env:
@@ -48,9 +48,9 @@ jobs:
           CENTRAL_CACHE: ${{ runner.temp }}/central
         run: .github/scripts/compare-registries.sh com.marvinformatics.libgit4j "${ARTIFACT}" "${VERSION}"
 
-      - name: Keep the files Maven Central served, so the next comparison asks it only for its file list
+      - name: Keep Maven Central's file list and files, so the next comparison asks it nothing
         if: steps.central-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/central
-          key: central-${{ inputs.artifact }}-${{ inputs.version }}
+          key: central-listed-${{ inputs.artifact }}-${{ inputs.version }}

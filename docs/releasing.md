@@ -85,9 +85,9 @@ GitHub's runners share addresses, so CI asks Central only what it must:
   request for the version's directory page (`.github/scripts/central-files.sh`).
   It replaces a probe per file. The comparison downloads only listed files,
   so checksum files a version never had cost no request.
-- Central never changes a published file, so the comparison keeps the
-  Central files of a passing run in the Actions cache. A re-run or a later
-  comparison asks Central only for the file list. Actions caches are scoped
+- Central never changes a published version, so the comparison keeps the
+  file list and the Central files of a passing run in the Actions cache. A
+  re-run or a later comparison asks Central nothing. Actions caches are scoped
   per ref: a run restores what its own ref or `main` saved, and what it saves
   only its own ref sees. So the cache helps `main` runs and copies or
   comparisons dispatched from `main`; a Release run on a tag reuses `main`'s
