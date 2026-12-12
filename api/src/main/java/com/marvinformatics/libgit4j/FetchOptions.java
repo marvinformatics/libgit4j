@@ -1,5 +1,6 @@
 package com.marvinformatics.libgit4j;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -26,6 +27,7 @@ public final class FetchOptions {
   private Logger logger = DEFAULT_LOGGER;
   private Logger.Level logLevel = DEFAULT_LOG_LEVEL;
   private boolean allowFileProtocol;
+  private List<String> pushOptions = List.of();
 
   /**
    * {@code git fetch --depth <depth>}; {@code 0}, the default, fetches full history.
@@ -76,6 +78,16 @@ public final class FetchOptions {
     return this;
   }
 
+  /**
+   * {@code git push -o <option>...}: strings handed to the server's hooks as {@code
+   * GIT_PUSH_OPTION_<n>}; only {@link Remote#push} sends them. The server must set {@code
+   * receive.advertisePushOptions}, or the push fails.
+   */
+  public FetchOptions pushOptions(List<String> pushOptions) {
+    this.pushOptions = List.copyOf(pushOptions);
+    return this;
+  }
+
   /** Whether failed attempts run again; {@link Retryer#NEVER} by default. */
   public FetchOptions retryer(Retryer retryer) {
     this.retryer = Objects.requireNonNull(retryer, "retryer");
@@ -107,7 +119,12 @@ public final class FetchOptions {
     copy.logger = logger;
     copy.logLevel = logLevel;
     copy.allowFileProtocol = allowFileProtocol;
+    copy.pushOptions = pushOptions;
     return copy;
+  }
+
+  List<String> pushOptions() {
+    return pushOptions;
   }
 
   Tags tags() {

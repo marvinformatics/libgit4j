@@ -4,9 +4,9 @@ import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 /**
  * The reflog of one reference, read into memory by {@link Repository#reflog} ({@code git_reflog},
@@ -28,7 +28,8 @@ public final class Reflog extends NativeHandle {
   /**
    * The entry at {@code index}, {@code 0} for the newest.
    *
-   * @throws IndexOutOfBoundsException if {@code index} is not below {@link #entryCount()}
+   * @param index the entry, {@code 0} for the newest
+   * @throws IndexOutOfBoundsException if {@code index} is negative or not below {@link #entryCount()}
    */
   public ReflogEntry entry(int index) {
     MemorySegment entry =
@@ -41,12 +42,7 @@ public final class Reflog extends NativeHandle {
 
   /** {@code git reflog show}: every entry, newest first. */
   public List<ReflogEntry> entries() {
-    int count = entryCount();
-    List<ReflogEntry> entries = new ArrayList<>(count);
-    for (int index = 0; index < count; index++) {
-      entries.add(entry(index));
-    }
-    return List.copyOf(entries);
+    return IntStream.range(0, entryCount()).mapToObj(this::entry).toList();
   }
 
   /**
@@ -76,9 +72,13 @@ public final class Reflog extends NativeHandle {
    * @param index the entry, {@code 0} for the newest
    * @param rewritePreviousEntry {@code true} to point the next newer entry's old id at the entry now
    *     below it, like {@code --rewrite}, so the history stays continuous
+   * @throws IndexOutOfBoundsException if {@code index} is negative
    * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such entry
    */
   public void remove(int index, boolean rewritePreviousEntry) {
+    if (index < 0) {
+      throw new IndexOutOfBoundsException("No reflog entry " + index + " of " + entryCount());
+    }
     Native.check(git2().git_reflog_drop(requireOpenPointer(), index, rewritePreviousEntry ? 1 : 0));
   }
 

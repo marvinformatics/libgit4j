@@ -30,6 +30,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
@@ -537,6 +539,46 @@ class RepositoryIT {
         assertThat(git(origin, "rev-parse", "refs/heads/main")).isEqualTo(commit.toString());
       }
     }
+  }
+
+  @Test
+  void sendsPushOptionsToTheServerHooksLikeGitPushO() throws IOException {
+    String served = format + "-push-options-target.git";
+    Path origin = fixture.localPath(served);
+    git(root, "init", "-q", "--bare", "--object-format=" + format, origin.toString());
+    git(origin, "config", "http.receivepack", "true");
+    Path hook = origin.resolve("hooks").resolve("pre-receive");
+    Files.writeString(
+        hook,
+        "#!/bin/sh\n"
+            + "printf '%s\\n' \"$GIT_PUSH_OPTION_COUNT\" \"$GIT_PUSH_OPTION_0\" \"$GIT_PUSH_OPTION_1\" > push-options\n");
+    if (Files.getFileStore(hook).supportsFileAttributeView(PosixFileAttributeView.class)) {
+      Files.setPosixFilePermissions(hook, PosixFilePermissions.fromString("rwxr-xr-x"));
+    }
+    Signature author = Signature.now("libgit4j", "libgit4j@example.invalid");
+
+    try (Repository repository = Repository.init(target, new InitOptions().objectFormat(format));
+        Index index = repository.index();
+        Remote remote = repository.remoteAnonymous(fixture.url(served))) {
+      Files.writeString(target.resolve("file"), "pushed\n");
+      index.addAll();
+      repository.commit("refs/heads/main", author, author, "pushed", index.writeTree(), List.of());
+      List<String> refspecs = List.of("refs/heads/main:refs/heads/main");
+      FetchOptions options = new FetchOptions().pushOptions(List.of("ci.skip", "topic=one two"));
+
+      if (format == ObjectFormat.SHA256) {
+        assertThatThrownBy(() -> remote.push(refspecs, options))
+            .isInstanceOfSatisfying(
+                GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
+        return;
+      }
+      assertThatThrownBy(() -> remote.push(refspecs, options)).isInstanceOf(GitException.class);
+      assertThat(origin.resolve("push-options")).doesNotExist();
+
+      git(origin, "config", "receive.advertisePushOptions", "true");
+      remote.push(refspecs, options);
+    }
+    assertThat(origin.resolve("push-options")).hasContent("2\nci.skip\ntopic=one two");
   }
 
   @Test

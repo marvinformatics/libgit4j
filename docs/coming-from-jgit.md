@@ -95,6 +95,8 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Delete a tag | `git.tagDelete().setTags("v1").call()` | `repository.tagDelete("v1")` |
 | Read an annotated tag | `revWalk.parseTag(id).getFullMessage()`, `getTaggerIdent()`, `getObject()` | `try (Tag tag = repository.findTag(id))`, then `tag.message()`, `tagger()`, `targetId()`, `peel()` |
 | Push | `git.push().setRemote(url).setRefSpecs(new RefSpec("+main:main")).call()` | `repository.remoteAnonymous(url).push(List.of("+refs/heads/main:refs/heads/main"))` |
+| Push options | `.setPushOptions(List.of("ci.skip"))` | `remote.push(refspecs, new FetchOptions().pushOptions(List.of("ci.skip")))` |
+| ls-remote | `git.lsRemote().setRemote(url).call()`, `Ref.getObjectId()` | `repository.remoteAnonymous(url).list()`, each a `RemoteHead(name, id, symrefTarget)` |
 | Errors | `RepositoryNotFoundException`, `TransportException`, `RefNotFoundException`, ... | `GitException` with `code()`, `errorClass()`, `isTransientNetworkFailure()` |
 
 ## Behaviour differences
@@ -148,7 +150,6 @@ The JGit tasks below have no libgit4j API yet:
 - Diff hunks and lines one by one, and diffs of two blobs or buffers
 - External diff and merge tools
 - List remotes, remove a remote or change its URL
-- ls-remote
 - Fetch with prune
 - Pull
 - Push a SHA-256 repository over HTTP or SSH

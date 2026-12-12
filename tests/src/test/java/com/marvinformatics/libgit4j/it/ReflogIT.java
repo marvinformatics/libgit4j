@@ -124,6 +124,8 @@ class ReflogIT {
       assertThat(main.entries()).singleElement().extracting(ReflogEntry::oldId).isEqualTo(first);
       assertThatThrownBy(() -> main.remove(1, false))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+      assertThatThrownBy(() -> main.remove(-1, false)).isInstanceOf(IndexOutOfBoundsException.class);
+      assertThat(main.entryCount()).isOne();
     }
   }
 

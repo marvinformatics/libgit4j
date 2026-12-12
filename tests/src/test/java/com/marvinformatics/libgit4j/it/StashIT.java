@@ -150,6 +150,23 @@ class StashIT {
   }
 
   @Test
+  void namesTheSavedStashWhenResettingItsPathsFails() throws IOException {
+    write("a.txt", "changed\n");
+    Files.createFile(workTree.resolve(".git/index.lock"));
+
+    try (Repository repository = Repository.open(workTree)) {
+      assertThatThrownBy(() -> repository.stashSave(STASHER, new StashSaveOptions().paths(List.of("a.txt"))))
+          .isInstanceOfSatisfying(GitException.class, e -> {
+            assertThat(e.code()).isEqualTo(ErrorCode.LOCKED);
+            String stash = git(workTree, "rev-parse", "stash@{0}");
+            assertThat(e.getMessage()).startsWith("saved stash " + stash + " but could not reset its paths: ");
+          })
+          .hasCauseInstanceOf(GitException.class);
+    }
+    assertThat(git(workTree, "show", "stash@{0}:a.txt")).isEqualTo("changed");
+  }
+
+  @Test
   void savesOnlyTheGivenPathsLikeGitStashPushPathspec() throws IOException {
     write("a.txt", "changed\n");
     write("c.txt", "changed too\n");

@@ -88,6 +88,20 @@ public sealed interface Operation {
     }
   }
 
+  /** {@code git ls-remote <url>}. */
+  record LsRemote(String url) implements Operation {
+    /** {@code 0}: listing references has no depth. */
+    @Override
+    public int depth() {
+      return 0;
+    }
+
+    @Override
+    public String toString() {
+      return "git ls-remote " + redactedUrl();
+    }
+  }
+
   /** {@code git submodule add [--depth <depth>] <url> <path>}. */
   record SubmoduleAdd(String url, String path, int depth) implements Operation {
     @Override

@@ -1,10 +1,13 @@
 package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -147,6 +150,60 @@ public final class Remote extends NativeHandle {
       }
       return duplicate;
     }
+  }
+
+  /** {@code git ls-remote --symref <name>}; see {@link #list(FetchOptions)}. */
+  public List<RemoteHead> list() {
+    return list(new FetchOptions());
+  }
+
+  /**
+   * {@code git ls-remote --symref <name>}: the references the remote advertises at {@link #url()},
+   * in its order, {@code HEAD} first, without fetching anything. Of the options, the credentials,
+   * which go only to the origin of that URL, the retryer and the logger apply.
+   *
+   * @param options how to connect
+   * @throws GitException {@link ErrorCode#AUTH} if credentials are rejected; see {@link
+   *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
+   */
+  public List<RemoteHead> list(FetchOptions options) {
+    String url = url();
+    return NetworkOperationRunner.runWithRetriesAndLogging(
+        new Operation.LsRemote(url), options, runner -> listOnce(options, runner, url), () -> {});
+  }
+
+  private List<RemoteHead> listOnce(FetchOptions options, NetworkOperationRunner runner, String url) {
+    List<RemoteHead> heads = new ArrayList<>();
+    NetworkCall.run(
+        options,
+        runner,
+        url,
+        (arena, callbacks) -> {
+          MemorySegment fetchOptions = callbacks.fetchOptions(git2().git_fetch_options$allocate(arena));
+          int connected =
+              git2().git_remote_connect_ext(
+                  requireOpenPointer(), git2().GIT_DIRECTION_FETCH(), connectOptions(arena, fetchOptions));
+          if (connected < 0) {
+            return connected;
+          }
+          try {
+            MemorySegment out = Native.allocateOutPointer(arena);
+            MemorySegment count = arena.allocate(JAVA_LONG);
+            int listed = git2().git_remote_ls(out, count, requireOpenPointer());
+            if (listed < 0) {
+              return listed;
+            }
+            long headCount = count.get(JAVA_LONG, 0);
+            MemorySegment array = Native.readPointer(out).reinterpret(ADDRESS.byteSize() * headCount);
+            for (long index = 0; index < headCount; index++) {
+              heads.add(RemoteHead.fromNative(array.getAtIndex(ADDRESS, index)));
+            }
+            return 0;
+          } finally {
+            git2().git_remote_disconnect(requireOpenPointer());
+          }
+        });
+    return List.copyOf(heads);
   }
 
   /** The configured {@code remote.<name>.push} refspecs; empty when none are set. */

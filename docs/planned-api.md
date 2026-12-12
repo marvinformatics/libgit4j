@@ -158,6 +158,10 @@ try (Repository repo = new CloneBuilder()
 `fetch()`, `fetch(refspecs)`, `fetch(FetchOptions)`,
 `fetch(refspecs, FetchOptions)`, like `git fetch <remote> [<refspec>...]`.
 
+`list()`, `list(FetchOptions)`, like `git ls-remote --symref <remote>`: the
+advertised references as `RemoteHead(name, id, symrefTarget)`, `HEAD` first,
+without fetching. Of the options, the credentials, retryer and logger apply.
+
 `push(refspecs)`, `push(refspecs, FetchOptions)`, like
 `git push <remote> <refspec>...`, with full reference names as destinations.
 It pushes to `pushUrl()` (`remote.<name>.pushurl`) when set, else to `url()`,
@@ -354,8 +358,8 @@ that refusal need.
 
 ## FetchOptions
 
-Applies to clone, fetch, push, submodule update and submodule add. Push ignores
-`depth` and `tags`.
+Applies to clone, fetch, push, ls-remote, submodule update and submodule add.
+Push and ls-remote ignore `depth` and `tags`; only push sends `pushOptions`.
 
 | Option | Default |
 |:-------|:--------|
@@ -365,6 +369,7 @@ Applies to clone, fetch, push, submodule update and submodule add. Push ignores
 | `retryer(Retryer)` | `Retryer.NEVER`; see [Retryer](#retryer) |
 | `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |
 | `allowFileProtocol(boolean)` | `false`; see [Submodule](#submodule) |
+| `pushOptions(List<String>)` | none; `git push -o`, needs `receive.advertisePushOptions` on the server |
 
 libgit2's local transport cannot fetch shallow. A depth on a `file://` URL
 fails with `NOT_SUPPORTED` ("shallow fetch is not supported by the local
@@ -464,10 +469,11 @@ a failure to remove what the operation created.
 
 ### Operation
 
-Every event names its `Operation`, a sealed interface with five records:
+Every event names its `Operation`, a sealed interface with six records:
 `Operation.Clone(url, revision, depth)`, `Operation.Fetch(url, refspecs, depth)`,
-`Operation.Push(url, refspecs)`, `Operation.SubmoduleUpdate(name, url, commit, depth)`
-and `Operation.SubmoduleAdd(url, path, depth)`. `toString()` is the
+`Operation.Push(url, refspecs)`, `Operation.LsRemote(url)`,
+`Operation.SubmoduleUpdate(name, url, commit, depth)` and
+`Operation.SubmoduleAdd(url, path, depth)`. `toString()` is the
 equivalent git command with the URL redacted, for example
 `git clone --revision <id> --depth 1 https://***@host/repo`.
 
