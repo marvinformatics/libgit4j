@@ -2,9 +2,12 @@ package com.marvinformatics.libgit4j.it;
 
 import static com.marvinformatics.libgit4j.it.GitCli.git;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.marvinformatics.libgit4j.CloneBuilder;
+import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
+import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.SshKey;
 import java.io.IOException;
@@ -77,6 +80,17 @@ class SshHomeIT {
     try (Repository cloned = clone(new FetchOptions().hostKeyCheck(k -> true))) {
       assertThat(cloned.head().target()).isPresent();
     }
+  }
+
+  @Test
+  void offersNoAgentKeysBecauseTheTestsRunWithoutSshAuthSock() throws Exception {
+    Files.createDirectories(SSH_DIR);
+    SshGitServer.writePrivateKey(
+        KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), null, SSH_DIR.resolve("id_ed25519"));
+
+    assertThatThrownBy(() -> clone(new FetchOptions().hostKeyCheck(k -> true)))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
+        .hasMessageContaining("accepted none of [the key file " + SSH_DIR.resolve("id_ed25519") + "]");
   }
 
   private Repository clone(FetchOptions options) {

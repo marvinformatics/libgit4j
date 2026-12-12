@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
 import org.apache.sshd.common.config.keys.PublicKeyEntry;
@@ -77,7 +78,7 @@ class SshIT {
 
     try (Repository cloned = clone(new FetchOptions().sshKey(SshKey.fromFile(key)).hostKeyCheck(hostKey -> {
       presented.add(hostKey);
-      return hostKey.fingerprint().equals(fingerprint(this.hostKey));
+      return hostKey.fingerprint().equals(Optional.of(fingerprint(this.hostKey)));
     }))) {
       assertThat(cloned.head().target()).hasValueSatisfying(oid -> assertThat(oid.toString()).isEqualTo(tip));
     }
@@ -110,6 +111,18 @@ class SshIT {
           assertThat(e.errorClass()).isEqualTo(ErrorClass.SSH);
           assertThat(e.getMessage()).contains(fingerprint(hostKey), "known_hosts does not list for it");
         });
+  }
+
+  @Test
+  void failsWithUserWhenTheHostKeyCheckThrows() throws Exception {
+    Path key = authorizedKeyFile(KeyPairProvider.SSH_ED25519, 256, null, target.resolve("id"));
+    IllegalStateException thrown = new IllegalStateException("no trust store");
+
+    assertThatThrownBy(() -> clone(new FetchOptions().sshKey(SshKey.fromFile(key)).hostKeyCheck(hostKey -> {
+      throw thrown;
+    })))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.USER))
+        .hasRootCause(thrown);
   }
 
   @Test

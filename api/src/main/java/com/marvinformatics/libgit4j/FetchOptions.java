@@ -107,7 +107,10 @@ public final class FetchOptions {
     return this;
   }
 
-  /** {@link #sshKey(SshKey)} as this user, whatever user the URL names. */
+  /**
+   * {@link #sshKey(SshKey)} as this user when the URL names none; the URL's user wins, as with git
+   * and ssh.
+   */
   public FetchOptions sshKey(String username, SshKey key) {
     this.sshUsername = Objects.requireNonNull(username, "username");
     return sshKey(key);
@@ -117,8 +120,9 @@ public final class FetchOptions {
    * Decides whether to trust an SSH server's host key, instead of libgit2's default: trust it only if
    * {@code ~/.ssh/known_hosts} lists it for that host, so an unknown or changed key fails the
    * operation with {@link ErrorCode#CERTIFICATE}. {@link HostKey#knownHost()} carries that default
-   * verdict, so {@code key -> key.knownHost() || pinned.equals(key.fingerprint())} also trusts one
-   * pinned key. If the check throws, the operation fails with {@link ErrorCode#USER}.
+   * verdict, so {@code key -> key.knownHost() || key.fingerprint().equals(Optional.of(pinned))}
+   * also trusts one pinned key. If the check throws, the operation fails with {@link
+   * ErrorCode#USER}.
    */
   public FetchOptions hostKeyCheck(Predicate<HostKey> hostKeyCheck) {
     this.hostKeyCheck = Objects.requireNonNull(hostKeyCheck, "hostKeyCheck");

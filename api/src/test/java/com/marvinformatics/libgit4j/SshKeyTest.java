@@ -65,8 +65,16 @@ class SshKeyTest {
     HostKey key = new HostKey("example.com", HostKey.Type.ED25519, new byte[] {1}, sha256, false);
     sha256[0] = 1;
 
-    assertThat(key.fingerprint()).isEqualTo("SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
-    assertThat(key).hasToString("ED25519 host key " + key.fingerprint() + " of example.com");
+    assertThat(key.fingerprint()).contains("SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    assertThat(key).hasToString("ED25519 host key SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA of example.com");
     assertThat(key).isEqualTo(new HostKey("example.com", HostKey.Type.ED25519, new byte[] {1}, new byte[32], false));
+  }
+
+  @Test
+  void hasNoFingerprintWithoutASha256Hash() {
+    HostKey key = new HostKey("example.com", HostKey.Type.ED25519, new byte[] {1}, new byte[0], true);
+
+    assertThat(key.fingerprint()).isEmpty();
+    assertThat(key).hasToString("ED25519 host key without a SHA-256 fingerprint of example.com, in known_hosts");
   }
 }

@@ -98,6 +98,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -260,7 +261,7 @@ class DocsExamplesIT {
   void cloneOverSshWithAKeyFile() {
     FetchOptions options = new FetchOptions()
         .sshKey(SshKey.fromFile(keyFile))
-        .hostKeyCheck(hostKey -> hostKey.knownHost() || hostKey.fingerprint().equals(pinnedFingerprint));
+        .hostKeyCheck(hostKey -> hostKey.knownHost() || hostKey.fingerprint().equals(Optional.of(pinnedFingerprint)));
 
     try (Repository repository = new CloneBuilder().fetchOptions(options).clone(sshUrl, directory)) {
       assertThat(repository.isShallow()).isFalse();

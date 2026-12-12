@@ -368,7 +368,7 @@ only host keys `~/.ssh/known_hosts` lists. This one also trusts one pinned key.
 ```java
 FetchOptions options = new FetchOptions()
     .sshKey(SshKey.fromFile(keyFile))
-    .hostKeyCheck(hostKey -> hostKey.knownHost() || hostKey.fingerprint().equals(pinnedFingerprint));
+    .hostKeyCheck(hostKey -> hostKey.knownHost() || hostKey.fingerprint().equals(Optional.of(pinnedFingerprint)));
 
 try (Repository repository = new CloneBuilder().fetchOptions(options).clone(sshUrl, directory)) {
   assertThat(repository.isShallow()).isFalse();

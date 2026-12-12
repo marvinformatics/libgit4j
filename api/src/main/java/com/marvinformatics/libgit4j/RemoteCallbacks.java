@@ -174,7 +174,7 @@ final class RemoteCallbacks {
           ErrorCode.CERTIFICATE,
           ErrorClass.SSH,
           untrustedHostKey.host() + " presented the " + untrustedHostKey.type() + " host key "
-              + untrustedHostKey.fingerprint()
+              + untrustedHostKey.fingerprint().orElse("without a SHA-256 fingerprint")
               + (options.hostKeyCheck() == null
                   ? ", which ~/.ssh/known_hosts does not list for it"
                   : ", which the host key check rejected"),
