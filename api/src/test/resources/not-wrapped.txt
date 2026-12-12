@@ -45,22 +45,6 @@ git_blob_owner # not wrapped yet
 git_blob_rawcontent # not wrapped yet
 git_blob_rawsize # not wrapped yet
 git_branch_create_from_annotated # not wrapped yet
-git_branch_delete # not wrapped yet
-git_branch_is_checked_out # not wrapped yet
-git_branch_is_head # not wrapped yet
-git_branch_iterator_free # not wrapped yet
-git_branch_iterator_new # not wrapped yet
-git_branch_lookup # not wrapped yet
-git_branch_move # not wrapped yet
-git_branch_name # not wrapped yet
-git_branch_name_is_valid # not wrapped yet
-git_branch_next # not wrapped yet
-git_branch_remote_name # not wrapped yet
-git_branch_set_upstream # not wrapped yet
-git_branch_upstream # not wrapped yet
-git_branch_upstream_merge # not wrapped yet
-git_branch_upstream_name # not wrapped yet
-git_branch_upstream_remote # not wrapped yet
 git_buf_contains_nul # deprecated in libgit2 (deprecated.h)
 git_buf_free # deprecated in libgit2 (deprecated.h)
 git_buf_grow # deprecated in libgit2 (deprecated.h)
@@ -244,9 +228,6 @@ git_filter_source_mode # not wrapped yet
 git_filter_source_path # not wrapped yet
 git_filter_source_repo # not wrapped yet
 git_filter_unregister # not wrapped yet
-git_graph_ahead_behind # not wrapped yet
-git_graph_descendant_of # not wrapped yet
-git_graph_reachable_from_any # not wrapped yet
 git_hashsig_compare # not wrapped yet
 git_hashsig_create # not wrapped yet
 git_hashsig_create_fromfile # not wrapped yet
@@ -533,40 +514,21 @@ git_reference__alloc # not wrapped yet
 git_reference__alloc_symbolic # not wrapped yet
 git_reference_cmp # not wrapped yet
 git_reference_create_matching # not wrapped yet
-git_reference_delete # not wrapped yet
 git_reference_dup # not wrapped yet
-git_reference_dwim # not wrapped yet
 git_reference_ensure_log # not wrapped yet
 git_reference_foreach # not wrapped yet
 git_reference_foreach_glob # not wrapped yet
 git_reference_foreach_name # not wrapped yet
 git_reference_has_log # not wrapped yet
-git_reference_is_branch # not wrapped yet
-git_reference_is_note # not wrapped yet
-git_reference_is_remote # not wrapped yet
-git_reference_is_tag # not wrapped yet
 git_reference_is_valid_name # deprecated in libgit2 (deprecated.h)
-git_reference_iterator_free # not wrapped yet
-git_reference_iterator_glob_new # not wrapped yet
-git_reference_iterator_new # not wrapped yet
 git_reference_list # not wrapped yet
-git_reference_lookup # not wrapped yet
-git_reference_name_to_id # not wrapped yet
 git_reference_next # not wrapped yet
-git_reference_next_name # not wrapped yet
 git_reference_normalize_name # not wrapped yet
 git_reference_owner # not wrapped yet
 git_reference_remove # not wrapped yet
-git_reference_rename # not wrapped yet
-git_reference_resolve # not wrapped yet
-git_reference_set_target # not wrapped yet
-git_reference_shorthand # not wrapped yet
-git_reference_symbolic_create # not wrapped yet
 git_reference_symbolic_create_matching # not wrapped yet
 git_reference_symbolic_set_target # not wrapped yet
-git_reference_symbolic_target # not wrapped yet
 git_reference_target_peel # not wrapped yet
-git_reference_type # not wrapped yet
 git_reflog_append # not wrapped yet
 git_reflog_delete # not wrapped yet
 git_reflog_drop # not wrapped yet
@@ -656,7 +618,6 @@ git_repository_refdb # not wrapped yet
 git_repository_reinit_filesystem # not wrapped yet
 git_repository_set_bare # not wrapped yet
 git_repository_set_config # not wrapped yet
-git_repository_set_head # not wrapped yet
 git_repository_set_head_detached_from_annotated # not wrapped yet
 git_repository_set_ident # not wrapped yet
 git_repository_set_index # not wrapped yet

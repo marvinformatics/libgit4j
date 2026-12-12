@@ -100,6 +100,264 @@ public final class Repository extends NativeHandle {
   }
 
   /**
+   * {@code git symbolic-ref HEAD <name>}: points HEAD at a reference, which may not exist yet, as on an
+   * unborn branch. It does not touch the index or the work tree.
+   *
+   * @param name a full name, such as {@code refs/heads/main}; a name outside {@code refs/heads/} that
+   *     points at a commit detaches HEAD there
+   */
+  public void setHead(String name) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(git2().git_repository_set_head(requireOpenPointer(), arena.allocateFrom(name)));
+    }
+  }
+
+  /**
+   * The reference with this full name, such as {@code refs/heads/main} or {@code HEAD}.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is none, {@link ErrorCode#INVALID_SPEC}
+   *     if the name is not valid
+   */
+  public Reference findReference(String name) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_reference_lookup(out, requireOpenPointer(), arena.allocateFrom(name)));
+      return new Reference(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * The reference a short name means, as git reads {@code main}, {@code origin/main} or {@code v1.0}
+   * on the command line ({@code git_reference_dwim}).
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if no reference matches
+   */
+  public Reference resolveReferenceFromShortName(String shortName) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_reference_dwim(out, requireOpenPointer(), arena.allocateFrom(shortName)));
+      return new Reference(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git rev-parse --verify <name>}: the id a reference leads to, following symbolic ones.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such reference
+   */
+  public Oid referenceNameToId(String name) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment id = git2().git_oid$allocate(arena);
+      Native.check(git2().git_reference_name_to_id(id, requireOpenPointer(), arena.allocateFrom(name)));
+      return Native.toOidOrNull(id);
+    }
+  }
+
+  /**
+   * {@code git for-each-ref --format=%(refname) [<glob>]}: the full name of every reference, HEAD
+   * excluded.
+   *
+   * @param glob such as {@code refs/tags/*}, or {@code null} for all
+   */
+  public List<String> referenceNames(String glob) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment iteratorOut = Native.allocateOutPointer(arena);
+      Native.check(
+          glob == null
+              ? git2().git_reference_iterator_new(iteratorOut, requireOpenPointer())
+              : git2().git_reference_iterator_glob_new(iteratorOut, requireOpenPointer(), arena.allocateFrom(glob)));
+      MemorySegment iterator = Native.readPointer(iteratorOut);
+      try {
+        List<String> names = new ArrayList<>();
+        MemorySegment name = Native.allocateOutPointer(arena);
+        int result;
+        while ((result = git2().git_reference_next_name(name, iterator)) == 0) {
+          names.add(Native.readCStringOrNull(Native.readPointer(name)));
+        }
+        if (result != ErrorCode.ITERATION_OVER.libgit2Value()) {
+          Native.check(result);
+        }
+        return List.copyOf(names);
+      } finally {
+        git2().git_reference_iterator_free(iterator);
+      }
+    }
+  }
+
+  /**
+   * {@code git symbolic-ref <name> <target>}: creates or, with {@code force}, replaces a reference that
+   * names another one.
+   *
+   * @param name a full name, such as {@code refs/remotes/origin/HEAD}
+   * @param target the full name it points at, such as {@code refs/remotes/origin/main}
+   * @param logMessage the reflog message, or {@code null} for none
+   * @throws GitException {@link ErrorCode#EXISTS} if the reference exists and {@code force} is false,
+   *     {@link ErrorCode#INVALID_SPEC} if a name is not valid
+   */
+  public Reference referenceSymbolic(String name, String target, boolean force, String logMessage) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_reference_symbolic_create(
+              out,
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              arena.allocateFrom(target),
+              force ? 1 : 0,
+              Native.allocateOrNull(arena, logMessage)));
+      return new Reference(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git branch --list}, {@code -r} or {@code -a}: every branch of a type, in no set order. Close
+   * each, or let the repository close them.
+   *
+   * @param type {@code null} for local and remote-tracking branches
+   */
+  public List<Branch> branches(BranchType type) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment iteratorOut = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_branch_iterator_new(iteratorOut, requireOpenPointer(), BranchType.libgit2ValueOrAll(type)));
+      MemorySegment iterator = Native.readPointer(iteratorOut);
+      try {
+        List<Branch> branches = new ArrayList<>();
+        MemorySegment reference = Native.allocateOutPointer(arena);
+        MemorySegment branchType = arena.allocate(ValueLayout.JAVA_INT);
+        int result;
+        while ((result = git2().git_branch_next(reference, branchType, iterator)) == 0) {
+          branches.add(new Branch(new Reference(Native.readPointer(reference), this)));
+        }
+        if (result != ErrorCode.ITERATION_OVER.libgit2Value()) {
+          branches.forEach(Branch::close);
+          Native.check(result);
+        }
+        return List.copyOf(branches);
+      } finally {
+        git2().git_branch_iterator_free(iterator);
+      }
+    }
+  }
+
+  /**
+   * The branch with this short name, such as {@code main} or {@code origin/main}.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is none, {@link ErrorCode#INVALID_SPEC}
+   *     if the name is not valid
+   */
+  public Branch findBranch(String name, BranchType type) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_branch_lookup(out, requireOpenPointer(), arena.allocateFrom(name), type.libgit2Value()));
+      return new Branch(new Reference(Native.readPointer(out), this));
+    }
+  }
+
+  /**
+   * The remote-tracking branch a local branch follows, such as {@code refs/remotes/origin/main}.
+   *
+   * @param branch a full name, such as {@code refs/heads/main}
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if it has no upstream
+   */
+  public String branchUpstreamName(String branch) {
+    return readBranchBuf(branch, (buf, repository, name) -> git2().git_branch_upstream_name(buf, repository, name));
+  }
+
+  /**
+   * {@code branch.<name>.remote}: the remote a local branch follows, such as {@code origin}.
+   *
+   * @param branch a full name, such as {@code refs/heads/main}
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if it is not set
+   */
+  public String branchUpstreamRemote(String branch) {
+    return readBranchBuf(branch, (buf, repository, name) -> git2().git_branch_upstream_remote(buf, repository, name));
+  }
+
+  /**
+   * {@code branch.<name>.merge}: the remote's branch a local branch follows, such as {@code
+   * refs/heads/main}.
+   *
+   * @param branch a full name, such as {@code refs/heads/main}
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if it is not set
+   */
+  public String branchUpstreamMerge(String branch) {
+    return readBranchBuf(branch, (buf, repository, name) -> git2().git_branch_upstream_merge(buf, repository, name));
+  }
+
+  /**
+   * The remote whose fetch refspec maps to a remote-tracking branch, such as {@code origin}.
+   *
+   * @param branch a full name, such as {@code refs/remotes/origin/main}
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if no remote maps to it, {@link
+   *     ErrorCode#AMBIGUOUS} if more than one does
+   */
+  public String branchRemoteName(String branch) {
+    return readBranchBuf(branch, (buf, repository, name) -> git2().git_branch_remote_name(buf, repository, name));
+  }
+
+  private interface BranchBufFunction {
+    int apply(MemorySegment buf, MemorySegment repository, MemorySegment branch);
+  }
+
+  private String readBranchBuf(String branch, BranchBufFunction function) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buf = git2().git_buf$allocate(arena);
+      Native.check(function.apply(buf, requireOpenPointer(), arena.allocateFrom(branch)));
+      return Native.readAndDisposeGitBuf(buf);
+    }
+  }
+
+  /**
+   * {@code git rev-list --left-right --count <local>...<upstream>}: how many commits each side has
+   * that the other lacks.
+   */
+  public AheadBehind graphAheadBehind(Oid local, Oid upstream) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment ahead = arena.allocate(ValueLayout.JAVA_LONG);
+      MemorySegment behind = arena.allocate(ValueLayout.JAVA_LONG);
+      Native.check(
+          git2().git_graph_ahead_behind(
+              ahead,
+              behind,
+              requireOpenPointer(),
+              Native.allocateNativeOid(arena, local),
+              Native.allocateNativeOid(arena, upstream)));
+      return new AheadBehind(ahead.get(ValueLayout.JAVA_LONG, 0), behind.get(ValueLayout.JAVA_LONG, 0));
+    }
+  }
+
+  /**
+   * {@code git merge-base --is-ancestor <ancestor> <commit>}, except that a commit is not its own
+   * descendant.
+   */
+  public boolean graphDescendantOf(Oid commit, Oid ancestor) {
+    try (Arena arena = Arena.ofConfined()) {
+      return Native.check(
+              git2().git_graph_descendant_of(
+                  requireOpenPointer(),
+                  Native.allocateNativeOid(arena, commit),
+                  Native.allocateNativeOid(arena, ancestor)))
+          == 1;
+    }
+  }
+
+  /** Whether {@code commit} is one of {@code descendants} or an ancestor of any of them. */
+  public boolean graphReachableFromAny(Oid commit, List<Oid> descendants) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment ids = git2().git_oid$allocateArray(Math.max(1, descendants.size()), arena);
+      for (int i = 0; i < descendants.size(); i++) {
+        git2().git_oid$asSlice(ids, i).copyFrom(Native.allocateNativeOid(arena, descendants.get(i)));
+      }
+      return Native.check(
+              git2().git_graph_reachable_from_any(
+                  requireOpenPointer(), Native.allocateNativeOid(arena, commit), ids, descendants.size()))
+          == 1;
+    }
+  }
+
+  /**
    * {@code git rev-parse <spec>}, accepting every form in {@code gitrevisions(7)}.
    *
    * @throws GitException {@link ErrorCode#NOT_FOUND} if no object matches, {@link
@@ -332,7 +590,7 @@ public final class Repository extends NativeHandle {
           git2().git_note_create(
               out,
               requireOpenPointer(),
-              allocateOrNull(arena, notesRef),
+              Native.allocateOrNull(arena, notesRef),
               author.toNativeFreedWith(arena),
               committer.toNativeFreedWith(arena),
               Native.allocateNativeOid(arena, target),
@@ -353,7 +611,10 @@ public final class Repository extends NativeHandle {
       MemorySegment out = Native.allocateOutPointer(arena);
       int result =
           git2().git_note_read(
-              out, requireOpenPointer(), allocateOrNull(arena, notesRef), Native.allocateNativeOid(arena, target));
+              out,
+              requireOpenPointer(),
+              Native.allocateOrNull(arena, notesRef),
+              Native.allocateNativeOid(arena, target));
       if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
         return Optional.empty();
       }
@@ -379,7 +640,7 @@ public final class Repository extends NativeHandle {
       Native.check(
           git2().git_note_remove(
               requireOpenPointer(),
-              allocateOrNull(arena, notesRef),
+              Native.allocateOrNull(arena, notesRef),
               author.toNativeFreedWith(arena),
               committer.toNativeFreedWith(arena),
               Native.allocateNativeOid(arena, target)));
@@ -395,7 +656,7 @@ public final class Repository extends NativeHandle {
   public List<NoteEntry> notes(String notesRef) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
-      int result = git2().git_note_iterator_new(out, requireOpenPointer(), allocateOrNull(arena, notesRef));
+      int result = git2().git_note_iterator_new(out, requireOpenPointer(), Native.allocateOrNull(arena, notesRef));
       if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
         return List.of();
       }
@@ -430,10 +691,6 @@ public final class Repository extends NativeHandle {
         git2().git_buf_dispose(buffer);
       }
     }
-  }
-
-  private static MemorySegment allocateOrNull(Arena arena, String text) {
-    return text == null ? MemorySegment.NULL : arena.allocateFrom(text);
   }
 
   /**
@@ -589,7 +846,7 @@ public final class Repository extends NativeHandle {
           git2().git_commit_create(
               id,
               requireOpenPointer(),
-              allocateOrNull(arena, updateRef),
+              Native.allocateOrNull(arena, updateRef),
               author.toNativeFreedWith(arena),
               committer.toNativeFreedWith(arena),
               MemorySegment.NULL,
@@ -640,7 +897,7 @@ public final class Repository extends NativeHandle {
               arena.allocateFrom(name),
               Native.allocateNativeOid(arena, target),
               force ? 1 : 0,
-              allocateOrNull(arena, logMessage)));
+              Native.allocateOrNull(arena, logMessage)));
       return new Reference(Native.readPointer(out), this);
     }
   }

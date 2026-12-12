@@ -65,7 +65,15 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Commit | `git.commit().setMessage(m).setAuthor(p).setCommitter(p).call()` | `repository.commit("HEAD", author, committer, m, index.writeTree(), parents)` |
 | Write a tree without the index | `ObjectInserter`, `TreeFormatter` | `repository.blob(bytes)`, `repository.treeBuilder()` |
 | Create a branch | `git.branchCreate().setName("feature").setStartPoint(id).call()` | `repository.branch("feature", id, false)` |
-| Update a ref | `repository.updateRef("refs/heads/main").update()` | `repository.reference("refs/heads/main", id, true, null)` |
+| List branches | `git.branchList().setListMode(ListMode.ALL).call()` | `repository.branches(null)`, or `BranchType.LOCAL`, `BranchType.REMOTE` |
+| Rename, delete a branch | `git.branchRename().setOldName(a).setNewName(b).call()`, `git.branchDelete().setBranchNames(b).setForce(true).call()` | `repository.findBranch(a, BranchType.LOCAL).rename(b, false)`, `branch.delete()` |
+| Upstream tracking | `BranchConfig`, `StoredConfig.setString("branch", name, "merge", ...)` | `branch.upstream()`, `branch.setUpstream("origin/main")`, `repository.branchUpstreamName(ref)` |
+| Ahead/behind | `BranchTrackingStatus.of(repository, "main")` | `repository.graphAheadBehind(local, upstream)` |
+| Is a commit merged | `RevWalkUtils`, `walk.isMergedInto(commit, tip)` | `repository.graphDescendantOf(tip, commit)`, `graphReachableFromAny(commit, tips)` |
+| Look up a ref | `repository.exactRef("refs/heads/main")`, `findRef("main")` | `repository.findReference("refs/heads/main")`, `resolveReferenceFromShortName("main")` |
+| List refs | `repository.getRefDatabase().getRefsByPrefix("refs/tags/")` | `repository.referenceNames("refs/tags/*")` |
+| Point HEAD at a branch | `RefUpdate.link("refs/heads/main")` | `repository.setHead("refs/heads/main")` |
+| Update a ref | `repository.updateRef("refs/heads/main").update()` | `repository.reference("refs/heads/main", id, true, null)`, `reference.setTarget(id, null)`, `referenceSymbolic(...)` |
 | Create a tag | `git.tag().setName("v1").setObjectId(commit).call()` | `repository.tag("v1", id, tagger, message, false)`, `repository.tagLightweight("v1", id, false)` |
 | Push | `git.push().setRemote(url).setRefSpecs(new RefSpec("+main:main")).call()` | `repository.remoteAnonymous(url).push(List.of("+refs/heads/main:refs/heads/main"))` |
 | Errors | `RepositoryNotFoundException`, `TransportException`, `RefNotFoundException`, ... | `GitException` with `code()`, `errorClass()`, `isTransientNetworkFailure()` |
@@ -108,11 +116,6 @@ The JGit tasks below have no libgit4j API yet:
 - Clone into memory (an in-memory repository)
 - SSH keys and credentials through the API. `ssh://` and scp-style URLs run
   the system `ssh`, which uses its own keys, agent and `known_hosts`
-- Look up any ref by name, other than through `revParse`
-- List branches
-- Delete and rename branches
-- Set up upstream tracking for a branch
-- Ahead/behind count against the upstream
 - List tags
 - Delete tags
 - Read an annotated tag object
@@ -124,7 +127,7 @@ The JGit tasks below have no libgit4j API yet:
 - Clean untracked files
 - Inspect or update index entries
 - Log limited to paths
-- Merge base, and whether a commit is merged into a branch
+- Merge base
 - Children of a commit, and history graphs
 - Read trees and walk them
 - Read a file's contents at a commit
