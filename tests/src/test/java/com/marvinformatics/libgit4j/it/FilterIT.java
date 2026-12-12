@@ -20,7 +20,6 @@ import com.marvinformatics.libgit4j.Repository;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -43,6 +42,7 @@ class FilterIT {
   private static final String ROT13_COMMAND = "tr A-Za-z N-ZA-Mn-za-m";
   private static final String PLAIN = "Hello, filter\n";
   private static final String STORED = "Uryyb, svygre\n";
+  private static final int WRITE_CHUNK = 1000;
 
   @TempDir Path workTree;
 
@@ -159,6 +159,70 @@ class FilterIT {
     }
   }
 
+  @Test
+  void addAndCheckoutFilterALargeFileThenASmallerOneLikeGitsTr() throws IOException {
+    String large = largeText();
+    write("big.txt", large);
+    git(workTree, "add", ".gitattributes", "notes.md");
+    List<FilterSource> cleaned = new CopyOnWriteArrayList<>();
+
+    try (FilterRegistration registration = Libgit4j.registerFilter(name, new Rot13(cleaned));
+        Repository repository = Repository.open(workTree);
+        Index index = repository.index()) {
+      index.addPath("big.txt");
+      index.addPath("hello.txt");
+      index.write();
+    }
+    assertThat(cleaned).extracting(FilterSource::path).containsExactly("big.txt", "hello.txt");
+    assertThat(git(workTree, "rev-parse", ":big.txt", ":hello.txt"))
+        .isEqualTo(
+            git(workTree, "hash-object", "--path=big.txt", "big.txt")
+                + "\n"
+                + git(workTree, "hash-object", "--path=hello.txt", "hello.txt"));
+    git(workTree, "commit", "-q", "-m", "large and small");
+    Files.delete(workTree.resolve("big.txt"));
+    Files.delete(workTree.resolve("hello.txt"));
+    List<FilterSource> smudged = new CopyOnWriteArrayList<>();
+
+    try (FilterRegistration registration = Libgit4j.registerFilter(name, new Rot13(smudged));
+        Repository repository = Repository.open(workTree)) {
+      repository.checkoutHead(new CheckoutOptions().force(true));
+    }
+
+    assertThat(smudged).extracting(FilterSource::path).containsExactly("big.txt", "hello.txt");
+    assertThat(Files.readString(workTree.resolve("big.txt"))).isEqualTo(large);
+    assertThat(Files.readString(workTree.resolve("hello.txt"))).isEqualTo(PLAIN);
+  }
+
+  @Test
+  void theStreamsThrowOnceTheFilterReturns() {
+    List<InputStream> inputs = new CopyOnWriteArrayList<>();
+    List<OutputStream> outputs = new CopyOnWriteArrayList<>();
+
+    try (FilterRegistration registration = Libgit4j.registerFilter(name, new KeepingStreams(inputs, outputs));
+        Repository repository = Repository.open(workTree);
+        Index index = repository.index()) {
+      index.addPath("hello.txt");
+    }
+
+    assertThat(inputs).hasSize(1);
+    assertThatThrownBy(() -> inputs.getFirst().read()).isInstanceOf(IOException.class).hasMessage("stream closed");
+    assertThatThrownBy(() -> outputs.getFirst().write('x'))
+        .isInstanceOf(IOException.class)
+        .hasMessage("stream closed");
+    assertThatThrownBy(() -> outputs.getFirst().write(new byte[] {'x', 'y'}))
+        .isInstanceOf(IOException.class)
+        .hasMessage("stream closed");
+  }
+
+  private static String largeText() {
+    StringBuilder text = new StringBuilder();
+    for (int line = 0; text.length() < 600 * 1024; line++) {
+      text.append("Line ").append(line).append(": The Quick Brown Fox Jumps Over The Lazy Dog\n");
+    }
+    return text.toString();
+  }
+
   private void write(String path, String content) throws IOException {
     Files.writeString(workTree.resolve(path), content);
   }
@@ -177,17 +241,35 @@ class FilterIT {
 
     private void rotate(FilterSource source, InputStream input, OutputStream output) throws IOException {
       sources.add(source);
-      StringBuilder rotated = new StringBuilder();
-      for (char c : new String(input.readAllBytes(), StandardCharsets.UTF_8).toCharArray()) {
-        if (c >= 'a' && c <= 'z') {
-          rotated.append((char) ('a' + (c - 'a' + 13) % 26));
-        } else if (c >= 'A' && c <= 'Z') {
-          rotated.append((char) ('A' + (c - 'A' + 13) % 26));
-        } else {
-          rotated.append(c);
+      byte[] rotated = input.readAllBytes();
+      for (int i = 0; i < rotated.length; i++) {
+        byte b = rotated[i];
+        if (b >= 'a' && b <= 'z') {
+          rotated[i] = (byte) ('a' + (b - 'a' + 13) % 26);
+        } else if (b >= 'A' && b <= 'Z') {
+          rotated[i] = (byte) ('A' + (b - 'A' + 13) % 26);
         }
       }
-      output.write(rotated.toString().getBytes(StandardCharsets.UTF_8));
+      for (int offset = 0; offset < rotated.length; offset += WRITE_CHUNK) {
+        int length = Math.min(WRITE_CHUNK, rotated.length - offset);
+        output.write(rotated[offset]);
+        output.write(rotated, offset + 1, length - 1);
+      }
+    }
+  }
+
+  private record KeepingStreams(List<InputStream> inputs, List<OutputStream> outputs) implements Filter {
+
+    @Override
+    public void clean(FilterSource source, InputStream input, OutputStream output) throws IOException {
+      inputs.add(input);
+      outputs.add(output);
+      input.transferTo(output);
+    }
+
+    @Override
+    public void smudge(FilterSource source, InputStream input, OutputStream output) throws IOException {
+      clean(source, input, output);
     }
   }
 

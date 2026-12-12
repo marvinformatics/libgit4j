@@ -7,11 +7,13 @@ import java.io.OutputStream;
 /**
  * A content filter, git's {@code filter.<name>.clean} and {@code smudge} written in Java, for the
  * files whose gitattributes say {@code filter=<name>}; register it with {@link
- * Libgit4j#registerFilter}. libgit2 runs it on checkout and on add, as git does, but never runs the
- * external commands of {@code filter.<name>.*} config. LibGit2Sharp {@code Filter}, pygit2 {@code
- * Filter}; git2-rs has none.
+ * Libgit4j#registerFilter}. libgit2 runs it on every operation that converts between the work tree
+ * and the repository, as git does: add, checkout, clone, status, diff against the work tree and
+ * {@code git_blob_filter}. It never runs the external commands of {@code filter.<name>.*} config.
+ * LibGit2Sharp {@code Filter}, pygit2 {@code Filter}; git2-rs has none.
  *
- * <p>Filters are process-wide, so one may run on any thread, and on several at once.
+ * <p>Filters are process-wide, so one may run on any thread, and on several at once. The streams
+ * are valid only during the call; once it returns, they throw {@link IOException}.
  */
 public interface Filter {
 

@@ -47,6 +47,7 @@ final class Native {
     if (returnCode < 0) {
       throw lastError(returnCode);
     }
+    FilterRegistration.forgetFailure();
     return returnCode;
   }
 

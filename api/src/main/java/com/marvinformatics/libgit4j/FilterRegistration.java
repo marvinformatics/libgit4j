@@ -3,6 +3,7 @@ package com.marvinformatics.libgit4j;
 import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.foreign.Arena;
@@ -92,8 +93,13 @@ public final class FilterRegistration implements AutoCloseable {
     return failure != null && failure.message().equals(message) ? failure.cause() : null;
   }
 
+  static void forgetFailure() {
+    LAST_FAILURE.remove();
+  }
+
   private int apply(
       MemorySegment self, MemorySegment payload, MemorySegment to, MemorySegment from, MemorySegment source) {
+    LAST_FAILURE.remove();
     boolean smudge = false;
     String path = null;
     try {
@@ -123,21 +129,30 @@ public final class FilterRegistration implements AutoCloseable {
 
   private record Failure(String message, Throwable cause) {}
 
+  private static void requireOpen(boolean closed) throws IOException {
+    if (closed) {
+      throw new IOException("stream closed");
+    }
+  }
+
   private static final class NativeInputStream extends InputStream {
     private final MemorySegment content;
     private long position;
+    private volatile boolean closed;
 
     NativeInputStream(MemorySegment content) {
       this.content = content;
     }
 
     @Override
-    public int read() {
+    public int read() throws IOException {
+      requireOpen(closed);
       return position < content.byteSize() ? Byte.toUnsignedInt(content.get(JAVA_BYTE, position++)) : -1;
     }
 
     @Override
-    public int read(byte[] bytes, int offset, int length) {
+    public int read(byte[] bytes, int offset, int length) throws IOException {
+      requireOpen(closed);
       Objects.checkFromIndexSize(offset, length, bytes.length);
       if (length == 0) {
         return 0;
@@ -153,26 +168,34 @@ public final class FilterRegistration implements AutoCloseable {
     }
 
     @Override
-    public int available() {
+    public int available() throws IOException {
+      requireOpen(closed);
       return (int) Math.min(Integer.MAX_VALUE, content.byteSize() - position);
+    }
+
+    @Override
+    public void close() {
+      closed = true;
     }
   }
 
   private static final class GitBufOutputStream extends OutputStream {
     private final MemorySegment buffer;
     private long size;
+    private volatile boolean closed;
 
     GitBufOutputStream(MemorySegment buffer) {
       this.buffer = buffer;
     }
 
     @Override
-    public void write(int b) {
+    public void write(int b) throws IOException {
       write(new byte[] {(byte) b}, 0, 1);
     }
 
     @Override
-    public void write(byte[] bytes, int offset, int length) {
+    public void write(byte[] bytes, int offset, int length) throws IOException {
+      requireOpen(closed);
       Objects.checkFromIndexSize(offset, length, bytes.length);
       MemorySegment content = reserve(size + length + 1);
       MemorySegment.copy(bytes, offset, content, JAVA_BYTE, size, length);
@@ -181,6 +204,10 @@ public final class FilterRegistration implements AutoCloseable {
 
     @Override
     public void close() {
+      if (closed) {
+        return;
+      }
+      closed = true;
       MemorySegment content = reserve(size + 1);
       content.set(JAVA_BYTE, size, (byte) 0);
       git2().git_buf$size(buffer, size);

@@ -70,8 +70,11 @@ filters such as LFS run.
   `GIT_FILTER_DRIVER_PRIORITY`. A second filter of the same name fails with
   `EXISTS`; a name that is empty or holds whitespace or `=` throws
   `IllegalArgumentException`.
-- `Filter.clean(FilterSource, InputStream, OutputStream)` runs on add,
-  `smudge(...)` on checkout and clone. Both may run on any thread.
+- `Filter.clean(FilterSource, InputStream, OutputStream)` and `smudge(...)`
+  run on every operation that converts between the work tree and the
+  repository: add, checkout, clone, status and diff against the work tree.
+  Both may run on any thread. The streams throw `IOException` once the call
+  returns.
 - `FilterSource` gives the `path` in the repository, the blob `id` being
   checked out (empty when cleaning), the `gitDir` and the `workTree`.
 - A filter that throws fails the operation, as git's `filter.<name>.required`
