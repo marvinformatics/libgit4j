@@ -35,6 +35,11 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Resolve a revision | `repository.resolve("HEAD~1")`, `null` if missing | `repository.revParse("HEAD~1")`, `NOT_FOUND` if missing |
 | Read a commit | `repository.parseCommit(id).getFullMessage()`, `getShortMessage()` | `repository.findCommit(id).message()`, `summary()` |
 | Author, committer, parents | `commit.getAuthorIdent()`, `getCommitterIdent()`, `getParents()` | `commit.author()`, `committer()`, `parentIds()` |
+| List a commit's or tag's files | `TreeWalk` over `commit.getTree()` | `try (Tree tree = commit.tree())`, or `object.peelToTree()` for a tag, then `tree.entries()` |
+| Walk a tree | `TreeWalk` with `setRecursive(true)` | `tree.walk(TreeWalkMode.PRE_ORDER, (root, entry) -> TreeWalkResult.OK)` |
+| File modes | `treeWalk.getFileMode()` | `entry.mode()`, such as `FileMode.BLOB_EXECUTABLE` or `FileMode.LINK` |
+| A path in a tree | `TreeWalk.forPath(repository, path, tree)` | `tree.getPath("src/main.c")`, `NOT_FOUND` if missing |
+| A file's contents at a commit | `TreeWalk.forPath(...)`, then `repository.open(walk.getObjectId(0)).getBytes()` | `repository.revParse("HEAD:src/main.c").peelToBlob().content()`, or `repository.findBlob(entry.id())` |
 | Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
 | Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
@@ -114,14 +119,18 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   committer and never reads `user.*`, runs no hooks and signs nothing, so it
   needs none of JGit's `setSign(false)` or `setNoVerify(true)`.
 - **Push destinations.** A push refspec's destination is a full reference
-  name, such as `+refs/heads/main:refs/heads/main`; `+main:main` fails. A
-  SHA-256 repository pushes only to a local path or a `file://` URL.
+  name, such as `+refs/heads/main:refs/heads/main`; `+main:main` fails.
+- **SHA-256 push.** libgit2 doesn't send git's `object-format` capability on
+  push yet. A fix is proposed upstream in
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568); until a
+  libgit2 release includes it, a SHA-256 repository pushes only to a local
+  path or a `file://` URL.
 - **One exception type.** Every failure is an unchecked `GitException`.
   Instead of JGit's exception types, check `code()`: a missing repository,
   revision or remote is `NOT_FOUND`. A missing config key is an empty
   `Optional`.
 - **Handles hold native memory.** `Repository`, `Reference`, `GitObject`,
-  `Commit`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `Diff` and `Blame` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
+  `Commit`, `Tree`, `Blob`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `Diff` and `Blame` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
   free them in time, and a leak is only logged.
 - **Native access.** libgit4j calls libgit2 through the Foreign Function &
   Memory API, so the JVM needs `--enable-native-access` (see
@@ -132,9 +141,8 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 
 ## Not supported yet
 
-The JGit tasks below have no libgit4j API yet:
+The JGit tasks below have no libgit4j API yet; each is planned:
 
-- Clone into memory (an in-memory repository)
 - SSH keys and credentials through the API. `ssh://` and scp-style URLs run
   the system `ssh`, which uses its own keys, agent and `known_hosts`
 - List tags reachable from a branch
@@ -142,24 +150,30 @@ The JGit tasks below have no libgit4j API yet:
 - Inspect or update index entries
 - Log limited to paths
 - Children of a commit, and history graphs
-- Read trees and walk them
-- Read a file's contents at a commit
-- List the files of a commit or tag
-- File modes of tree entries
 - Show an object
 - Diff hunks and lines one by one, and diffs of two blobs or buffers
-- External diff and merge tools
 - List remotes, remove a remote or change its URL
 - Fetch with prune
 - Pull
-- Push a SHA-256 repository over HTTP or SSH
-- Interactive rebase (squash, fixup, reword, edit, exec)
+- Interactive rebase: squash, fixup, reword and edit
 - Apply a patch
-- Stash untracked or ignored files of some paths only
 - Submodule deinit and sync
 - Archive
 - Garbage collection and pack-refs
 - Signed commits and signature verification
 - name-rev
-- LFS
-- Serve repositories (daemon, smart HTTP, upload-pack, receive-pack)
+- LFS, as the opt-in `libgit4j-lfs` module
+
+## Not supported
+
+These JGit tasks have no libgit4j API because libgit2 cannot do them:
+
+- Clone into memory: libgit2 clones only into a directory on disk.
+- External diff and merge tools: libgit2 runs no external programs to diff or
+  merge.
+- Interactive rebase's `exec`: libgit2's rebase has no step that runs a
+  command.
+- Stash untracked or ignored files of some paths only: libgit2 stashes every
+  untracked or ignored file, whatever the paths.
+- Serve repositories (daemon, smart HTTP, upload-pack, receive-pack):
+  libgit2 is a client and has no server side.

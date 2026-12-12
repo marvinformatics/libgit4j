@@ -2,6 +2,7 @@ package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
 
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +50,15 @@ public final class Commit extends NativeHandle {
   /** {@code git log -1 --format=%T}. */
   public Oid treeId() {
     return Native.toOidOrNull(git2().git_commit_tree_id(requireOpenPointer()));
+  }
+
+  /** {@code git ls-tree <commit>}: the commit's root tree, as a new handle owned by the same repository. */
+  public Tree tree() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_commit_tree(out, requireOpenPointer()));
+      return new Tree(Native.readPointer(out), owner());
+    }
   }
 
   @Override

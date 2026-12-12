@@ -2,7 +2,9 @@ package com.marvinformatics.libgit4j.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
+import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.Config;
@@ -35,7 +37,9 @@ import com.marvinformatics.libgit4j.Status;
 import com.marvinformatics.libgit4j.StatusEntry;
 import com.marvinformatics.libgit4j.Submodule;
 import com.marvinformatics.libgit4j.Tags;
+import com.marvinformatics.libgit4j.Tree;
 import com.marvinformatics.libgit4j.TreeBuilder;
+import com.marvinformatics.libgit4j.TreeEntry;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -235,6 +239,20 @@ class DocsExamplesIT {
       assertThat(parent.type()).isEqualTo(ObjectType.COMMIT);
       assertThat(parent.id()).isEqualTo(Oid.fromString(commitId));
       assertThat(commit.message()).isEqualTo("two\n");
+    }
+  }
+
+  @Test
+  void readFilesAtACommit() {
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject parent = repository.revParse("HEAD~1");
+        Tree tree = parent.peelToTree();
+        GitObject file = repository.revParse("HEAD~1:two");
+        Blob blob = file.peelToBlob()) {
+      assertThat(tree.entries())
+          .extracting(TreeEntry::name, TreeEntry::mode)
+          .containsExactly(tuple("one", FileMode.BLOB), tuple("two", FileMode.BLOB));
+      assertThat(new String(blob.content(), StandardCharsets.UTF_8)).isEqualTo("two\n");
     }
   }
 

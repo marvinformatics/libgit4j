@@ -30,13 +30,8 @@ git_blob_filter # not wrapped yet
 git_blob_filter_options_init # not wrapped yet
 git_blob_filtered_content # deprecated in libgit2 (deprecated.h)
 git_blob_free # not wrapped yet
-git_blob_id # not wrapped yet
-git_blob_is_binary # not wrapped yet
-git_blob_lookup # not wrapped yet
 git_blob_lookup_prefix # not wrapped yet
 git_blob_owner # not wrapped yet
-git_blob_rawcontent # not wrapped yet
-git_blob_rawsize # not wrapped yet
 git_branch_create_from_annotated # not wrapped yet
 git_buf_contains_nul # deprecated in libgit2 (deprecated.h)
 git_buf_free # deprecated in libgit2 (deprecated.h)
@@ -85,7 +80,6 @@ git_commit_parent # not wrapped yet
 git_commit_raw_header # not wrapped yet
 git_commit_time # not wrapped yet
 git_commit_time_offset # not wrapped yet
-git_commit_tree # not wrapped yet
 git_commitarray_dispose # not wrapped yet
 git_commitbuilder_add_header # not wrapped yet
 git_config_add_backend # not wrapped yet
@@ -634,26 +628,13 @@ git_transport_ssh_with_paths # not wrapped yet
 git_transport_unregister # not wrapped yet
 git_tree_create_updated # not wrapped yet
 git_tree_dup # not wrapped yet
-git_tree_entry_byid # not wrapped yet
-git_tree_entry_byindex # not wrapped yet
-git_tree_entry_byname # not wrapped yet
-git_tree_entry_bypath # not wrapped yet
 git_tree_entry_cmp # not wrapped yet
 git_tree_entry_dup # not wrapped yet
-git_tree_entry_filemode # not wrapped yet
 git_tree_entry_filemode_raw # not wrapped yet
-git_tree_entry_free # not wrapped yet
-git_tree_entry_id # not wrapped yet
-git_tree_entry_name # not wrapped yet
 git_tree_entry_to_object # not wrapped yet
-git_tree_entry_type # not wrapped yet
-git_tree_entrycount # not wrapped yet
 git_tree_free # not wrapped yet
-git_tree_id # not wrapped yet
-git_tree_lookup # not wrapped yet
 git_tree_lookup_prefix # not wrapped yet
 git_tree_owner # not wrapped yet
-git_tree_walk # not wrapped yet
 git_treebuilder_clear # not wrapped yet
 git_treebuilder_entrycount # not wrapped yet
 git_treebuilder_filter # not wrapped yet

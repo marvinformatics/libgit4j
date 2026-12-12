@@ -1550,6 +1550,32 @@ public final class Repository extends NativeHandle {
   }
 
   /**
+   * {@code git ls-tree <id>}: the tree with that id, such as {@link Commit#treeId()}.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such tree
+   */
+  public Tree findTree(Oid id) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_tree_lookup(out, requireOpenPointer(), Native.allocateNativeOid(arena, id)));
+      return new Tree(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git cat-file blob <id>}: the blob with that id, such as {@link TreeEntry#id()} of a file.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such blob
+   */
+  public Blob findBlob(Oid id) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_blob_lookup(out, requireOpenPointer(), Native.allocateNativeOid(arena, id)));
+      return new Blob(Native.readPointer(out), this);
+    }
+  }
+
+  /**
    * {@code git commit-tree} plus {@code git update-ref}: writes a commit of {@code tree} and, unless
    * {@code updateRef} is {@code null}, points that reference at it. {@code "HEAD"} updates the
    * branch HEAD names, creating it on an unborn branch. Unlike {@code git commit} it runs no hooks,

@@ -107,6 +107,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `statuses()`, `statuses(StatusOptions)` | `git status --porcelain` | One `StatusEntry` per changed path; see `StatusOptions` |
 | `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
 | `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
+| `findTree(oid)`, `findBlob(oid)` | `git ls-tree`, `git cat-file blob` | Read a tree or a file's contents; see `Tree` and `Blob` |
 | `diffTreeToTree(old, new, DiffOptions)`, `diffTreeToIndex(tree, DiffOptions)`, `diffIndexToWorkTree(DiffOptions)`, `diffTreeToWorkTreeWithIndex(tree, DiffOptions)`, `diffTreeToWorkTree(tree, DiffOptions)` | `git diff <old> <new>`, `git diff --cached <tree>`, `git diff`, `git diff <tree>` | A `Diff`; a `null` tree is the empty tree. `diffTreeToWorkTree` ignores the index |
 | `blameFile(path)`, `blameFile(path, BlameOptions)` | `git blame -- <path>` | A `Blame` of the committed file |
 | `describe(oid, DescribeOptions)`, `describeWorkTree(DescribeOptions)` | `git describe [--dirty]` | The nearest tag; see `DescribeOptions` |
@@ -169,10 +170,13 @@ with `pushRefspecs()` (`remote.<name>.push`) when no refspec is given.
 Of the options, the credentials, retryer and logger apply. A reference the
 remote rejects fails the push with `GENERIC`, naming the reference and the
 remote's reason; one that is not a fast-forward fails with `NOT_FAST_FORWARD`
-unless its refspec starts with `+`. libgit2 does not send git's
-`object-format` capability, so `git receive-pack` refuses a SHA-256 push over
-HTTP or SSH; libgit4j fails it with `NOT_SUPPORTED` before connecting, and a
-SHA-256 repository pushes only to a local path or a `file://` URL.
+unless its refspec starts with `+`. libgit2 doesn't send git's
+`object-format` capability on push yet, so `git receive-pack` refuses a
+SHA-256 push over HTTP or SSH. A fix is proposed upstream in
+[libgit2#7568](https://github.com/libgit2/libgit2/pull/7568). Until a libgit2
+release includes it, libgit4j fails such a push with `NOT_SUPPORTED` before
+connecting, and a SHA-256 repository pushes only to a local path or a
+`file://` URL.
 
 ## Index
 
@@ -253,7 +257,20 @@ seconds. `Signature.now(name, email)` uses the current time.
 ## Commit
 
 `message()`, `summary()`, `author()`, `committer()`, `parentIds()` (empty for
-a root commit) and `treeId()`, like `git log -1 --format=%B/%s/%an/%cn/%P/%T`.
+a root commit) and `treeId()`, like `git log -1 --format=%B/%s/%an/%cn/%P/%T`;
+`tree()` opens the root `Tree`. `GitObject.peelToTree()` and `peelToBlob()`
+peel a commit or tag to its tree, and a tag or `<revision>:<path>` to a blob.
+
+## Tree and Blob
+
+A `Tree` is one directory level, like `git ls-tree`. `entries()` lists its
+`TreeEntry(name, id, type, mode)` records sorted by name; `get(name)`,
+`getId(oid)` and `getPath("dir/file")` look one up, the last below this
+level too. `walk(TreeWalkMode, visitor)` visits every entry below it, pre- or
+post-order like `git ls-tree -r -t`, passing each entry's parent path; the
+visitor returns `TreeWalkResult.SKIP` to leave a directory out or `ABORT` to
+stop. A `Blob` holds a file's `content()` as stored, its `size()`, and
+`isBinary()`, libgit2's guess from the first 8000 bytes.
 
 ## Tag
 

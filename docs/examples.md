@@ -186,6 +186,24 @@ try (Repository repository = Repository.clone(url, directory);
 }
 ```
 
+A commit or tag peels to its `Tree`, which lists its entries with their file
+modes, looks one up with `get` or `getPath`, and walks the trees below it.
+`<revision>:<path>` names a file at a commit; peel it to a `Blob` to read it.
+
+<!-- DocsExamplesIT#readFilesAtACommit -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    GitObject parent = repository.revParse("HEAD~1");
+    Tree tree = parent.peelToTree();
+    GitObject file = repository.revParse("HEAD~1:two");
+    Blob blob = file.peelToBlob()) {
+  assertThat(tree.entries())
+      .extracting(TreeEntry::name, TreeEntry::mode)
+      .containsExactly(tuple("one", FileMode.BLOB), tuple("two", FileMode.BLOB));
+  assertThat(new String(blob.content(), StandardCharsets.UTF_8)).isEqualTo("two\n");
+}
+```
+
 ## Config
 
 <!-- DocsExamplesIT#readAndWriteConfig -->
@@ -397,9 +415,11 @@ try (Repository repository = Repository.clone(url, directory);
 
 ## Push
 
-A push destination is a full reference name. A SHA-256 repository pushes
-only to a local path or a `file://` URL: libgit2 does not tell a git server the
-object format, so libgit4j fails with `NOT_SUPPORTED` before connecting.
+A push destination is a full reference name. Until a libgit2 release sends
+git's `object-format` capability on push
+([libgit2#7568](https://github.com/libgit2/libgit2/pull/7568)), a SHA-256
+repository pushes only to a local path or a `file://` URL, and libgit4j fails
+any other push with `NOT_SUPPORTED` before connecting.
 
 <!-- DocsExamplesIT#forcePushToALocalBareRepository -->
 ```java
