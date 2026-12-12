@@ -189,3 +189,10 @@ Append-only. One entry per ingest, newest last.
   [light CI for docs-only PRs](decisions/light-ci-for-docs-only.md): only the
   brain validation runs and `ci` still reports; a CI PR after #50 implements
   it.
+- Owner: "What about LFS support?" Manager's facts: libgit2 has no LFS and
+  runs no external filter commands, but its filter API (`git_filter_register`
+  and friends) is bound, so libgit4j can build LFS in Java as JGit's
+  `org.eclipse.jgit.lfs` does. Owner dialog: "In 0.3.0, last (Recommended)".
+  LFS moves from the master plan's "cannot do" list, where it was wrongly
+  listed as impossible, to the last row of "Still needed for 0.3.0";
+  [feature complete](decisions/feature-complete.md) says the same.

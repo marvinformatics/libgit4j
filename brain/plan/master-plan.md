@@ -11,6 +11,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/31
   - owner dialog 2026-12-12 "After the next PR (Recommended)"
   - owner dialog 2026-12-12 "Full JGit parity first (Recommended)"
+  - owner dialog 2026-12-12 "In 0.3.0, last (Recommended)"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
 ---
@@ -144,6 +145,7 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
+| LFS, built last, in Java on libgit2's filter API (`git_filter_register` and friends, already bound), as JGit's `org.eclipse.jgit.lfs` does: smudge downloads through the LFS batch API, clean stores the object and stages a pointer, push uploads objects first. About 2 to 3 PRs | planned |
 
 The rest of that list, each to check against the headers: tags reachable
 from a branch, children of a commit and history graphs, show an object, diff
@@ -241,7 +243,10 @@ Found while wrapping the 0.3.0 areas:
 
 JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
 closes: garbage collection, pull as one call, submodule deinit, archive,
-external diff and merge tools, name-rev, LFS, and serving repositories.
+external diff and merge tools, name-rev, and serving repositories. LFS was
+listed here wrongly: libgit2 has no LFS and runs no external filter
+commands, but its filter API lets libgit4j build LFS in Java, so it moved
+to [still needed for 0.3.0](#still-needed-for-030).
 `git clean` turned out to be a checkout with `removeUntracked` (#42).
 `docs/coming-from-jgit.md` lists the JGit tasks libgit4j does not cover yet.
 
