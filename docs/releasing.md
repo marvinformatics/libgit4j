@@ -106,7 +106,7 @@ GitHub's runners share addresses, so CI asks Central only what it must:
   through `registry_curl` (`.github/scripts/registry-curl.sh`), curl with
   `--retry 8 --retry-max-time 300`. curl treats 429, 408 and 5xx as
   transient: it waits what the answer's `Retry-After` asks, else 1, 2, 4...
-  seconds, and gives up after five minutes in all, or at once when
+  seconds, and gives up on a request after five minutes, or at once when
   `Retry-After` asks for longer. Only then does the job fail, naming the
   status. Maven's resolver honours `Retry-After` on 429 and 503 the same way
   during builds.
