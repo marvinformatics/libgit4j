@@ -374,7 +374,7 @@ class LfsIT {
   @Test
   void aPushUploadsTheObjectsOfACommitWhoseAttributesALaterPushedCommitRemoved() {
     git(workTree, "config", "lfs.url", lfsEndpoint());
-    git(workTree, "rm", "-q", "--cached", ".gitattributes");
+    git(workTree, "rm", "-q", ".gitattributes");
     git(workTree, "commit", "-q", "-m", "drop the attributes, keep the pointer");
 
     push(bare.toString(), new FetchOptions());
@@ -443,7 +443,7 @@ class LfsIT {
 
     assertThatThrownBy(() -> push(bare.toString(), new FetchOptions()))
         .isInstanceOf(GitException.class)
-        .satisfies(e -> assertThat(messagesOf(e)).doesNotContain("s3cret", "X-Injected", "token"))
+        .satisfies(e -> assertThat(messagesOf(e)).doesNotContain("s3cret", "X-Upload", "token"))
         .rootCause()
         .isInstanceOf(IOException.class)
         .hasMessageStartingWith("cannot send a request to the Git LFS server at http://")
@@ -466,7 +466,8 @@ class LfsIT {
           .hasMessage("Git LFS server gave an invalid href for object " + oid);
       lfs.giveRealHref(operation);
     }
-    assertThat(lfs.requests()).allMatch(request -> request.startsWith("POST ") && request.endsWith(" upload"));
+    String batch = "POST /" + REPOSITORY + "/info/lfs/objects/batch upload";
+    assertThat(lfs.requests()).containsExactly(batch, batch);
     assertThat(lfs.objects()).isEmpty();
     assertThat(git(bare, "for-each-ref")).isEmpty();
   }
@@ -489,7 +490,8 @@ class LfsIT {
             .hasMessage("Git LFS server gave an invalid href for object " + oid);
       }
     }
-    assertThat(lfs.requests()).allMatch(request -> request.startsWith("POST "));
+    String batch = "POST /" + REPOSITORY + "/info/lfs/objects/batch download";
+    assertThat(lfs.requests()).containsExactly(batch, batch, batch, batch);
   }
 
   @Test
