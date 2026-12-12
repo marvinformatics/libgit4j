@@ -7,7 +7,9 @@ if [[ $# -ne 3 ]]; then
   echo "  and GitHub Packages, and fails unless both serve the same bytes for each, every signature is valid, and" >&2
   echo "  every .md5, .sha1 and .sha256 either serves holds its file's digest; Central must serve the .md5 and" >&2
   echo "  .sha1 of the four files, GitHub Packages all three for all eight; prints a table of the files, also to" >&2
-  echo "  GITHUB_STEP_SUMMARY when set; needs GITHUB_TOKEN and GITHUB_REPOSITORY" >&2
+  echo "  GITHUB_STEP_SUMMARY when set; needs GITHUB_TOKEN and GITHUB_REPOSITORY. Central is asked once for its" >&2
+  echo "  file list and then only for listed files missing from CENTRAL_CACHE, a directory that keeps what was" >&2
+  echo "  downloaded, as Central never changes a published file" >&2
   exit 2
 fi
 
@@ -17,7 +19,9 @@ path="${group//.//}/${artifact}/${version}/${artifact}-${version}"
 central="https://repo1.maven.org/maven2/${path}"
 github_packages="https://maven.pkg.github.com/${GITHUB_REPOSITORY}/${path}"
 work="$(mktemp -d)"
-mkdir "${work}/central" "${work}/github-packages"
+central_dir="${CENTRAL_CACHE:-${work}/central}"
+mkdir -p "${central_dir}" "${work}/github-packages"
+central_files="$("$(dirname "$0")/central-files.sh" "${group}" "${artifact}" "${version}")"
 problems="${work}/problems"
 touch "${problems}"
 
@@ -25,16 +29,32 @@ problem() {
   echo "::error::$*" >> "${problems}"
 }
 
-fetch() {
-  local registry="$1" file="$2" url
-  local auth=()
+copy() {
+  local registry="$1" file="$2"
   if [[ "${registry}" == central ]]; then
-    url="${central}${file}"
+    echo "${central_dir}/${artifact}-${version}${file}"
   else
-    url="${github_packages}${file}"
-    auth=(-u "token:${GITHUB_TOKEN}")
+    echo "${work}/github-packages/${artifact}-${version}${file}"
   fi
-  curl -sL --retry 3 "${auth[@]}" -o "${work}/${registry}/${artifact}-${version}${file}" -w '%{http_code}' "${url}"
+}
+
+fetch() {
+  local registry="$1" file="$2" target download status
+  target="$(copy "${registry}" "${file}")"
+  if [[ "${registry}" == github-packages ]]; then
+    curl -sL --retry 3 -u "token:${GITHUB_TOKEN}" -o "${target}" -w '%{http_code}' "${github_packages}${file}"
+    return
+  fi
+  if ! grep -qxF "${artifact}-${version}${file}" <<< "${central_files}"; then
+    echo 404
+  elif [[ -f "${target}" ]]; then
+    echo 200
+  else
+    download="$(mktemp)"
+    status="$(curl -sL --retry 3 -o "${download}" -w '%{http_code}' "${central}${file}")"
+    [[ "${status}" == 200 ]] && mv "${download}" "${target}"
+    echo "${status}"
+  fi
 }
 
 check_digest() {
@@ -49,8 +69,8 @@ check_digest() {
     echo "HTTP ${status}"
     return
   fi
-  served="$(tr -d '[:space:]' < "${work}/${registry}/${artifact}-${version}${file}.${algorithm}")"
-  expected="$("${algorithm}sum" "${work}/${registry}/${artifact}-${version}${file}" | cut -d' ' -f1)"
+  served="$(tr -d '[:space:]' < "$(copy "${registry}" "${file}.${algorithm}")")"
+  expected="$("${algorithm}sum" "$(copy "${registry}" "${file}")" | cut -d' ' -f1)"
   if [[ "${served}" != "${expected}" ]]; then
     problem "${registry}'s ${file}.${algorithm} holds ${served}, not ${expected}"
     echo "wrong"
@@ -71,7 +91,7 @@ for suffix in .jar -sources.jar -javadoc.jar .pom; do
       continue
     fi
     bytes=identical
-    if ! cmp -s "${work}/central/${name}" "${work}/github-packages/${name}"; then
+    if ! cmp -s "${central_dir}/${name}" "${work}/github-packages/${name}"; then
       bytes=different
       problem "${name} differs between the registries"
     fi
@@ -84,13 +104,13 @@ for suffix in .jar -sources.jar -javadoc.jar .pom; do
       central_digests+=("$(check_digest central "${file}" "${algorithm}" "${required}")")
       github_packages_digests+=("$(check_digest github-packages "${file}" "${algorithm}" true)")
     done
-    sha256="$(sha256sum "${work}/central/${name}" | cut -d' ' -f1)"
+    sha256="$(sha256sum "${central_dir}/${name}" | cut -d' ' -f1)"
     table+=$'\n'"| ${name} | ${sha256} | ${bytes} | $(IFS=/; echo "${central_digests[*]}") | $(IFS=/; echo "${github_packages_digests[*]}") |"
   done
 done
 
 for registry in central github-packages; do
-  if ! "$(dirname "$0")/verify-signatures.sh" "${work}/${registry}" "${artifact}" "${version}"; then
+  if ! "$(dirname "$0")/verify-signatures.sh" "$(dirname "$(copy "${registry}" .pom)")" "${artifact}" "${version}"; then
     problem "${registry} has an invalid signature"
   fi
 done

@@ -57,12 +57,12 @@ if [[ "${state}" != PUBLISHED ]]; then
   exit 1
 fi
 
-for _ in $(seq 1 120); do
+for _ in $(seq 1 60); do
   if [[ "$("${script_dir}/on-central.sh" "${group}" "${artifact}" "${version}")" == true ]]; then
     echo "Maven Central serves ${group}:${artifact}:${version}"
     exit 0
   fi
-  sleep 30
+  sleep 60
 done
 echo "Maven Central does not serve ${group}:${artifact}:${version} an hour after publishing it" >&2
 exit 1
