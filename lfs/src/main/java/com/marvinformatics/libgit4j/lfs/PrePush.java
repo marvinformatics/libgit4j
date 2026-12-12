@@ -16,6 +16,7 @@ import com.marvinformatics.libgit4j.Tree;
 import com.marvinformatics.libgit4j.TreeWalkMode;
 import com.marvinformatics.libgit4j.TreeWalkResult;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -48,11 +49,22 @@ final class PrePush {
     Set<Oid> seen = new HashSet<>();
     try (Revwalk walk = repository.revwalk();
         Odb odb = repository.odb()) {
+      List<Oid> remoteHas = new ArrayList<>();
       for (PushUpdate update : push.updates()) {
         commitOf(repository, update.newId()).ifPresent(walk::push);
-        commitOf(repository, update.oldId()).ifPresent(walk::hide);
+        commitOf(repository, update.oldId()).ifPresent(remoteHas::add);
       }
-      push.remoteName().ifPresent(remote -> walk.hideGlob("refs/remotes/" + remote + "/*"));
+      push.remoteName()
+          .ifPresent(
+              remote -> {
+                for (String name : repository.referenceNames("refs/remotes/" + remote + "/*")) {
+                  commitOf(repository, repository.referenceNameToId(name)).ifPresent(remoteHas::add);
+                }
+              });
+      for (Oid commitId : remoteHas) {
+        walk.hide(commitId);
+        markEverythingIn(repository, commitId, seen);
+      }
       for (Oid commitId : walk) {
         try (Commit commit = repository.findCommit(commitId);
             Tree tree = commit.tree()) {
@@ -73,6 +85,16 @@ final class PrePush {
       }
     }
     return pointers;
+  }
+
+  /** Marks every tree and blob of {@code commitId} as seen, as {@code git rev-list --objects ^commit} does. */
+  private static void markEverythingIn(Repository repository, Oid commitId, Set<Oid> seen) {
+    try (Commit commit = repository.findCommit(commitId);
+        Tree tree = commit.tree()) {
+      if (seen.add(tree.id())) {
+        tree.walk(TreeWalkMode.PRE_ORDER, (root, entry) -> seen.add(entry.id()) ? TreeWalkResult.OK : TreeWalkResult.SKIP);
+      }
+    }
   }
 
   /** The commit {@code id} peels to; empty for the zero id, an object missing here, or a tree or blob. */

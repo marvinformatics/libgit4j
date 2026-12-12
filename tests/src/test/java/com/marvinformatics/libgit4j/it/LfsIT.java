@@ -150,10 +150,12 @@ class LfsIT {
     git(workTree, "config", "lfs.url", lfsEndpoint());
     push(bare.toString(), new FetchOptions());
     Files.writeString(workTree.resolve("readme.txt"), "changed\n");
-    git(workTree, "commit", "-q", "-a", "-m", "change readme");
+    git(workTree, "add", "readme.txt");
+    git(workTree, "commit", "-q", "-m", "change readme");
 
     push(bare.toString(), new FetchOptions());
 
+    assertThat(git(workTree, "cat-file", "-p", "HEAD:data.bin")).isEqualTo(pointer().strip());
     assertThat(lfs.requests()).hasSize(3);
   }
 
