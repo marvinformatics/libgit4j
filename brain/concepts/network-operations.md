@@ -1,8 +1,10 @@
 ---
 type: concept
 title: Network operations, with credentials, retries, logging and cancellation
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
+  - owner dialog 2026-12-10 on retries and a reporter
+  - owner dialog 2026-12-10 "Retryer.NEVER"
   - https://github.com/marvinformatics/libgit4j/pull/6
   - https://github.com/marvinformatics/libgit4j/pull/9
   - https://github.com/marvinformatics/libgit4j/pull/20
@@ -27,6 +29,11 @@ Clone, fetch, push, submodule update and submodule add share one
 
 - `Retryer.NEVER` is the default. `Retryer.Default` uses git's
   `http.maxRetries`, `http.retryAfter` and `http.maxRetryTime` meanings.
+- The owner asked for it on 2026-12-10: "does it make sense for us to offer a
+  configuration to configure retrier. Like feign Retryer. Then, we can offer
+  a vanilla implementation and people can op-in into better/more complex
+  implementations, like resilience4j (which we might offer as a module)". A
+  resilience4j module was floated, never ordered.
 - Only transient network failures retry: timeouts, EOF, an unreachable
   server, HTTP 5xx or 429, a dropped connection.
 - The library owns idempotency: before a retry, and after a final failure,
@@ -37,6 +44,9 @@ Clone, fetch, push, submodule update and submodule add share one
 
 `Logger` with `NONE`, `BASIC`, `FULL` and overridable events. The default
 writes git-CLI-style lines to `System.Logger`, progress at most once a second.
+Dialog, 2026-12-10, which reporter to use by default: "java logger is fine,
+the default reporter could be as details as git cli commands ... and swap to
+slf4j". Callers can plug in their own.
 
 ## Cancellation and timeouts
 

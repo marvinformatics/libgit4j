@@ -9,6 +9,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/19
   - https://github.com/marvinformatics/libgit4j/pull/29
   - https://github.com/marvinformatics/libgit4j/pull/31
+  - owner dialog 2026-12-10 on the release signing key
   - docs/releasing.md
 ---
 
@@ -61,6 +62,8 @@ asking Central, which rate-limits runners.
   ([Central and GitHub Packages](../decisions/central-and-github-packages.md),
   [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md)).
 - Reading GitHub Packages needs a `read:packages` token.
+- The release key is the owner's ed25519 key (dialog, 2026-12-10); its public
+  half is fetched from `keys.openpgp.org` (#31).
 
 ## State on 2026-12-12
 

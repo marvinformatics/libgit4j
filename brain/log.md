@@ -245,3 +245,23 @@ Append-only. One entry per ingest, newest last.
   section, [testing](concepts/testing.md),
   [light CI for docs-only PRs](decisions/light-ci-for-docs-only.md) and the
   master plan's Delivery row.
+- Owner dialog, on a leftover first draft of the brain (17 pages, never
+  pushed): "Diff it first". Compared with this brain; brought over what only
+  the draft had, each cited to the owner's words:
+  - [git2-rs core](decisions/git2-rs-core.md): "jgit ain't it", the
+    git-CLI naming orders and the Java-conventions order;
+  - [working with the owner](decisions/working-with-the-owner.md): the
+    standing review order, the draft-PR first pass, plain-words commands;
+  - [network operations](concepts/network-operations.md): the Retryer and
+    reporter orders, and the resilience4j module that was floated only;
+  - [release and publish](concepts/release-and-publish.md): the ed25519
+    release key;
+  - the [master plan](plan/master-plan.md): move to libgit2 2.0.0 final,
+    the deferred security follow-ups and an OpenRewrite pass (listed open on
+    2026-12-11), and the stale `README.md`.
+- Manager-relayed findings from the coding agents: `git_remote_rename` in
+  libgit2 2.0.0-rc.1 half renames a remote with extra fetch refspecs and
+  writes config values back unescaped; libgit4j refuses both with
+  `NOT_SUPPORTED` (#56), and both go upstream. SSH design note: a
+  per-operation wrapper program was judged not worth it; the owner is being
+  asked. Recorded in the [master plan](plan/master-plan.md).
