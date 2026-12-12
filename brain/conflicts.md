@@ -106,6 +106,24 @@ parity, and wrapping the rest of libgit2 is the longer-term direction.
 libgit4j-libgit2 exposes everything, starting with rc.1-3 (#22). See
 [feature complete](decisions/feature-complete.md).
 
+### Merge only on green CI, or admin bypass while main is red
+
+- Root AGENTS.md (Code review): "Merge when the review is `APPROVE` and
+  every CI check is green."
+- 2026-12-10T15:12, "protect main now", applied in #6 as
+  [protect main](decisions/protect-main.md): "`main` changes only through
+  squash-merged PRs with green CI".
+- Dialog, 2026-12-12, on what a PR does while `main` is red: "Fail, admin
+  bypass" ("While main is red, the required ci check fails on every PR.
+  Only the fix PR gets merged, with admin bypass, without having proven
+  itself on the broken platform first.").
+
+**Resolution (owner, 2026-12-12):** a narrow exception for a red `main`.
+While `main`'s latest completed run is red, the required `ci` check fails
+on every PR, and only the fix PR merges, with admin bypass. Green CI stays
+the rule otherwise. Agent A updates the root AGENTS.md's merge exception
+in #127. See [full suite on main](decisions/full-suite-on-main.md).
+
 ### Give macOS CI more time, or no timeout bumps
 
 - AGENTS.md (Code style): "No retries, `@Disabled` or timeout bumps for flaky

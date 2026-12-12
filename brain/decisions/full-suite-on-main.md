@@ -93,12 +93,27 @@ library, build one Ubuntu only"):
   (Recommended)").
 - `main` runs the full suite on every row.
 
-The red-main gate, the owner's ("Fail, admin bypass"): a required PR job
-checks the latest completed Main run, ignoring cancelled ones, and while
-`main` is red the required `ci` check fails on every PR, so only the fix
-PR merges, with admin bypass. A PR that changes only `.md` files skips the
-gate, since it can neither break nor fix `main`; that is the manager's
-reading.
+The red-main gate, the owner's ("Fail, admin bypass"): while `main` is
+red, the required `ci` check fails on every PR, so only the fix PR merges,
+with admin bypass; see [conflicts.md](../conflicts.md). The detection is
+the manager's reading, open to the owner's override: a required job
+checks the latest completed Main run, and cancelled runs are ignored. A PR
+that takes the light path (only `.md` files, not `docs/examples.md`,
+nothing under `libgit2/`;
+[light build for markdown-only PRs](light-ci-for-docs-only.md)) skips the
+gate, since it can neither break nor fix `main`; that is also the
+manager's reading.
+
+Warm-up and build in the same runner, the owner's decision ("Yes, same
+runner (Recommended)"): the separate warm-up jobs are dropped. Each test
+row, and each deploy and release job, restores the cache and fetches only
+what is missing as its first step, then builds offline. On `main`, one job
+per cache key saves the cache. The root AGENTS.md's rule becomes "only a
+job's cache-fill step talks to Maven Central and GitHub Packages", and the
+"less then 10 seconds on a follow up" order now applies to that step on a
+warm cache. The reason: a macOS row today waits for a runner twice. Agent
+A does it in [#125](https://github.com/marvinformatics/libgit4j/pull/125),
+the first speed-up PR.
 
 The rest of the design, the manager's, open to the owner's override:
 
@@ -106,17 +121,6 @@ The rest of the design, the manager's, open to the owner's override:
 - JUnit runs tests concurrently in every module. Shared state is fixed
   with per-test resources or `@ResourceLock`/`@Isolated`, never with
   retries or disabled tests.
-- Warm-up and build in the same runner, the owner's decision ("Yes, same
-  runner (Recommended)"): the separate warm-up jobs are dropped. Each test
-  row, and each deploy and release job, restores the cache and fetches
-  only what is missing as its first step, then builds offline. On `main`,
-  one job per cache key saves the cache. The root AGENTS.md's rule becomes
-  "only a job's cache-fill step talks to Maven Central and GitHub
-  Packages", and the "less then 10 seconds on a follow up" order now
-  applies to that step on a warm cache. The reason: a macOS row today
-  waits for a runner twice. Agent A does it in
-  [#125](https://github.com/marvinformatics/libgit4j/pull/125), the first
-  speed-up PR.
 - Who and when: agent A, all parts together, as the top priority before
   anything else ("Make faster build top priority."); #110 and #111 wait.
   The rows and the gate go in

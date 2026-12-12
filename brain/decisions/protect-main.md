@@ -21,5 +21,9 @@ The required check is the `ci` job in `build.yml`, which fails unless every
 test row passed, so a new row needs no ruleset change (#6; root AGENTS.md,
 Git).
 
+While `main` is red, the fix PR merges with admin bypass, the owner's
+exception; see [conflicts.md](../conflicts.md) and
+[full suite on main](full-suite-on-main.md).
+
 Related: [squash-only merges](squash-only.md),
 [CI and caching](../concepts/ci-and-caching.md).
