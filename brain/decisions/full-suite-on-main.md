@@ -1,6 +1,6 @@
 ---
 type: decision
-title: Full suite on main, a platform-sensitive subset on PRs, red main blocks merges
+title: Full suite on main, platform-sensitive subset on PRs, red main gates PRs through the full suite
 updated: 2026-12-12
 sources:
   - owner dialog 2026-12-12 "Full suite on main only"
@@ -9,7 +9,7 @@ sources:
   - owner 2026-12-12 "Ok, 2 minutes it's your goal on PRs."
 ---
 
-# Full suite on main, a platform-sensitive subset on PRs, red main blocks merges
+# Full suite on main, platform-sensitive subset on PRs, red main gates PRs through the full suite
 
 ## Order
 
@@ -32,7 +32,9 @@ Answer: "Full suite on main only. But broken main should reject merges."
 
 ## Decision
 
-The target, the owner's: every PR row finishes in about 2 minutes.
+The target, the owner's: "2 minutes it's your goal on PRs". Reading it as
+about 2 minutes per PR row, excluding runner queueing, is the manager's
+reading.
 
 The manager's design, open to the owner's override:
 
@@ -46,7 +48,10 @@ The manager's design, open to the owner's override:
   merges", which would also block the PR that fixes `main`; with the full
   suite on every row, a deterministic break fails every PR, so in practice
   only a fix can merge. That is the manager's reading, open to the owner's
-  override.
+  override. The manager explained it to the owner on 2026-12-12: a literal
+  block would also stop the fix PR, and the owner could ask for a strict
+  block with admin bypass instead. The owner did not override it, and
+  their next message set the 2-minute goal.
 - Maven builds modules in parallel, with `-T` in `.mvn/maven.config`.
 - JUnit runs tests concurrently in every module. Shared state is fixed
   with per-test resources or `@ResourceLock`/`@Isolated`, never with

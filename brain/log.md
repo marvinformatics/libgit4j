@@ -940,3 +940,20 @@ Append-only. One entry per ingest, newest last.
 - Owner: "Ok, 2 minutes it's your goal on PRs." The faster-build target
   in [full suite on main](decisions/full-suite-on-main.md) and its
   master-plan row: every PR row finishes in about 2 minutes.
+- From #124's review: [full suite on main](decisions/full-suite-on-main.md)
+  is retitled "Full suite on main, platform-sensitive subset on PRs, red
+  main gates PRs through the full suite", with its index link. It quotes
+  the target as given, "2 minutes it's your goal on PRs", and marks "per
+  PR row, excluding runner queueing" as the manager's reading. It records
+  that the manager explained the softened red-main gate to the owner on
+  2026-12-12 (a literal block would also stop the fix PR; a strict block
+  with admin bypass was on offer); the owner did not override it, and
+  their next message set the 2-minute goal.
+- Manager: #105 merged as 1c59b0a. Interactive rebase squash and fixup
+  through `commit_create_cb`, in the work tree and in memory; fixup keeps
+  `#` lines and squash honours `core.commentChar`; after a squash, notes
+  are copied to the replaced commit, a documented limitation. It carries
+  the archive and apply follow-ups and the GitCli test config
+  (`maintenance.auto=false`, `gc.auto=0`). The master-plan row is done;
+  facade #116 now targets `main`, so [Git facade](decisions/git-facade.md)
+  and its row drop "stacked on #105".
