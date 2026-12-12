@@ -623,3 +623,5 @@ Append-only. One entry per ingest, newest last.
   an earlier exception, and musllinux joins it under the same 0.3.0 item; the dialog is in the sources of
   [libgit2 build options](decisions/libgit2-build-options.md) and the master
   plan.
+- [#96](https://github.com/marvinformatics/libgit4j/pull/96), agent A's
+  libssh2 PR 1, is open at `2.0.0-rc.1-5-SNAPSHOT`, with CI running.
