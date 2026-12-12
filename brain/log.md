@@ -361,3 +361,10 @@ Append-only. One entry per ingest, newest last.
   `NOT_SUPPORTED` until a libgit2 release has them; libgit2#7568 is still
   open. Linked from the master plan and
   [upstream fixes](decisions/upstream-libgit2-fixes.md).
+- From #68's review: in
+  [libgit2 build options](decisions/libgit2-build-options.md), DSA off is
+  already libssh2 1.11.1's default (built only with `LIBSSH2_DSA_ENABLE`,
+  checked in its source and release notes), so it follows; SHA-1 `ssh-rsa`
+  off departs from git2-rs (libssh2-sys), pygit2 and Rugged, which inherit
+  libssh2's default that allows it. LibGit2Sharp ships no SSH, so it is not
+  named. Two long lines re-wrapped.
