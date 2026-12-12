@@ -899,6 +899,39 @@ public final class Repository extends NativeHandle {
     return commit == null ? MemorySegment.NULL : commit.requireOpenPointer();
   }
 
+  /**
+   * The reflog of a reference, such as {@code HEAD} or {@code refs/heads/main}. A reference without
+   * one gets an empty reflog file, as libgit2 creates it on reading.
+   */
+  public Reflog reflog(String name) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_reflog_read(out, requireOpenPointer(), arena.allocateFrom(name)));
+      return new Reflog(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * Moves a reference's reflog to a new name, as renaming a branch does.
+   *
+   * @throws GitException {@link ErrorCode#INVALID_SPEC} if {@code newName} is not a valid reference
+   *     name
+   */
+  public void reflogRename(String oldName, String newName) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_reflog_rename(
+              requireOpenPointer(), arena.allocateFrom(oldName), arena.allocateFrom(newName)));
+    }
+  }
+
+  /** Deletes a reference's reflog; a reference without one is left alone. */
+  public void reflogDelete(String name) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(git2().git_reflog_delete(requireOpenPointer(), arena.allocateFrom(name)));
+    }
+  }
+
   /** {@link #stashSave(Signature, StashSaveOptions)} with default options: {@code git stash}. */
   public Optional<Oid> stashSave(Signature stasher) {
     return stashSave(stasher, new StashSaveOptions());
@@ -909,12 +942,15 @@ public final class Repository extends NativeHandle {
    * away as the options say.
    *
    * @param stasher who stashed, recorded as the stash commit's author and committer
+   * @param options what to save and what to reset
    * @return the stash commit; empty when there is nothing to stash, as {@code git stash} reports "No
    *     local changes to save"
-   * @throws GitException {@link ErrorCode#UNBORN_BRANCH} before the first commit
+   * @throws GitException {@link ErrorCode#UNBORN_BRANCH} before the first commit; if resetting
+   *     {@link StashSaveOptions#paths} fails, the stash is already saved and the message names it
    */
   public Optional<Oid> stashSave(Signature stasher, StashSaveOptions options) {
     Objects.requireNonNull(stasher, "stasher");
+    Oid stash;
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment id = git2().git_oid$allocate(arena);
       int result = git2().git_stash_save_with_opts(id, requireOpenPointer(), options.toNative(arena, stasher));
@@ -922,9 +958,15 @@ public final class Repository extends NativeHandle {
         return Optional.empty();
       }
       Native.check(result);
-      options.resetStashedPaths(this);
-      return Optional.of(Native.toOidOrNull(id));
+      stash = Native.toOidOrNull(id);
     }
+    try {
+      options.resetStashedPaths(this);
+    } catch (GitException e) {
+      throw new GitException(
+          e.code(), e.errorClass(), "saved stash " + stash + " but could not reset its paths: " + e.getMessage(), e);
+    }
+    return Optional.of(stash);
   }
 
   /** {@link #stashApply(int, StashApplyOptions)} with default options: {@code git stash apply}. */
@@ -935,6 +977,8 @@ public final class Repository extends NativeHandle {
   /**
    * {@code git stash apply stash@{<index>}}: brings the stashed changes back, keeping the stash.
    *
+   * @param index the stash, {@code 0} for the newest
+   * @param options how to bring it back
    * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such stash, {@link
    *     ErrorCode#UNCOMMITTED} if the index has staged changes, {@link ErrorCode#CONFLICT} if local
    *     changes are in the way or, with {@link StashApplyOptions#reinstateIndex}, the index cannot be
@@ -954,6 +998,8 @@ public final class Repository extends NativeHandle {
    * {@code git stash pop stash@{<index>}}: {@link #stashApply}, then drops the stash if it applied
    * cleanly.
    *
+   * @param index the stash, {@code 0} for the newest
+   * @param options how to bring it back
    * @throws GitException as {@link #stashApply(int, StashApplyOptions)}; the stash is then kept
    */
   public void stashPop(int index, StashApplyOptions options) {
@@ -970,11 +1016,8 @@ public final class Repository extends NativeHandle {
     try (Arena arena = Arena.ofConfined()) {
       int result = call.apply(requireOpenPointer(), stashIndex(index), options.toNative(arena, failure));
       Throwable thrown = failure.get();
-      if (thrown instanceof RuntimeException runtime) {
-        throw runtime;
-      }
-      if (thrown instanceof Error error) {
-        throw error;
+      if (thrown != null) {
+        throw new GitException(ErrorCode.USER, ErrorClass.CALLBACK, "a callback failed: " + thrown, thrown);
       }
       Native.check(result);
     }
