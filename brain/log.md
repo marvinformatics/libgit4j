@@ -848,3 +848,6 @@ Append-only. One entry per ingest, newest last.
   `Git.of` reversal stays out of [conflicts.md](conflicts.md) by the
   manager's decision: "Maybe constructor methods." was tentative, and the
   `Git.of` shape was the manager's reading of it.
+- From #118's review: [Git facade](decisions/git-facade.md) says the
+  front-door line goes into the root AGENTS.md alongside the git2-rs rule,
+  whose wording stays as it is.

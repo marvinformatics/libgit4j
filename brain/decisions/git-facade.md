@@ -79,7 +79,8 @@ sources:
   presents it as the way into the internals.
 - **Root AGENTS.md:** the API rules gain a matching line, that the facade
   is the documented front door and the git2-rs core underneath is
-  unchanged. Agent B adds it in facade PR 1.
+  unchanged. Agent B adds it in facade PR 1, alongside the git2-rs rule,
+  whose wording stays as it is.
 - **`Index` stays a class**, and `Repository` keeps its git2-rs core. The
   owner chose the facade instead of folding `Index` in, so the root
   AGENTS.md rule ("The core is git2-rs-shaped… never replacing the git2-rs
