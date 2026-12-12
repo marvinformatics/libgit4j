@@ -13,8 +13,12 @@ nav_order: 2.6
 
 libgit4j is not a drop-in replacement for JGit: its API follows git2-rs and the
 git command line, and it covers what a clone-and-checkout consumer needs. This
-page maps the JGit calls for the tasks it covers; each libgit4j side has a
-tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
+page maps the JGit calls for the tasks it covers. JGit's porcelain (`Git`
+and its commands) maps to libgit4j's `Git`, with tested examples on the
+[Examples]({{ site.baseurl }}{% link examples.md %}) page. JGit's lower-level
+API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
+`git.repo()`, on the
+[Going deeper]({{ site.baseurl }}{% link advanced.md %}) page.
 
 ## Mapping
 
@@ -22,7 +26,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 |------|------|----------|
 | Init | `Git.init().setDirectory(dir).call()` | `Repository.init(path)` |
 | Init bare, SHA-256, initial branch | `Git.init().setBare(true).setInitialBranch("trunk")` | `Repository.init(path, new InitOptions().bare(true).objectFormat(ObjectFormat.SHA256).initialBranch("trunk"))` |
-| Porcelain commands | `Git.open(dir)`, then `git.add()`, `commit()`, `push()`, ... with `call()` | `Git.local().open(path)`, then `git.addAll()`, `git.commit().message(m).call()` or `git.commit(m)`, `git.push()`; each returns a result that prints as the git command ([example]({{ site.baseurl }}{% link examples.md %}#git-commands)) |
+| Porcelain commands | `Git.open(dir)`, then `git.add()`, `commit()`, `push()`, ... with `call()` | `Git.local().open(path)`, then `git.addAll()`, `git.commit().message(m).call()` or `git.commit(m)`, `git.push()`; each returns a result that prints as the git command ([example]({{ site.baseurl }}{% link examples.md %}#set-up-a-git)) |
 | Open | `Git.open(dir)`, `new FileRepositoryBuilder().setGitDir(...).build()` | `Git.local().open(path)`, or `Repository.open(path)` |
 | Clone | `Git.cloneRepository().setURI(url).setDirectory(dir).call()` | `Git.local().clone(url, dir)`, or `Repository.clone(url, path)` |
 | Clone a branch | `.setBranch("feature")` | `new CloneBuilder().branch("feature")` |
@@ -40,10 +44,10 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Walk a tree | `TreeWalk` with `setRecursive(true)` | `tree.walk(TreeWalkMode.PRE_ORDER, (root, entry) -> TreeWalkResult.OK)` |
 | File modes | `treeWalk.getFileMode()` | `entry.mode()`, such as `FileMode.BLOB_EXECUTABLE` or `FileMode.LINK` |
 | A path in a tree | `TreeWalk.forPath(repository, path, tree)` | `tree.getPath("src/main.c")`, `NOT_FOUND` if missing |
-| A file's contents at a commit | `TreeWalk.forPath(...)`, then `repository.open(walk.getObjectId(0)).getBytes()` | `try (GitObject file = repository.revParse("HEAD:src/main.c"); Blob blob = file.peelToBlob())`, then `blob.content()`; or `repository.findBlob(entry.id())` ([example]({{ site.baseurl }}{% link examples.md %}#revisions)) |
+| A file's contents at a commit | `TreeWalk.forPath(...)`, then `repository.open(walk.getObjectId(0)).getBytes()` | `try (GitObject file = repository.revParse("HEAD:src/main.c"); Blob blob = file.peelToBlob())`, then `blob.content()`; or `repository.findBlob(entry.id())` ([example]({{ site.baseurl }}{% link advanced.md %}#revisions)) |
 | An object's size and type | `reader.getObjectSize(id, OBJ_ANY)`, `reader.open(id).getType()` | `try (Odb odb = repository.odb())`, then `odb.readHeader(id)`, an `ObjectHeader(size, type)` |
 | Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
-| Log of paths | `git.log().addPath("src").call()` | `repository.revwalk().pushHead().paths(List.of("src"))`, with git's history simplification ([example]({{ site.baseurl }}{% link examples.md %}#status-and-history)) |
+| Log of paths | `git.log().addPath("src").call()` | `repository.revwalk().pushHead().paths(List.of("src"))`, with git's history simplification ([example]({{ site.baseurl }}{% link advanced.md %}#status-and-history)) |
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
 | Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
 | Name a commit | `git.nameRev().add(id).addPrefix("refs/tags/").call().get(id)` | `repository.nameRev(id, new NameRevOptions().tags(true))`, an `Optional` |
@@ -71,7 +75,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Remove a remote | `git.remoteRemove().setRemoteName("origin").call()` | `repository.remoteDelete("origin")` |
 | Change a remote's URL | `git.remoteSetUrl().setRemoteName("origin").setRemoteUri(uri).call()`, `.setUriType(PUSH)` | `repository.remoteSetUrl("origin", url)`, `repository.remoteSetPushUrl("origin", url)` |
 | Rename a remote | edit `StoredConfig` and rename the refs yourself | `repository.remoteRename("origin", "upstream")` |
-| Pull | `git.pull().call()` | `git.pull()`, which fast-forwards, or merges diverged branches when `pull.rebase=false`; by hand, `remote.fetch()`, then `repository.mergeAnalysis(...)` and a fast-forward or `merge`; see [Pull]({{ site.baseurl }}{% link examples.md %}#pull) |
+| Pull | `git.pull().call()` | `git.pull()`, which fast-forwards, or merges diverged branches when `pull.rebase=false` ([example]({{ site.baseurl }}{% link examples.md %}#fetch-and-pull)); by hand, `remote.fetch()`, then `repository.mergeAnalysis(...)` and a fast-forward or `merge`; see [Pull]({{ site.baseurl }}{% link advanced.md %}#pull) |
 | Check out a commit, detached | `git.checkout().setName(id).call()` | `repository.checkoutTree(object)`, then `repository.setHeadDetached(object.id())` |
 | Check out a branch | `git.checkout().setName("feature").call()`, `.setCreateBranch(true)` | `repository.checkoutTree(object)`, then `repository.setHead("refs/heads/feature")`; `repository.branch(...)` first to create it |
 | Discard local changes | `git.checkout().addPath(path).call()` | `repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of(path)))` |
@@ -82,11 +86,11 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Merge | `git.merge().include(ref).call()`, then `getMergeStatus()` | `repository.mergeAnalysis(List.of(theirs))`; on `NORMAL`, `repository.merge(List.of(theirs), new MergeOptions(), new CheckoutOptions())`, then commit with both parents and `stateCleanup()`; on `FASTFORWARD`, `checkoutTree` and move the branch |
 | Merge strategy options | `.setStrategy(MergeStrategy.RECURSIVE)`, `.setContentMergeStrategy(ContentMergeStrategy.OURS)` | `new MergeOptions().fileFavor(FileFavor.OURS)`, `findRenames(false)`, `failOnConflict(true)` |
 | Merge without a work tree | `MergeStrategy.RECURSIVE.newMerger(repository, true).merge(a, b)` | `repository.mergeCommits(ours, theirs, options)` or `mergeTrees(...)`, an in-memory `Index` |
-| Apply a patch | `git.apply().setPatch(in).call()` | `try (Diff diff = repository.diffFromBuffer(bytes))`, then `repository.apply(diff, ApplyLocation.WORK_TREE)`; `INDEX` or `BOTH` for `--cached` or `--index`, `applyToTree(tree, diff, options)` in memory ([example]({{ site.baseurl }}{% link examples.md %}#status-and-history)) |
+| Apply a patch | `git.apply().setPatch(in).call()` | `try (Diff diff = repository.diffFromBuffer(bytes))`, then `repository.apply(diff, ApplyLocation.WORK_TREE)`; `INDEX` or `BOTH` for `--cached` or `--index`, `applyToTree(tree, diff, options)` in memory ([example]({{ site.baseurl }}{% link advanced.md %}#status-and-history)) |
 | Cherry-pick | `git.cherryPick().include(id).call()` | `repository.cherrypick(id, new CherrypickOptions())`, then commit with `message()` and `stateCleanup()`; `mainline(1)` for a merge commit; `cherrypickCommit(id, onto, 0, options)` in memory |
 | Revert | `git.revert().include(id).call()` | `repository.revert(id, new RevertOptions())`, then commit with `message()` and `stateCleanup()`; `revertCommit(id, onto, 0, options)` in memory |
 | Rebase | `git.rebase().setUpstream("main").call()`, `RebaseResult.Status` | `try (Rebase rebase = repository.rebase(null, upstream, null))`, then `while (rebase.next().isPresent()) rebase.commit(null, committer, null);` and `rebase.finish(null)`; on a conflict resolve and `commit`, or `abort()`; `openRebase()` resumes; `RebaseOptions.inMemory(true)` without a work tree |
-| Interactive rebase | `git.rebase().runInteractively(handler)` with `RebaseTodoLine.Action` `REWORD`, `EDIT`, `SQUASH`, `FIXUP` | The same loop: `rebase.commit(null, committer, message)` rewords, changing the index before `commit` edits, `rebase.squash(committer, null)` and `rebase.fixup(committer)` fold into the previous commit ([example]({{ site.baseurl }}{% link examples.md %}#status-and-history)) |
+| Interactive rebase | `git.rebase().runInteractively(handler)` with `RebaseTodoLine.Action` `REWORD`, `EDIT`, `SQUASH`, `FIXUP` | The same loop: `rebase.commit(null, committer, message)` rewords, changing the index before `commit` edits, `rebase.squash(committer, null)` and `rebase.fixup(committer)` fold into the previous commit ([example]({{ site.baseurl }}{% link advanced.md %}#status-and-history)) |
 | Stash | `git.stashCreate().call()`, `stashList()`, `stashApply()`, `stashDrop()` | `repository.stashSave(stasher)` (empty `Optional` when nothing changed), `stashes()`, `stashApply(0)`, `stashPop(0)`, `stashDrop(0)`; `StashSaveOptions` for `-m`, `--keep-index`, `-u` and paths, `StashApplyOptions.reinstateIndex(true)` for `--index` |
 | Reflog | `git.reflog().setRef("HEAD").call()`, `ReflogReader` | `try (Reflog reflog = repository.reflog("HEAD"))`, then `reflog.entries()`, newest first; `append`, `remove` and `write` to change it; `reflogRename`, `reflogDelete` |
 | Conflicts | `MergeResult.getConflicts()`, `DirCache` stages | `index.hasConflicts()`, `index.conflicts()`, `index.conflict(path)`; resolve with `index.addPath(path)`, or drop the conflict without staging with `index.conflictRemove(path)` |
@@ -102,11 +106,11 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Remove files | `git.rm().addFilepattern(path).call()` | `git.rm(path)`, from the index and the work tree; `git.rm().recursive().paths(dir).call()` for a directory |
 | Unstage a file | `git.rm().setCached(true).addFilepattern(path).call()` | `git.rm().cached().paths(path).call()`, or `index.removePath(path)` |
 | Stage tracked changes | `git.add().setUpdate(true).addFilepattern(".").call()` | `index.updateAll(List.of())`, then `index.write()` |
-| Index entries | `DirCache.getEntryCount()`, `getEntry(path)`, `DirCacheEditor` with a `PathEdit` | `index.entries()`, `entry(path)`, `entry(path, stage)`; `add(new IndexEntry(path, id, mode))`, `remove(path, stage)`, then `index.write()` ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
+| Index entries | `DirCache.getEntryCount()`, `getEntry(path)`, `DirCacheEditor` with a `PathEdit` | `index.entries()`, `entry(path)`, `entry(path, stage)`; `add(new IndexEntry(path, id, mode))`, `remove(path, stage)`, then `index.write()` ([example]({{ site.baseurl }}{% link advanced.md %}#commit-branch-and-tag)) |
 | Identity | `new PersonIdent(name, email, instant, zone)` | `new Signature(name, email, offsetDateTime)`, `Signature.now(name, email)` |
 | Commit | `git.commit().setMessage(m).setAuthor(p).setCommitter(p).call()` | `git.commit(m)`, as the configured or given identity, with `CommitOptions` for `all()`, `signOff()`, `author(p)` and `allowEmpty()`; or `repository.commit("HEAD", author, committer, m, index.writeTree(), parents)` |
-| Amend | `git.commit().setAmend(true).setMessage(m).call()` | `git.commit().amend().message(m).call()`, or `head.amend("HEAD", null, committer, m, index.writeTree())` on the `Commit` HEAD peels to; `null` keeps the old value ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
-| Sign a commit | `git.commit().setSign(true).setSigningKey(key).call()` with a `GpgSigner` | `Git.local().withSigner(Signer.ssh(key)).open(path)`, then `git.commit().signed().message(m).call()`; by hand, `repository.commitCreateBuffer(author, committer, m, tree, parents)`, sign it with your tool, then `repository.commitSigned(content, signature)` ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
+| Amend | `git.commit().setAmend(true).setMessage(m).call()` | `git.commit().amend().message(m).call()` ([example]({{ site.baseurl }}{% link examples.md %}#commit)), or `head.amend("HEAD", null, committer, m, index.writeTree())` on the `Commit` HEAD peels to; `null` keeps the old value ([example]({{ site.baseurl }}{% link advanced.md %}#commit-branch-and-tag)) |
+| Sign a commit | `git.commit().setSign(true).setSigningKey(key).call()` with a `GpgSigner` | `Git.local().withSigner(Signer.ssh(key)).open(path)`, then `git.commit().signed().message(m).call()` ([example]({{ site.baseurl }}{% link examples.md %}#set-up-a-git)); by hand, `repository.commitCreateBuffer(author, committer, m, tree, parents)`, sign it with your tool, then `repository.commitSigned(content, signature)` ([example]({{ site.baseurl }}{% link advanced.md %}#signing-by-hand)) |
 | Verify a commit's signature | `git.verifySignature().addName(id).call()` with a `GpgSignatureVerifier` | `repository.extractSignature(id)` gives the signature and the signed bytes for your tool, such as `ssh-keygen -Y verify` |
 | Write a tree without the index | `ObjectInserter`, `TreeFormatter` | `repository.blob(bytes)`, `repository.treeBuilder()` |
 | Create a branch | `git.branchCreate().setName("feature").setStartPoint(id).call()` | `repository.branch("feature", id, false)` |

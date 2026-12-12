@@ -34,12 +34,24 @@ FFM needs native access. On the class path, run with
 `--enable-native-access=com.marvinformatics.libgit4j.libgit2,com.marvinformatics.libgit4j`.
 
 ```java
-try (Repository repo = Repository.clone(url, path);
-     Reference head = repo.head();
-     Commit commit = head.peelToCommit()) {
-    System.out.println(commit.summary());
+try (Git git = Git.local().clone(url, path)) {
+  System.out.println(git.commit().all().message("Update").call());
+  git.push();
 }
 ```
+
+## Two layers
+
+`Git` runs git's everyday commands, `add`, `rm`, `commit`, `status`, `push`,
+`fetch`, `pull` and `submodule update`, on one repository, with the identity,
+signer, configs and credentials given once to its `GitBuilder`. Each returns a
+result that prints as the git command line and its output; see the
+[Examples]({{ site.baseurl }}{% link examples.md %}).
+
+Under it, `git.repo()` is the `Repository`: the whole of libgit2 in the
+git2-rs model below, with handles to close, one thread per repository and
+in-memory indexes; see
+[Going deeper]({{ site.baseurl }}{% link advanced.md %}).
 
 ## The git2-rs model
 

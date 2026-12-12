@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,13 +14,14 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks that every code block on the Examples page is, line for line, the body of the {@link
- * DocsExamplesIT} or {@link ProcessWideExamplesIT} test it names, and that every example test is on
- * the page.
+ * Checks that every code block on the Examples and Going deeper pages is, line for line, the body of
+ * the {@link DocsExamplesIT} or {@link ProcessWideExamplesIT} test it names, and that every example
+ * test is on exactly one of them.
  */
 class DocsExamplesTest {
 
-  private static final Path PAGE = Path.of("..", "docs", "examples.md");
+  private static final List<Path> PAGES =
+      List.of(Path.of("..", "docs", "examples.md"), Path.of("..", "docs", "advanced.md"));
   private static final Path SOURCES = Path.of("src/test/java/com/marvinformatics/libgit4j/it");
   private static final List<Class<?>> EXAMPLES = List.of(DocsExamplesIT.class, ProcessWideExamplesIT.class);
   private static final Pattern PAGE_BLOCK =
@@ -28,17 +30,19 @@ class DocsExamplesTest {
       Pattern.compile("  @Test\\n  void (\\w+)\\(.*\\{\\n((?:.*\\n)*?)  }\\n");
 
   @Test
-  void theExamplesPageShowsEachExampleTestVerbatim() throws IOException {
-    assertThat(blocksOnThePage()).isEqualTo(exampleTestBodies());
-  }
-
-  private static Map<String, String> blocksOnThePage() throws IOException {
+  void theExamplePagesShowEachExampleTestVerbatimOnce() throws IOException {
+    List<String> names = new ArrayList<>();
     Map<String, String> blocks = new LinkedHashMap<>();
-    Matcher block = PAGE_BLOCK.matcher(Files.readString(PAGE).replace("\r\n", "\n"));
-    while (block.find()) {
-      blocks.put(block.group(1), block.group(2));
+    for (Path page : PAGES) {
+      Matcher block = PAGE_BLOCK.matcher(Files.readString(page).replace("\r\n", "\n"));
+      while (block.find()) {
+        names.add(block.group(1));
+        blocks.put(block.group(1), block.group(2));
+      }
     }
-    return blocks;
+
+    assertThat(names).doesNotHaveDuplicates();
+    assertThat(blocks).isEqualTo(exampleTestBodies());
   }
 
   private static Map<String, String> exampleTestBodies() throws IOException {
