@@ -61,7 +61,7 @@ final class PushCommand {
       arguments.add(remoteName);
       arguments.addAll(refspecs);
     }
-    return new PushResult(GitCommandLine.git(arguments), GitCommandLine.url(url), updates);
+    return new PushResult(GitCommandLine.git(arguments), Urls.redact(url), updates);
   }
 
   private String fullRefspec(String refspec) {

@@ -277,7 +277,6 @@ public final class Git implements AutoCloseable {
     }
   }
 
-  /** The default author and committer of a commit made now. */
   List<Signature> authorAndCommitter() {
     if (identity != null) {
       Signature now = Signature.now(identity.name(), identity.email());
@@ -290,13 +289,11 @@ public final class Git implements AutoCloseable {
     return List.of(configured, configured);
   }
 
-  /** The repository's index as {@code .git/index} holds it now, as git reads it for each command. */
   Index index() {
     reloadIndex();
     return repository.index();
   }
 
-  /** Re-reads {@code .git/index} into the repository's shared index if another process changed it. */
   void reloadIndex() {
     try (Index index = repository.index()) {
       index.read(false);
@@ -314,7 +311,6 @@ public final class Git implements AutoCloseable {
     }
   }
 
-  /** The reference HEAD names, such as {@code refs/heads/main}, or {@code HEAD} when detached. */
   String headTarget() {
     try (Reference head = repository.findReference("HEAD")) {
       return head.symbolicTarget().orElse("HEAD");

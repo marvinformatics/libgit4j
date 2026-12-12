@@ -1349,10 +1349,6 @@ public final class Repository extends NativeHandle {
     return heads;
   }
 
-  /**
-   * The author and committer {@code git commit} would use: {@code GIT_AUTHOR_*} and {@code
-   * GIT_COMMITTER_*}, else {@code user.*}.
-   */
   List<Signature> signaturesFromEnvironment() {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment author = Native.allocateOutPointer(arena);
@@ -1368,11 +1364,6 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  /**
-   * {@code user.name} and {@code user.email} from this repository's config, now.
-   *
-   * @throws GitException {@link ErrorCode#NOT_FOUND} if either is not set
-   */
   Signature signatureFromConfig() {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
@@ -1385,10 +1376,6 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  /**
-   * {@code git -c key=value}: adds read-only {@code key=value} settings above every config file, in
-   * memory, for as long as this repository is open; nothing is written.
-   */
   void overrideConfig(List<String> keyValues) {
     try (Arena arena = Arena.ofConfined();
         Config config = config()) {
@@ -2221,14 +2208,6 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  /**
-   * {@code git update-ref <name> <target> <current>}: moves {@code name} to {@code target} only if
-   * it still points at {@code current}; with no {@code current}, creates it only if it does not
-   * exist.
-   *
-   * @throws GitException {@link ErrorCode#MODIFIED} if the reference moved since {@code current}
-   *     was read, {@link ErrorCode#EXISTS} if it was created meanwhile
-   */
   void updateReference(String name, Oid target, Optional<Oid> current, String logMessage) {
     if (current.isEmpty()) {
       reference(name, target, false, logMessage).close();

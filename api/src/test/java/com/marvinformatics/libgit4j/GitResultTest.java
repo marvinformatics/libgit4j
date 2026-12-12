@@ -38,7 +38,7 @@ class GitResultTest {
   void printsAPushLikeGitPushWithoutTheToken() {
     PushResult result = new PushResult(
         "git push",
-        GitCommandLine.url("https://x-access-token:s3cret-token@host/repo.git"),
+        Urls.redact("https://x-access-token:s3cret-token@host/repo.git"),
         List.of(
             new PushUpdate("refs/heads/main", "refs/heads/main", OLD, NEW),
             new PushUpdate("refs/heads/topic", "refs/heads/topic", ZERO, NEW),

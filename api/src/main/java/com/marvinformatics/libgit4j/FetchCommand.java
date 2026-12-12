@@ -38,7 +38,7 @@ final class FetchCommand {
         updates.add(new FetchResult.Update(name, old, id));
       }
     });
-    return new FetchResult(GitCommandLine.git(List.of("fetch")), GitCommandLine.url(url), updates);
+    return new FetchResult(GitCommandLine.git(List.of("fetch")), Urls.redact(url), updates);
   }
 
   private static Map<String, Oid> tips(Repository repository, String prefix) {

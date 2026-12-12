@@ -3,7 +3,12 @@ package com.marvinformatics.libgit4j;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Redacts remote URLs and reads their origin, failing closed when a URL is ambiguous. */
+/**
+ * Redacts remote URLs and reads their origin, failing closed when a URL is ambiguous. {@code
+ * anonymize} drops the user and password as git's {@code transport_anonymize_url} does for {@code
+ * FETCH_HEAD} and merge messages: {@code https://host/repo} for {@code https://user:token@host/repo},
+ * {@code host:repo} for {@code user@host:repo}.
+ */
 final class Urls {
 
   private static final String SCHEME_END = "://";
@@ -29,11 +34,6 @@ final class Urls {
     return url.substring(0, start) + (keepUser ? user + ":***" : "***") + url.substring(at);
   }
 
-  /**
-   * The URL without its user and password, as git's {@code transport_anonymize_url} writes it into
-   * {@code FETCH_HEAD} and merge messages: {@code https://host/repo} for {@code
-   * https://user:token@host/repo}, {@code host:repo} for {@code user@host:repo}.
-   */
   static String anonymize(String url) {
     if (url == null) {
       return null;

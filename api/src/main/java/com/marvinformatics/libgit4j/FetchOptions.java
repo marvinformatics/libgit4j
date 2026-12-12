@@ -175,7 +175,6 @@ public final class FetchOptions {
     return copy;
   }
 
-  /** A copy for a push, depth aside, that also records the updates each attempt negotiates into {@code updates}. */
   FetchOptions recordingPushUpdates(List<PushUpdate> updates) {
     FetchOptions copy = withoutDepth();
     PushNegotiation callers = pushNegotiation;

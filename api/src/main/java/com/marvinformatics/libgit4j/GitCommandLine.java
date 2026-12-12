@@ -5,17 +5,17 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** The git command lines and text a {@link GitResult} shows: quoted for a POSIX shell, URLs redacted. */
+/**
+ * The git command lines and text a {@link GitResult} shows: each argument quoted only if a POSIX
+ * shell needs it, as git quotes them, URLs without their passwords or tokens, and {@code describe}
+ * as {@code $ <command>} with any output below.
+ */
 final class GitCommandLine {
 
   private static final Pattern SAFE_FOR_SHELL = Pattern.compile("[A-Za-z0-9+,\\-./:=@_^]+");
 
   private GitCommandLine() {}
 
-  /**
-   * {@code git} and {@code arguments}, each quoted only if a POSIX shell needs it, as git quotes
-   * them, and URLs without their passwords or tokens.
-   */
   static String git(List<String> arguments) {
     return Stream.concat(Stream.of("git"), arguments.stream())
         .map(argument -> quote(Urls.redact(argument)))
@@ -27,11 +27,6 @@ final class GitCommandLine {
       return text;
     }
     return "'" + text.replace("'", "'\\''").replace("!", "'\\!'") + "'";
-  }
-
-  /** {@code url} without its user info's password or token. */
-  static String url(String url) {
-    return Urls.redact(url);
   }
 
   static String shortId(Oid id) {
@@ -47,7 +42,6 @@ final class GitCommandLine {
     return reference;
   }
 
-  /** {@code $ <command>}, then the output on the lines below it if there is any. */
   static String describe(GitResult result) {
     return "$ " + result.command() + (result.output().isEmpty() ? "" : "\n" + result.output());
   }

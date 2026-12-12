@@ -59,12 +59,6 @@ public final class Config extends NativeHandle {
     }
   }
 
-  /**
-   * A config value read as git reads a boolean: {@code true}, {@code yes}, {@code on} or a non-zero
-   * number, and {@code false}, {@code no}, {@code off}, {@code 0} or empty, in any case.
-   *
-   * @throws GitException if {@code value} is not a boolean
-   */
   static boolean parseBool(String value) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment parsed = arena.allocate(ValueLayout.JAVA_INT);

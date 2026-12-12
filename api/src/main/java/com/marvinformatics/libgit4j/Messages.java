@@ -9,15 +9,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Commit message clean-up and trailers as git does them, through libgit2's message functions. */
+/**
+ * Commit messages as git writes them: {@code git stripspace}, with {@code -s} for a comment string
+ * of any length as {@code core.commentChar} allows since git 2.45, {@code core.commentChar=auto},
+ * {@code git interpret-trailers} and the {@code git commit -s} trailer.
+ */
 final class Messages {
 
   private Messages() {}
 
-  /**
-   * {@code git stripspace}: trims trailing whitespace and blank lines at either end, collapses runs
-   * of blank lines and ends with a newline, as {@code git commit -m} does.
-   */
   static String prettify(String message) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
@@ -26,24 +26,11 @@ final class Messages {
     }
   }
 
-  /**
-   * {@link #prettify(String)} that first drops the lines starting with {@code comment}, as {@code
-   * git stripspace -s} does after an editor. The comment may be any string, non-ASCII included, as
-   * git's {@code core.commentChar} has been since 2.45, which libgit2's single-byte comment
-   * character cannot express.
-   */
   static String prettifyWithoutComments(String message, String comment) {
     return prettify(
         Arrays.stream(message.split("(?<=\n)")).filter(line -> !line.startsWith(comment)).collect(joining()));
   }
 
-  /**
-   * {@code core.commentChar=auto}: the first of git's candidates {@code #;@!$%^&|:} that starts no
-   * line of {@code message}.
-   *
-   * @throws GitException {@link ErrorCode#INVALID} if every candidate starts a line, where git
-   *     stops with "unable to select a comment character"
-   */
   static String autoComment(String message) {
     List<String> lines = message.lines().toList();
     return "#;@!$%^&|:"
@@ -59,7 +46,6 @@ final class Messages {
                 false));
   }
 
-  /** The {@code Key: value} lines of the message's trailer block, as {@code git interpret-trailers} reads it. */
   static List<String> trailers(String message) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment array = git2().git_message_trailer_array$allocate(arena);
@@ -83,11 +69,6 @@ final class Messages {
     }
   }
 
-  /**
-   * {@code git commit -s}: adds {@code Signed-off-by: <signer>} to a prettified message, in its
-   * trailer block if it ends with one, unless it is already the last trailer, and before the blank
-   * and {@code #} lines that end it.
-   */
   static String signOff(String message, Signature signer) {
     List<String> lines = message.lines().toList();
     int bodyLines = lines.size();
