@@ -60,6 +60,12 @@ Without a token, build libgit4j-libgit2 on your machine instead, with
 `-Plibgit2`; see [Building libgit4j-libgit2](#building-libgit4j-libgit2). A consumer of the
 snapshots declares the same repository and server in its own build.
 
+The repository is declared in the root pom, not in `settings.xml`, so Maven
+4 would warn that it uses the `github` server's credentials for a repository
+settings does not declare. `.mvn/maven.config` sets
+`maven.repository.credentialScope=id`, Maven 3's matching by id, which sends
+them only to repositories with that id and drops the warning.
+
 In CI, `setup-java` writes that `github` server with the job's
 `GITHUB_TOKEN`, and the warm-up resolves the snapshot with `packages: read`,
 while test rows stay offline. Pull requests from forks get a read-only

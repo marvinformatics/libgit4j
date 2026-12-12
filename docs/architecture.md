@@ -148,9 +148,10 @@ cache instead.
 The repository cache is filled by the go-offline plugin plus an `install`
 that runs one unit test and one integration test, so the test plugins resolve
 too, and the project's own SNAPSHOTs, except a published libgit4j-libgit2
-snapshot, are dropped before saving or packing. The `main` run that assembles
-the libgit4j-libgit2 snapshot the api depends on packs instead of saving, as
-that snapshot is deployed only after the build. A
+snapshot, are dropped before saving or packing. A `main` run that assembles
+the libgit4j-libgit2 the api depends on, snapshot or release, packs instead of
+saving, as that version is published only after the build and the cache must
+hold only published files. A
 failed warm-up saves and packs nothing. Test rows restore the JDK, and the
 wrapper and repository with `cache: require`, so a miss that the pack does not
 cover fails rather than downloading, and build with `-o`. Only the warm-up can

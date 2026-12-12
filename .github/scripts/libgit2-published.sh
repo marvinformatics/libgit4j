@@ -3,11 +3,13 @@ set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
   echo "usage: $0 <libgit4j-libgit2 version>" >&2
-  echo "  prints true if the version is published, false otherwise. A -SNAPSHOT version is published once" >&2
-  echo "  this repository's GitHub Packages serves its maven-metadata.xml, which needs GITHUB_TOKEN and" >&2
-  echo "  GITHUB_REPOSITORY; with FORK_PULL_REQUEST=true, a refused token counts as unpublished. Any other version is published once its libgit2-v<version> GitHub release exists:" >&2
-  echo "  main creates that release only once Maven Central has the version, so it proves the version is" >&2
-  echo "  published without asking Maven Central, which rate-limits CI runners" >&2
+  echo "  prints true if the version is published, false otherwise." >&2
+  echo "  A -SNAPSHOT version is published once this repository's GitHub Packages serves its" >&2
+  echo "  maven-metadata.xml, which needs GITHUB_TOKEN and GITHUB_REPOSITORY; with" >&2
+  echo "  FORK_PULL_REQUEST=true, a refused token counts as unpublished." >&2
+  echo "  Any other version is published once its libgit2-v<version> GitHub release exists: main" >&2
+  echo "  creates that release only once Maven Central has the version, so it proves the version is" >&2
+  echo "  published without asking Maven Central, which rate-limits CI runners." >&2
   exit 2
 fi
 
