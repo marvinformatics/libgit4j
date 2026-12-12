@@ -186,7 +186,7 @@ in the manager's question that libgit2 can do:
 | Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Submodule sync; submodule deinit, built by hand to match git since libgit2 has none, refusing a submodule with an embedded `.git` directory with `NOT_SUPPORTED` even with force (manager's decision: deleting it would destroy history); update after deinit reuses `.git/modules`; public `Config.remove` and `removeMultivar` | done ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
 | `Repository.packRefs()` and a `PackBuilder`, covering `pack-refs --all` and `repack -a` without `-d`; gc goes under "Not supported" (manager's decision; see [below](#what-libgit2-itself-cannot-do)) | done ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
-| Archive, with attributes taken from the archived tree only, never the index or work tree | in review ([#77](https://github.com/marvinformatics/libgit4j/pull/77)) |
+| Archive, with attributes taken from the archived tree only, never the index or work tree; a tree with a `.`, `..` or separator-containing component is refused with `INVALID`, and a name the host filesystem can't represent is skipped, so directory patterns don't match under it, as documented (manager's decision); a cleanup failure is suppressed, never hiding the real error; a pathspec under an export-ignored directory succeeds, as in git | changes requested ([#77](https://github.com/marvinformatics/libgit4j/pull/77)) |
 | Name-rev, a port of git's `name_rev` | in review ([#87](https://github.com/marvinformatics/libgit4j/pull/87)) |
 | SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the libssh2 `libgit2/` PR: default keys from the agent, then ed25519, then ECDSA, never RSA automatically; an explicit RSA key works, SHA-2 only (owner's decision, "Allow explicit RSA (Recommended)"); a `Predicate<HostKey>` host-key check instead of git2-rs's status enum, since `key -> key.knownHost()` keeps libgit2's default, `|| pinned.equals(key.fingerprint())` trusts a pinned key, and the caller sees libgit2's `known_hosts` verdict; SHA-256 fingerprints only: MD5 and SHA-1 fingerprints are left out; OpenSSH has shown SHA-256 by default since 6.8, replacing MD5; `Libgit4j` home-directory methods (manager's decisions) | planned, agent A's PR 2; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
@@ -352,6 +352,12 @@ Found while wrapping the 0.3.0 areas:
   `git_odb_foreach` on packed SHA-256 repositories (libgit4j doesn't wrap it
   yet, and will need the same refusal when it does); and the
   multi-pack-index (`midx.c`), which hard-coded hash version 1 too.
+- **Tree entry names are not safe file names.** Archive writes through a
+  temp dir, and a `..` entry passed to `Files.createDirectories` would
+  escape it, while Windows-invalid names throw. libgit4j refuses a tree with
+  a `.`, `..` or separator-containing component with `INVALID`, and skips a
+  name the host filesystem can't represent, so directory patterns don't
+  match under it (manager's decision; [#77](https://github.com/marvinformatics/libgit4j/pull/77)).
 - **libgit2 has no submodule deinit**, so libgit4j builds it by hand to
   match git. It refuses a submodule with an embedded `.git` directory with
   `NOT_SUPPORTED`, even with force, since deleting it would destroy history
