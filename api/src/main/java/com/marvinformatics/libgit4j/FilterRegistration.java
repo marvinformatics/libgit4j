@@ -26,8 +26,8 @@ public final class FilterRegistration implements AutoCloseable {
   private final Filter filter;
   private final Arena arena;
   private final Map<Long, FilterStream> streams = new ConcurrentHashMap<>();
-  private final MemorySegment writeUpcall;
-  private final MemorySegment closeUpcall;
+  final MemorySegment writeUpcall;
+  final MemorySegment closeUpcall;
   private final MemorySegment freeUpcall;
   private boolean closed;
 
@@ -113,8 +113,11 @@ public final class FilterRegistration implements AutoCloseable {
       return 0;
     } catch (Throwable e) {
       if (stream != null) {
-        streams.remove(stream.address());
-        stream.free();
+        try {
+          streams.remove(stream.address());
+          stream.free();
+        } catch (Throwable escapingWouldKillTheJvm) {
+        }
       }
       reportFailure(smudge, path, e);
       return git2().GIT_EUSER();
