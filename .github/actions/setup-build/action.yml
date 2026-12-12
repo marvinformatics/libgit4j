@@ -32,7 +32,7 @@ runs:
         JDK_DIRECTORY: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
         WRAPPER_KEY: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
         DEPS_PREFIX: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-
-        DEPS_HASH: ${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
+        DEPS_HASH: ${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/settings.xml','.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
         SAVE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.unpublished-libgit2-version == '' }}
       run: |
         jdk_version="$(tr -d '\r\n' < .java-version)"

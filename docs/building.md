@@ -39,8 +39,9 @@ libgit4j-libgit2 deploys it first. Nothing goes to Maven Central, and no
 already on Central, such as `2.0.0-rc.1-3`, stay as they are. Outside the
 phase, a merge deploys no snapshot.
 
-GitHub Packages asks for a token even for public packages. The parent pom
-declares it as the repository `github`, for snapshots only, so a build reads
+GitHub Packages asks for a token even for public packages. The project's
+settings, `.mvn/settings.xml`, which Maven 4 reads besides `~/.m2/settings.xml`,
+declare it as the repository `github`, for snapshots only, so a build reads
 the token from a `server` of that id in `~/.m2/settings.xml`. A classic token
 with only the `read:packages` scope is enough:
 
@@ -60,11 +61,13 @@ Without a token, build libgit4j-libgit2 on your machine instead, with
 `-Plibgit2`; see [Building libgit4j-libgit2](#building-libgit4j-libgit2). A consumer of the
 snapshots declares the same repository and server in its own build.
 
-The repository is declared in the root pom, not in `settings.xml`, so Maven
-4 would warn that it uses the `github` server's credentials for a repository
-settings does not declare. `.mvn/maven.config` sets
-`maven.repository.credentialScope=id`, Maven 3's matching by id, which sends
-them only to repositories with that id and drops the warning.
+Maven 4 sends a server's credentials only to the origins that settings
+declare under that server's id (`maven.repository.credentialScope=origin`,
+its default). Declaring the repository in settings rather than in the pom
+binds the token to `https://maven.pkg.github.com`, so Maven neither warns
+that it sends the credentials for a repository that `settings.xml` does not
+declare, nor would send them to a `github` repository some dependency's pom
+declares elsewhere. It also keeps the repository out of the published POMs.
 
 In CI, `setup-java` writes that `github` server with the job's
 `GITHUB_TOKEN`, and the warm-up resolves the snapshot with `packages: read`,

@@ -126,7 +126,7 @@ x86_64 and Windows aarch64. It fills three caches through
 `.github/actions/setup-build`: the JDK setup-java installs, keyed by
 distribution, `.java-version`, OS and architecture; the Maven wrapper
 distribution, keyed by `maven-wrapper.properties`; and the Maven repository,
-keyed by every `pom.xml`, `.mvn/maven.config`, the wrapper properties and the
+keyed by every `pom.xml`, `.mvn/maven.config`, `.mvn/settings.xml`, the wrapper properties and the
 action itself. The warm-up first only looks them up; when all exist it sets up nothing
 and runs no Maven, so it finishes in seconds.
 
