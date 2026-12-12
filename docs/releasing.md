@@ -119,8 +119,8 @@ without a signature anywhere are signed.
 
 The copy refuses to start while a run of the workflow that publishes the
 artifact has not finished: `main.yml` for libgit4j-libgit2, `release.yml` for
-libgit4j-api and libgit4j-lfs. Run it again once that run is done. The check happens only when
-the copy starts. A Main or Release run that begins after that can still
+libgit4j-api and libgit4j-lfs. Run it again once that run is done. The check
+happens only when the copy starts. A Main or Release run that begins after that can still
 publish beside the copy, so hold merges to `main` and releases until the copy
 finishes.
 
@@ -152,7 +152,16 @@ libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<pa
    Once either registry has them, the `attach` job attaches the jars from
    that same source to the release.
 
+   A tag without the artifact's module, such as one from before
+   libgit4j-lfs existed, publishes nothing for that artifact.
+
 A release is not published unless every platform in the matrix passed.
+
+The two artifacts publish independently. libgit4j-lfs depends on libgit4j-api
+of the same version, so if the api fails while lfs reaches Central, the lfs
+release cannot be resolved until the api is published: run the Release
+workflow by hand with the tag, which copies or builds only what a registry
+lacks.
 
 To publish an existing release again, for example after Central rejected an
 upload, run the Release workflow by hand with the release's tag. It skips the

@@ -33,8 +33,8 @@ parent pom's modules. See
 Until every example planned for 0.3.0 works, libgit4j publishes snapshots
 only, and only to GitHub Packages: `<libgit2.build>` ends in `-SNAPSHOT`, such
 as `4-SNAPSHOT`, and the api depends on that same snapshot. Every merge into
-`main` deploys `libgit4j-api` and `libgit4j-lfs` at `<revision>`, and a merge that builds a new
-libgit4j-libgit2 deploys it first. Nothing goes to Maven Central, and no
+`main` deploys `libgit4j-api` and `libgit4j-lfs` at `<revision>`, and a merge
+that builds a new libgit4j-libgit2 deploys it first. Nothing goes to Maven Central, and no
 `libgit2-v<version>` GitHub release or bump pull request is made. Releases
 already on Central, such as `2.0.0-rc.1-3`, stay as they are. Outside the
 phase, a merge deploys no snapshot.
@@ -84,7 +84,8 @@ release libgit4j while the api depends on a snapshot.
 
 ## Two release cycles
 
-libgit4j publishes two artifacts with independent versions:
+libgit4j publishes three artifacts in two release cycles; libgit4j-lfs shares
+libgit4j-api's version:
 
 | Artifact | Version | Released |
 |----------|---------|----------|
