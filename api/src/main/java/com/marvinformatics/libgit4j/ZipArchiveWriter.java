@@ -39,7 +39,7 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
   private static final long MAX_16 = 0xffff;
   private static final long MAX_32 = 0xffffffffL;
 
-  private record Local(int method, long crc, long compressedSize, int versionNeeded) {}
+  private record LocalHeader(int method, long crc, long compressedSize, int versionNeeded) {}
 
   private final OutputStream out;
   private final int unixTime;
@@ -78,7 +78,7 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
     long size = content.byteSize();
     long offset = written;
 
-    Local local =
+    LocalHeader local =
         streamed ? writeStreamed(name, flags, content, regular) : writeBuffered(name, flags, content, regular);
 
     ByteBuffer zip64 = buffer(24);
@@ -137,7 +137,7 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
     out.flush();
   }
 
-  private Local writeBuffered(byte[] name, int flags, MemorySegment content, boolean regular) throws IOException {
+  private LocalHeader writeBuffered(byte[] name, int flags, MemorySegment content, boolean regular) throws IOException {
     long size = content.byteSize();
     long crc = crc(content);
     ByteArrayOutputStream deflated = new ByteArrayOutputStream();
@@ -153,10 +153,11 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
     } else {
       Archiver.forEachChunk(content, this::emit);
     }
-    return new Local(deflate ? DEFLATED : STORED, crc, compressedSize, zip64 ? ZIP64_VERSION_NEEDED : VERSION_NEEDED);
+    int versionNeeded = zip64 ? ZIP64_VERSION_NEEDED : VERSION_NEEDED;
+    return new LocalHeader(deflate ? DEFLATED : STORED, crc, compressedSize, versionNeeded);
   }
 
-  private Local writeStreamed(byte[] name, int flags, MemorySegment content, boolean regular) throws IOException {
+  private LocalHeader writeStreamed(byte[] name, int flags, MemorySegment content, boolean regular) throws IOException {
     long size = content.byteSize();
     int method = regular && size > 0 ? DEFLATED : STORED;
     boolean zip64 = size > Integer.MAX_VALUE;
@@ -173,7 +174,7 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
     } else {
       emit(buffer(16).putInt(0x08074b50).putInt((int) crc).putInt((int) compressedSize).putInt((int) size).array());
     }
-    return new Local(method, crc, compressedSize, zip64 ? ZIP64_VERSION_NEEDED : VERSION_NEEDED);
+    return new LocalHeader(method, crc, compressedSize, zip64 ? ZIP64_VERSION_NEEDED : VERSION_NEEDED);
   }
 
   private void writeLocalHeader(
