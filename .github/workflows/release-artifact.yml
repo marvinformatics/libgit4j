@@ -29,6 +29,7 @@ jobs:
       contents: read
       packages: read
     outputs:
+      in-tag: ${{ steps.module.outputs.in-tag }}
       on-central: ${{ steps.registries.outputs.on-central }}
       complete: ${{ steps.registries.outputs.complete }}
       source: ${{ steps.registries.outputs.source }}
@@ -37,8 +38,22 @@ jobs:
         with:
           ref: refs/tags/${{ inputs.tag }}
 
+      - name: Publish nothing for an artifact whose module the tag predates
+        id: module
+        env:
+          MODULE: ${{ inputs.module }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -f "${MODULE}/pom.xml" ]]; then
+            echo "in-tag=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "${TAG} has no ${MODULE} module, so it publishes nothing for it"
+            echo "in-tag=false" >> "${GITHUB_OUTPUT}"
+          fi
+
       - name: Find which registries have it, and so where every publication takes its files from
         id: registries
+        if: steps.module.outputs.in-tag == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ARTIFACT: ${{ inputs.artifact }}
@@ -47,6 +62,7 @@ jobs:
 
   package:
     needs: registries
+    if: needs.registries.outputs.in-tag == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -90,7 +106,7 @@ jobs:
 
   publish:
     needs: [registries, package]
-    if: needs.registries.outputs.complete == 'false'
+    if: needs.registries.outputs.in-tag == 'true' && needs.registries.outputs.complete == 'false'
     uses: ./.github/workflows/publish.yml
     permissions:
       contents: read
@@ -116,7 +132,7 @@ jobs:
   attach:
     needs: [registries, package, publish]
     if: >-
-      !cancelled() && needs.package.result == 'success'
+      !cancelled() && needs.registries.outputs.in-tag == 'true' && needs.package.result == 'success'
       && (needs.publish.outputs.central == 'true' || needs.publish.outputs.github-packages == 'true'
       || needs.registries.outputs.source != 'build')
     runs-on: ubuntu-24.04

@@ -23,7 +23,6 @@ jobs:
     permissions:
       contents: read
       checks: read
-      packages: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
