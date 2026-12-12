@@ -484,3 +484,15 @@ Append-only. One entry per ingest, newest last.
   ([#74](https://github.com/marvinformatics/libgit4j/pull/74), closed),
   passed all 27 checks, natives and offline test rows included
   ([snapshot phase](decisions/snapshot-phase.md)).
+- Owner dialog on explicit RSA keys over SSH: "Allow explicit RSA
+  (Recommended)": RSA works only when the caller hands one in, always with
+  `rsa-sha2-256` or `rsa-sha2-512`, as OpenSSH does; the docs steer to
+  ed25519. Recorded in [SSH through libssh2](decisions/ssh-libssh2.md) as the
+  owner's decision, replacing the manager-only wording.
+- From #80's review: the reason for the `Predicate<HostKey>` departure from
+  git2-rs's status enum is now inline in the SSH page and the master plan:
+  `key -> key.knownHost()` keeps libgit2's default,
+  `|| pinned.equals(key.fingerprint())` trusts a pinned key, a yes/no answer
+  covers every case, and the caller sees libgit2's `known_hosts` verdict.
+  MD5 and SHA-1 fingerprints are left out, as OpenSSH stopped showing them by
+  default in 6.8.
