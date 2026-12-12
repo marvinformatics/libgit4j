@@ -98,7 +98,7 @@ The per-area counts below are from #26.
 | Checkout of HEAD or an index, reset, unstage, merge bases | done in 0.3.0 | [#42](https://github.com/marvinformatics/libgit4j/pull/42) |
 | Merge in the work tree or in memory, read and resolve conflicts | done in 0.3.0 | [#43](https://github.com/marvinformatics/libgit4j/pull/43) |
 | Cherry-pick and revert, in the work tree or in memory | done in 0.3.0 | [#44](https://github.com/marvinformatics/libgit4j/pull/44) |
-| Rebase in the work tree or in memory; interactive rebase deferred | done in 0.3.0 | [#45](https://github.com/marvinformatics/libgit4j/pull/45) |
+| Rebase in the work tree or in memory; interactive rebase follows (see below) | done in 0.3.0 | [#45](https://github.com/marvinformatics/libgit4j/pull/45) |
 | Stash: save, list, apply, pop, drop | done in 0.3.0 | [#46](https://github.com/marvinformatics/libgit4j/pull/46) |
 | Reflog: read and edit | done in 0.3.0 | [#47](https://github.com/marvinformatics/libgit4j/pull/47) |
 | ls-remote and push options | done in 0.3.0 | [#48](https://github.com/marvinformatics/libgit4j/pull/48) |
@@ -157,13 +157,14 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
+| Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
 | LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 
 The rest of that list, each to check against the headers: tags reachable
 from a branch, children of a commit and history graphs, show an object, diff
 hunks and lines and diffs of blobs or buffers, submodule sync, pack-refs,
 clone into memory, and SSH keys through the API (libgit2's `exec` SSH uses
-the system `ssh`). Interactive rebase is deferred past 0.3.0. Tasks libgit2
+the system `ssh`). Tasks libgit2
 cannot do are listed under
 [what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
 
@@ -217,7 +218,7 @@ Each agent has its own worktree, Maven repository and ports. Each rebases on
 | libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): exposes everything libgit2 offers, the first release that binds every exported symbol | published 2026-12-12 by Main run 48909307494 (on 71196cc, #29's merge) under the flow before #31, with the `libgit2-v2.0.0-rc.1-3` release: signed on Central, and on GitHub Packages without `.asc`. Main run 48912947131 added the `.asc` files to GitHub Packages; its compare passed and all eight files are identical on both registries |
 | libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. Its `.asc` files are to be added there, and it is to be published to Central for the first time, with the same single signing |
 | libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | GitHub release `v0.2.0`, cut at 3b5dd1a against rc.1-2. Published to Central and GitHub Packages by release run 48912961281: all eight files byte-identical, compare passed. The first publish run failed when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip` failed; #31 restores the wrapper from the cache instead. See [one big release](../decisions/one-big-release.md) |
-| libgit4j 0.3.0: JGit parity, interactive rebase deferred, against libgit4j-libgit2 rc.1-3 ([#32](https://github.com/marvinformatics/libgit4j/pull/32)) | #40 to #49 merged. To be cut as `v0.3.0` to Central and GitHub Packages, signatures checked on both, once every JGit task libgit2 can do works ([still needed for 0.3.0](#still-needed-for-030)). `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
+| libgit4j 0.3.0: JGit parity, interactive rebase included, against libgit4j-libgit2 rc.1-3 ([#32](https://github.com/marvinformatics/libgit4j/pull/32)) | #40 to #49 merged. To be cut as `v0.3.0` to Central and GitHub Packages, signatures checked on both, once every JGit task libgit2 can do works ([still needed for 0.3.0](#still-needed-for-030)). `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 
 ## What libgit2 itself cannot do
 

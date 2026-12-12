@@ -226,3 +226,9 @@ Append-only. One entry per ingest, newest last.
   design note; C does LFS end to end, the api's filter and pre-push hooks
   (moved from B) and then the `libgit4j-lfs` module. Master plan Delivery
   section updated.
+- Manager's decision, from "Full JGit parity first": interactive rebase is
+  in 0.3.0. "Deferred" came from the superseded "After the next PR" order;
+  JGit has interactive rebase, so squash, fixup, reword and edit are in if
+  libgit2's rebase API can do them, and only exec is out. Updated
+  [one big release](decisions/one-big-release.md), the 0.3.0 milestone and
+  the "Still needed for 0.3.0" list. This settles the question raised above.
