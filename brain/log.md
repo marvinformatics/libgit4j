@@ -173,3 +173,19 @@ Append-only. One entry per ingest, newest last.
 - Correction to the "After the next PR" entry above: "the JGit-parity list"
   in that question was the manager's wording. It narrowed the owner's
   2026-12-11 order, and the owner corrected it.
+- Owner: "Why pushing sha 256 can't be done? To test if we can clone sha256
+  we need to push it too, right?" Manager's facts: libgit2's push never sends
+  the `object-format` capability (`smart_protocol.c`, `gen_pktline`), which
+  git's `receive-pack` requires for SHA-256, so libgit2 doesn't yet rather
+  than can't; SHA-256 clone and fetch are tested over HTTP from git-CLI
+  fixtures served by `git http-backend`, without pushing.
+- Owner dialog on that fix: "Upstream only, wait". No local libgit2 patches;
+  the fix goes to libgit2 and `NOT_SUPPORTED` stays until a libgit2 release
+  has it. SHA-256 push stays local-only for 0.3.0. New
+  [upstream fixes](decisions/upstream-libgit2-fixes.md); the master plan's
+  "cannot do" entry now says the upstream PR is pending.
+- Owner: "PRs that are brain only need a much lighter build. No need to build
+  java code on .md changes". New
+  [light CI for docs-only PRs](decisions/light-ci-for-docs-only.md): only the
+  brain validation runs and `ci` still reports; a CI PR after #50 implements
+  it.

@@ -164,6 +164,7 @@ cannot do are listed under
 | Vanilla GitHub-hosted runners, cached JDK, wrapper and repository | done | [#16](https://github.com/marvinformatics/libgit4j/pull/16), [#18](https://github.com/marvinformatics/libgit4j/pull/18), [CI and caching](../concepts/ci-and-caching.md) |
 | Only `main` saves caches; PRs restore main's nearest cache and pass a pack to the test rows | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [CI and caching](../concepts/ci-and-caching.md) |
 | Automatic re-runs of macOS jobs GitHub never gives a runner (`macos-runner-retry.yml`) | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [macOS runner capacity](../decisions/macos-runner-capacity.md) |
+| Brain-only and markdown-only PRs run only the brain validation; `ci` still reports | planned, a CI PR after #50 | [light CI for docs-only PRs](../decisions/light-ci-for-docs-only.md) |
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
 | Publish to GitHub Packages in parallel with Central, every registry taking a version's files from whichever registry has it | done; first run after merge in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
 | Same artifacts and `.asc` signatures on every registry, checksums equal by value: sign each version once, verify across registries | done in [#31](https://github.com/marvinformatics/libgit4j/pull/31); adding the missing GitHub Packages files for rc.1-1, rc.1-2 and 0.1.0 is planned | [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
@@ -186,10 +187,13 @@ Found by the tests, with libgit4j's answer:
 
 - **No protocol v2.** libgit2 never sends `Git-Protocol`; SHA-256 is negotiated
   over protocol v0.
-- **SHA-256 push over HTTP or SSH.** The smart transport never sends git's
-  `object-format` capability, so `git receive-pack` refuses. `Remote.push`
-  fails up front with `NOT_SUPPORTED`; local paths and `file://` work
-  ([#20](https://github.com/marvinformatics/libgit4j/pull/20)).
+- **SHA-256 push over HTTP or SSH: libgit2 doesn't send `object-format` on
+  push; upstream PR pending.** `gen_pktline` in `smart_protocol.c` never
+  sends the capability, and `git receive-pack` requires it for SHA-256.
+  `Remote.push` fails up front with `NOT_SUPPORTED` until a libgit2 release
+  has the fix; local paths and `file://` work
+  ([#20](https://github.com/marvinformatics/libgit4j/pull/20),
+  [upstream fixes](../decisions/upstream-libgit2-fixes.md)).
 - **Shallow fetch over the local transport** (`file://`) fails with
   `NOT_SUPPORTED`. A plain local path clone ignores the depth, as git does.
 - **Shallow SHA-256 clone through `git_clone`** fails ("invalid parent OID"):
@@ -244,9 +248,10 @@ external diff and merge tools, name-rev, LFS, and serving repositories.
 ### Worth reporting upstream
 
 The owner asked whether to raise libgit2 issues upstream (dialog on PR #2).
-None has been filed. Candidates: the shallow SHA-256 grafts bug, the missing
-`object-format` capability in push, and the local transport ignoring the push
-URL.
+libgit2 bugs are fixed upstream and never patched locally
+([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Pending: a PR
+for the missing `object-format` capability in push. Other candidates: the
+shallow SHA-256 grafts bug and the local transport ignoring the push URL.
 
 ## Open questions
 
