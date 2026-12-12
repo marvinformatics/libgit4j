@@ -17,6 +17,19 @@ None.
 
 ## Resolved
 
+### The Git facade's shape: constructor methods, then a context and builders
+
+- 2026-12-12: "Maybe constructor methods.", read as `Git.of(...)` static
+  factories.
+- 2026-12-12: "I was thinking an api like this: var git = Git.local(); or
+  var git = Git.builder().withIdentity(...).withSigner(...).withConfigs(...)
+  .build(); …"
+
+**Resolution (owner, 2026-12-12):** the later message supersedes the
+factories: a `Git.local()` or `Git.builder()` context, `open` or `clone`
+for the repository-bound object, and command builders that act on
+`call()`. See [Git facade](decisions/git-facade.md).
+
 ### Fold `Index` into `Repository`, or keep the git2-rs-shaped core
 
 - Root AGENTS.md, API rules: "The core is git2-rs-shaped. LibGit2Sharp-style
