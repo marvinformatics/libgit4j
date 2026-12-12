@@ -67,7 +67,7 @@ and pages.
 |:-------|:-----------------------|:-------|
 | `libgit2/` | `libgit4j-libgit2`, `com.marvinformatics.libgit4j.libgit2`: libgit2 for six platforms and the per-OS bindings | done; see [the libgit2 module](../concepts/libgit2-module.md) |
 | `api/` | `libgit4j-api`, `com.marvinformatics.libgit4j`: the public API | done, with public filter and pre-push hooks for LFS ([#57](https://github.com/marvinformatics/libgit4j/pull/57)) |
-| `lfs/` | `libgit4j-lfs`, `com.marvinformatics.libgit4j.lfs`: opt-in LFS | in progress for 0.3.0 (#76, changes requested); see [LFS module](../decisions/lfs-module.md) |
+| `lfs/` | `libgit4j-lfs`, `com.marvinformatics.libgit4j.lfs`: opt-in LFS | in progress for 0.3.0 (#76, fixed, in re-review); see [LFS module](../decisions/lfs-module.md) |
 | `tests/` | `libgit4j-tests`: integration tests, never published | done |
 
 ## Feature areas
@@ -125,6 +125,7 @@ The per-area counts below are from #26.
 | ls-remote and push options | done in 0.3.0 | [#48](https://github.com/marvinformatics/libgit4j/pull/48) |
 | A credentials request with no credentials given is `AUTH` on every platform | done in 0.3.0 | [#49](https://github.com/marvinformatics/libgit4j/pull/49) |
 | Only authentication failures after a refused credentials request become `AUTH`, with libgit2's error as the cause | in progress | [#50](https://github.com/marvinformatics/libgit4j/pull/50) |
+| Commit show accessors, children and tags reached as documented compositions, commit-graph writing (SHA-256 refused) | done in 0.3.0 | [#69](https://github.com/marvinformatics/libgit4j/pull/69) |
 
 ### API still to wrap
 
@@ -182,12 +183,13 @@ in the manager's question that libgit2 can do:
 | Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Children of a commit and tags a branch reaches, as documented compositions, since libgit2 has no API for either | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
-| Submodule sync; submodule deinit, built by hand to match git since libgit2 has none, refusing a submodule with an embedded `.git` directory with `NOT_SUPPORTED` even with force (manager's decision: deleting it would destroy history); update after deinit reuses `.git/modules`; public `Config.remove` and `removeMultivar` | in review ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
-| `Repository.packRefs()` and a `PackBuilder`, covering `pack-refs --all` and `repack -a` without `-d`; gc goes under "Not supported" (manager's decision; see [below](#what-libgit2-itself-cannot-do)) | in review ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
-| Archive, name-rev | planned, next in group 6 |
+| Submodule sync; submodule deinit, built by hand to match git since libgit2 has none, refusing a submodule with an embedded `.git` directory with `NOT_SUPPORTED` even with force (manager's decision: deleting it would destroy history); update after deinit reuses `.git/modules`; public `Config.remove` and `removeMultivar` | changes requested ([#72](https://github.com/marvinformatics/libgit4j/pull/72)): deinit can crash the JVM on a value-less submodule config key (libgit2's regex on a NULL value), and empties an uncloned submodule folder where git refuses |
+| `Repository.packRefs()` and a `PackBuilder`, covering `pack-refs --all` and `repack -a` without `-d`; gc goes under "Not supported" (manager's decision; see [below](#what-libgit2-itself-cannot-do)) | changes requested ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
+| Archive, with attributes taken from the archived tree only, never the index or work tree | changes requested ([#77](https://github.com/marvinformatics/libgit4j/pull/77)) |
+| Name-rev | planned, next in group 6 |
 | SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the libssh2 `libgit2/` PR: default keys from the agent, then ed25519, then ECDSA, never RSA automatically; an explicit RSA key works, SHA-2 only (owner's decision, "Allow explicit RSA (Recommended)"); a `Predicate<HostKey>` host-key check instead of git2-rs's status enum, since `key -> key.knownHost()` keeps libgit2's default, `|| pinned.equals(key.fingerprint())` trusts a pinned key, and the caller sees libgit2's `known_hosts` verdict; SHA-256 fingerprints only: MD5 and SHA-1 fingerprints are left out; OpenSSH has shown SHA-256 by default since 6.8, replacing MD5; `Libgit4j` home-directory methods (manager's decisions) | planned, agent A's PR 2; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
-| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs. Module PR back with changes requested ([#76](https://github.com/marvinformatics/libgit4j/pull/76)): all HTTP through Feign, uploads held in memory (owner's choice, a Feign streaming issue to follow), so objects over 2 GiB must fail with a clear error, a size check #76 still has to add; server-supplied oids and paths never trusted; no ssh `git-lfs-authenticate`, non-`basic` transfer adapters, locking or prune. Release wiring follows [#66](https://github.com/marvinformatics/libgit4j/pull/66); see [LFS module](../decisions/lfs-module.md) | in progress |
+| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs. Module PR fixed, in re-review ([#76](https://github.com/marvinformatics/libgit4j/pull/76)): all HTTP through Feign, uploads held in memory (owner's choice; streaming tracked upstream in [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)), so objects over 2,147,483,639 bytes fail the push before any reference moves, with an error naming the limit and #2734; server-supplied oids and paths never trusted; no ssh `git-lfs-authenticate`, non-`basic` transfer adapters, locking or prune. Release wiring follows [#66](https://github.com/marvinformatics/libgit4j/pull/66); see [LFS module](../decisions/lfs-module.md) | in progress |
 | Filter moves from libgit2's deprecated `apply` callback and `git_buf_grow` ([#57](https://github.com/marvinformatics/libgit4j/pull/57), merged) to the `stream` callback, once a `libgit2/` PR generates the 91 struct-field function types the generator skipped, `git_writestream`'s among them (agent C's bindings PR, [#82](https://github.com/marvinformatics/libgit4j/pull/82), the first libgit4j-libgit2 snapshot, `2.0.0-rc.1-4-SNAPSHOT`); this ends the full-file buffering that large LFS files can't afford (manager's decision; see [LFS module](../decisions/lfs-module.md)) | planned, agent C, before 0.3.0 |
 
 The rest of that list, to check against the headers: clone into memory.
@@ -237,9 +239,8 @@ extra agent to LFS". The split as the manager runs it:
   moved here from agent B. The filter and pre-push hooks are done
   ([#57](https://github.com/marvinformatics/libgit4j/pull/57)); next, a
   `libgit2/` PR binding the skipped struct-field function types, then the
-  filter's move to the `stream` callback. The module itself is back with
-  changes requested
-  ([#76](https://github.com/marvinformatics/libgit4j/pull/76)).
+  filter's move to the `stream` callback. The module itself is fixed, in
+  re-review ([#76](https://github.com/marvinformatics/libgit4j/pull/76)).
 
 The groups:
 

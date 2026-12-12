@@ -518,3 +518,25 @@ Append-only. One entry per ingest, newest last.
 - [#69](https://github.com/marvinformatics/libgit4j/pull/69) merged as
   723c6a7: show a commit, children and the tags a branch reaches, and
   commit-graph file writing are done in the master plan. #72 is still open.
+- From #84's review: the master plan's "API wrapped so far" gains a #69 row,
+  and two long lines are re-wrapped.
+- Statuses: #72's re-review came back with changes requested: deinit can
+  crash the JVM on a value-less submodule config key (libgit2's regex on a
+  NULL value), and it empties an uncloned submodule folder where git
+  refuses. [#77](https://github.com/marvinformatics/libgit4j/pull/77),
+  archive, came back with changes requested: attributes must come from the
+  archived tree only, not the index or work tree. Agent B is fixing both.
+- The Feign streaming issue the owner asked for already exists, so agent C
+  opened none: [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)
+  (open, 51 comments) is recorded as the tracking issue in
+  [LFS module](decisions/lfs-module.md), with feign#220 open since 2015 and
+  Feign PRs #3360 and #3396 merged in 14.x making `Request.Body`
+  streaming-ready. `docs/lfs.md` and #76's over-limit error link #2734.
+- #76 now has the upload size check: an object over 2,147,483,639 bytes
+  fails the push before any reference moves, with an error naming the
+  object, its size, the limit and #2734.
+- Correction: #76's head b689082 already has the oid trust fix (`LocalStore`
+  rejects anything but 64 lowercase hex; only batch answers matching the
+  requested oid and size are acted on; an IT covers a hostile path) and the
+  fail-closed extension start (the first failure cached and rethrown,
+  without the class lock). #76 is fixed, in re-review, not outstanding.

@@ -50,7 +50,8 @@ sources:
 - One `libgit2/` PR builds it and publishes the next libgit4j-libgit2,
   first expected as `2.0.0-rc.1-4`; the number shifts if another `libgit2/`
   PR lands first ([libgit2 versioning](libgit2-versioning.md)). Agent C's
-  bindings PR ([#82](https://github.com/marvinformatics/libgit4j/pull/82)) takes `2.0.0-rc.1-4-SNAPSHOT`, so the libssh2 PR follows at
+  bindings PR ([#82](https://github.com/marvinformatics/libgit4j/pull/82))
+  takes `2.0.0-rc.1-4-SNAPSHOT`, so the libssh2 PR follows at
   `2.0.0-rc.1-5-SNAPSHOT` ([snapshot phase](snapshot-phase.md)).
 - Then the api wraps SSH keys and host-key checks, for JGit parity in 0.3.0.
   Agent A owns both; see the [master plan](../plan/master-plan.md).

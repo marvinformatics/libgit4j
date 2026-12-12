@@ -12,6 +12,7 @@ sources:
   - manager 2026-12-12 on #76's review (oid trust, extension start)
   - https://github.com/marvinformatics/libgit4j/pull/78
   - https://github.com/marvinformatics/libgit4j/pull/57
+  - https://github.com/OpenFeign/feign/issues/2734
 ---
 
 # LFS is an opt-in module with a Feign client, active through ServiceLoader
@@ -45,10 +46,17 @@ sources:
 - **Uploads are held in memory**, since Feign sends a request body as one
   byte array; downloads stream. The owner chose this over sending uploads
   through the JDK HttpClient, and asked for an upstream Feign issue
-  requesting streaming request bodies; its URL is to follow. The manager
-  added that an object over 2 GiB must fail with a clear error and the limit
-  be documented. #76 still has to add that size check: today `readAllBytes`
-  throws `OutOfMemoryError`.
+  requesting streaming request bodies. Agent C found it already tracked, so
+  none was opened: [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)
+  is the tracking issue (open, 51 comments), with
+  [OpenFeign/feign#220](https://github.com/OpenFeign/feign/issues/220) open
+  since 2015. Feign PRs #3360 and #3396, merged in the 14.x branch, make
+  `Request.Body` streaming-ready. `docs/lfs.md` and the over-limit error
+  link #2734.
+- **Upload size limit** (the manager's addition): #76 checks the size, so an
+  object over 2,147,483,639 bytes fails the push before any reference moves,
+  with an error naming the object, its size, the limit and #2734. The limit
+  is documented in `docs/lfs.md`.
 - **Public hooks in the api:** `libgit4j-api` has a public filter hook and
   a pre-push hook for the module to build on
   ([#57](https://github.com/marvinformatics/libgit4j/pull/57)).
@@ -79,9 +87,12 @@ sources:
 
 ## What #76 builds
 
-[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, back
-with changes requested (the oid trust fix, the size check and the
-extension start rules above):
+[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2. The
+oid trust fix, the extension start rules and the size check above are fixed
+in #76, in re-review (head b689082): `LocalStore` rejects anything but 64
+lowercase hex, only batch answers matching the requested oid and size are
+acted on, an IT covers a hostile path, and the first extension failure is
+cached and rethrown without the class lock. It builds:
 
 - the opt-in `libgit4j-lfs` module: Feign 13.19 on the JDK HttpClient,
   Gson 2.15.0, extensions found through `ServiceLoader`;
