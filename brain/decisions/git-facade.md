@@ -8,6 +8,7 @@ sources:
   - owner dialog 2026-12-12 "Overload constructor"
   - owner 2026-12-12 "Maybe constructor methods."
   - owner 2026-12-12 "I was thinking an api like this"
+  - owner 2026-12-12 "for each command, return a result type"
 ---
 
 # Git commands through a separate Git facade over the git2-rs core
@@ -53,6 +54,13 @@ sources:
 
   I would like this for most commands available on git... you probably know what the top 20 most popular git commands, start there
   ```
+- 2026-12-12, on results: "for each command, return a result type that
+  hold the git command string that would be executed and the text output
+  for that. so a toString() would pretty print the gitCommand + the
+  output. And with methods that allow extract the details from result.
+  I'm not sure if it's a single result, or each command holds it's own
+  result type. the output don't need to match verbatin the git command
+  output... just broad brushes"
 
 ## Decision
 
@@ -81,6 +89,18 @@ sources:
   `commit.gpgSign`, `gpg.format=ssh`, `user.signingKey`) is still open: the
   owner has not answered that question.
 - **Scope:** the top ~20 git commands first, then most git commands.
+- **Results:** every command returns a result that carries the git
+  command line it stands for and a broad-brush text output, not git's
+  verbatim output. The owner left one type or one per command open; the
+  manager chose, and the owner may override:
+  - a common `GitResult` interface with `command()`, the equivalent git
+    command line, and `output()`; `toString()` is `$ command`, a newline,
+    then the output;
+  - each command returns its own record implementing it, such as
+    `CommitResult`, `PushResult`, `StatusResult` and `LogResult`, with
+    accessors for the details;
+  - `command()` and `output()` never hold secrets: no URL userinfo, tokens
+    or key material.
 - **Who and when:** agent B, in batches, after #105 and the signing
   follow-up. The first batch: init, clone, add, rm, mv, commit, status,
   log, diff, show; branch, checkout/switch, restore, reset, tag; fetch,

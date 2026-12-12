@@ -825,3 +825,12 @@ Append-only. One entry per ingest, newest last.
   Packages, answering the open question in the 48993098998 correction
   above. It still resolved the release plugins from Central; #114 fixes
   that. Recorded in [snapshot phase](decisions/snapshot-phase.md).
+- Owner: "for each command, return a result type that hold the git command
+  string that would be executed and the text output for that", with a
+  pretty `toString()`, detail accessors and broad-brush output, leaving
+  one type or one per command open. Manager's choice, open to the owner's
+  override: a common `GitResult` interface (`command()`, `output()`,
+  `toString()` as `$ command` then the output), a typed record per command
+  (`CommitResult`, `PushResult`, `StatusResult`, `LogResult`…), and no
+  secrets in either. Recorded in [Git facade](decisions/git-facade.md) and
+  the master-plan row.
