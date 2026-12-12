@@ -173,3 +173,38 @@ Append-only. One entry per ingest, newest last.
 - Correction to the "After the next PR" entry above: "the JGit-parity list"
   in that question was the manager's wording. It narrowed the owner's
   2026-12-11 order, and the owner corrected it.
+- Owner: "Why pushing sha 256 can't be done? To test if we can clone sha256
+  we need to push it too, right?" Manager's facts: libgit2's push never sends
+  the `object-format` capability (`smart_protocol.c`, `gen_pktline`), which
+  git's `receive-pack` requires for SHA-256, so libgit2 doesn't yet rather
+  than can't; SHA-256 clone and fetch are tested over HTTP from git-CLI
+  fixtures served by `git http-backend`, without pushing.
+- Owner dialog on that fix: "Upstream only, wait". No local libgit2 patches;
+  the fix goes to libgit2 and `NOT_SUPPORTED` stays until a libgit2 release
+  has it. SHA-256 push stays local-only for 0.3.0. New
+  [upstream fixes](decisions/upstream-libgit2-fixes.md); the master plan's
+  "cannot do" entry now says the upstream PR is pending.
+- Owner: "PRs that are brain only need a much lighter build. No need to build
+  java code on .md changes". New
+  [light CI for docs-only PRs](decisions/light-ci-for-docs-only.md): only the
+  brain validation runs and `ci` still reports; a CI PR after #50 implements
+  it.
+- Owner: "What about LFS support?" Manager's facts: libgit2 has no LFS and
+  runs no external filter commands, but its filter API (`git_filter_register`
+  and friends) is bound, so libgit4j can build LFS in Java as JGit's
+  `org.eclipse.jgit.lfs` does. Owner dialog: "In 0.3.0, last (Recommended)".
+  LFS moves from the master plan's "cannot do" list, where it was wrongly
+  listed as impossible, to the last row of "Still needed for 0.3.0";
+  [feature complete](decisions/feature-complete.md) says the same.
+- Owner: "If you need to write a LFS client, use feign and consider doing LFS
+  on its own module, so opt in". New [LFS module](decisions/lfs-module.md):
+  `libgit4j-lfs` (`com.marvinformatics.libgit4j.lfs`), opt-in, its LFS HTTP
+  client written with Feign, active through `ServiceLoader` once on the
+  classpath. `libgit4j-api` takes no Feign dependency and grows public filter
+  and pre-push hooks for it. The master plan gets a Modules section.
+- From #54's review: the owner said "consider" a module of its own; the
+  manager settled it as a separate module, and `ServiceLoader` activation is
+  the manager's design. The other bindings ship no LFS in core, and
+  LibGit2Sharp users plug it in through the filter API. The light-CI rule is
+  #52's: only `.md` changes, except `docs/examples.md` and anything under
+  `libgit2/`.

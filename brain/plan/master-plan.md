@@ -11,6 +11,8 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/31
   - owner dialog 2026-12-12 "After the next PR (Recommended)"
   - owner dialog 2026-12-12 "Full JGit parity first (Recommended)"
+  - owner dialog 2026-12-12 "In 0.3.0, last (Recommended)"
+  - owner 2026-12-12 "If you need to write a LFS client, use feign"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
 ---
@@ -44,6 +46,15 @@ and pages.
   see [the libgit2 module](../concepts/libgit2-module.md).
 - **Documented by tested examples**; see
   [docs by tested examples](../decisions/docs-by-tested-examples.md).
+
+## Modules
+
+| Module | Artifact and JPMS name | Status |
+|:-------|:-----------------------|:-------|
+| `libgit2/` | `libgit4j-libgit2`, `com.marvinformatics.libgit4j.libgit2`: libgit2 for six platforms and the per-OS bindings | done; see [the libgit2 module](../concepts/libgit2-module.md) |
+| `api/` | `libgit4j-api`, `com.marvinformatics.libgit4j`: the public API | done; public filter and pre-push hooks for LFS planned |
+| `lfs/` | `libgit4j-lfs`, `com.marvinformatics.libgit4j.lfs`: opt-in LFS | planned for 0.3.0, last; see [LFS module](../decisions/lfs-module.md) |
+| `tests/` | `libgit4j-tests`: integration tests, never published | done |
 
 ## Feature areas
 
@@ -144,6 +155,7 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
+| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 
 The rest of that list, each to check against the headers: tags reachable
 from a branch, children of a commit and history graphs, show an object, diff
@@ -164,6 +176,7 @@ cannot do are listed under
 | Vanilla GitHub-hosted runners, cached JDK, wrapper and repository | done | [#16](https://github.com/marvinformatics/libgit4j/pull/16), [#18](https://github.com/marvinformatics/libgit4j/pull/18), [CI and caching](../concepts/ci-and-caching.md) |
 | Only `main` saves caches; PRs restore main's nearest cache and pass a pack to the test rows | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [CI and caching](../concepts/ci-and-caching.md) |
 | Automatic re-runs of macOS jobs GitHub never gives a runner (`macos-runner-retry.yml`) | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [macOS runner capacity](../decisions/macos-runner-capacity.md) |
+| PRs that change only `.md` files (not `docs/examples.md`, nothing under `libgit2/`) run only the brain validation; `ci` still reports | in progress, [#52](https://github.com/marvinformatics/libgit4j/pull/52) | [light CI for docs-only PRs](../decisions/light-ci-for-docs-only.md) |
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
 | Publish to GitHub Packages in parallel with Central, every registry taking a version's files from whichever registry has it | done; first run after merge in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
 | Same artifacts and `.asc` signatures on every registry, checksums equal by value: sign each version once, verify across registries | done in [#31](https://github.com/marvinformatics/libgit4j/pull/31); adding the missing GitHub Packages files for rc.1-1, rc.1-2 and 0.1.0 is planned | [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
@@ -186,10 +199,13 @@ Found by the tests, with libgit4j's answer:
 
 - **No protocol v2.** libgit2 never sends `Git-Protocol`; SHA-256 is negotiated
   over protocol v0.
-- **SHA-256 push over HTTP or SSH.** The smart transport never sends git's
-  `object-format` capability, so `git receive-pack` refuses. `Remote.push`
-  fails up front with `NOT_SUPPORTED`; local paths and `file://` work
-  ([#20](https://github.com/marvinformatics/libgit4j/pull/20)).
+- **SHA-256 push over HTTP or SSH: libgit2 doesn't send `object-format` on
+  push; upstream PR pending.** `gen_pktline` in `smart_protocol.c` never
+  sends the capability, and `git receive-pack` requires it for SHA-256.
+  `Remote.push` fails up front with `NOT_SUPPORTED` until a libgit2 release
+  has the fix; local paths and `file://` work
+  ([#20](https://github.com/marvinformatics/libgit4j/pull/20),
+  [upstream fixes](../decisions/upstream-libgit2-fixes.md)).
 - **Shallow fetch over the local transport** (`file://`) fails with
   `NOT_SUPPORTED`. A plain local path clone ignores the depth, as git does.
 - **Shallow SHA-256 clone through `git_clone`** fails ("invalid parent OID"):
@@ -237,16 +253,20 @@ Found while wrapping the 0.3.0 areas:
 
 JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
 closes: garbage collection, pull as one call, submodule deinit, archive,
-external diff and merge tools, name-rev, LFS, and serving repositories.
+external diff and merge tools, name-rev, and serving repositories. LFS was
+listed here wrongly: libgit2 has no LFS and runs no external filter
+commands, but its filter API lets libgit4j build LFS in Java, so it moved
+to [still needed for 0.3.0](#still-needed-for-030).
 `git clean` turned out to be a checkout with `removeUntracked` (#42).
 `docs/coming-from-jgit.md` lists the JGit tasks libgit4j does not cover yet.
 
 ### Worth reporting upstream
 
 The owner asked whether to raise libgit2 issues upstream (dialog on PR #2).
-None has been filed. Candidates: the shallow SHA-256 grafts bug, the missing
-`object-format` capability in push, and the local transport ignoring the push
-URL.
+libgit2 bugs are fixed upstream and never patched locally
+([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Pending: a PR
+for the missing `object-format` capability in push. Other candidates: the
+shallow SHA-256 grafts bug and the local transport ignoring the push URL.
 
 ## Open questions
 

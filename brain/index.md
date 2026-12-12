@@ -19,6 +19,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [git2-rs-shaped core with LibGit2Sharp sugar on top](decisions/git2-rs-core.md)
 - [Follow the consensus of git2-rs, LibGit2Sharp, pygit2 and Rugged](decisions/follow-other-bindings.md)
 - [No JGit-compatible module](decisions/jgit-compat-dropped.md)
+- [LFS is an opt-in module with a Feign client](decisions/lfs-module.md)
 - [Server timeouts are process-wide only](decisions/global-timeouts.md)
 - [Config search paths are public API](decisions/config-search-path.md)
 - [Handles are strong references, scoped with try-with-resources](decisions/strong-handles.md)
@@ -31,6 +32,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [libgit4j-libgit2 copies libgit2's version plus a build number](decisions/libgit2-versioning.md)
 - [One jar with libgit2 for six platforms and per-OS bindings](decisions/per-os-bindings.md)
 - [SSH through the system ssh binary](decisions/ssh-exec.md)
+- [libgit2 bugs are fixed upstream, never patched locally](decisions/upstream-libgit2-fixes.md)
 
 ### Code and tests
 
@@ -46,6 +48,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [CI on the most vanilla GitHub-hosted runners](decisions/vanilla-runners.md)
 - [macOS jobs may wait longer, re-run, or be merged past when GitHub has no runner](decisions/macos-runner-capacity.md)
 - [Apple Silicon CI rows run on macos-latest](decisions/macos-latest.md)
+- [Brain-only and markdown-only PRs run a light build](decisions/light-ci-for-docs-only.md)
 - [Publish to Maven Central and GitHub Packages in parallel](decisions/central-and-github-packages.md)
 - [Every registry holds the same files, checksums and signatures](decisions/identical-artifacts-and-signatures.md)
 - [0.1.0, 0.2.0 from main, then JGit parity as one big 0.3.0](decisions/one-big-release.md)

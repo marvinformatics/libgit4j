@@ -4,6 +4,8 @@ title: The API's bar is JGit feature parity for now; the bindings expose everyth
 updated: 2026-12-12
 sources:
   - owner dialog 2026-12-12 "Full JGit parity first (Recommended)"
+  - owner 2026-12-12 "What about LFS support?"
+  - owner dialog 2026-12-12 "In 0.3.0, last (Recommended)"
   - owner 2026-12-11T15:32
   - owner 2026-12-11T16:44
   - owner dialog 2026-12-11 on the feature-complete yardstick
@@ -29,6 +31,11 @@ sources:
   had called "the JGit-parity list" or once every JGit task libgit2 can do
   works: "Full JGit parity first (Recommended)". See
   [conflicts.md](../conflicts.md).
+- 2026-12-12: "What about LFS support?" Then, in a dialog, told that LFS can
+  be built in Java on libgit2's filter API in about 2 to 3 PRs: "In 0.3.0,
+  last (Recommended)". The option read: "It counts as JGit parity, since
+  JGit has LFS. It's built after the other parity groups, so the everyday
+  tasks land first, and 0.3.0 waits for it."
 
 ## Decision
 
@@ -39,8 +46,12 @@ sources:
   and `not-wrapped.txt` stay as the tracking list.
 - **libgit4j-libgit2** exposes everything libgit2 offers, starting with
   `2.0.0-rc.1-3` (#22); see [bind and wrap everything](bind-and-wrap-everything.md).
-- JGit examples libgit2 cannot do (such as gc or LFS) are out of scope; the
+- JGit examples libgit2 cannot do (such as gc) are out of scope; the
   [master plan](../plan/master-plan.md) lists them.
+- LFS is in 0.3.0, built last: libgit2 has no LFS, but libgit4j builds it in
+  Java on libgit2's filter API, as JGit's `org.eclipse.jgit.lfs` does, in the
+  opt-in `libgit4j-lfs` module ([LFS module](lfs-module.md)). It was first
+  listed as out of scope by mistake.
 
 The rule is in the root AGENTS.md, API rules.
 
