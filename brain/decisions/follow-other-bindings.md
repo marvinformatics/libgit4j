@@ -38,9 +38,8 @@ LibGit2Sharp, pygit2 and Rugged to help orient design decisions"
   consensus and is replaced by [libssh2](ssh-libssh2.md).
 - 2026-12-12: "Are there any other choices when building libgit2 that we must
   revisit/draw inspiration/follow consensus from other projects that use
-  libgit2". Every libgit2 build option is to be reviewed against the
-  consensus of the four, extending the decision behind libssh2. A research
-  agent is comparing them; no option is decided yet, and the master plan
-  tracks it.
+  libgit2". Every libgit2 build option was reviewed against the consensus of
+  the four, extending the decision behind libssh2; see
+  [libgit2 build options](libgit2-build-options.md).
 
 Related: [git2-rs core](git2-rs-core.md).

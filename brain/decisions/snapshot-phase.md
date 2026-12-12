@@ -41,7 +41,13 @@ sources:
 
 ## Replaced, for the phase
 
-The release cycles in [libgit2 versioning](libgit2-versioning.md) and the
-root AGENTS.md, Modules: merging a new libgit4j-libgit2 version publishes it
-to Central and GitHub Packages. The owner resolved that clash in the dialog
-above; see [conflicts.md](../conflicts.md).
+- The release cycles in [libgit2 versioning](libgit2-versioning.md) and the
+  root AGENTS.md, Modules: merging a new libgit4j-libgit2 version publishes
+  it to Central and GitHub Packages. The owner resolved that clash in the
+  dialog above; see [conflicts.md](../conflicts.md).
+- Root AGENTS.md, Modules: `compare-registries.yml` checking both registries,
+  and the `libgit2-v<version>` GitHub release meaning "on Central".
+- Root AGENTS.md, Build and test: the api resolving libgit4j-libgit2 from
+  Maven Central, and the warm-up being the only step that talks to Central.
+
+Agent A's CI PR updates the root AGENTS.md and `docs/` for the phase.

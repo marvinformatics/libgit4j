@@ -303,3 +303,25 @@ Append-only. One entry per ingest, newest last.
   not rc.1-3; agent B's SSH design note is done and dropped from its list;
   [SSH exec](decisions/ssh-exec.md)'s resolved question is cut to one
   line, its history kept here.
+- The libgit2 build-option review is done, against git2-rs libgit2-sys
+  0.19.0-rc.1+2.0.0-rc.1, pygit2 v1.21.0, Rugged v1.9.6 and
+  LibGit2Sharp.NativeBinaries 2.0.324. New
+  [libgit2 build options](decisions/libgit2-build-options.md):
+  - kept, as the consensus: SecureTransport, WinHTTP, sha1dc, SHA-256 on the
+    HTTPS backend, NTLM, builtin regex, llhttp and xdiff, deprecated APIs,
+    hidden symbols, and Linux CA lookup with the distro fallback;
+  - manager decisions, in the libssh2 PR: Negotiate on macOS, libssh2 on
+    static OpenSSL on all six platforms (not WinCNG: no ed25519),
+    `no-autoload-config` on macOS and Windows, no DSA or SHA-1 `ssh-rsa`,
+    strict `known_hosts`, keyboard-interactive layouts bound;
+  - owner dialogs: "Add musl in 0.3.0 (Recommended)" and "Keep static +
+    auto-bump (Recommended)". linux-musl and the OpenSSL and libssh2
+    auto-bump are 0.3.0 items for agent A, after the libssh2 PR.
+  [SSH through libssh2](decisions/ssh-libssh2.md) now says OpenSSL on all
+  six platforms instead of the owner's option's WinCNG, raised with the
+  manager.
+- From #64's review: [snapshot phase](decisions/snapshot-phase.md) lists
+  every root AGENTS.md line the phase replaces (compare-registries and
+  `libgit2-v` meaning "on Central", the api resolving from Central, the
+  warm-up talking to Central) and says agent A's CI PR updates AGENTS.md and
+  `docs/`. [SSH exec](decisions/ssh-exec.md) drops its superseded banner.
