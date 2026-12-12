@@ -67,6 +67,9 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `open(path)` | | Open an existing repository; the object format is detected |
 | `clone(url, path)` | `git clone` | Zero-config clone; see `CloneBuilder` |
 | `addRemote(name, url)`, `findRemote(name)` | `git remote add` | Create or look up a remote |
+| `remotes()`, `remoteDelete(name)`, `remoteRename(name, newName)` | `git remote`, `git remote remove`, `git remote rename` | List, remove or rename remotes with their remote-tracking branches; rename returns the non-default fetch refspecs it left alone, and refuses with `NOT_SUPPORTED` a remote that has its default fetch refspec and others, which libgit2 would rename only halfway |
+| `remoteSetUrl(name, url)`, `remoteSetPushUrl(name, url)` | `git remote set-url [--push]` | Change the URLs in the config; a `null` push URL removes it |
+| `remoteAddFetch(name, refspec)`, `remoteAddPush(name, refspec)`, `remoteSetAutotag(name, Tags)` | `git remote set-branches --add`, `git config remote.<name>.tagOpt` | Add refspecs; set the tags fetches follow, `AUTO` removing the setting |
 | `revParse(spec)` | `git rev-parse` | Resolve ids, abbreviated ids, `origin/<branch>`, `<rev>^{commit}` |
 | `head()` | `git symbolic-ref HEAD` | The `HEAD` reference |
 | `checkoutTree(obj)`, `checkoutTree(obj, CheckoutOptions)` | `git checkout <rev> -- .` | Update the work tree without moving `HEAD` |
@@ -158,6 +161,11 @@ try (Repository repo = new CloneBuilder()
 
 `fetch()`, `fetch(refspecs)`, `fetch(FetchOptions)`,
 `fetch(refspecs, FetchOptions)`, like `git fetch <remote> [<refspec>...]`.
+`fetchRefspecs()` and `autotag()` read `remote.<name>.fetch` and
+`remote.<name>.tagOpt`; `Remote.nameIsValid(name)` checks a name as
+`git remote add` does. There is no pull: fetch, then fast-forward or `merge`
+as `mergeAnalysis` says, like git2-rs's `pull` example; see the
+[Pull]({{ site.baseurl }}{% link examples.md %}#pull) example.
 
 `list()`, `list(FetchOptions)`, like `git ls-remote --symref <remote>`: the
 advertised references as `RemoteHead(name, id, symrefTarget)`, `HEAD` first,
@@ -376,12 +384,14 @@ that refusal need.
 ## FetchOptions
 
 Applies to clone, fetch, push, ls-remote, submodule update and submodule add.
-Push and ls-remote ignore `depth` and `tags`; only push sends `pushOptions`.
+Push and ls-remote ignore `depth`, `tags` and `prune`; only push sends
+`pushOptions`.
 
 | Option | Default |
 |:-------|:--------|
 | `depth(n)` | full history; see the local-transport note below |
-| `tags(Tags)` | `AUTO`, git's tag following |
+| `tags(Tags)` | `remote.<name>.tagOpt`, else `AUTO`, git's tag following |
+| `prune(boolean)` | `remote.<name>.prune`, else `fetch.prune`, else no pruning; `git fetch --prune` |
 | `credentials(username, password)` | none; see [Credentials](#credentials) |
 | `retryer(Retryer)` | `Retryer.NEVER`; see [Retryer](#retryer) |
 | `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |

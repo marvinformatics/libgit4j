@@ -19,4 +19,11 @@ public enum Tags {
       case ALL -> git2().GIT_REMOTE_DOWNLOAD_TAGS_ALL();
     };
   }
+
+  static Tags fromLibgit2Value(int value) {
+    if (value == git2().GIT_REMOTE_DOWNLOAD_TAGS_NONE()) {
+      return NONE;
+    }
+    return value == git2().GIT_REMOTE_DOWNLOAD_TAGS_ALL() ? ALL : AUTO;
+  }
 }

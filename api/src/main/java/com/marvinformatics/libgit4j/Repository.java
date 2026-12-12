@@ -403,6 +403,127 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** {@code git remote}: the names of the configured remotes, sorted. */
+  public List<String> remotes() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment names = git2().git_strarray$allocate(arena);
+      Native.check(git2().git_remote_list(names, requireOpenPointer()));
+      return Native.readAndDisposeGitStrarray(names);
+    }
+  }
+
+  /**
+   * {@code git remote remove <name>}: removes the remote's config, its remote-tracking branches and
+   * the {@code branch.<b>.remote} settings that name it.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote
+   */
+  public void remoteDelete(String name) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(git2().git_remote_delete(requireOpenPointer(), arena.allocateFrom(name)));
+    }
+  }
+
+  /**
+   * {@code git remote rename <name> <newName>}: renames the remote, its remote-tracking branches and
+   * its default fetch refspec.
+   *
+   * <p>libgit2 fails halfway through renaming a remote that has its default fetch refspec and others
+   * too, so such a remote is refused before anything changes.
+   *
+   * @return the fetch refspecs that are not the default and were left as they were, which {@code git}
+   *     warns about
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
+   *     ErrorCode#EXISTS} if {@code newName} exists, {@link ErrorCode#INVALID_SPEC} if it is not
+   *     valid, {@link ErrorCode#NOT_SUPPORTED} if the remote has its default fetch refspec and others
+   */
+  public List<String> remoteRename(String name, String newName) {
+    try (Remote remote = findRemote(name)) {
+      List<String> fetchRefspecs = remote.fetchRefspecs();
+      if (fetchRefspecs.size() > 1 && fetchRefspecs.contains("+refs/heads/*:refs/remotes/" + name + "/*")) {
+        throw new GitException(
+            ErrorCode.NOT_SUPPORTED,
+            ErrorClass.CONFIG,
+            "libgit2 cannot rename remote '" + name + "' with its default fetch refspec and others: " + fetchRefspecs,
+            false);
+      }
+    }
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment problems = git2().git_strarray$allocate(arena);
+      Native.check(
+          git2().git_remote_rename(
+              problems, requireOpenPointer(), arena.allocateFrom(name), arena.allocateFrom(newName)));
+      return Native.readAndDisposeGitStrarray(problems);
+    }
+  }
+
+  /**
+   * {@code git remote set-url <name> <url>}; a {@link Remote} opened before keeps the old URL.
+   *
+   * @throws GitException {@link ErrorCode#INVALID_SPEC} if the name is not valid
+   */
+  public void remoteSetUrl(String name, String url) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_remote_set_url(
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              arena.allocateFrom(Objects.requireNonNull(url, "url"))));
+    }
+  }
+
+  /**
+   * {@code git remote set-url --push <name> <url>}; {@code null} removes {@code remote.<name>.pushurl},
+   * so pushes go to the URL again.
+   *
+   * @throws GitException {@link ErrorCode#INVALID_SPEC} if the name is not valid
+   */
+  public void remoteSetPushUrl(String name, String url) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_remote_set_pushurl(
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              url == null ? MemorySegment.NULL : arena.allocateFrom(url)));
+    }
+  }
+
+  /**
+   * Adds a {@code remote.<name>.fetch} refspec, as {@code git remote set-branches --add} does.
+   *
+   * @throws GitException {@link ErrorCode#INVALID_SPEC} if the refspec is not valid
+   */
+  public void remoteAddFetch(String name, String refspec) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_remote_add_fetch(requireOpenPointer(), arena.allocateFrom(name), arena.allocateFrom(refspec)));
+    }
+  }
+
+  /**
+   * Adds a {@code remote.<name>.push} refspec, as {@code git config --add remote.<name>.push} does.
+   *
+   * @throws GitException {@link ErrorCode#INVALID_SPEC} if the refspec is not valid
+   */
+  public void remoteAddPush(String name, String refspec) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_remote_add_push(requireOpenPointer(), arena.allocateFrom(name), arena.allocateFrom(refspec)));
+    }
+  }
+
+  /**
+   * Sets {@code remote.<name>.tagOpt}, which fetches follow unless {@link FetchOptions#tags} says
+   * otherwise: {@link Tags#NONE} is {@code --no-tags}, {@link Tags#ALL} is {@code --tags}, and {@link
+   * Tags#AUTO} removes the setting.
+   */
+  public void remoteSetAutotag(String name, Tags tags) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_remote_set_autotag(requireOpenPointer(), arena.allocateFrom(name), tags.libgit2Value()));
+    }
+  }
+
   /** {@link #checkoutTree(GitObject, CheckoutOptions)} with a safe checkout. */
   public void checkoutTree(GitObject treeish) {
     checkoutTree(treeish, new CheckoutOptions());

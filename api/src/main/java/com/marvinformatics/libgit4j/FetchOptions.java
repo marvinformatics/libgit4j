@@ -1,5 +1,7 @@
 package com.marvinformatics.libgit4j;
 
+import static com.marvinformatics.libgit4j.Native.git2;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
@@ -23,7 +25,8 @@ public final class FetchOptions {
   static final Logger.Level DEFAULT_LOG_LEVEL = Logger.Level.FULL;
 
   private int depth;
-  private Tags tags = Tags.AUTO;
+  private Tags tags;
+  private Boolean prune;
   private String username;
   private String password;
   private Retryer retryer = DEFAULT_RETRYER;
@@ -48,9 +51,22 @@ public final class FetchOptions {
     return this;
   }
 
-  /** {@code git fetch --tags} or {@code --no-tags}; {@link Tags#AUTO} by default. */
+  /**
+   * {@code git fetch --tags} or {@code --no-tags}. By default a fetch follows {@code
+   * remote.<name>.tagOpt}, else {@link Tags#AUTO}, as git does.
+   */
   public FetchOptions tags(Tags tags) {
     this.tags = Objects.requireNonNull(tags, "tags");
+    return this;
+  }
+
+  /**
+   * {@code git fetch --prune} or {@code --no-prune}: whether a fetch deletes the remote-tracking
+   * references whose branch is gone from the remote. By default it follows {@code
+   * remote.<name>.prune}, else {@code fetch.prune}, else does not prune, as git does.
+   */
+  public FetchOptions prune(boolean prune) {
+    this.prune = prune;
     return this;
   }
 
@@ -130,6 +146,7 @@ public final class FetchOptions {
   FetchOptions withoutDepth() {
     FetchOptions copy = new FetchOptions();
     copy.tags = tags;
+    copy.prune = prune;
     copy.username = username;
     copy.password = password;
     copy.retryer = retryer;
@@ -144,8 +161,15 @@ public final class FetchOptions {
     return pushOptions;
   }
 
-  Tags tags() {
-    return tags;
+  int downloadTagsLibgit2Value() {
+    return tags == null ? git2().GIT_REMOTE_DOWNLOAD_TAGS_UNSPECIFIED() : tags.libgit2Value();
+  }
+
+  int pruneLibgit2Value() {
+    if (prune == null) {
+      return git2().GIT_FETCH_PRUNE_UNSPECIFIED();
+    }
+    return prune ? git2().GIT_FETCH_PRUNE() : git2().GIT_FETCH_NO_PRUNE();
   }
 
   String username() {

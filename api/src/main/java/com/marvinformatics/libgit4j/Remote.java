@@ -206,6 +206,29 @@ public final class Remote extends NativeHandle {
     return List.copyOf(heads);
   }
 
+  /** The configured {@code remote.<name>.fetch} refspecs; empty when none are set. */
+  public List<String> fetchRefspecs() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment refspecs = git2().git_strarray$allocate(arena);
+      Native.check(git2().git_remote_get_fetch_refspecs(refspecs, requireOpenPointer()));
+      return Native.readAndDisposeGitStrarray(refspecs);
+    }
+  }
+
+  /** {@code remote.<name>.tagOpt}: the tags a fetch downloads; {@link Tags#AUTO} when not set. */
+  public Tags autotag() {
+    return Tags.fromLibgit2Value(git2().git_remote_autotag(requireOpenPointer()));
+  }
+
+  /** Whether {@code name} can name a remote, as {@code git remote add} checks it. */
+  public static boolean nameIsValid(String name) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment valid = arena.allocate(JAVA_INT);
+      Native.check(git2().git_remote_name_is_valid(valid, arena.allocateFrom(name)));
+      return valid.get(JAVA_INT, 0) != 0;
+    }
+  }
+
   /** The configured {@code remote.<name>.push} refspecs; empty when none are set. */
   public List<String> pushRefspecs() {
     try (Arena arena = Arena.ofConfined()) {

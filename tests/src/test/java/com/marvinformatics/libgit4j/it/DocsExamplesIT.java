@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.marvinformatics.libgit4j.AnnotatedCommit;
 import com.marvinformatics.libgit4j.Blob;
+import com.marvinformatics.libgit4j.CheckoutOptions;
 import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.Config;
@@ -22,6 +24,9 @@ import com.marvinformatics.libgit4j.Index;
 import com.marvinformatics.libgit4j.InitOptions;
 import com.marvinformatics.libgit4j.Libgit4j;
 import com.marvinformatics.libgit4j.Logger;
+import com.marvinformatics.libgit4j.MergeAnalysis;
+import com.marvinformatics.libgit4j.MergeAnalysisResult;
+import com.marvinformatics.libgit4j.MergeOptions;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.ObjectType;
 import com.marvinformatics.libgit4j.Oid;
@@ -29,6 +34,7 @@ import com.marvinformatics.libgit4j.Operation;
 import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
+import com.marvinformatics.libgit4j.ResetType;
 import com.marvinformatics.libgit4j.Retryer;
 import com.marvinformatics.libgit4j.Revwalk;
 import com.marvinformatics.libgit4j.Signature;
@@ -297,6 +303,53 @@ class DocsExamplesIT {
 
       assertThat(repository.isShallow()).isTrue();
     }
+  }
+
+  @Test
+  void manageRemotesAndFetchWithPrune() {
+    try (Repository repository = Repository.init(directory, new InitOptions().objectFormat(format))) {
+      repository.addRemote("origin", "https://example.com/old.git").close();
+      repository.remoteSetUrl("origin", url);
+      repository.addRemote("backup", url).close();
+      repository.remoteDelete("backup");
+
+      assertThat(repository.remotes()).containsExactly("origin");
+      try (Remote origin = repository.findRemote("origin")) {
+        origin.fetch(new FetchOptions().prune(true));
+      }
+    }
+  }
+
+  @Test
+  void pull() {
+    try (Repository repository = Repository.clone(url, directory)) {
+      try (GitObject behind = repository.revParse(commitId)) {
+        repository.reset(behind, ResetType.HARD);
+      }
+
+      try (Remote origin = repository.findRemote("origin")) {
+        origin.fetch();
+      }
+      try (Reference head = repository.head();
+          AnnotatedCommit theirs = repository.annotatedCommitFromRevspec("refs/remotes/origin/main")) {
+        MergeAnalysisResult analysis = repository.mergeAnalysis(List.of(theirs));
+        if (analysis.analysis().contains(MergeAnalysis.FASTFORWARD)) {
+          try (GitObject target = repository.revParse(theirs.id().toString())) {
+            repository.checkoutTree(target);
+          }
+          head.setTarget(theirs.id(), "pull: Fast-forward").close();
+        } else if (analysis.analysis().contains(MergeAnalysis.NORMAL)) {
+          repository.merge(List.of(theirs), new MergeOptions(), new CheckoutOptions());
+          try (Index index = repository.index()) {
+            Signature me = Signature.now("Jane Doe", "jane@example.com");
+            List<Oid> parents = List.of(head.target().orElseThrow(), theirs.id());
+            repository.commit("HEAD", me, me, "Merge origin/main", index.writeTree(), parents);
+          }
+          repository.stateCleanup();
+        }
+      }
+    }
+    assertThat(directory.resolve("three")).exists();
   }
 
   @Test
