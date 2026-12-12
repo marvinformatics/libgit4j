@@ -13,6 +13,7 @@ fi
 
 group="$1" artifact="$2" version="$3"
 script_dir="$(dirname "$0")"
+. "${script_dir}/registry-curl.sh"
 on_central="$("${script_dir}/on-central.sh" "${group}" "${artifact}" "${version}")"
 on_github_packages="$("${script_dir}/on-github-packages.sh" "${group}" "${artifact}" "${version}")"
 source=build
@@ -26,7 +27,7 @@ if [[ "${on_central}" == true && "${on_github_packages}" == true ]]; then
   complete=true
   base="https://maven.pkg.github.com/${GITHUB_REPOSITORY}/${group//.//}/${artifact}/${version}/${artifact}-${version}"
   for suffix in .jar -sources.jar -javadoc.jar .pom; do
-    status="$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 -u "token:${GITHUB_TOKEN}" "${base}${suffix}.asc")"
+    status="$(registry_curl -sS -o /dev/null -w '%{http_code}' -u "token:${GITHUB_TOKEN}" "${base}${suffix}.asc")"
     case "${status}" in
       200 | 302) ;;
       404) complete=false ;;

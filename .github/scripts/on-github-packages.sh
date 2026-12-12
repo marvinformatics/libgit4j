@@ -11,11 +11,12 @@ fi
 
 group="$1" artifact="$2" version="$3"
 : "${GITHUB_TOKEN:?}" "${GITHUB_REPOSITORY:?}"
+. "$(dirname "$0")/registry-curl.sh"
 base="https://maven.pkg.github.com/${GITHUB_REPOSITORY}/${group//.//}/${artifact}/${version}/${artifact}-${version}"
 present=() missing=()
 for suffix in .jar .pom -sources.jar -javadoc.jar; do
   file="${artifact}-${version}${suffix}"
-  status="$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 -u "token:${GITHUB_TOKEN}" "${base}${suffix}")"
+  status="$(registry_curl -sS -o /dev/null -w '%{http_code}' -u "token:${GITHUB_TOKEN}" "${base}${suffix}")"
   case "${status}" in
     200 | 302) present+=("${file}") ;;
     404) missing+=("${file}") ;;

@@ -15,6 +15,7 @@ fi
 
 group="$1" artifact="$2" version="$3"
 : "${GITHUB_TOKEN:?}" "${GITHUB_REPOSITORY:?}"
+. "$(dirname "$0")/registry-curl.sh"
 path="${group//.//}/${artifact}/${version}/${artifact}-${version}"
 central="https://repo1.maven.org/maven2/${path}"
 github_packages="https://maven.pkg.github.com/${GITHUB_REPOSITORY}/${path}"
@@ -47,7 +48,7 @@ fetch() {
   local registry="$1" file="$2" target download status
   target="$(copy "${registry}" "${file}")"
   if [[ "${registry}" == github-packages ]]; then
-    curl -sL --retry 3 -u "token:${GITHUB_TOKEN}" -o "${target}" -w '%{http_code}' "${github_packages}${file}"
+    registry_curl -sL -u "token:${GITHUB_TOKEN}" -o "${target}" -w '%{http_code}' "${github_packages}${file}"
     return
   fi
   if ! grep -qxF "${artifact}-${version}${file}" <<< "${central_files}"; then
@@ -56,7 +57,7 @@ fetch() {
     echo 200
   else
     download="$(mktemp)"
-    status="$(curl -sL --retry 3 -o "${download}" -w '%{http_code}' "${central}${file}")"
+    status="$(registry_curl -sL -o "${download}" -w '%{http_code}' "${central}${file}")"
     if [[ "${status}" == 200 ]]; then
       mv "${download}" "${target}"
     else

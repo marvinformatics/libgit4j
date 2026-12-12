@@ -102,6 +102,14 @@ GitHub's runners share addresses, so CI asks Central only what it must:
 - Test rows build offline. The warm-up reaches Central only when the saved
   dependency cache misses: it restores the nearest saved repository and
   fetches the difference.
+- A 429 is not a failure yet. Every request to Central or GitHub Packages goes
+  through `registry_curl` (`.github/scripts/registry-curl.sh`), curl with
+  `--retry 8 --retry-max-time 300`. curl treats 429, 408 and 5xx as
+  transient: it waits what the answer's `Retry-After` asks, else 1, 2, 4...
+  seconds, and gives up after five minutes in all, or at once when
+  `Retry-After` asks for longer. Only then does the job fail, naming the
+  status. Maven's resolver honours `Retry-After` on 429 and 503 the same way
+  during builds.
 
 `.github/workflows/copy-published.yml`, run by hand with an artifact and a
 version one registry already has, gives the other registry that version's
