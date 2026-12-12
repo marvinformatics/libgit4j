@@ -188,8 +188,8 @@ final class ZipArchiveWriter implements Archiver.ArchiveWriter {
     emit(name);
     emit(extendedTimestamp());
     if (zip64) {
-      ByteBuffer zip64 = buffer(ZIP64_EXTRA_SIZE).putShort((short) 1).putShort((short) 16);
-      emit(zip64.putLong(size).putLong(compressedSize).array());
+      ByteBuffer extra = buffer(ZIP64_EXTRA_SIZE).putShort((short) 1).putShort((short) 16);
+      emit(extra.putLong(size).putLong(compressedSize).array());
     }
   }
 
