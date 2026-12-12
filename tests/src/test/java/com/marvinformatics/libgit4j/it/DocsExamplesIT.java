@@ -14,8 +14,8 @@ import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.CheckoutOptions;
 import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.Commit;
-import com.marvinformatics.libgit4j.CommitSignature;
 import com.marvinformatics.libgit4j.CommitGraphWriter;
+import com.marvinformatics.libgit4j.CommitSignature;
 import com.marvinformatics.libgit4j.Config;
 import com.marvinformatics.libgit4j.ConfigLevel;
 import com.marvinformatics.libgit4j.Diff;
@@ -100,6 +100,7 @@ class DocsExamplesIT {
   @TempDir Path home;
 
   private static Fixture fixture;
+  private static SshSigner sshSigner;
 
   @Parameter ObjectFormat format;
 
@@ -109,11 +110,11 @@ class DocsExamplesIT {
   private String token;
   private String commitId;
   private Path localSubmodule;
-  private SshSigner sshSigner;
 
   @BeforeAll
   static void startGitHttpBackend() throws IOException {
     fixture = new Fixture(root);
+    sshSigner = SshSigner.generate(root);
   }
 
   @AfterAll
@@ -907,12 +908,11 @@ class DocsExamplesIT {
     assertThat(version.major()).isGreaterThanOrEqualTo(2);
   }
 
-  private String sshSign(String content) {
-    sshSigner = SshSigner.generate(home);
+  private static String sshSign(String content) {
     return sshSigner.sign(content);
   }
 
-  private boolean sshVerifies(CommitSignature signature) {
+  private static boolean sshVerifies(CommitSignature signature) {
     return sshSigner.verifies(signature.signedData(), signature.signature());
   }
 }

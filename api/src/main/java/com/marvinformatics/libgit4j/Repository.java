@@ -2063,12 +2063,14 @@ public final class Repository extends NativeHandle {
       if (errorCode == ErrorCode.NOT_FOUND.libgit2Value()) {
         return Optional.empty();
       }
-      Native.check(errorCode);
       try {
+        Native.check(errorCode);
+        String armored = Native.readCStringOrNull(git2().git_buf$ptr(signature));
         byte[] data =
             git2().git_buf$ptr(signedData).reinterpret(git2().git_buf$size(signedData)).toArray(ValueLayout.JAVA_BYTE);
-        return Optional.of(new CommitSignature(Native.readAndDisposeGitBuf(signature), data));
+        return Optional.of(new CommitSignature(armored, data));
       } finally {
+        git2().git_buf_dispose(signature);
         git2().git_buf_dispose(signedData);
       }
     }
