@@ -18,6 +18,12 @@ for people and coding agents alike. In short:
   force-pushed. The required check is `ci`, a job in `build.yml` that fails
   unless the brain check and every test row passed; a pull request that
   changes only markdown no Java code reads runs the brain check alone.
+- A pull request runs one test row, linux-x86_64, or every platform, as
+  `main` does, when it changes `libgit2/`. Run the suite on your own OS
+  before opening one.
+- While `main`'s latest Main run is red, `ci` fails on every pull request
+  that changes more than markdown. Only the pull request that fixes `main`
+  merges then, with an admin's bypass.
 - Sign off and sign commits: `git commit -s -S`.
 - Every API or build change updates `docs/` in the same pull request.
 - `brain/` records the owner's decisions and the master plan of features;
