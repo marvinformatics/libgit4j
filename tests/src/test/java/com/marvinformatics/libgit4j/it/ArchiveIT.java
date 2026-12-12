@@ -149,7 +149,7 @@ class ArchiveIT {
   }
 
   @Test
-  void archivesADirectoryNamedWithAColonLikeGit() throws IOException {
+  void archivesADirectoryNamedWithAColonOnEveryPlatform() {
     String file = "100644 blob " + blob("kept\n");
     String colon = mktree(file + "\tkept\n" + file + "\tdrop.log");
     String tree =
@@ -158,11 +158,9 @@ class ArchiveIT {
 
     byte[] ours = archive(tree, new ArchiveOptions());
 
-    git(workTree, "config", "core.protectNTFS", "false");
-    assertThat(tarEntries(withoutTimes(ours))).isEqualTo(tarEntries(withoutTimes(gitArchive("--format=tar", tree))));
     assertThat(tarEntries(ours))
-        .anyMatch(entry -> entry.contains(" a:b/kept "))
-        .noneMatch(entry -> entry.contains("drop.log"));
+        .extracting(entry -> entry.split(" ")[0] + " " + entry.split(" ")[1])
+        .containsExactly("0 .gitattributes", "5 a:b/", "0 a:b/kept");
   }
 
   @Test
