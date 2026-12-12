@@ -774,3 +774,35 @@ Append-only. One entry per ingest, newest last.
   index's `.gitattributes`, and deduplicated blobs before the name check.
   Manager's decision: if the fix is not modest, drop the skip and always
   walk.
+- Owner: "I would like to fold Index into  Reposity / And simplify the api
+  to allow commands to be given straight repo. / Can you make me a proposal
+  for that?!" It may conflict with root AGENTS.md's git2-rs-shaped core, so
+  it is open in [conflicts.md](conflicts.md). The manager is writing the
+  proposal and asking the owner in a dialog; pending.
+- Owner dialogs on the Index request: "Separate Git facade" (`new
+  Git(repo).add(".").commit(...).push()`, JGit-porcelain style, keeping
+  `Repository` from growing) and "Overload constructor. User might just use
+  whatever is on environment or set details." `Index` stays a class and
+  `Repository` keeps its git2-rs core, so the conflict with root AGENTS.md
+  resolves without a rule change. `new Git(repository)` takes identity and
+  signing from the environment (the signing part is the manager's
+  reading); overloads take a `Signature` and a `Signer`. New
+  [Git facade](decisions/git-facade.md) page and master-plan row, agent B,
+  after #105 and the signing follow-up.
+- Owner: "Maybe constructor methods.", refining "Overload constructor". The
+  [Git facade](decisions/git-facade.md) uses static factory methods with a
+  private constructor: `Git.of(repo)` takes the environment's identity and
+  signing; `Git.of(repo, identity)` and `Git.of(repo, identity, signer)`
+  set them; `Git.open(path)` and `Git.clone(url, dir)` own the repository
+  they create. Immutable withers (`withIdentity`, `withSigner`), if needed,
+  are the manager's choice.
+- Correction to the #96 deploy entry above: Main run 48993098998 deployed
+  only libgit4j-libgit2 `2.0.0-rc.1-5-SNAPSHOT`. Its libgit4j-api snapshot
+  deploy failed on a Maven Central 429, the deploy job resolving
+  `maven-source-plugin` from Central. Agent A is fixing the mechanism; the
+  run that deploys the api snapshot is recorded once confirmed.
+- Correction to the #106-review entry above: the release-wiring bullet in
+  [LFS module](decisions/lfs-module.md) no longer carries the #66 link; it
+  now names #107 and #109.
+- From #112's review: #96 joins
+  [libgit2 build options](decisions/libgit2-build-options.md)'s sources.

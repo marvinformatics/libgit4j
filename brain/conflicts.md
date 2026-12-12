@@ -17,6 +17,26 @@ None.
 
 ## Resolved
 
+### Fold `Index` into `Repository`, or keep the git2-rs-shaped core
+
+- Root AGENTS.md, API rules: "The core is git2-rs-shaped. LibGit2Sharp-style
+  conveniences (typed collections, `head().peelToCommit()`) are a thin layer
+  on top, added only when a real caller needs them, never replacing the
+  git2-rs layer."
+- 2026-12-12: "I would like to fold Index into  Reposity
+
+  And simplify the api to allow commands to be given straight repo.
+
+  Can you make me a proposal for that?!"
+
+- Dialog, 2026-12-12: "Separate Git facade", then "Overload constructor.
+  User might just use whatever is on environment or set details."
+
+**Resolution (owner, 2026-12-12):** git-style commands go in a separate
+`Git` facade layered over the git2-rs core; `Index` stays a class and
+`Repository` keeps its core, so the AGENTS.md rule stands unchanged. See
+[Git facade](decisions/git-facade.md).
+
 ### Snapshots to GitHub Packages only, or every libgit4j-libgit2 to Central
 
 - Root AGENTS.md, Modules: "merging a new libgit4j-libgit2 version into
