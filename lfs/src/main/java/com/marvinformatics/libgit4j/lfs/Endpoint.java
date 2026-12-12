@@ -1,23 +1,35 @@
 package com.marvinformatics.libgit4j.lfs;
 
+import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.Config;
+import com.marvinformatics.libgit4j.Delta;
+import com.marvinformatics.libgit4j.Diff;
+import com.marvinformatics.libgit4j.DiffDelta;
+import com.marvinformatics.libgit4j.DiffOptions;
+import com.marvinformatics.libgit4j.ErrorCode;
+import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.GitObject;
+import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Repository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Where a repository's Git LFS server is, found like git-lfs finds it: {@code lfs.url}, then {@code
- * remote.<name>.lfsurl}, in git config and then in the work tree's {@code .lfsconfig}, else derived
+ * remote.<name>.lfsurl}, in git config and then in {@code .lfsconfig}, from the work tree or else
+ * from the index or {@code HEAD}, else derived
  * from the remote's URL as {@code <url>.git/info/lfs}.
  */
 final class Endpoint {
 
   static final String DEFAULT_REMOTE = "origin";
 
+  private static final String LFS_CONFIG = ".lfsconfig";
   private static final Pattern HTTP = Pattern.compile("https?://.+", Pattern.CASE_INSENSITIVE);
   private static final Pattern USER_INFO = Pattern.compile("^(https?://)[^@/]+@", Pattern.CASE_INSENSITIVE);
   private static final Pattern SSH = Pattern.compile("ssh://(?:[^@/]+@)?([^:/]+)(?::\\d+)?/(.+)");
@@ -39,14 +51,60 @@ final class Endpoint {
       configured = configured(config, remoteName);
     }
     if (configured.isEmpty()) {
-      Optional<Path> lfsConfig = repository.workTree().map(workTree -> workTree.resolve(".lfsconfig"));
-      if (lfsConfig.isPresent() && Files.isRegularFile(lfsConfig.get())) {
-        try (Config config = Config.open(lfsConfig.get())) {
-          configured = configured(config, remoteName);
+      configured = configuredInLfsConfig(repository, remoteName);
+    }
+    return configured.isPresent() ? trimSlash(configured.get()) : derive(remoteUrl);
+  }
+
+  private static Optional<String> configuredInLfsConfig(Repository repository, Optional<String> remoteName)
+      throws IOException {
+    Optional<Path> inWorkTree = repository.workTree().map(workTree -> workTree.resolve(LFS_CONFIG));
+    if (inWorkTree.isPresent() && Files.isRegularFile(inWorkTree.get())) {
+      return configuredIn(inWorkTree.get(), remoteName);
+    }
+    Optional<Oid> committed = committedLfsConfig(repository);
+    if (committed.isEmpty()) {
+      return Optional.empty();
+    }
+    Path copy = Files.createTempFile("libgit4j-lfs", ".lfsconfig");
+    try {
+      try (Blob blob = repository.findBlob(committed.get())) {
+        Files.write(copy, blob.content());
+      }
+      return configuredIn(copy, remoteName);
+    } finally {
+      Files.delete(copy);
+    }
+  }
+
+  /** The {@code .lfsconfig} blob staged in the index, else the one in {@code HEAD}, as git-lfs reads it. */
+  private static Optional<Oid> committedLfsConfig(Repository repository) {
+    Optional<Oid> headTree = idOf(repository, "HEAD^{tree}");
+    try (Diff staged = repository.diffTreeToIndex(headTree.orElse(null), new DiffOptions().pathspecs(List.of(LFS_CONFIG)))) {
+      for (DiffDelta delta : staged.deltas()) {
+        if (delta.status() != Delta.DELETED && delta.newFile().path().equals(LFS_CONFIG)) {
+          return Optional.of(delta.newFile().id());
         }
       }
     }
-    return configured.isPresent() ? trimSlash(configured.get()) : derive(remoteUrl);
+    return headTree.isPresent() ? idOf(repository, "HEAD:" + LFS_CONFIG) : Optional.empty();
+  }
+
+  private static Optional<Oid> idOf(Repository repository, String revision) {
+    try (GitObject object = repository.revParse(revision)) {
+      return Optional.of(object.id());
+    } catch (GitException e) {
+      if (e.code() == ErrorCode.NOT_FOUND || e.code() == ErrorCode.UNBORN_BRANCH) {
+        return Optional.empty();
+      }
+      throw e;
+    }
+  }
+
+  private static Optional<String> configuredIn(Path lfsConfig, Optional<String> remoteName) {
+    try (Config config = Config.open(lfsConfig)) {
+      return configured(config, remoteName);
+    }
   }
 
   static Optional<String> remoteUrl(Repository repository, String remoteName) {

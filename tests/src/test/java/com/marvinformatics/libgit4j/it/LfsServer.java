@@ -39,6 +39,7 @@ final class LfsServer implements HttpHandler, AutoCloseable {
   private volatile String foreignOid;
   private volatile long foreignSize;
   private volatile boolean corruptDownloads;
+  private volatile boolean padDownloadsEndlessly;
   private volatile boolean redirectDownloads;
   private volatile Duration uploadDelay = Duration.ZERO;
   private volatile Duration batchDelay = Duration.ZERO;
@@ -72,6 +73,11 @@ final class LfsServer implements HttpHandler, AutoCloseable {
   /** Serves each download with its first byte changed. */
   void corruptDownloads() {
     corruptDownloads = true;
+  }
+
+  /** Follows each download's content with zero bytes until the client hangs up. */
+  void padDownloadsEndlessly() {
+    padDownloadsEndlessly = true;
   }
 
   /** Gives download actions an {@code href} that answers 302 to the object's real one. */
@@ -155,6 +161,18 @@ final class LfsServer implements HttpHandler, AutoCloseable {
         if (corruptDownloads) {
           content = content.clone();
           content[0] ^= 1;
+        }
+        if (padDownloadsEndlessly) {
+          exchange.sendResponseHeaders(200, 0);
+          try (OutputStream body = exchange.getResponseBody()) {
+            body.write(content);
+            byte[] padding = new byte[64 * 1024];
+            while (true) {
+              body.write(padding);
+            }
+          } catch (IOException clientHungUp) {
+            return;
+          }
         }
         exchange.sendResponseHeaders(200, content.length);
         try (OutputStream body = exchange.getResponseBody()) {

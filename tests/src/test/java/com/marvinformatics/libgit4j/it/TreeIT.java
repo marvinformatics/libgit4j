@@ -14,7 +14,9 @@ import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitObject;
 import com.marvinformatics.libgit4j.InitOptions;
 import com.marvinformatics.libgit4j.ObjectFormat;
+import com.marvinformatics.libgit4j.ObjectHeader;
 import com.marvinformatics.libgit4j.ObjectType;
+import com.marvinformatics.libgit4j.Odb;
 import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Tree;
@@ -214,6 +216,23 @@ class TreeIT {
       assertThatThrownBy(() -> repository.findTree(oid("HEAD:a.txt")))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
       assertThatThrownBy(() -> repository.findBlob(oid("HEAD^{tree}")))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+  }
+
+  @Test
+  void readsAnObjectsSizeAndTypeLikeGitCatFile() {
+    try (Repository repository = Repository.open(workTree);
+        Odb odb = repository.odb()) {
+      for (String revision : List.of("HEAD", "HEAD^{tree}", "HEAD:dir", "HEAD:a.txt", "HEAD:binary.bin", "HEAD:empty")) {
+        assertThat(odb.readHeader(oid(revision)))
+            .isEqualTo(
+                new ObjectHeader(
+                    Long.parseLong(git(workTree, "cat-file", "-s", revision)),
+                    ObjectType.valueOf(git(workTree, "cat-file", "-t", revision).toUpperCase(Locale.ROOT))));
+      }
+      Oid missing = Oid.fromString("1".repeat(oid("HEAD").toString().length()));
+      assertThatThrownBy(() -> odb.readHeader(missing))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
     }
   }

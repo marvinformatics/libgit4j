@@ -163,7 +163,12 @@ public final class FilterRegistration implements AutoCloseable {
     @Override
     public int read() throws IOException {
       requireOpen(closed);
-      return position < content.byteSize() ? Byte.toUnsignedInt(content.get(JAVA_BYTE, position++)) : -1;
+      if (position >= content.byteSize()) {
+        return -1;
+      }
+      int read = Byte.toUnsignedInt(content.get(JAVA_BYTE, position));
+      position++;
+      return read;
     }
 
     @Override

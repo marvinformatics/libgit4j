@@ -131,7 +131,7 @@ final class LfsClient {
       if (response.status() / 100 != 2) {
         throw failure(response);
       }
-      store.insert(pointer, out -> LocalStore.copyHashing(body, out));
+      store.insert(pointer, out -> LocalStore.copyHashing(body, out, pointer));
     }
   }
 

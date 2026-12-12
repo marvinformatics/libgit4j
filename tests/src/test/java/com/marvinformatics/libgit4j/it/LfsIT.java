@@ -239,6 +239,35 @@ class LfsIT {
   }
 
   @Test
+  void anLfsconfigMissingFromTheWorkTreeIsReadFromHead() throws IOException {
+    Files.writeString(workTree.resolve(".lfsconfig"), "[lfs]\n\turl = " + lfs.start() + "\n");
+    git(workTree, "add", ".lfsconfig");
+    git(workTree, "commit", "-q", "-m", "use another LFS server");
+    Files.delete(workTree.resolve(".lfsconfig"));
+
+    push(bare.toString(), new FetchOptions());
+
+    assertThat(lfs.objects()).containsOnlyKeys(oid);
+    assertThat(lfs.requests())
+        .containsExactly(
+            "POST /lfs/objects/batch upload", "PUT /lfs/objects/" + oid, "POST /lfs/objects/" + oid + "/verify");
+  }
+
+  @Test
+  void anLfsconfigStagedInTheIndexWinsOverHeads() throws IOException {
+    Files.writeString(workTree.resolve(".lfsconfig"), "[lfs]\n\turl = http://127.0.0.1:1/nothing-listens-here\n");
+    git(workTree, "add", ".lfsconfig");
+    git(workTree, "commit", "-q", "-m", "use an LFS server that is gone");
+    Files.writeString(workTree.resolve(".lfsconfig"), "[lfs]\n\turl = " + lfs.start() + "\n");
+    git(workTree, "add", ".lfsconfig");
+    Files.delete(workTree.resolve(".lfsconfig"));
+
+    push(bare.toString(), new FetchOptions());
+
+    assertThat(lfs.objects()).containsOnlyKeys(oid);
+  }
+
+  @Test
   void aFailedUploadStopsThePushBeforeItsReferencesMove() {
     git(workTree, "config", "lfs.url", lfsEndpoint());
     lfs.answerBatchRequestsWith(403);
@@ -305,6 +334,23 @@ class LfsIT {
         .hasMessageStartingWith("Git LFS object " + oid + " of " + content.length + " bytes arrived as ")
         .hasMessageEndingWith(" of " + content.length + " bytes");
     assertThat(clone).doesNotExist();
+  }
+
+  @Test
+  void aDownloadLongerThanItsPointerStopsOneBytePastTheObjectsSize() throws IOException {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    lfs.objects().put(oid, content);
+    lfs.padDownloadsEndlessly();
+    Files.delete(workTree.resolve(".git/lfs/objects/" + oid.substring(0, 2) + "/" + oid.substring(2, 4) + "/" + oid));
+    Files.delete(workTree.resolve("data.bin"));
+
+    try (Repository repository = Repository.open(workTree)) {
+      assertThatThrownBy(() -> repository.checkoutHead(new CheckoutOptions().force(true)))
+          .isInstanceOf(GitException.class)
+          .rootCause()
+          .hasMessage("Git LFS server sent more than the " + content.length + " bytes of object " + oid);
+    }
+    assertThat(workTree.resolve(".git/lfs/tmp")).isEmptyDirectory();
   }
 
   @Test

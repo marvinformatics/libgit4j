@@ -60,7 +60,8 @@ The LFS server is found as git-lfs finds it, first match wins:
 
 1. `lfs.url` in git config
 2. `remote.<name>.lfsurl` in git config
-3. the same two keys in the work tree's `.lfsconfig`
+3. the same two keys in `.lfsconfig`: the work tree's file, or, when the work
+   tree has none, the one staged in the index, else the one in `HEAD`
 4. derived from the remote's URL: `https://host/org/repo` gives
    `https://host/org/repo.git/info/lfs`, and an SSH or scp-style URL the
    `https://` URL of the same host and path
@@ -72,7 +73,8 @@ Requests use the batch API and the `basic` transfer adapter, with each
 action's `href` and headers as the server gives them. A push asks about 100
 objects per batch request, git-lfs's default `lfs.transfer.batchSize`. Only
 answers for the objects asked about are acted on, so a server cannot make
-libgit4j read or write any other file.
+libgit4j read or write any other file. A download stops one byte past the
+object's size and fails, so a server cannot fill the disk.
 
 Batch requests, verifications and the response headers of downloads time out
 after `lfs.activitytimeout` seconds, 60 unless set; git-lfs's own default is

@@ -13,7 +13,9 @@ import java.io.OutputStream;
  * LibGit2Sharp {@code Filter}, pygit2 {@code Filter}; git2-rs has none.
  *
  * <p>Filters are process-wide, so one may run on any thread, and on several at once. The streams
- * are valid only during the call; once it returns, they throw {@link IOException}.
+ * are valid only during the call and only on the thread that made it: hand them to another thread
+ * and it fails with {@link WrongThreadException}; once the call returns, they throw {@link
+ * IOException}.
  */
 public interface Filter {
 

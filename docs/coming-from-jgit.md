@@ -40,6 +40,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | File modes | `treeWalk.getFileMode()` | `entry.mode()`, such as `FileMode.BLOB_EXECUTABLE` or `FileMode.LINK` |
 | A path in a tree | `TreeWalk.forPath(repository, path, tree)` | `tree.getPath("src/main.c")`, `NOT_FOUND` if missing |
 | A file's contents at a commit | `TreeWalk.forPath(...)`, then `repository.open(walk.getObjectId(0)).getBytes()` | `try (GitObject file = repository.revParse("HEAD:src/main.c"); Blob blob = file.peelToBlob())`, then `blob.content()`; or `repository.findBlob(entry.id())` ([example]({{ site.baseurl }}{% link examples.md %}#revisions)) |
+| An object's size and type | `reader.getObjectSize(id, OBJ_ANY)`, `reader.open(id).getType()` | `try (Odb odb = repository.odb())`, then `odb.readHeader(id)`, an `ObjectHeader(size, type)` |
 | Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
 | Log of paths | `git.log().addPath("src").call()` | `repository.revwalk().pushHead().paths(List.of("src"))`, with git's history simplification ([example]({{ site.baseurl }}{% link examples.md %}#status-and-history)) |
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
