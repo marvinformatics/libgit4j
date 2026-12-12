@@ -1069,3 +1069,16 @@ Append-only. One entry per ingest, newest last.
   phase?" Agent A is measuring Maven 4's concurrent builder (`-b
   concurrent`, per-phase scheduling); the `-T` off decision is pending
   that measurement and may change.
+- Manager: #127 merged as 31ce2a1. Non-libgit2 PRs run linux-x86_64 only
+  with the full suite; libgit2 PRs and `main` run every row; the strict
+  red-main gate is in `ci`, light-path PRs exempt, with the root AGENTS.md
+  merge exception. Measured with a warm cache: the linux row 1:09, the PR
+  1:38 wall clock, under the owner's 2 minutes. The manager's reading for
+  agent A's follow-up gate PR: "red" means Main's `build / ci` test result
+  failed, not a deploy or publish failure or a macOS row cancelled without
+  a runner; the merger confirms `main`'s latest finished tests are green
+  before merging, since the gate runs only at PR CI time.
+  [Full suite on main](decisions/full-suite-on-main.md) and the
+  faster-build row follow: #125, #126 and #127 done, the gate follow-up
+  and the concurrent-builder measurement pending. #110, #111 and #116 are
+  no longer held.

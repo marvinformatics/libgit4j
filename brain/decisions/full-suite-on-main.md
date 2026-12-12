@@ -134,7 +134,17 @@ under `libgit2/`; [light build for markdown-only PRs](light-ci-for-docs-only.md)
 skips the gate and merges normally, the owner's decision ("Except docs and
 brain only prs"). The detection is the manager's reading, open to the
 owner's override: a required job checks the latest completed Main run,
-and cancelled runs are ignored.
+and cancelled runs are ignored. "Red" means Main's `build / ci` test result
+failed; a deploy or publish failure, or a macOS row cancelled without a
+runner, doesn't block PRs (a follow-up gate PR from agent A). Because the
+gate runs only at PR CI time, the merger also confirms that `main`'s
+latest finished tests are green before merging.
+
+Rows and gate are applied in
+[#127](https://github.com/marvinformatics/libgit4j/pull/127), merged as
+31ce2a1, with the root AGENTS.md's merge exception. Measured with a warm
+cache, the linux row takes 1:09 and the PR 1:38 wall clock, under the
+owner's 2 minutes.
 
 Warm-up and build in the same runner, the owner's decision ("Yes, same
 runner (Recommended)"): the separate warm-up jobs are dropped. Each test
@@ -163,12 +173,10 @@ The rest of the design, the manager's, open to the owner's override:
   disabled tests.
 - [#126](https://github.com/marvinformatics/libgit4j/pull/126), merged as
   71b7bb6, builds the test fixtures with `git fast-import`.
-- Who and when: agent A, all parts together, as the top priority before
-  anything else ("Make faster build top priority.", then "Do PR speed up
-  first"). The speed-up PRs merge in order, #125, #126, then #127, before
-  #116, #110 and #111. The rows and the gate go in
-  [#127](https://github.com/marvinformatics/libgit4j/pull/127), with the
-  root AGENTS.md's merge exception updated for the gate's admin bypass.
+- Who and when: agent A, as the top priority ("Make faster build top
+  priority.", then "Do PR speed up first"). #125, #126 and #127 merged in
+  that order, before #116, #110 and #111, which are no longer held. Left:
+  the gate follow-up and the concurrent-builder measurement.
 
 ## Replaced
 
