@@ -7,6 +7,7 @@ sources:
   - owner dialog 2026-12-12 "Switch to libssh2 (Recommended)"
   - owner dialog 2026-12-12 "OpenSSL everywhere (Recommended)"
   - manager 2026-12-12 on the SSH api, for agent A's PR 2
+  - owner dialog 2026-12-12 "Allow explicit RSA (Recommended)"
 ---
 
 # SSH through libssh2, following git2-rs, pygit2 and Rugged
@@ -28,6 +29,12 @@ sources:
   WinCNG on Windows; OpenSSL or mbedTLS statically on Linux and macOS),
   publishes rc.1-4, then the api wraps SSH keys and host-key checks for JGit
   parity in 0.3.0."
+- Dialog, 2026-12-12, asked whether libgit4j should still accept an RSA key
+  a caller passes explicitly, signed with SHA-2 and never SHA-1, for servers
+  or users that only have RSA keys: "Allow explicit RSA (Recommended)". The
+  option read: "Like OpenSSH today: RSA works only when the caller hands one
+  in, always with rsa-sha2-256/512. Keeps old deployments working; docs
+  steer to ed25519."
 
 ## Decision
 
@@ -46,16 +53,25 @@ sources:
 - Then the api wraps SSH keys and host-key checks, for JGit parity in 0.3.0.
   Agent A owns both; see the [master plan](../plan/master-plan.md).
 
-## The api (manager's decisions)
+## The api
 
-For agent A's second SSH PR, which wraps keys and host-key checks:
+For agent A's second SSH PR, which wraps keys and host-key checks. The
+manager's decisions, except explicit RSA, which is the owner's:
 
 - **Default keys:** the ssh-agent, then `~/.ssh/id_ed25519`, then
-  `~/.ssh/id_ecdsa`. An RSA key is never tried automatically; an explicit
-  RSA key still works, with SHA-2 signatures.
+  `~/.ssh/id_ecdsa`. An RSA key is never tried automatically.
+- **Explicit RSA (owner's decision, "Allow explicit RSA (Recommended)"):**
+  an RSA key works only when the caller hands one in, always signed with
+  `rsa-sha2-256` or `rsa-sha2-512`, never SHA-1, as OpenSSH does today. It
+  keeps old deployments working; the docs steer to ed25519.
 - **Host-key check:** a `Predicate<HostKey>`, where `HostKey` exposes
-  `knownHost()` and only the SHA-256 hash. This departs from git2-rs's
-  status enum; the PR body gives the reason.
+  `knownHost()` and only the SHA-256 fingerprint. This departs from
+  git2-rs's status enum. `key -> key.knownHost()` keeps libgit2's default,
+  and `|| pinned.equals(key.fingerprint())` trusts a pinned key. A yes/no
+  answer covers every case without a status enum, and the caller sees
+  libgit2's `known_hosts` verdict instead of guessing what passthrough
+  does. MD5 and SHA-1 fingerprints are left out, as OpenSSH stopped showing
+  them by default in 6.8.
 - **Home directory:** `Libgit4j.setHomeDirectory`, `resetHomeDirectory` and
   `homeDirectory` wrap libgit2's homedir option, following pygit2's
   `settings.homedir`.
