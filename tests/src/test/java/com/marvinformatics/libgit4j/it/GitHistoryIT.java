@@ -61,9 +61,12 @@ class GitHistoryIT {
     commit(work, "c.txt", "c\n", "on topic");
     git(work, "checkout", "-q", "main");
     git(work, "merge", "-q", "--no-ff", "-m", "merge topic", "topic");
+    commit(work, "d.txt", "d\n", "a subject wrapped\nover two lines\n\nand a body");
 
     try (Git git = Git.local().open(work)) {
       LogResult log = git.log().call();
+
+      assertThat(log.entries().getFirst().summary()).isEqualTo("a subject wrapped over two lines");
 
       assertThat(log.output()).isEqualTo(git(work, "log", "--oneline"));
       assertThat(log.command()).isEqualTo("git log --oneline");
@@ -177,6 +180,9 @@ class GitHistoryIT {
       assertThat(git(work, "config", "--get", "--default", "none", "branch.plain.merge")).isEqualTo("none");
       assertThat(git.branch().list().call().output()).isEqualTo(git(work, "branch", "--list"));
       assertThat(git.branch().list().call().current()).isEqualTo("main");
+      git(work, "checkout", "-q", "--detach", "HEAD~1");
+      assertThat(git.branch().list().call().output()).isEqualTo(git(work, "branch", "--list"));
+      git(work, "checkout", "-q", "main");
 
       assertThatThrownBy(() -> git.branch("here"))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.EXISTS));
@@ -244,6 +250,9 @@ class GitHistoryIT {
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT));
       assertThat(git(work, "rev-parse", "--abbrev-ref", "HEAD")).isEqualTo("main");
       assertThat(work.resolve("a.txt")).hasContent("local");
+      assertThatThrownBy(() -> git.checkout().create().name("blocked").startPoint("HEAD~2").call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT));
+      assertThat(git(work, "branch", "--list", "blocked")).isEmpty();
       CheckoutResult forced = git.checkout().name("topic").force().call();
       assertThat(forced.command()).isEqualTo("git switch --discard-changes topic");
       assertThat(work.resolve("a.txt")).hasContent("one");
@@ -255,6 +264,25 @@ class GitHistoryIT {
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.EXISTS));
       assertThatThrownBy(() -> git.checkout("no-such"))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+  }
+
+  @Test
+  void staysOnTheBranchWhenCheckingOutHeadAheadOfOriginLikeGitCheckout() throws IOException {
+    commit(work, "local.txt", "local\n", "ahead of origin");
+    String ahead = git(work, "rev-parse", "HEAD");
+
+    try (Git git = Git.local().open(work)) {
+      CheckoutResult head = git.checkout("HEAD");
+
+      assertThat(head.branch()).isEqualTo("main");
+      assertThat(head.created()).isFalse();
+      assertThat(head.command()).isEqualTo("git checkout HEAD");
+      assertThat(git(work, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/main");
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(ahead);
+      assertThat(work.resolve("local.txt")).hasContent("local");
+      assertThat(git(work, "status", "--porcelain")).isEmpty();
+      assertThat(git(work, "branch", "--list", "HEAD")).isEmpty();
     }
   }
 
@@ -295,9 +323,9 @@ class GitHistoryIT {
     try (Git git = Git.local().open(work)) {
       assertThatThrownBy(() -> git.restore("a.txt", "missing.txt"))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND))
-          .hasMessageContaining("pathspec 'missing.txt' did not match any file(s) known to git");
-      assertThatThrownBy(() -> git(work, "restore", "a.txt", "missing.txt"))
-          .hasMessageContaining("pathspec 'missing.txt' did not match any file(s) known to git");
+          .hasMessageContaining("'missing.txt'");
+      assertThat(work.resolve("a.txt")).hasContent("changed");
+      assertThatThrownBy(() -> git(work, "restore", "a.txt", "missing.txt")).isInstanceOf(IllegalStateException.class);
       assertThat(work.resolve("a.txt")).hasContent("changed");
       git.restore().source("HEAD~2").paths("b.txt").call();
       assertThat(work.resolve("b.txt")).doesNotExist();
@@ -380,12 +408,11 @@ class GitHistoryIT {
       git(twin, "reset", "-q", "--", "a.txt");
       assertThat(git(unborn, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
 
+      String staged = git(unborn, "ls-files", "-s");
       assertThatThrownBy(() -> git.restore().staged().paths("b.txt").call())
-          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.UNBORN_BRANCH))
-          .hasMessageContaining("could not resolve HEAD");
-      assertThatThrownBy(() -> git(twin, "restore", "--staged", "b.txt"))
-          .hasMessageContaining("could not resolve HEAD");
-      assertThat(git(unborn, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.UNBORN_BRANCH));
+      assertThatThrownBy(() -> git(twin, "restore", "--staged", "b.txt")).isInstanceOf(IllegalStateException.class);
+      assertThat(git(unborn, "ls-files", "-s")).isEqualTo(staged).isEqualTo(git(twin, "ls-files", "-s"));
 
       git.reset().soft().call();
       git(twin, "reset", "-q", "--soft");

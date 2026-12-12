@@ -193,7 +193,7 @@ or a missing name, fail at `call()` with `INVALID`.
 | `status()` | `git status` | `StatusResult`: `staged()`, `unstaged()`, `untracked()`, `conflicted()` |
 | `submoduleUpdate()` | `git submodule update --init` | `SubmoduleUpdateResult`: `updates()` |
 | `log()` | `git log --oneline` | `LogResult`: `entries()`, each a `LogEntry` with `id()`, `author()`, `committer()`, `message()`, `summary()`; `from(rev)`, `maxCount(n)`, `firstParent()`, `paths(...)` |
-| `show(rev)` | `git show` | `ShowResult`: `id()`, `author()`, `message()`, `stats()`, `patch()`; a tag shows the commit it names, a tree or blob fails with `INVALID` |
+| `show(rev)` | `git show` | `ShowResult`: `id()`, `author()`, `message()`, `stats()`, `patch()`; the commit header and first-parent patch only, with no tag header and no combined diff for a merge; a tag shows the commit it names, a tree or blob fails with `INVALID` |
 | `diff()` | `git diff` | `DiffResult`: `deltas()`, `stats()`, `patch()`; `cached()`, `against(rev)`, `paths(...)` |
 | `branch()`, `branch(name)` | `git branch` | `BranchResult`: `branches()`, `current()`, `id()`; `name(n)`, `startPoint(rev)`, `track()`, `force()`, `delete()` (`-d`, `-D` with `force()`), `list()` |
 | `tag()`, `tag(name)` | `git tag` | `TagResult`: `tags()`, `id()`; `name(n)`, `message(m)` (annotated), `target(rev)`, `force()`, `delete()`, `list()`, `pattern(p)` |

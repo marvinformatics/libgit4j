@@ -93,7 +93,12 @@ public final class CheckoutCommand {
       return moveTo(repository, commitOf(repository, "refs/heads/" + name), Optional.of(name), false,
           Optional.empty(), List.of("switch", name));
     }
-    if (!detach) {
+    if (!detach && "HEAD".equals(name)) {
+      Optional<String> branch = git.currentBranch().map(GitCommandLine::shortName);
+      return moveTo(repository, commitOf(repository, name), branch, false, Optional.empty(),
+          List.of("checkout", name));
+    }
+    if (!detach && Branch.nameIsValid(name)) {
       Optional<String> remoteBranch = onlyRemoteBranchNamed(repository);
       if (remoteBranch.isPresent()) {
         return moveTo(repository, commitOf(repository, remoteBranch.get()), Optional.of(name), true, remoteBranch,
@@ -110,19 +115,22 @@ public final class CheckoutCommand {
       Repository repository, Oid commit, Optional<String> branch, boolean created, Optional<String> upstream,
       List<String> arguments) {
     String summary;
-    try (GitObject object = repository.revParse(commit.toString());
-        Commit target = object.peelToCommit()) {
-      repository.checkoutTree(object, new CheckoutOptions().force(force));
-      summary = target.summary();
+    try (Branch made = created ? new Branch(repository.branch(branch.orElseThrow(), commit, false)) : null) {
+      try {
+        if (made != null) {
+          upstream.ifPresent(made::setUpstream);
+        }
+        summary = checkout(repository, commit);
+      } catch (RuntimeException | Error failure) {
+        if (made != null) {
+          Failures.cleanUpAfter(failure, made::delete);
+        }
+        throw failure;
+      }
     }
     if (branch.isEmpty()) {
       repository.setHeadDetached(commit);
     } else {
-      if (created) {
-        try (Branch made = new Branch(repository.branch(branch.get(), commit, false))) {
-          upstream.ifPresent(made::setUpstream);
-        }
-      }
       repository.setHead("refs/heads/" + branch.get());
     }
     List<String> command = new ArrayList<>(arguments);
@@ -130,6 +138,14 @@ public final class CheckoutCommand {
       command.add(1, command.getFirst().equals("switch") ? "--discard-changes" : "-f");
     }
     return new CheckoutResult(GitCommandLine.git(command), branch.orElse("HEAD"), commit, created, summary);
+  }
+
+  private String checkout(Repository repository, Oid commit) {
+    try (GitObject object = repository.revParse(commit.toString());
+        Commit target = object.peelToCommit()) {
+      repository.checkoutTree(object, new CheckoutOptions().force(force));
+      return target.summary();
+    }
   }
 
   private Optional<String> onlyRemoteBranchNamed(Repository repository) {

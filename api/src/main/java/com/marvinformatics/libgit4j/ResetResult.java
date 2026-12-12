@@ -20,7 +20,10 @@ public record ResetResult(String command, Optional<Oid> head, List<String> paths
     paths = List.copyOf(paths);
   }
 
-  /** {@code HEAD is now at 1a2b3c4 Summary} after {@code --hard}, otherwise nothing, as git prints it. */
+  /**
+   * {@code HEAD is now at 1a2b3c4 Summary} after {@code --hard} and nothing otherwise. The {@code
+   * Unstaged changes after reset:} list git prints after a mixed reset is not produced.
+   */
   @Override
   public String output() {
     return hard ? "HEAD is now at " + GitCommandLine.shortId(head.orElseThrow()) + " " + summary : "";

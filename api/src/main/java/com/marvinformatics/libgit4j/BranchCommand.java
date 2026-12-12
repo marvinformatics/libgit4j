@@ -76,7 +76,7 @@ public final class BranchCommand {
     String current = GitCommandLine.shortName(git.headTarget());
     if (list) {
       String command = GitCommandLine.git(List.of("branch", "--list"));
-      return new BranchResult(command, localBranches(), current, Optional.empty(), false);
+      return new BranchResult(command, localBranches(), current, Optional.empty(), git.headCommit(), false);
     }
     if (delete) {
       return deleteBranch(current);
@@ -110,7 +110,8 @@ public final class BranchCommand {
     }
     arguments.add(name);
     Optional.ofNullable(startPoint).ifPresent(arguments::add);
-    return new BranchResult(GitCommandLine.git(arguments), List.of(name), current, Optional.of(commit), false);
+    return new BranchResult(
+        GitCommandLine.git(arguments), List.of(name), current, Optional.of(commit), git.headCommit(), false);
   }
 
   private Optional<String> upstream() {
@@ -146,7 +147,8 @@ public final class BranchCommand {
       branch.delete();
     }
     List<String> arguments = List.of("branch", force ? "-D" : "-d", name);
-    return new BranchResult(GitCommandLine.git(arguments), List.of(name), current, Optional.of(was), true);
+    return new BranchResult(
+        GitCommandLine.git(arguments), List.of(name), current, Optional.of(was), git.headCommit(), true);
   }
 
   private Branch findLocal(Repository repository) {

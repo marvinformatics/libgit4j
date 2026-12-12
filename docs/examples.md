@@ -221,8 +221,9 @@ try (Git git = Git.local().clone(url, directory)) {
 
 `log()` walks from HEAD, or `from(rev)`, newest first; `maxCount(n)`,
 `firstParent()` and `paths(...)` narrow it, and its output is `git log
---oneline`. `show(rev)` is a commit with its patch against the first parent; a
-tag shows the commit it names. `diff()` compares the index with the working
+--oneline`. `show(rev)` gives the commit header and its patch against the
+first parent; a tag shows the commit it names, without the tag's own header,
+and a merge gets no combined diff. `diff()` compares the index with the working
 tree; `cached()` compares HEAD with the index, and `against(rev)` compares that
 commit instead.
 

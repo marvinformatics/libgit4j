@@ -61,7 +61,7 @@ public final class RestoreCommand {
     Repository repository = git.repo();
     git.reloadIndex();
     if (staged && source == null && git.headCommit().isEmpty()) {
-      throw Git.error(ErrorCode.UNBORN_BRANCH, ErrorClass.REFERENCE, "could not resolve HEAD");
+      throw Git.error(ErrorCode.UNBORN_BRANCH, ErrorClass.REFERENCE, "could not resolve 'HEAD'");
     }
     requireKnown(repository);
     boolean restoresWorktree = worktree || !staged;

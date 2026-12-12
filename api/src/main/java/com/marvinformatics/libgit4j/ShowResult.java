@@ -5,7 +5,9 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
- * The commit {@code git show} showed and what it changed.
+ * The commit {@code git show} showed and what it changed from its first parent. Only the commit
+ * header and that first-parent patch are produced: an annotated tag's own header and a merge's
+ * combined diff are not.
  *
  * @param command such as {@code git show v1.0}
  * @param id the commit, a tag peeled to the commit it names
@@ -19,7 +21,10 @@ public record ShowResult(String command, Oid id, Signature author, String messag
 
   private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEE MMM d HH:mm:ss yyyy Z", Locale.ROOT);
 
-  /** The commit header, the indented message and the patch, as {@code git show} prints them. */
+  /**
+   * The commit header, the indented message and the first-parent patch; no tag header and no
+   * combined diff for a merge, which {@code git show} would also print.
+   */
   @Override
   public String output() {
     String indented = message.strip().lines().map(line -> "    " + line).collect(Collectors.joining("\n"));
