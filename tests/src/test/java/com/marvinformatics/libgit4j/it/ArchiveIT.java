@@ -158,6 +158,7 @@ class ArchiveIT {
 
     byte[] ours = archive(tree, new ArchiveOptions());
 
+    git(workTree, "config", "core.protectNTFS", "false");
     assertThat(tarEntries(withoutTimes(ours))).isEqualTo(tarEntries(withoutTimes(gitArchive("--format=tar", tree))));
     assertThat(tarEntries(ours))
         .anyMatch(entry -> entry.contains(" a:b/kept "))
