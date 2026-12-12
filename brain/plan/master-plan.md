@@ -229,7 +229,8 @@ process-wide.
 
 Agent B's finding: libgit2 runs `core.sshCommand` and `GIT_SSH` without a
 shell, and `GIT_SSH_COMMAND` is process-wide, so a per-operation wrapper
-program was judged not worth it. The owner is being asked.
+program was judged not worth it. The owner's question back is open; see
+[open questions](#open-questions).
 
 Each agent has its own worktree, Maven repository and ports. Each rebases on
 `main` before review, and the manager merges in order.
@@ -334,6 +335,11 @@ bug and the local transport ignoring the push URL.
 ## Open questions
 
 See [conflicts.md](../conflicts.md) for orders that still need the owner.
+
+Open on 2026-12-12: SSH keys through the API. libgit2's `exec` SSH can't take
+a per-repository identity, and `exec` itself went against the four-bindings
+consensus (three use libssh2). The owner asked whether libssh2 is the way out;
+nothing is decided. See [SSH exec](../decisions/ssh-exec.md).
 
 Closed on 2026-12-11: the JGit examples (68 tasks) are the bar for the API;
 see [feature complete](../decisions/feature-complete.md). About a dozen were

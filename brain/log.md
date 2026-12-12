@@ -265,3 +265,11 @@ Append-only. One entry per ingest, newest last.
   `NOT_SUPPORTED` (#56), and both go upstream. SSH design note: a
   per-operation wrapper program was judged not worth it; the owner is being
   asked. Recorded in the [master plan](plan/master-plan.md).
+- Owner, answering the SSH-keys dialog with a question: "Let's see if I
+  understand this. We picked a ssh implementation that lead into this
+  limitation?! And picking a different implementation (libssh2) is a very
+  of jail card?" Nothing decided. Recorded as an open question on
+  [SSH exec](decisions/ssh-exec.md): `exec` went against the four-bindings
+  consensus (git2-rs, pygit2 and Rugged use libssh2, only LibGit2Sharp uses
+  exec), with only "no new native dependency" as the reason. The manager
+  calls that its own slip in #22, not an owner conflict.
