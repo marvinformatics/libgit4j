@@ -108,6 +108,9 @@ gain. Keep it off?"
 
 Answer: "Keep -T off (Recommended)".
 
+2026-12-12, following up: "Wait, on maven 4 don't build parelalize pet
+phase?"
+
 ## Decision
 
 The target, the owner's: "2 minutes it's your goal on PRs". Reading it as
@@ -147,7 +150,10 @@ and each libgit2 native key is saved per classifier.
 
 Maven `-T` stays off, the owner's decision ("Keep -T off (Recommended)"):
 the modules form a chain (api, then lfs, then tests), so #125 measured no
-gain. It can be turned on if independent modules appear.
+gain. It can be turned on if independent modules appear. This is pending:
+the owner then asked whether Maven 4 parallelizes per phase, and agent A
+is measuring Maven 4's concurrent builder (`-b concurrent`, per-phase
+scheduling), so the decision may change.
 
 The rest of the design, the manager's, open to the owner's override:
 

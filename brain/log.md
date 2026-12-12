@@ -1065,3 +1065,7 @@ Append-only. One entry per ingest, newest last.
   modules form a chain, so `-T` measured no gain; it can be turned on if
   independent modules appear. [Full suite on main](decisions/full-suite-on-main.md)
   and the faster-build row record it as the owner's decision.
+- Owner, following up: "Wait, on maven 4 don't build parelalize pet
+  phase?" Agent A is measuring Maven 4's concurrent builder (`-b
+  concurrent`, per-phase scheduling); the `-T` off decision is pending
+  that measurement and may change.
