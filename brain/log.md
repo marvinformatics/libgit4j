@@ -813,12 +813,13 @@ Append-only. One entry per ingest, newest last.
   would like this for most commands available on git… start there" with
   the top 20. It supersedes the `Git.of(...)` factories, the withers and
   the environment-signing reading in
-  [Git facade](decisions/git-facade.md), recorded as reversed in
-  [conflicts.md](conflicts.md). `Git.local()` takes the environment's
-  context; `Git.builder()` sets it; `.open(path)` and `.clone(url)` return
-  the `AutoCloseable` repository-bound object; argument forms run at once.
-  Which environment settings drive signing for `Git.local()` stays open.
-  Agent B builds it in batches; the master-plan row lists the first.
+  [Git facade](decisions/git-facade.md), kept in its Replaced section.
+  `Git.local()` takes the environment's context; `Git.builder()` sets it;
+  `.open(path)` and `.clone(url)` return the `AutoCloseable`
+  repository-bound object; argument forms run at once, and so does the
+  owner's no-argument `addAll()`. Which environment settings drive signing
+  for `Git.local()` stays open. Agent B builds it in batches; the
+  master-plan row lists the first, the manager's pick from "top 20".
 - Manager: Main run 49001117778 (cff189b, #107) deployed libgit4j-api
   `0.3.0-SNAPSHOT` build 7 (`20261212.173129`) and libgit4j-lfs
   `0.3.0-SNAPSHOT` build 1 (`20261212.173142`, its first) to GitHub

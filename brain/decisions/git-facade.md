@@ -83,7 +83,10 @@ sources:
     on `call()`: `git.commit().all().signed().message("...").call()`,
     `git.push().call()`.
   - An argument form is a shortcut that runs at once: `git.commit("msg")`,
-    `git.commit(msg, options)`, `git.push(options)`, `git.addAll()`.
+    `git.commit(msg, options)`, `git.push(options)`.
+  - `git.addAll()` is a no-argument shortcut that runs at once, the
+    owner's own example and an exception to "Methods without args on git
+    will act like a builder".
 - **Signing:** the signer comes from `withSigner`, and from the environment
   for `Git.local()`. Which environment settings drive it (for example
   `commit.gpgSign`, `gpg.format=ssh`, `user.signingKey`) is still open: the
@@ -102,9 +105,10 @@ sources:
   - `command()` and `output()` never hold secrets: no URL userinfo, tokens
     or key material.
 - **Who and when:** agent B, in batches, after #105 and the signing
-  follow-up. The first batch: init, clone, add, rm, mv, commit, status,
-  log, diff, show; branch, checkout/switch, restore, reset, tag; fetch,
-  pull, push, merge, rebase, stash, remote.
+  follow-up. The first batch, the manager's pick from "top 20": init,
+  clone, add, rm, mv, commit, status, log, diff, show; branch,
+  checkout/switch, restore, reset, tag; fetch, pull, push, merge, rebase,
+  stash, remote.
 
 ## Replaced
 
