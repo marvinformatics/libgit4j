@@ -58,7 +58,7 @@ delete-and-re-upload plan:
 - **rc.1-2:** add its `.asc` files on GitHub Packages. Its checksums match
   Central by value; only Central's trailing newline differs.
 - **0.1.0:** add its `.asc` files on GitHub Packages, and publish it to
-  Central with the same single signing.
+  Central for the first time, with the same single signing.
 - **rc.1-1:** on Central only. It gets a GitHub Packages copy: Central's
   exact files plus `.asc`.
 - **rc.1-3:** Main run 48909307494 published it under the flow before #31:
@@ -90,5 +90,6 @@ Implemented in #31 (merged as f93d950):
   checksums by value, after every publish and by hand.
 
 Planned: adding the missing GitHub Packages files for rc.1-1, rc.1-2 and
-0.1.0, and 0.1.0 on Central for the first time. See the [master plan](../plan/master-plan.md) and
+0.1.0, and 0.1.0 on Central for the first time. See the
+[master plan](../plan/master-plan.md) and
 [release and publish](../concepts/release-and-publish.md).
