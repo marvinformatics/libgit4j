@@ -60,6 +60,10 @@ final class Native {
     }
     ErrorCode code = ErrorCode.fromReturnCodeOrGeneric(errorCode);
     String message = readCStringOrNull(git2.git_error$message(lastErrorStruct));
+    Throwable filterFailure = FilterRegistration.takeFailureReportedAs(message);
+    if (filterFailure != null) {
+      return new GitException(code, ErrorClass.fromNativeCodeOrNone(errorClass), message, filterFailure);
+    }
     return new GitException(
         code,
         ErrorClass.fromNativeCodeOrNone(errorClass),

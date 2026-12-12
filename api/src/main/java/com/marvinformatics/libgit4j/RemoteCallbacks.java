@@ -1,6 +1,7 @@
 package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
 import java.lang.foreign.Arena;
@@ -71,6 +72,10 @@ final class RemoteCallbacks {
     installCallbacks(callbacks);
     git2().git_remote_callbacks$push_update_reference(
         callbacks, git2().git_push_update_reference_cb$allocate(this::recordRejectedReference, arena));
+    if (options.pushNegotiation() != null) {
+      git2().git_remote_callbacks$push_negotiation(
+          callbacks, git2().git_push_negotiation$allocate(this::negotiatePush, arena));
+    }
     if (!options.pushOptions().isEmpty()) {
       git2().git_push_options$remote_push_options(
           pushOptions, Native.allocateGitStrarrayOrNull(arena, options.pushOptions()));
@@ -215,6 +220,21 @@ final class RemoteCallbacks {
       rejectedReferences.add(Native.readCStringOrNull(name) + " (" + Native.readCStringOrNull(status) + ")");
     }
     return 0;
+  }
+
+  private int negotiatePush(MemorySegment updates, long count, MemorySegment payload) {
+    try {
+      MemorySegment array = updates.reinterpret(ADDRESS.byteSize() * count);
+      List<PushUpdate> pushUpdates = new ArrayList<>();
+      for (long index = 0; index < count; index++) {
+        pushUpdates.add(PushUpdate.fromNative(array.getAtIndex(ADDRESS, index)));
+      }
+      options.pushNegotiation().beforePush(List.copyOf(pushUpdates));
+      return cancelIfInterrupted();
+    } catch (Throwable e) {
+      failure = e;
+      return git2().GIT_EUSER();
+    }
   }
 
   private void reportCheckoutProgress(
