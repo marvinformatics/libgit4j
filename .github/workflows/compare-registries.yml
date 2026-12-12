@@ -1,0 +1,41 @@
+name: Compare registries
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      artifact:
+        required: true
+        type: choice
+        options: [libgit4j-api, libgit4j-libgit2]
+      version:
+        description: The published version to compare, e.g. 0.2.0 or 2.0.0-rc.1-3
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: compare ${{ inputs.artifact }} ${{ inputs.version }} on Maven Central and GitHub Packages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fail unless both registries serve the same files, signatures and checksums
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ inputs.artifact }}
+          VERSION: ${{ inputs.version }}
+        run: .github/scripts/compare-registries.sh com.marvinformatics.libgit4j "${ARTIFACT}" "${VERSION}"

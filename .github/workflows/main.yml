@@ -25,7 +25,6 @@ jobs:
       pull-requests: read
     outputs:
       on-central: ${{ steps.registries.outputs.on-central }}
-      on-github-packages: ${{ steps.registries.outputs.on-github-packages }}
       source: ${{ steps.registries.outputs.source }}
       released: ${{ steps.state.outputs.released }}
       bumped: ${{ steps.state.outputs.bumped }}
@@ -57,89 +56,25 @@ jobs:
             echo "bumped=${bumped}"
           } >> "${GITHUB_OUTPUT}"
 
-  central:
-    name: publish libgit4j-libgit2 to Maven Central
+  publish:
     needs: [build, state]
-    if: needs.state.outputs.on-central == 'false'
-    runs-on: ubuntu-24.04
-    environment: central
-    permissions:
-      contents: read
-      packages: read
-    env:
-      VERSION: ${{ needs.build.outputs.version }}
-      SOURCE: ${{ needs.state.outputs.source }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.state.outputs.source == 'build'
-        with:
-          name: libgit4j-libgit2
-          path: ${{ runner.temp }}/libgit4j-libgit2
-
-      - name: Fetch the files GitHub Packages already has, so both registries hold the same bytes
-        if: needs.state.outputs.source != 'build'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: .github/scripts/fetch-published.sh "${SOURCE}" "${RUNNER_TEMP}/libgit4j-libgit2" com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version-file: .java-version
-          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: GPG_PASSPHRASE
-
-      - name: Publish the jar to Maven Central
-        env:
-          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
-          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: .github/scripts/publish-to-central.sh "${RUNNER_TEMP}/libgit4j-libgit2" com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
-
-  github-packages:
-    name: publish libgit4j-libgit2 to GitHub Packages
-    needs: [build, state]
-    if: needs.state.outputs.on-github-packages == 'false'
-    runs-on: ubuntu-24.04
+    uses: ./.github/workflows/publish.yml
     permissions:
       contents: read
       packages: write
-    env:
-      VERSION: ${{ needs.build.outputs.version }}
-      SOURCE: ${{ needs.state.outputs.source }}
-      GITHUB_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.state.outputs.source == 'build'
-        with:
-          name: libgit4j-libgit2
-          path: ${{ runner.temp }}/libgit4j-libgit2
-
-      - name: Fetch the files Maven Central already has, so both registries hold the same bytes
-        if: needs.state.outputs.source != 'build'
-        run: .github/scripts/fetch-published.sh "${SOURCE}" "${RUNNER_TEMP}/libgit4j-libgit2" com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version-file: .java-version
-          server-id: github
-          server-username: GITHUB_ACTOR
-          server-password: GITHUB_TOKEN
-
-      - name: Publish the jar to GitHub Packages
-        run: .github/scripts/publish-to-github-packages.sh "${RUNNER_TEMP}/libgit4j-libgit2" com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
+    secrets: inherit
+    with:
+      artifact: libgit4j-libgit2
+      version: ${{ needs.build.outputs.version }}
+      source: ${{ needs.state.outputs.source }}
+      on-central: ${{ needs.state.outputs.on-central }}
 
   release:
     name: create the libgit4j-libgit2 GitHub release
-    needs: [build, state, central]
+    needs: [build, state, publish]
     if: >-
       !cancelled() && needs.state.result == 'success' && needs.state.outputs.released == 'false'
-      && (needs.central.result == 'success' || needs.state.outputs.on-central == 'true')
+      && (needs.publish.outputs.central == 'true' || needs.state.outputs.on-central == 'true')
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -28,7 +28,6 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       on-central: ${{ steps.registries.outputs.on-central }}
-      on-github-packages: ${{ steps.registries.outputs.on-github-packages }}
       source: ${{ steps.registries.outputs.source }}
     steps:
       - name: Accept only libgit4j versions
@@ -113,21 +112,12 @@ jobs:
         with:
           ref: refs/tags/${{ needs.version.outputs.tag }}
 
-      - name: Read the JDK version from the tag, or from this workflow's commit when the tag predates .java-version
+      - name: Restore the JDK, Maven wrapper and dependencies the build saved, so a Maven Central hiccup cannot stop the release
         if: needs.version.outputs.source == 'build'
-        run: |
-          if [[ -f .java-version ]]; then
-            cp .java-version "${RUNNER_TEMP}/.java-version"
-          else
-            git fetch -q --depth 1 origin "${GITHUB_WORKFLOW_SHA}"
-            git show "${GITHUB_WORKFLOW_SHA}:.java-version" > "${RUNNER_TEMP}/.java-version"
-          fi
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: needs.version.outputs.source == 'build'
+        uses: ./.github/actions/setup-build
         with:
-          distribution: temurin
-          java-version-file: ${{ runner.temp }}/.java-version
+          cache: restore
+          platform: linux
 
       - name: Build the api jar, its sources and Javadoc, and its consumer POM
         if: needs.version.outputs.source == 'build'
@@ -145,85 +135,25 @@ jobs:
           path: ${{ runner.temp }}/libgit4j-api
           if-no-files-found: error
 
-  central:
+  publish:
     needs: [version, package]
-    if: ${{ !cancelled() && needs.package.result == 'success' && needs.version.outputs.on-central == 'false' }}
-    runs-on: ubuntu-24.04
-    environment: central
-    permissions:
-      contents: read
-      packages: read
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-      SOURCE: ${{ needs.version.outputs.source }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.version.outputs.source == 'build'
-        with:
-          name: libgit4j-api
-          path: ${{ runner.temp }}/libgit4j-api
-
-      - name: Fetch the files GitHub Packages already has, so both registries hold the same bytes
-        if: needs.version.outputs.source != 'build'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: .github/scripts/fetch-published.sh "${SOURCE}" "${RUNNER_TEMP}/libgit4j-api" com.marvinformatics.libgit4j libgit4j-api "${VERSION}"
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version-file: .java-version
-          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-
-      - name: Sign and publish them through the Central Publisher API, and wait until Maven Central has published them
-        env:
-          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
-          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: .github/scripts/publish-to-central.sh "${RUNNER_TEMP}/libgit4j-api" com.marvinformatics.libgit4j libgit4j-api "${VERSION}"
-
-  github-packages:
-    needs: [version, package]
-    if: ${{ !cancelled() && needs.package.result == 'success' && needs.version.outputs.on-github-packages == 'false' }}
-    runs-on: ubuntu-24.04
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    uses: ./.github/workflows/publish.yml
     permissions:
       contents: read
       packages: write
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-      SOURCE: ${{ needs.version.outputs.source }}
-      GITHUB_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.version.outputs.source == 'build'
-        with:
-          name: libgit4j-api
-          path: ${{ runner.temp }}/libgit4j-api
-
-      - name: Fetch the files Maven Central already has, so both registries hold the same bytes
-        if: needs.version.outputs.source != 'build'
-        run: .github/scripts/fetch-published.sh "${SOURCE}" "${RUNNER_TEMP}/libgit4j-api" com.marvinformatics.libgit4j libgit4j-api "${VERSION}"
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version-file: .java-version
-          server-id: github
-          server-username: GITHUB_ACTOR
-          server-password: GITHUB_TOKEN
-
-      - name: Publish them to GitHub Packages
-        run: .github/scripts/publish-to-github-packages.sh "${RUNNER_TEMP}/libgit4j-api" com.marvinformatics.libgit4j libgit4j-api "${VERSION}"
+    secrets: inherit
+    with:
+      artifact: libgit4j-api
+      version: ${{ needs.version.outputs.version }}
+      source: ${{ needs.version.outputs.source }}
+      on-central: ${{ needs.version.outputs.on-central }}
 
   attach:
-    needs: [version, package, central, github-packages]
+    needs: [version, package, publish]
     if: >-
       !cancelled() && needs.package.result == 'success'
-      && (needs.central.result == 'success' || needs.github-packages.result == 'success' || needs.version.outputs.source != 'build')
+      && (needs.publish.outputs.central == 'true' || needs.publish.outputs.github-packages == 'true' || needs.version.outputs.source != 'build')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
