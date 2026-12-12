@@ -77,7 +77,8 @@ test fixtures are built with `git fast-import` (#126).
 
 The `ci` job is the one required check; see
 [protect main](../decisions/protect-main.md). It needs `changes` (which
-picks the rows), `brain`, the rows and `test`. The rows are picked by
+detects the light path), `brain`, `rows` (which picks the rows) and
+`test`. The rows are picked by
 whether the api's libgit4j-libgit2 version is already published: if it
 is, which in practice means the PR leaves `libgit2/` alone, the PR runs
 only the linux-x86_64 row; otherwise, and on `main`, every row runs

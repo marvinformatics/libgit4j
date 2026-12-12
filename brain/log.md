@@ -1115,3 +1115,10 @@ Append-only. One entry per ingest, newest last.
   restore, reset, tag) and PR 3 come after the credential-helper
   follow-up. [Git facade](decisions/git-facade.md) and the facade row
   follow.
+- Correction to the #116 entry above: push follows simple mode; short
+  names are looked up the way git does (tags before branches); unlike
+  git, a commit id or revision expression is refused as a source.
+  [Git facade](decisions/git-facade.md) says so.
+- From #136's review: [CI and caching](concepts/ci-and-caching.md) says
+  `ci` needs `changes` (which detects the light path), `brain`, `rows`
+  (which picks the rows) and `test`.

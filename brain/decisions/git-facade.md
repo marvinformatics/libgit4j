@@ -184,8 +184,9 @@ sources:
     once;
   - facade commands reread the index from disk, like git;
   - `pull` anonymizes the URL in `MERGE_MSG`;
-  - `push` follows simple mode: a short name resolves tags before
-    branches, and a commit-id source is refused;
+  - `push` follows simple mode; short names are looked up the way git
+    does (tags before branches); unlike git, a commit id or revision
+    expression is refused as a source;
   - `commit` takes `index.lock` first;
   - the front-door line in the root AGENTS.md API rules, and the README,
     `docs/index.md` quick start, `planned-api.md` and
