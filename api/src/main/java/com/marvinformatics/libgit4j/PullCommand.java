@@ -22,6 +22,13 @@ final class PullCommand {
     String branch = git.currentBranch("pull");
     String upstream = git.upstreamMerge(branch);
     String remoteName = git.upstreamRemote(branch);
+    if (remoteName.equals(".")) {
+      throw Git.error(
+          ErrorCode.NOT_SUPPORTED,
+          ErrorClass.MERGE,
+          "'" + GitCommandLine.shortName(branch) + "' tracks the local branch '" + GitCommandLine.shortName(upstream)
+              + "' (remote '.'); pull fetches only from remotes, so merge it with Repository#merge");
+    }
     Optional<Oid> before = git.headCommit();
     FetchResult fetch = new FetchCommand(git).call(remoteName);
     String url;

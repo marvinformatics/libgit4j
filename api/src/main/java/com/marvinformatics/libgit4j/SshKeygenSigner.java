@@ -21,25 +21,37 @@ final class SshKeygenSigner implements Signer {
   @Override
   public String sign(String content) {
     List<String> command = List.of("ssh-keygen", "-Y", "sign", "-n", "git", "-f", key.toString());
+    Process process;
     try {
-      Process process = new ProcessBuilder(command).start();
+      process = new ProcessBuilder(command).start();
+    } catch (IOException e) {
+      throw new UncheckedIOException("Cannot run ssh-keygen", e);
+    }
+    boolean signed = false;
+    try {
       CompletableFuture<String> stderr = readInBackground(process.getErrorStream());
       CompletableFuture<String> stdout = readInBackground(process.getInputStream());
+      IOException writeFailure = null;
       try (OutputStream stdin = process.getOutputStream()) {
         stdin.write(content.getBytes(StandardCharsets.UTF_8));
+      } catch (IOException e) {
+        writeFailure = e;
       }
       String signature = stdout.join();
       String errors = stderr.join();
-      if (process.waitFor() != 0) {
+      if (process.waitFor() != 0 || writeFailure != null) {
         throw new GitException(
-            ErrorCode.GENERIC, ErrorClass.SSH, String.join(" ", command) + " failed: " + errors.strip(), false);
+            ErrorCode.GENERIC, ErrorClass.SSH, String.join(" ", command) + " failed: " + errors.strip(), writeFailure);
       }
+      signed = true;
       return signature;
-    } catch (IOException e) {
-      throw new UncheckedIOException("Cannot run ssh-keygen", e);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw Native.newInterruptCancellationException();
+    } finally {
+      if (!signed) {
+        process.destroy();
+      }
     }
   }
 

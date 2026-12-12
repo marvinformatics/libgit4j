@@ -89,53 +89,70 @@ public final class CommitCommand {
     if (cleaned.isEmpty()) {
       throw Git.error(ErrorCode.INVALID, ErrorClass.OBJECT, "Aborting commit due to empty commit message.");
     }
-    try (Index index = repository.index()) {
-      if (options.isAll()) {
-        index.updateAll(List.of());
-        index.write();
-      }
-      Oid tree = index.writeTree();
-      boolean merging = repository.state() == RepositoryState.MERGE;
-      List<Signature> authorAndCommitter = git.authorAndCommitter();
-      Signature committer = authorAndCommitter.get(1);
-      Signature author;
-      List<Oid> parents = new ArrayList<>();
-      String reflog;
-      if (options.isAmend()) {
-        if (merging) {
-          throw Git.error(
-              ErrorCode.INVALID, ErrorClass.MERGE, "You are in the middle of a merge -- cannot amend.");
-        }
-        Oid amended = head.orElseThrow(
-            () -> Git.error(ErrorCode.UNBORN_BRANCH, ErrorClass.REFERENCE, "You have nothing to amend."));
-        try (Commit previous = repository.findCommit(amended)) {
-          parents.addAll(previous.parentIds());
-          author = options.author() != null ? options.author() : previous.author();
-        }
-        reflog = "commit (amend): ";
-      } else {
-        head.ifPresent(parents::add);
-        if (merging) {
-          parents.addAll(repository.mergeHeads());
-        }
-        boolean unchanged = head.map(commit -> treeOf(commit).equals(tree)).orElse(index.entryCount() == 0);
-        if (unchanged && !merging && !options.isAllowEmpty()) {
-          throw Git.error(ErrorCode.UNCHANGED, ErrorClass.INDEX, "nothing to commit, working tree clean");
-        }
-        author = options.author() != null ? options.author() : authorAndCommitter.get(0);
-        reflog = head.isEmpty() ? "commit (initial): " : merging ? "commit (merge): " : "commit: ";
-      }
-      String full = options.isSignOff() ? Messages.signOff(cleaned, committer) : cleaned;
-      Oid commit = write(author, committer, full, tree, parents, signer);
-      String target = git.headTarget();
-      String summary = full.lines().findFirst().orElseThrow();
-      repository.updateReference(target, commit, head, reflog + summary);
-      if (merging) {
-        repository.stateCleanup();
-      }
-      return new CommitResult(command(cleaned, message == null), commit, GitCommandLine.shortName(target), summary,
-          stats(parents.isEmpty() ? null : treeOf(parents.getFirst()), tree), parents.isEmpty());
+    boolean merging = repository.state() == RepositoryState.MERGE;
+    if (options.isAmend() && merging) {
+      throw Git.error(ErrorCode.INVALID, ErrorClass.MERGE, "You are in the middle of a merge -- cannot amend.");
     }
+    List<Signature> authorAndCommitter = git.authorAndCommitter();
+    try (Index index = repository.index()) {
+      if (!options.isAll()) {
+        return commit(repository, index, head, signer, cleaned, merging, authorAndCommitter);
+      }
+      try {
+        index.updateAll(List.of());
+        CommitResult result = commit(repository, index, head, signer, cleaned, merging, authorAndCommitter);
+        index.write();
+        return result;
+      } catch (RuntimeException | Error failure) {
+        Failures.cleanUpAfter(failure, () -> index.read(true));
+        throw failure;
+      }
+    }
+  }
+
+  private CommitResult commit(
+      Repository repository,
+      Index index,
+      Optional<Oid> head,
+      Optional<Signer> signer,
+      String cleaned,
+      boolean merging,
+      List<Signature> authorAndCommitter) {
+    Oid tree = index.writeTree();
+    Signature committer = authorAndCommitter.get(1);
+    Signature author;
+    List<Oid> parents = new ArrayList<>();
+    String reflog;
+    if (options.isAmend()) {
+      Oid amended = head.orElseThrow(
+          () -> Git.error(ErrorCode.UNBORN_BRANCH, ErrorClass.REFERENCE, "You have nothing to amend."));
+      try (Commit previous = repository.findCommit(amended)) {
+        parents.addAll(previous.parentIds());
+        author = options.author() != null ? options.author() : previous.author();
+      }
+      reflog = "commit (amend): ";
+    } else {
+      head.ifPresent(parents::add);
+      if (merging) {
+        parents.addAll(repository.mergeHeads());
+      }
+      boolean unchanged = head.map(commit -> treeOf(commit).equals(tree)).orElse(index.entryCount() == 0);
+      if (unchanged && !merging && !options.isAllowEmpty()) {
+        throw Git.error(ErrorCode.UNCHANGED, ErrorClass.INDEX, "nothing to commit, working tree clean");
+      }
+      author = options.author() != null ? options.author() : authorAndCommitter.get(0);
+      reflog = head.isEmpty() ? "commit (initial): " : merging ? "commit (merge): " : "commit: ";
+    }
+    String full = options.isSignOff() ? Messages.signOff(cleaned, committer) : cleaned;
+    Oid commit = write(author, committer, full, tree, parents, signer);
+    String target = git.headTarget();
+    String summary = full.lines().findFirst().orElseThrow();
+    repository.updateReference(target, commit, head, reflog + summary);
+    if (merging) {
+      repository.stateCleanup();
+    }
+    return new CommitResult(command(cleaned, message == null), commit, GitCommandLine.shortName(target), summary,
+        stats(parents.isEmpty() ? null : treeOf(parents.getFirst()), tree), parents.isEmpty());
   }
 
   private String command(String cleaned, boolean keptMessage) {

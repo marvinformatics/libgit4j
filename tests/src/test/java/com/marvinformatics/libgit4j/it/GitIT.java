@@ -406,6 +406,51 @@ class GitIT {
   }
 
   @Test
+  void leavesTheIndexAsItWasWhenCommitAllFindsNoIdentity() throws IOException {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().clone(server.url("origin.git"), work)) {
+      Files.writeString(work.resolve("README"), "changed\n");
+
+      assertThatThrownBy(() -> git.commit().all().message("no identity").call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+
+      assertThat(git.status().call().staged()).isEmpty();
+    }
+    assertThat(git(work, "status", "--porcelain")).isEqualTo(" M README");
+  }
+
+  @Test
+  void leavesTheIndexAsItWasWhenCommitAllFailsToSign() throws IOException {
+    Path work = scratch.resolve("work");
+    IllegalStateException refused = new IllegalStateException("the signer refused");
+    Signer refusing = content -> {
+      throw refused;
+    };
+    try (Git git = Git.builder().withIdentity(JANE).withSigner(refusing).clone(server.url("origin.git"), work)) {
+      Files.writeString(work.resolve("README"), "changed\n");
+
+      assertThatThrownBy(() -> git.commit().all().signed().message("unsigned").call()).isSameAs(refused);
+
+      assertThat(git.status().call().staged()).isEmpty();
+    }
+    assertThat(git(work, "status", "--porcelain")).isEqualTo(" M README");
+  }
+
+  @Test
+  void refusesToPullFromALocalBranchUpstream() {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      git(work, "branch", "side");
+      git(work, "config", "branch.main.remote", ".");
+      git(work, "config", "branch.main.merge", "refs/heads/side");
+
+      assertThatThrownBy(git::pull)
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED))
+          .hasMessageStartingWith("'main' tracks the local branch 'side' (remote '.')");
+    }
+  }
+
+  @Test
   void refusesToAmendDuringAMergeLikeGit() {
     Path work = scratch.resolve("work");
     try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {

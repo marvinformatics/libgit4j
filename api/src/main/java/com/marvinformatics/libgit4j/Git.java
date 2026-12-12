@@ -230,7 +230,9 @@ public final class Git implements AutoCloseable {
    *     {@link ErrorCode#NOT_FAST_FORWARD} if the branches diverged and {@code pull.ff=only}; {@link
    *     ErrorCode#INVALID} if HEAD is detached, or they diverged and neither {@code pull.rebase} nor
    *     {@code pull.ff} is set; {@link ErrorCode#MERGE_CONFLICT} if the merge conflicts; {@link
-   *     ErrorCode#NOT_SUPPORTED} if they diverged and {@code pull.rebase} asks for a rebase
+   *     ErrorCode#NOT_SUPPORTED} if they diverged and {@code pull.rebase} asks for a rebase, or if the
+   *     current branch tracks a local branch ({@code branch.<name>.remote=.}), which only {@link
+   *     Repository#merge} merges
    */
   public PullResult pull() {
     return new PullCommand(this).call();
