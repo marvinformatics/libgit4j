@@ -129,7 +129,7 @@ direction and stay on the tracking list.
 works, one PR at a time
 ([one big release](../decisions/one-big-release.md)). From
 `docs/coming-from-jgit.md` "Not supported yet" on `main` (43a12ae), the tasks
-the owner's question named:
+in the manager's question that libgit2 can do:
 
 | JGit task | Status |
 |:----------|:-------|
@@ -238,8 +238,8 @@ Found while wrapping the 0.3.0 areas:
 JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
 closes: garbage collection, pull as one call, submodule deinit, archive,
 external diff and merge tools, name-rev, LFS, and serving repositories.
-`git clean` turned out to be a checkout with `removeUntracked` (#42). `docs/coming-from-jgit.md` lists the
-JGit tasks libgit4j does not cover yet.
+`git clean` turned out to be a checkout with `removeUntracked` (#42).
+`docs/coming-from-jgit.md` lists the JGit tasks libgit4j does not cover yet.
 
 ### Worth reporting upstream
 
