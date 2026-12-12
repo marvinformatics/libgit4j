@@ -352,3 +352,12 @@ Append-only. One entry per ingest, newest last.
   `libgit2/` PR generates the 91 skipped struct-field function types, the
   filter moves to the `stream` callback, a 0.3.0 row for agent C; see
   [LFS module](decisions/lfs-module.md).
+- Sent upstream under "Upstream only, wait":
+  [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569) (renaming a
+  remote with several fetch refspecs replaced only the old default one) and
+  [libgit2#7570](https://github.com/libgit2/libgit2/pull/7570)
+  (`git_config_set_multivar` wrote values unescaped; the root cause is in
+  `config_file.c`, not rename). libgit4j keeps refusing both with
+  `NOT_SUPPORTED` until a libgit2 release has them; libgit2#7568 is still
+  open. Linked from the master plan and
+  [upstream fixes](decisions/upstream-libgit2-fixes.md).
