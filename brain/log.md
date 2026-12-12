@@ -774,3 +774,8 @@ Append-only. One entry per ingest, newest last.
   index's `.gitattributes`, and deduplicated blobs before the name check.
   Manager's decision: if the fix is not modest, drop the skip and always
   walk.
+- Owner: "I would like to fold Index into  Reposity / And simplify the api
+  to allow commands to be given straight repo. / Can you make me a proposal
+  for that?!" It may conflict with root AGENTS.md's git2-rs-shaped core, so
+  it is open in [conflicts.md](conflicts.md). The manager is writing the
+  proposal and asking the owner in a dialog; pending.

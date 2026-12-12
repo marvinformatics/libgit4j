@@ -13,7 +13,20 @@ they came from; typed messages carry their time (UTC).
 
 ## Open, needs the owner
 
-None.
+### Fold `Index` into `Repository`, or keep the git2-rs-shaped core
+
+- Root AGENTS.md, API rules: "The core is git2-rs-shaped. LibGit2Sharp-style
+  conveniences (typed collections, `head().peelToCommit()`) are a thin layer
+  on top, added only when a real caller needs them, never replacing the
+  git2-rs layer."
+- 2026-12-12: "I would like to fold Index into  Reposity
+
+  And simplify the api to allow commands to be given straight repo.
+
+  Can you make me a proposal for that?!"
+
+Pending: the manager is writing the proposal and asking the owner in a
+dialog. Nothing changes until the answer.
 
 ## Resolved
 
