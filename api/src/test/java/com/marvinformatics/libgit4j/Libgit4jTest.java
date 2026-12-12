@@ -22,10 +22,10 @@ class Libgit4jTest {
   }
 
   @Test
-  void supportsSha256OverHttps() {
+  void supportsSha256OverHttpsAndSsh() {
     assertThat(Libgit4j.features())
-        .contains(Feature.SHA1, Feature.SHA256, Feature.HTTP, Feature.HTTPS, Feature.THREADS)
-        .doesNotContain(Feature.SSH);
+        .contains(
+            Feature.SHA1, Feature.SHA256, Feature.HTTP, Feature.HTTPS, Feature.SSH, Feature.THREADS);
   }
 
   @Test
