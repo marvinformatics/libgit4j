@@ -681,3 +681,5 @@ Append-only. One entry per ingest, newest last.
 - Manager's decision on interactive rebase: squash and fixup through
   `git_rebase_options.commit_create_cb`, reword and edit through existing
   calls; no reorder, drop or exec. Agent B is on it.
+- #76's round-4 fixes (the pointer-size overflow and two small fixes) are
+  pushed, re-review pending.

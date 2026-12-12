@@ -87,8 +87,8 @@ sources:
 
 ## What #76 builds
 
-[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, has
-changes requested, which agent C takes next. These passed review:
+[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2: round-4
+fixes pushed, re-review pending. These passed review:
 
 - the oid trust fix, the extension start rules and the size check above:
   `LocalStore` rejects anything but 64 lowercase hex, only batch answers
@@ -110,10 +110,10 @@ It builds:
 - not supported: ssh `git-lfs-authenticate`, transfer adapters other than
   `basic`, locking, prune.
 
-Still to fix in #76:
+Pushed for round 4, pending re-review:
 
-- **Pointer size** (must-fix): a 19-digit size overflows `Long` and breaks
-  every clean, smudge and pre-push. Such a file is treated as a non-pointer,
+- **Pointer size:** a 19-digit size would overflow `Long` and break every
+  clean, smudge and pre-push, so such a file is treated as a non-pointer,
   as git-lfs does.
 - Two small fixes from the same review.
 
