@@ -11,17 +11,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks that every code block on the Examples and Going deeper pages is, line for line, the body of
- * the {@link DocsExamplesIT} or {@link ProcessWideExamplesIT} test it names, and that every example
- * test is on exactly one of them.
+ * Checks that every code block on the Introduction, Examples and Going deeper pages is, line for
+ * line, the body of the {@link DocsExamplesIT} or {@link ProcessWideExamplesIT} test it names, and
+ * that every example test is on exactly one of them.
  */
 class DocsExamplesTest {
 
-  private static final List<Path> PAGES =
-      List.of(Path.of("..", "docs", "examples.md"), Path.of("..", "docs", "advanced.md"));
+  private static final List<Path> PAGES = Stream.of("introduction.md", "examples.md", "advanced.md")
+      .map(page -> Path.of("..", "docs", page))
+      .toList();
   private static final Path SOURCES = Path.of("src/test/java/com/marvinformatics/libgit4j/it");
   private static final List<Class<?>> EXAMPLES = List.of(DocsExamplesIT.class, ProcessWideExamplesIT.class);
   private static final Pattern PAGE_BLOCK =

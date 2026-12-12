@@ -59,18 +59,22 @@ assertThatThrownBy(repository::head).isInstanceOf(IllegalStateException.class);
 
 Every handle (`Repository`, `Reference`, `GitObject`, `Commit`, `Remote`,
 `Config`, `Index`, `TreeBuilder` and the rest) owns native memory: open it in
-try-with-resources. Closing a `Repository` closes every handle it returned. A
-closed handle throws `IllegalStateException`, except `toString()`.
+try-with-resources. Closing a `Repository`, or the `Git` that owns it, closes
+every handle it returned and left open. A closed handle throws
+`IllegalStateException`, except `toString()`.
 
 <!-- DocsExamplesIT#closeEveryHandle -->
 ```java
+Reference leftOpen;
 try (Git git = Git.local().clone(url, directory)) {
-  Reference head = git.repo().head();
-  head.close();
-
-  assertThat(head).hasToString("Reference (closed)");
-  assertThatThrownBy(head::name).isInstanceOf(IllegalStateException.class);
+  try (Reference head = git.repo().head()) {
+    assertThat(head.name()).isEqualTo("refs/heads/main");
+  }
+  leftOpen = git.repo().head();
 }
+
+assertThat(leftOpen).hasToString("Reference (closed)");
+assertThatThrownBy(leftOpen::name).isInstanceOf(IllegalStateException.class);
 ```
 
 ### One Repository per thread
@@ -210,14 +214,21 @@ try (Git git = Git.builder().withFetchOptions(options).clone(privateUrl, directo
 libgit2 does not send git's `object-format` capability on push yet, so a
 SHA-256 repository pushes only to a local path or a `file://` URL; over the
 network, push fails with `NOT_SUPPORTED`. Clone and fetch work over every
-transport.
+transport. Both formats push to a local bare repository:
 
 <!-- DocsExamplesIT#pushSha256OnlyToALocalPath -->
 ```java
 GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
 
-try (Git git = jane.clone(url, directory)) {
-  git.commit().allowEmpty().message("Local only").call();
+Path bare = directory.resolve("local.git");
+
+try (Git local = jane.clone(url, bare, new CloneOptions().bare());
+    Git git = jane.clone(url, directory.resolve("work"))) {
+  Oid commit = git.commit().allowEmpty().message("Local only").call().id();
+  git.repo().addRemote("local", bare.toString()).close();
+
+  git.push(new PushOptions().remote("local"));
+  assertThat(local.head()).isEqualTo(commit);
 
   if (git.objectFormat() == ObjectFormat.SHA256) {
     assertThatThrownBy(git::push)

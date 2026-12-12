@@ -28,8 +28,8 @@ import com.marvinformatics.libgit4j.DiffOptions;
 import com.marvinformatics.libgit4j.DiffStats;
 import com.marvinformatics.libgit4j.ErrorClass;
 import com.marvinformatics.libgit4j.ErrorCode;
-import com.marvinformatics.libgit4j.FetchResult;
 import com.marvinformatics.libgit4j.FetchOptions;
+import com.marvinformatics.libgit4j.FetchResult;
 import com.marvinformatics.libgit4j.FileMode;
 import com.marvinformatics.libgit4j.Filter;
 import com.marvinformatics.libgit4j.FilterRegistration;
@@ -62,9 +62,9 @@ import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.ResetType;
-import com.marvinformatics.libgit4j.RmResult;
 import com.marvinformatics.libgit4j.Retryer;
 import com.marvinformatics.libgit4j.Revwalk;
+import com.marvinformatics.libgit4j.RmResult;
 import com.marvinformatics.libgit4j.Signature;
 import com.marvinformatics.libgit4j.Signer;
 import com.marvinformatics.libgit4j.Sort;
@@ -542,6 +542,23 @@ class DocsExamplesIT {
   }
 
   @Test
+  void cloneCommitAndPush() throws IOException {
+    Path origin = directory.resolve("origin.git");
+    Path work = directory.resolve("work");
+    GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
+
+    try (Git bare = jane.clone(url, origin, new CloneOptions().bare());
+        Git git = jane.clone(origin.toString(), work)) {
+      Files.writeString(work.resolve("README.md"), "# Hello\n");
+      git.addAll();
+      System.out.println(git.commit().all().message("Add README").call());
+      git.push();
+
+      assertThat(bare.head()).isEqualTo(git.head());
+    }
+  }
+
+  @Test
   void cloneCommitSignAndPush() throws IOException {
     Path origin = directory.resolve("origin.git");
     Path work = directory.resolve("work");
@@ -755,13 +772,16 @@ class DocsExamplesIT {
 
   @Test
   void closeEveryHandle() {
+    Reference leftOpen;
     try (Git git = Git.local().clone(url, directory)) {
-      Reference head = git.repo().head();
-      head.close();
-
-      assertThat(head).hasToString("Reference (closed)");
-      assertThatThrownBy(head::name).isInstanceOf(IllegalStateException.class);
+      try (Reference head = git.repo().head()) {
+        assertThat(head.name()).isEqualTo("refs/heads/main");
+      }
+      leftOpen = git.repo().head();
     }
+
+    assertThat(leftOpen).hasToString("Reference (closed)");
+    assertThatThrownBy(leftOpen::name).isInstanceOf(IllegalStateException.class);
   }
 
   @Test
@@ -861,8 +881,15 @@ class DocsExamplesIT {
   void pushSha256OnlyToALocalPath() {
     GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
 
-    try (Git git = jane.clone(url, directory)) {
-      git.commit().allowEmpty().message("Local only").call();
+    Path bare = directory.resolve("local.git");
+
+    try (Git local = jane.clone(url, bare, new CloneOptions().bare());
+        Git git = jane.clone(url, directory.resolve("work"))) {
+      Oid commit = git.commit().allowEmpty().message("Local only").call().id();
+      git.repo().addRemote("local", bare.toString()).close();
+
+      git.push(new PushOptions().remote("local"));
+      assertThat(local.head()).isEqualTo(commit);
 
       if (git.objectFormat() == ObjectFormat.SHA256) {
         assertThatThrownBy(git::push)
