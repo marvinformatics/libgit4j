@@ -17,6 +17,20 @@ None.
 
 ## Resolved
 
+### Snapshots to GitHub Packages only, or every libgit4j-libgit2 to Central
+
+- Root AGENTS.md, Modules: "merging a new libgit4j-libgit2 version into
+  `main` publishes it from `main.yml`", to Maven Central and GitHub Packages.
+- 2026-12-12: "Keep working with snapshots until all examples we are going to
+  implement are implemented. Publish snapshots to ghrc only." The libssh2
+  rebuild is a new libgit4j-libgit2 version.
+- Dialog, 2026-12-12, asked whether the snapshot order covers
+  libgit4j-libgit2 too, with the AGENTS.md line quoted: "Both as snapshots".
+
+**Resolution (owner, 2026-12-12):** for the snapshot phase, both artifacts
+publish snapshots to GitHub Packages only; libgit4j-libgit2 goes to Central
+together with libgit4j 0.3.0. See [snapshot phase](decisions/snapshot-phase.md).
+
 ### 0.3.0 after #50, or once every JGit task libgit2 can do works
 
 - Dialog, 2026-12-11: "for libgit4j if it is feature compatible with jgit

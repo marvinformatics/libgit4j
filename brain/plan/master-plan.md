@@ -16,6 +16,8 @@ sources:
   - owner dialog 2026-12-12 "Two agents (Recommended)"
   - owner dialog 2026-12-12 "Switch to libssh2 (Recommended)"
   - owner 2026-12-12 "Are there any other choices when building libgit2"
+  - owner 2026-12-12 "Keep working with snapshots"
+  - owner dialog 2026-12-12 "Both as snapshots"
   - owner 2026-12-12 "One extra agent to LFS"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
@@ -88,7 +90,7 @@ The per-area counts below are from #26.
 | HTTPS: OpenSSL on Linux, SecureTransport on macOS, WinHTTP on Windows | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [follow the other bindings](../decisions/follow-other-bindings.md) |
 | SSH through the system `ssh` (`USE_SSH=exec`) | done in rc.1-3; superseded by libssh2 | [#22](https://github.com/marvinformatics/libgit4j/pull/22), [SSH exec](../decisions/ssh-exec.md) |
 | Review every libgit2 build option against the consensus of git2-rs, pygit2, Rugged and LibGit2Sharp (owner, 2026-12-12) | in progress: a research agent is comparing them; nothing decided | [follow the other bindings](../decisions/follow-other-bindings.md) |
-| SSH through libssh2 (WinCNG on Windows; OpenSSL or mbedTLS statically on Linux and macOS), one `libgit2/` PR publishing rc.1-4 (the number shifts if another `libgit2/` PR lands first) | planned for 0.3.0, agent A | [SSH through libssh2](../decisions/ssh-libssh2.md) |
+| SSH through libssh2 (WinCNG on Windows; OpenSSL or mbedTLS statically on Linux and macOS), one `libgit2/` PR publishing rc.1-4 as a snapshot to GitHub Packages (the number shifts if another `libgit2/` PR lands first) | planned for 0.3.0, agent A, after the snapshot CI change | [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | `java.io.File` removed from api and tests, rule in AGENTS.md | done | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
 
 ### API wrapped so far
@@ -184,6 +186,7 @@ and clone into memory. Tasks libgit2 cannot do are listed under
 
 | Area | Status | Where |
 |:-----|:-------|:------|
+| Snapshot phase: libgit4j `0.3.0-SNAPSHOT` and libgit4j-libgit2 snapshots publish to GitHub Packages only, nothing to Central, until every planned 0.3.0 example works; then both go to Central together. CI change by agent A, before the libssh2 PR | planned | [snapshot phase](../decisions/snapshot-phase.md) |
 | Docs site on GitHub Pages | done | [#1](https://github.com/marvinformatics/libgit4j/pull/1), [docs site](../decisions/docs-site.md) |
 | Tested examples page and "Coming from JGit" | done | [#15](https://github.com/marvinformatics/libgit4j/pull/15), [#20](https://github.com/marvinformatics/libgit4j/pull/20) |
 | Docs refresh: `index.md`, `roadmap.md` and `architecture.md` still show the spike as in progress and a `libgit4j-jgit` module as planned. `README.md` on `main` still says libgit2 ships "as per-platform native jars", "nothing is published yet", and announces the `libgit4j-jgit` module | planned | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
@@ -212,9 +215,10 @@ but small."
 The option text was loose: diffs are in group 4. Then, 2026-12-12: "One
 extra agent to LFS". The split as the manager runs it:
 
-- **Agent A:** groups 1, 3 and 5, interactive rebase, and SSH through
-  libssh2: the `libgit2/` PR, then the key and host-key API.
-- **Agent B:** groups 2, 4 and 6, and the SSH design note.
+- **Agent A:** groups 1, 3 and 5, interactive rebase, the snapshot-phase CI
+  change, and SSH through libssh2: the `libgit2/` PR, then the key and
+  host-key API.
+- **Agent B:** groups 2, 4 and 6.
 - **Agent C:** LFS end to end: the api's filter and pre-push hooks, then the
   `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks
   moved here from agent B.
@@ -248,7 +252,7 @@ Each agent has its own worktree, Maven repository and ports. Each rebases on
 | libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): exposes everything libgit2 offers, the first release that binds every exported symbol | published 2026-12-12 by Main run 48909307494 (on 71196cc, #29's merge) under the flow before #31, with the `libgit2-v2.0.0-rc.1-3` release: signed on Central, and on GitHub Packages without `.asc`. Main run 48912947131 added the `.asc` files to GitHub Packages; its compare passed and all eight files are identical on both registries |
 | libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. Its `.asc` files are to be added there, and it is to be published to Central for the first time, with the same single signing |
 | libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | GitHub release `v0.2.0`, cut at 3b5dd1a against rc.1-2. Published to Central and GitHub Packages by release run 48912961281: all eight files byte-identical, compare passed. The first publish run failed when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip` failed; #31 restores the wrapper from the cache instead. See [one big release](../decisions/one-big-release.md) |
-| libgit4j 0.3.0: JGit parity, interactive rebase included, against libgit4j-libgit2 rc.1-3 ([#32](https://github.com/marvinformatics/libgit4j/pull/32)) | #40 to #49 merged. To be cut as `v0.3.0` to Central and GitHub Packages, signatures checked on both, once every JGit task libgit2 can do works ([still needed for 0.3.0](#still-needed-for-030)). `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
+| libgit4j 0.3.0: JGit parity, interactive rebase included, against the libssh2 build of libgit4j-libgit2 (expected rc.1-4; [SSH through libssh2](../decisions/ssh-libssh2.md)) | #40 to #49 merged. Snapshots go to GitHub Packages only until every planned example works ([snapshot phase](../decisions/snapshot-phase.md)); then `v0.3.0` and that libgit4j-libgit2 go to Central and GitHub Packages together, signatures checked on both ([still needed for 0.3.0](#still-needed-for-030)). `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 
 ## What libgit2 itself cannot do
 

@@ -1,0 +1,47 @@
+---
+type: decision
+title: Snapshots to GitHub Packages only until 0.3.0's examples are done
+updated: 2026-12-12
+sources:
+  - owner 2026-12-12 "Keep working with snapshots"
+  - owner dialog 2026-12-12 "Both as snapshots"
+---
+
+# Snapshots to GitHub Packages only until 0.3.0's examples are done
+
+## Orders
+
+- 2026-12-12: "Keep working with snapshots until all examples we are going to
+  implement are implemented. Publish snapshots to ghrc only."
+- Dialog, 2026-12-12. Asked whether that covers libgit4j-libgit2 too, since
+  the root AGENTS.md says "merging a new libgit4j-libgit2 version into main
+  publishes it from main.yml" to Central and GitHub Packages, and the libssh2
+  rebuild is such a version: "Both as snapshots". The option read:
+  "libgit4j-libgit2 also becomes a snapshot (e.g. 2.0.0-rc.1-4-SNAPSHOT) on
+  GitHub Packages only, and goes to Central with 0.3.0. Downside: GitHub
+  Packages needs a token even for public packages, so every local and CI
+  build would need GitHub credentials until then."
+
+## Decision
+
+- **The phase** lasts until every planned 0.3.0 example is implemented
+  ([still needed for 0.3.0](../plan/master-plan.md#still-needed-for-030)).
+- **During it**, both artifacts publish snapshots to GitHub Packages only,
+  with nothing to Central:
+  - libgit4j as `0.3.0-SNAPSHOT`, on each merge to `main`;
+  - libgit4j-libgit2 as a snapshot of its next build, such as
+    `2.0.0-rc.1-4-SNAPSHOT`.
+- **Then** libgit4j-libgit2 and libgit4j 0.3.0 go to Central together, through
+  the [identical artifacts and signatures](identical-artifacts-and-signatures.md)
+  flow.
+- **Cost:** GitHub Packages needs a token even for public packages, so every
+  local and CI build needs GitHub credentials during the phase.
+- **Who and when:** agent A owns the CI change, and it lands before the
+  libssh2 `libgit2/` PR ([SSH through libssh2](ssh-libssh2.md)).
+
+## Replaced, for the phase
+
+The release cycles in [libgit2 versioning](libgit2-versioning.md) and the
+root AGENTS.md, Modules: merging a new libgit4j-libgit2 version publishes it
+to Central and GitHub Packages. The owner resolved that clash in the dialog
+above; see [conflicts.md](../conflicts.md).
