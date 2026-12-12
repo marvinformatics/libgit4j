@@ -159,7 +159,10 @@ Each helper answers for the host that asks, so its credentials go only there.
 Credentials the server rejects fail with `AUTH`; libgit4j does not run `git
 credential approve` or `reject`, so helpers such as `store` and `cache` are
 read but never updated. `withConfigs` settings are not passed to `git
-credential fill`. This is a deliberate deviation from git2-rs, LibGit2Sharp,
+credential fill`. Both are planned as a follow-up after facade PR 2: `git
+credential approve` once the server accepts the credentials, `reject` once it
+refuses them, and `credential.*` settings from `withConfigs` passed to each.
+This is a deliberate deviation from git2-rs, LibGit2Sharp,
 pygit2 and Rugged, which offer a helper only as an opt-in: `Git.local()`
 behaves like the git CLI, and `Git.builder()` opts in with
 `withCredentialHelper()`.
