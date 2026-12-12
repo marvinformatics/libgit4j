@@ -126,9 +126,13 @@ jobs:
             Windows)
               file "${out}/git2.dll"
               vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
-              mapfile -t dumpbins < <("${vswhere}" -latest -products '*' -find 'VC/Tools/MSVC/**/bin/Host*/*/dumpbin.exe')
+              mapfile -t dumpbins < <("${vswhere}" -latest -products '*' -find 'VC/Tools/MSVC/**/bin/Host*/*/dumpbin.exe' | tr -d '\r')
+              if [[ -z "${dumpbins[0]:-}" ]]; then
+                echo "::error::vswhere found no dumpbin.exe in the Visual Studio that builds libgit2"
+                exit 1
+              fi
               imports="$("$(cygpath -u "${dumpbins[0]}")" -nologo -dependents "$(cygpath -w "${out}/git2.dll")" \
-                | awk '{sub(/\r$/, "")} /has the following dependencies/ {listed = 1; next} /Summary/ {listed = 0} listed && NF {print $1}')"
+                | awk '{sub(/\r$/, "")} /has the following (delay load )?dependencies/ {listed = 1; next} /Summary/ {listed = 0} listed && NF {print $1}')"
               if [[ -z "${imports}" ]]; then
                 echo "::error::dumpbin listed no imports for git2.dll"
                 exit 1
