@@ -8,6 +8,7 @@ sources:
   - owner dialog 2026-12-12 "Keep static + auto-bump (Recommended)"
   - owner dialog 2026-12-12 "OpenSSL everywhere (Recommended)"
   - owner dialog 2026-12-12 "Allow Alpine for musl only (Recommended)"
+  - https://github.com/marvinformatics/libgit4j/pull/96
   - git2-rs libgit2-sys-0.19.0-rc.1+2.0.0-rc.1, pygit2 v1.21.0, Rugged v1.9.6, LibGit2Sharp.NativeBinaries 2.0.324
 ---
 

@@ -796,3 +796,13 @@ Append-only. One entry per ingest, newest last.
   set them; `Git.open(path)` and `Git.clone(url, dir)` own the repository
   they create. Immutable withers (`withIdentity`, `withSigner`), if needed,
   are the manager's choice.
+- Correction to the #96 deploy entry above: Main run 48993098998 deployed
+  only libgit4j-libgit2 `2.0.0-rc.1-5-SNAPSHOT`. Its libgit4j-api snapshot
+  deploy failed on a Maven Central 429, the deploy job resolving
+  `maven-source-plugin` from Central. Agent A is fixing the mechanism; the
+  run that deploys the api snapshot is recorded once confirmed.
+- Correction to the #106-review entry above: the release-wiring bullet in
+  [LFS module](decisions/lfs-module.md) no longer carries the #66 link; it
+  now names #107 and #109.
+- From #112's review: #96 joins
+  [libgit2 build options](decisions/libgit2-build-options.md)'s sources.
