@@ -353,12 +353,14 @@ Found while wrapping the 0.3.0 areas:
   `git_odb_foreach` on packed SHA-256 repositories (libgit4j doesn't wrap it
   yet, and will need the same refusal when it does); and the
   multi-pack-index (`midx.c`), which hard-coded hash version 1 too.
-- **Tree entry names are not safe file names.** Archive writes through a
-  temp dir, and a `..` entry passed to `Files.createDirectories` would
-  escape it, while Windows-invalid names throw. libgit4j refuses a tree with
-  a `.`, `..` or separator-containing component with `INVALID`, and skips a
-  name the host filesystem can't represent, so directory patterns don't
-  match under it (manager's decision; [#77](https://github.com/marvinformatics/libgit4j/pull/77)).
+- **libgit2 accepts tree entry names like `..` when reading a fetched tree
+  and checks them only when building one.** Archive writes through a temp
+  dir, where a `..` entry passed to `Files.createDirectories` would escape
+  it and Windows-invalid names throw. libgit4j refuses a tree with a `.`,
+  `..` or separator-containing component with `INVALID`, and skips a name
+  the host filesystem can't represent, so directory patterns don't match
+  under it (manager's decision;
+  [#77](https://github.com/marvinformatics/libgit4j/pull/77)).
 - **libgit2 has no submodule deinit**, so libgit4j builds it by hand to
   match git. It refuses a submodule with an embedded `.git` directory with
   `NOT_SUPPORTED`, even with force, since deleting it would destroy history

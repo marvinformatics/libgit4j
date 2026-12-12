@@ -585,3 +585,6 @@ Append-only. One entry per ingest, newest last.
 - From #90's review: [snapshot phase](decisions/snapshot-phase.md) cites #85
   and #86, and [LFS module](decisions/lfs-module.md) cites the manager's
   input on #76's re-review and #88; one stub line re-wrapped.
+- From #91's review: the master plan's tree-name entry now names the libgit2
+  behaviour, which accepts names like `..` when reading a fetched tree and
+  checks them only when building one.
