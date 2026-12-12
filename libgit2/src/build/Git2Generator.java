@@ -3,6 +3,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,12 +40,34 @@ public final class Git2Generator {
       import static java.lang.foreign.ValueLayout.*;
       """;
 
-  record Param(String type, String name) {}
+  private static final List<String> INTEGER_WIDTHS = List.of("byte", "short", "int", "long");
+
+  record Param(String type, String name, String nativeType) {
+
+    Param(String type, String name) {
+      this(type, name, type);
+    }
+  }
 
   record Member(String owner, String method, String returnType, List<Param> params, boolean variadic) {
 
     String facadeName() {
       return owner.equals("git2_h") ? method : owner + "$" + method;
+    }
+
+    String group() {
+      return facadeName() + "/" + params.size();
+    }
+
+    Member widenedTo(List<Param> facadeParams) {
+      List<Param> widened = new ArrayList<>();
+      for (int i = 0; i < params.size(); i++) {
+        Param own = params.get(i);
+        String facadeType = facadeParams.get(i).type;
+        widened.add(
+            isWider(facadeType, own.type) ? new Param(facadeType, own.name, own.nativeType) : own);
+      }
+      return new Member(owner, method, returnType, widened, variadic);
     }
 
     String key() {
@@ -74,6 +97,7 @@ public final class Git2Generator {
     if (families.isEmpty()) {
       throw new IllegalStateException("No jextract output under " + root);
     }
+    widenIntegersThatDifferBetweenFamilies(families);
 
     List<String> problems = new ArrayList<>();
     Bindings reference = families.getFirst();
@@ -108,6 +132,47 @@ public final class Git2Generator {
       Files.createDirectories(implDir);
       Files.writeString(implDir.resolve("Git2Impl.java"), implementation(family));
     }
+  }
+
+  /**
+   * Gives a parameter whose C type has a different width per OS family, such as {@code mode_t} (an
+   * {@code int} on Linux, a {@code short} on macOS and Windows), the widest of its Java types in
+   * {@code Git2}; each family's {@code Git2Impl} narrows it back to its own.
+   */
+  private static void widenIntegersThatDifferBetweenFamilies(List<Bindings> families) {
+    Map<String, List<Param>> facadeParams = new HashMap<>();
+    for (Bindings family : families) {
+      family.members.values().forEach(member -> widest(facadeParams, member.group(), member));
+      family.callbacks.forEach((name, apply) -> widest(facadeParams, "callback " + name, apply));
+    }
+    for (Bindings family : families) {
+      List<Member> widened =
+          family.members.values().stream().map(m -> m.widenedTo(facadeParams.get(m.group()))).toList();
+      family.members.clear();
+      widened.forEach(member -> add(family.members, member));
+      family.callbacks.replaceAll((name, apply) -> apply.widenedTo(facadeParams.get("callback " + name)));
+    }
+  }
+
+  private static void widest(Map<String, List<Param>> facadeParams, String group, Member member) {
+    List<Param> seen = facadeParams.get(group);
+    if (seen == null || seen.size() != member.params.size()) {
+      facadeParams.putIfAbsent(group, member.params);
+      return;
+    }
+    List<Param> widest = new ArrayList<>(seen);
+    for (int i = 0; i < widest.size(); i++) {
+      if (isWider(member.params.get(i).type, widest.get(i).type)) {
+        widest.set(i, member.params.get(i));
+      }
+    }
+    facadeParams.put(group, widest);
+  }
+
+  private static boolean isWider(String type, String than) {
+    return INTEGER_WIDTHS.contains(type)
+        && INTEGER_WIDTHS.contains(than)
+        && INTEGER_WIDTHS.indexOf(type) > INTEGER_WIDTHS.indexOf(than);
   }
 
   private static void compare(Bindings expected, Bindings actual, List<String> problems) {
@@ -334,7 +399,13 @@ public final class Git2Generator {
   private static String arguments(List<Param> params) {
     return String.join(
         ", ",
-        params.stream().map(p -> callbackType(p.type).map(t -> p.name + "::apply").orElse(p.name)).toList());
+        params.stream()
+            .map(
+                p ->
+                    callbackType(p.type)
+                        .map(t -> p.name + "::apply")
+                        .orElse(p.type.equals(p.nativeType) ? p.name : "(" + p.nativeType + ") " + p.name))
+            .toList());
   }
 
   private static Optional<String> callbackType(String type) {

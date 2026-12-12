@@ -239,7 +239,10 @@ pinned version and verified against its sha256:
   one per callback typedef, such as `git_filter_stream_fn`, and one per
   function pointer field declared in a struct, named `<struct>$<field>`, such
   as `git_writestream$write`, with `Git2` methods `git_writestream$write$allocate`,
-  `$invoke` and `$descriptor`.
+  `$invoke` and `$descriptor`. A parameter whose C type differs in width
+  between OS families, such as `mode_t` in `git_refdb_backend`'s `init` (an
+  `int` on Linux, a `short` on macOS and Windows), takes the widest Java type
+  in `Git2`, and each `Git2Impl` narrows it to its own.
 - Generated sources stay in `target/` and are never edited or committed.
 
 The api calls `Git2Loader.git2().git_repository_open(...)`. The `Git2`
