@@ -12,6 +12,7 @@ sources:
   - owner 2026-12-12 "Let's make that the main public API"
   - owner 2026-12-12 "both local() and builder() return a GitBuilder"
   - owner 2026-12-12 "Push is a tricky command for us"
+  - owner 2026-12-12 "push(), fetch() and pull() all like addAll()"
 ---
 
 # The Git facade is the main public API, over the git2-rs core
@@ -73,6 +74,8 @@ sources:
   populated. And both open and clone methods operate like a build method"
 - 2026-12-12, on push: "Push is a tricky command for us, it shouldn't need
   arguments"
+- 2026-12-12, following up: "push(), fetch() and pull() all like
+  addAll()"
 
 ## Decision
 
@@ -114,17 +117,20 @@ sources:
   - `git.addAll()` is a no-argument shortcut that runs at once, the
     owner's own example and an exception to "Methods without args on git
     will act like a builder".
-- **Push needs no arguments:** `git.push()` works as is. Credentials are
-  set once on `GitBuilder` (`withCredentials(...)`) or remembered from the
-  clone's options, and every network command uses them. Push goes to the
-  upstream, or to `origin` under the same branch name, as git's
-  `push.default=simple`. The manager's choices, open to the owner's
-  override:
-  - `push()`, `fetch()` and `pull()` run at once with no arguments, an
-    exception to "Methods without args on git will act like a builder",
-    like `addAll()`;
-  - the exact builder for advanced push options is a decision point for
-    the facade PR.
+- **Push, fetch and pull need no arguments:** `git.push()`, `git.fetch()`
+  and `git.pull()` run at once, like `addAll()`, the owner's exceptions to
+  "Methods without args on git will act like a builder". Advanced
+  settings go through argument forms such as `git.push(options)`. The
+  manager's choices, open to the owner's override:
+  - credentials are set once on `GitBuilder` with `withCredentials(...)`;
+  - credentials given to `clone` are remembered, and every network command
+    of that `Git` uses them;
+  - push goes to the upstream, or to `origin` under the same branch name,
+    as git's `push.default=simple`;
+  - a `Git` holds credentials only in memory, never writes them to config,
+    and drops them on `close()`;
+  - a `Git` from `open(path)` without `withCredentials` uses the SSH
+    defaults and no HTTPS credentials.
 - **Signing:** the signer comes from `withSigner`, and from the environment
   for `Git.local()`. Which environment settings drive it (for example
   `commit.gpgSign`, `gpg.format=ssh`, `user.signingKey`) is still open: the

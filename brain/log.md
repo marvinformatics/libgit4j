@@ -867,12 +867,14 @@ Append-only. One entry per ingest, newest last.
   section is joined.
 - Dropping `build()` stays out of [conflicts.md](conflicts.md): the owner
   refined their own sketch in a follow-up thought, so no order conflicts.
-- Owner: "Push is a tricky command for us, it shouldn't need arguments".
-  [Git facade](decisions/git-facade.md): `git.push()` works with no
-  arguments; credentials are set once on `GitBuilder` (`withCredentials`)
-  or remembered from the clone's options and serve every network command;
-  push goes to the upstream, or to `origin` under the same name
-  (`push.default=simple`). The manager's choices: `push()`, `fetch()` and
-  `pull()` run at once with no arguments, an exception to no-argument
-  builders like `addAll()`; the advanced-push builder is a decision point
-  for the facade PR. The master-plan row follows.
+- Owner: "Push is a tricky command for us, it shouldn't need arguments",
+  then "push(), fetch() and pull() all like addAll()".
+  [Git facade](decisions/git-facade.md): `git.push()`, `git.fetch()` and
+  `git.pull()` run at once with no arguments, the owner's exceptions to
+  no-argument builders like `addAll()`; advanced settings go through
+  argument forms such as `push(options)`. The manager's choices:
+  `withCredentials` on `GitBuilder`; credentials remembered from the clone
+  and used by every network command; held only in memory, never written to
+  config, dropped on `close()`; SSH defaults and no HTTPS credentials for
+  an `open(path)` without them; `push.default=simple` targeting. The
+  master-plan row follows.
