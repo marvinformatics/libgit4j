@@ -50,13 +50,21 @@ sources:
   [Central and GitHub Packages](central-and-github-packages.md)). `main`
   then moved to `0.3.0-SNAPSHOT` (#29).
 - 0.3.0 is now the one big release, with no intermediate API releases
-  before it: JGit parity ([feature complete](feature-complete.md)), with
-  interactive rebase deferred. `v0.3.0` is cut once every JGit task libgit2
+  before it: JGit parity ([feature complete](feature-complete.md)),
+  interactive rebase included. `v0.3.0` is cut once every JGit task libgit2
   can do works, against libgit4j-libgit2 rc.1-3 (#32), and goes to Central
   and GitHub Packages with signatures checked on both. #40 to #49 are
   merged; the remaining tasks from `docs/coming-from-jgit.md` follow one PR
   at a time. The master plan's
   [0.3.0 work list](../plan/master-plan.md#still-needed-for-030) tracks them.
+- **Interactive rebase is in 0.3.0** (manager's decision, 2026-12-12, based
+  on "Full JGit parity first"). "Deferred" came from the "After the next PR"
+  order, which that answer superseded. Full parity means every JGit task
+  libgit2 can do, and JGit has interactive rebase. So squash, fixup, reword
+  and edit are in if they can be built on libgit2's rebase API; only exec is
+  out. libgit2's rebase plan only creates pick steps and runs no commands, so
+  exec would mean libgit4j running arbitrary shell commands, out of scope
+  like external diff and merge tools.
 - libgit4j-libgit2 keeps its own cycle; see
   [libgit2 versioning](libgit2-versioning.md).
 

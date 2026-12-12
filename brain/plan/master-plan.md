@@ -13,6 +13,8 @@ sources:
   - owner dialog 2026-12-12 "Full JGit parity first (Recommended)"
   - owner dialog 2026-12-12 "In 0.3.0, last (Recommended)"
   - owner 2026-12-12 "If you need to write a LFS client, use feign"
+  - owner dialog 2026-12-12 "Two agents (Recommended)"
+  - owner 2026-12-12 "One extra agent to LFS"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
 ---
@@ -96,7 +98,7 @@ The per-area counts below are from #26.
 | Checkout of HEAD or an index, reset, unstage, merge bases | done in 0.3.0 | [#42](https://github.com/marvinformatics/libgit4j/pull/42) |
 | Merge in the work tree or in memory, read and resolve conflicts | done in 0.3.0 | [#43](https://github.com/marvinformatics/libgit4j/pull/43) |
 | Cherry-pick and revert, in the work tree or in memory | done in 0.3.0 | [#44](https://github.com/marvinformatics/libgit4j/pull/44) |
-| Rebase in the work tree or in memory; interactive rebase deferred | done in 0.3.0 | [#45](https://github.com/marvinformatics/libgit4j/pull/45) |
+| Rebase in the work tree or in memory; interactive rebase follows (see below) | done in 0.3.0 | [#45](https://github.com/marvinformatics/libgit4j/pull/45) |
 | Stash: save, list, apply, pop, drop | done in 0.3.0 | [#46](https://github.com/marvinformatics/libgit4j/pull/46) |
 | Reflog: read and edit | done in 0.3.0 | [#47](https://github.com/marvinformatics/libgit4j/pull/47) |
 | ls-remote and push options | done in 0.3.0 | [#48](https://github.com/marvinformatics/libgit4j/pull/48) |
@@ -155,14 +157,14 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
+| Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
 | LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 
 The rest of that list, each to check against the headers: tags reachable
 from a branch, children of a commit and history graphs, show an object, diff
 hunks and lines and diffs of blobs or buffers, submodule sync, pack-refs,
 clone into memory, and SSH keys through the API (libgit2's `exec` SSH uses
-the system `ssh`). Interactive rebase is deferred past 0.3.0. Tasks libgit2
-cannot do are listed under
+the system `ssh`). Tasks libgit2 cannot do are listed under
 [what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
 
 ### Delivery
@@ -176,11 +178,50 @@ cannot do are listed under
 | Vanilla GitHub-hosted runners, cached JDK, wrapper and repository | done | [#16](https://github.com/marvinformatics/libgit4j/pull/16), [#18](https://github.com/marvinformatics/libgit4j/pull/18), [CI and caching](../concepts/ci-and-caching.md) |
 | Only `main` saves caches; PRs restore main's nearest cache and pass a pack to the test rows | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [CI and caching](../concepts/ci-and-caching.md) |
 | Automatic re-runs of macOS jobs GitHub never gives a runner (`macos-runner-retry.yml`) | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [macOS runner capacity](../decisions/macos-runner-capacity.md) |
-| PRs that change only `.md` files (not `docs/examples.md`, nothing under `libgit2/`) run only the brain validation; `ci` still reports | in progress, [#52](https://github.com/marvinformatics/libgit4j/pull/52) | [light CI for docs-only PRs](../decisions/light-ci-for-docs-only.md) |
+| PRs that change only `.md` files (not `docs/examples.md`, nothing under `libgit2/`) run only the brain validation; `ci` still reports | done, [#52](https://github.com/marvinformatics/libgit4j/pull/52) | [light CI for docs-only PRs](../decisions/light-ci-for-docs-only.md) |
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
 | Publish to GitHub Packages in parallel with Central, every registry taking a version's files from whichever registry has it | done; first run after merge in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
 | Same artifacts and `.asc` signatures on every registry, checksums equal by value: sign each version once, verify across registries | done in [#31](https://github.com/marvinformatics/libgit4j/pull/31); adding the missing GitHub Packages files for rc.1-1, rc.1-2 and 0.1.0 is planned | [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
 | JGit drop-in replacement module | won't do | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
+| The remaining 0.3.0 work, about 9 to 11 PRs, by three coding agents in parallel | in progress | see below |
+
+#### Three coding agents in parallel
+
+Owner, 2026-12-12: "How many agents working in parallel on examples?"
+Dialog, asked whether to run several agents on the remaining JGit-parity
+work: "Two agents (Recommended)". The option read: "One takes groups 1, 3
+and 5 (read-side: trees, files, log by path, diffs, patches). The other takes
+groups 2, 4 and 6 plus the LFS hooks (remotes, pull, maintenance). Each gets
+its own worktree, Maven repository and ports. Each rebases on main before
+review, and I merge in order. Merge conflicts on shared files are expected
+but small."
+
+The option text was loose: diffs are in group 4. Then, 2026-12-12: "One
+extra agent to LFS". The split as the manager runs it:
+
+- **Agent A:** groups 1, 3 and 5, and interactive rebase.
+- **Agent B:** groups 2, 4 and 6, and the SSH design note.
+- **Agent C:** LFS end to end: the api's filter and pre-push hooks, then the
+  `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks
+  moved here from agent B.
+
+The groups:
+
+1. Trees, a commit's files, file modes, a file at a commit.
+2. List, remove or re-URL remotes; fetch with prune; pull.
+3. Amend, index entries, log by path.
+4. Diff hunks and lines, blob and buffer diffs, show an object, children and
+   history graphs, tags reachable from a branch.
+5. Apply a patch, signed commits.
+6. Submodule deinit and sync, archive, pack-refs and gc, name-rev.
+
+The SSH design note decides whether a per-operation SSH identity and
+`known_hosts` are worth a generated wrapper program. libgit2's `exec`
+transport runs `core.sshCommand` without a shell, and `GIT_SSH_COMMAND` is
+process-wide.
+
+Each agent has its own worktree, Maven repository and ports. Each rebases on
+`main` before review, and the manager merges in order.
 
 ## Milestones
 
@@ -191,7 +232,7 @@ cannot do are listed under
 | libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): exposes everything libgit2 offers, the first release that binds every exported symbol | published 2026-12-12 by Main run 48909307494 (on 71196cc, #29's merge) under the flow before #31, with the `libgit2-v2.0.0-rc.1-3` release: signed on Central, and on GitHub Packages without `.asc`. Main run 48912947131 added the `.asc` files to GitHub Packages; its compare passed and all eight files are identical on both registries |
 | libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. Its `.asc` files are to be added there, and it is to be published to Central for the first time, with the same single signing |
 | libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | GitHub release `v0.2.0`, cut at 3b5dd1a against rc.1-2. Published to Central and GitHub Packages by release run 48912961281: all eight files byte-identical, compare passed. The first publish run failed when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip` failed; #31 restores the wrapper from the cache instead. See [one big release](../decisions/one-big-release.md) |
-| libgit4j 0.3.0: JGit parity, interactive rebase deferred, against libgit4j-libgit2 rc.1-3 ([#32](https://github.com/marvinformatics/libgit4j/pull/32)) | #40 to #49 merged. To be cut as `v0.3.0` to Central and GitHub Packages, signatures checked on both, once every JGit task libgit2 can do works ([still needed for 0.3.0](#still-needed-for-030)). `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
+| libgit4j 0.3.0: JGit parity, interactive rebase included, against libgit4j-libgit2 rc.1-3 ([#32](https://github.com/marvinformatics/libgit4j/pull/32)) | #40 to #49 merged. To be cut as `v0.3.0` to Central and GitHub Packages, signatures checked on both, once every JGit task libgit2 can do works ([still needed for 0.3.0](#still-needed-for-030)). `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 
 ## What libgit2 itself cannot do
 
@@ -200,7 +241,9 @@ Found by the tests, with libgit4j's answer:
 - **No protocol v2.** libgit2 never sends `Git-Protocol`; SHA-256 is negotiated
   over protocol v0.
 - **SHA-256 push over HTTP or SSH: libgit2 doesn't send `object-format` on
-  push; upstream PR pending.** `gen_pktline` in `smart_protocol.c` never
+  push; upstream PR pending
+  ([libgit2#7568](https://github.com/libgit2/libgit2/pull/7568)).**
+  `gen_pktline` in `smart_protocol.c` never
   sends the capability, and `git receive-pack` requires it for SHA-256.
   `Remote.push` fails up front with `NOT_SUPPORTED` until a libgit2 release
   has the fix; local paths and `file://` work
@@ -264,9 +307,11 @@ to [still needed for 0.3.0](#still-needed-for-030).
 
 The owner asked whether to raise libgit2 issues upstream (dialog on PR #2).
 libgit2 bugs are fixed upstream and never patched locally
-([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Pending: a PR
-for the missing `object-format` capability in push. Other candidates: the
-shallow SHA-256 grafts bug and the local transport ignoring the push URL.
+([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Pending:
+[libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), which sends
+`object-format` on push, fails early when the object formats differ, and adds
+tests over `git://` (not HTTP or SSH). Other candidates: the shallow SHA-256
+grafts bug and the local transport ignoring the push URL.
 
 ## Open questions
 

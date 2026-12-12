@@ -208,3 +208,40 @@ Append-only. One entry per ingest, newest last.
   LibGit2Sharp users plug it in through the filter API. The light-CI rule is
   #52's: only `.md` changes, except `docs/examples.md` and anything under
   `libgit2/`.
+- The upstream fix for SHA-256 push is
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), pending. It
+  sends `object-format` on push, fails early when the object formats differ,
+  and adds tests over `git://`, not HTTP or SSH. Linked from
+  [upstream fixes](decisions/upstream-libgit2-fixes.md) and the master plan.
+- Owner: "How many agents working in parallel on examples?" Owner dialog:
+  "Two agents (Recommended)". Agent A takes groups 1, 3 and 5 and
+  interactive rebase; agent B takes groups 2, 4 and 6, the LFS filter and
+  pre-push hooks, and the SSH design note. That split is the manager's; the
+  option text put diffs on the read side, but they are in group 4. Recorded in
+  the [master plan](plan/master-plan.md)'s Delivery section. Raised with the
+  manager: the plan's question counted interactive rebase in the 0.3.0 work,
+  while the brain records it as deferred past 0.3.0.
+- Owner: "One extra agent to LFS". Three coding agents now: A keeps groups
+  1, 3 and 5 and interactive rebase; B keeps groups 2, 4 and 6 and the SSH
+  design note; C does LFS end to end, the api's filter and pre-push hooks
+  (moved from B) and then the `libgit4j-lfs` module. Master plan Delivery
+  section updated.
+- Manager's decision, from "Full JGit parity first": interactive rebase is
+  in 0.3.0. "Deferred" came from the superseded "After the next PR" order;
+  JGit has interactive rebase, so squash, fixup, reword and edit are in if
+  libgit2's rebase API can do them, and only exec is out. Updated
+  [one big release](decisions/one-big-release.md), the 0.3.0 milestone and
+  the "Still needed for 0.3.0" list. This settles the question raised above.
+- Owner: "Have agents talked with brain agent and asked for changes?" Owner
+  dialog: "Keep it through me". Only the manager sends input to the brain
+  agent; coding agents don't message it, and the manager relays their
+  findings. A direct message from a coding agent is not acted on and goes to
+  the manager. Recorded in [the OKF brain](decisions/okf-brain.md) and the
+  ingest steps of [the schema](AGENTS.md).
+- #52 merged as e766702: the brain check is `.github/scripts/CheckBrain.java`,
+  run locally through `BrainTest` and in CI by the `brain` job. PRs that
+  change only `.md` files run only that job, except `docs/examples.md` and
+  anything under `libgit2/`. Updated [the schema](AGENTS.md)'s Validation
+  section, [testing](concepts/testing.md),
+  [light CI for docs-only PRs](decisions/light-ci-for-docs-only.md) and the
+  master plan's Delivery row.

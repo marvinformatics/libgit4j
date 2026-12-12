@@ -1,8 +1,9 @@
 ---
 type: concept
 title: How libgit4j is tested
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
+  - https://github.com/marvinformatics/libgit4j/pull/52
   - https://github.com/marvinformatics/libgit4j/pull/10
   - https://github.com/marvinformatics/libgit4j/pull/12
   - https://github.com/marvinformatics/libgit4j/pull/15
@@ -23,7 +24,11 @@ sources:
   `git http-backend`.
 - **Docs**: `DocsExamplesIT` runs every example; `DocsExamplesTest` checks the
   page matches ([docs by tested examples](../decisions/docs-by-tested-examples.md)).
-- **Brain**: `BrainTest` validates `brain/` ([the schema](../AGENTS.md)).
+- **Brain**: `.github/scripts/CheckBrain.java` validates `brain/`, run
+  locally through `BrainTest` and in CI by the `brain` job. Markdown-only PRs
+  run only that job, except changes to `docs/examples.md` or under `libgit2/`
+  ([the schema](../AGENTS.md),
+  [light CI for docs-only PRs](../decisions/light-ci-for-docs-only.md)).
 
 ## Real git, both formats
 

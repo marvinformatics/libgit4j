@@ -28,9 +28,9 @@ build java code on .md changes".
 
 ## How it is applied
 
-Being implemented in #52 (pending), which also moves the brain validation
-from `BrainTest` in the `tests` module to `.github/scripts/CheckBrain.java`,
-so it runs without the Java build.
+Done in #52 (merged as e766702). The brain check moved to
+`.github/scripts/CheckBrain.java`, which needs only a JDK. CI's `brain` job
+runs it, and `BrainTest` runs the same script under `mvnw test`.
 
 See [CI and caching](../concepts/ci-and-caching.md),
 [protect main](protect-main.md) and the [OKF brain](okf-brain.md).
