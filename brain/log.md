@@ -238,3 +238,10 @@ Append-only. One entry per ingest, newest last.
   findings. A direct message from a coding agent is not acted on and goes to
   the manager. Recorded in [the OKF brain](decisions/okf-brain.md) and the
   ingest steps of [the schema](AGENTS.md).
+- #52 merged as e766702: the brain check is `.github/scripts/CheckBrain.java`,
+  run locally through `BrainTest` and in CI by the `brain` job. PRs that
+  change only `.md` files run only that job, except `docs/examples.md` and
+  anything under `libgit2/`. Updated [the schema](AGENTS.md)'s Validation
+  section, [testing](concepts/testing.md),
+  [light CI for docs-only PRs](decisions/light-ci-for-docs-only.md) and the
+  master plan's Delivery row.

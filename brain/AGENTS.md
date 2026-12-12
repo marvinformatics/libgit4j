@@ -52,7 +52,7 @@ help. Owner quotes are cited as `owner <date and time>`.
 Links between docs are the relationships: a decision links the concepts it
 shapes and the master-plan area it serves; a concept links the decisions behind
 it. Use only inline markdown links (the target in parentheses right after the
-text), never reference-style links: `BrainTest` checks only inline ones.
+text), never reference-style links: the brain check checks only inline ones.
 Relative links must resolve.
 
 ## Pages
@@ -109,6 +109,11 @@ contradicting it is not a conflict either.
 
 ## Validation
 
-`BrainTest` in the `tests` module runs with `mvnw test`. It fails unless every
-doc except `index.md` and `log.md` has frontmatter with `type` and `title`,
-every relative link resolves, and `index.md` links every doc.
+`.github/scripts/CheckBrain.java` is the check, and needs only a JDK. It fails
+unless every doc except `index.md` and `log.md` has frontmatter with `type`
+and `title`, every relative link resolves, and `index.md` links every doc.
+
+- Locally, `BrainTest` in the `tests` module runs it with `mvnw test`.
+- In CI, the `brain` job runs it. A PR that changes only `.md` files runs only
+  that job, unless it touches `docs/examples.md` or anything under `libgit2/`
+  ([light CI for docs-only PRs](decisions/light-ci-for-docs-only.md)).
