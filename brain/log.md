@@ -340,3 +340,15 @@ Append-only. One entry per ingest, newest last.
   `no-autoload-config` gives the manager's reason: a user-creatable
   `OPENSSLDIR` on Windows (the CVE-2019-1552 class), while Linux's
   root-owned `/etc/ssl` keeps autoload.
+- From #67's review: DSA and SHA-1 `ssh-rsa` off departs from the four
+  bindings, which inherit libssh2's defaults, to follow OpenSSH; the
+  host-key override is in the future tense, through the host-key check
+  callback the api adds after the libssh2 PR; `openssl-on-win32` is credited
+  to libssh2-sys. Group 4's "history graphs" is renamed "commit-graph file
+  writing", so it isn't counted as JGit's history-graph feature.
+- Manager's decision: [#57](https://github.com/marvinformatics/libgit4j/pull/57)
+  uses libgit2's deprecated filter `apply` callback and `git_buf_grow`, an
+  interim exception to "deprecated aliases: won't do". After agent C's
+  `libgit2/` PR generates the 91 skipped struct-field function types, the
+  filter moves to the `stream` callback, a 0.3.0 row for agent C; see
+  [LFS module](decisions/lfs-module.md).
