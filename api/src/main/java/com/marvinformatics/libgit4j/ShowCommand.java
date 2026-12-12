@@ -24,7 +24,7 @@ final class ShowCommand {
       }
       try (Commit commit = object.peelToCommit()) {
         Oid parentTree = commit.parentIds().isEmpty() ? null : treeOf(repository, commit.parentIds().getFirst());
-        try (Diff diff = repository.diffTreeToTree(parentTree, commit.treeId(), new DiffOptions())) {
+        try (Diff diff = repository.diffTreeToTree(parentTree, commit.treeId(), new DiffOptions()).findSimilar()) {
           return new ShowResult(
               GitCommandLine.git(List.of("show", revision)),
               commit.id(),

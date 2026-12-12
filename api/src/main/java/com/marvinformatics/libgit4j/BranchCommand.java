@@ -93,13 +93,9 @@ public final class BranchCommand {
     Oid commit;
     try (GitObject object = repository.revParse(startPoint == null ? "HEAD" : startPoint);
         Commit peeled = object.peelToCommit();
-        Reference created = repository.branch(name, peeled.id(), force)) {
+        Branch created = new Branch(repository.branch(name, peeled.id(), force))) {
       commit = peeled.id();
-      if (upstream.isPresent()) {
-        try (Branch branch = new Branch(created)) {
-          branch.setUpstream(upstream.get());
-        }
-      }
+      upstream.ifPresent(created::setUpstream);
     }
     List<String> arguments = new ArrayList<>(List.of("branch"));
     if (force) {

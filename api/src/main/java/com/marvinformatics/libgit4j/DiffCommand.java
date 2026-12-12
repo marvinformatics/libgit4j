@@ -49,7 +49,7 @@ public final class DiffCommand {
     Repository repository = git.repo();
     git.reloadIndex();
     DiffOptions options = new DiffOptions().pathspecs(pathspecs);
-    try (Diff diff = compare(repository, baseTree(repository), options)) {
+    try (Diff diff = compare(repository, baseTree(repository), options).findSimilar()) {
       String patch = diff.toText(DiffFormat.PATCH);
       return new DiffResult(GitCommandLine.git(arguments()), diff.deltas(), diff.stats(), patch);
     }
