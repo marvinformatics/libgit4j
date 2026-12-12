@@ -104,15 +104,16 @@ class lock. It builds:
 
 Still to fix in #76:
 
-- **Upload timeout** (must-fix): Feign's 60 s read timeout covers the whole
-  upload, so any upload over 60 s fails. Uploads get no total timeout or one
-  scaled to size; batch, verify and download keep 60 s.
-- **Store location:** the LFS store goes in the common dir,
-  `.git/lfs/objects`, as git-lfs does, not the per-worktree gitdir.
-- **Batch size:** batch requests go in chunks of 100, as git-lfs's
-  `lfs.transfer.batchSize` does.
-- **Javadoc:** `PushContext.credentialsFor`'s Javadoc must match its
-  behaviour.
+- **Pointer size** (must-fix): a 19-digit size overflows `Long` and breaks
+  every clean, smudge and pre-push. Such a file is treated as a non-pointer,
+  as git-lfs does.
+- Two small fixes from the same review.
+
+## LFS follow-up, before 0.3.0
+
+Manager's decision: a follow-up PR after #76 batches downloads with a
+cached client per operation, and skips the pre-push walk when no pushed
+`.gitattributes` mentions `filter=lfs`.
 
 Release wiring for `libgit4j-lfs` is a follow-up after
 [#66](https://github.com/marvinformatics/libgit4j/pull/66) (the snapshot phase).

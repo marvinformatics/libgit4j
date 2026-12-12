@@ -24,7 +24,7 @@ brain links to them and never copies them.
 | Path | `type` | Holds |
 |:-----|:-------|:------|
 | [index.md](index.md) | reserved, no frontmatter | every doc, grouped by section |
-| [log.md](log.md) | reserved, no frontmatter | append-only, dated history of ingests |
+| [log.md](log.md) | reserved, no frontmatter | append-only, dated history of ingests; past entries are never edited or re-wrapped |
 | [plan/master-plan.md](plan/master-plan.md) | `plan` | goals, feature areas with status, milestones, libgit2's limits |
 | [conflicts.md](conflicts.md) | `conflicts` | owner orders that conflict or were reversed |
 | `decisions/` | `decision` | one page per owner decision |
