@@ -124,7 +124,7 @@ The per-area counts below are from #26.
 | Reflog: read and edit | done in 0.3.0 | [#47](https://github.com/marvinformatics/libgit4j/pull/47) |
 | ls-remote and push options | done in 0.3.0 | [#48](https://github.com/marvinformatics/libgit4j/pull/48) |
 | A credentials request with no credentials given is `AUTH` on every platform | done in 0.3.0 | [#49](https://github.com/marvinformatics/libgit4j/pull/49) |
-| Only authentication failures after a refused credentials request become `AUTH`, with libgit2's error as the cause | in progress | [#50](https://github.com/marvinformatics/libgit4j/pull/50) |
+| Only authentication failures after a refused credentials request become `AUTH`, with libgit2's error as the cause | done in 0.3.0 | [#50](https://github.com/marvinformatics/libgit4j/pull/50) |
 | Commit show accessors, children and tags reached as documented compositions, commit-graph writing (SHA-256 refused) | done in 0.3.0 | [#69](https://github.com/marvinformatics/libgit4j/pull/69) |
 | Submodule deinit and sync, pack references, `PackBuilder` | done in 0.3.0 | [#72](https://github.com/marvinformatics/libgit4j/pull/72) |
 | Name-rev, a port of git 2.43's `builtin/name-rev.c`, and six follow-ups from #69 | done in 0.3.0 | [#87](https://github.com/marvinformatics/libgit4j/pull/87) |
@@ -170,16 +170,16 @@ in the manager's question that libgit2 can do:
 
 | JGit task | Status |
 |:----------|:-------|
-| Read trees and walk them; file modes of tree entries | planned |
-| A file's contents at a commit | planned |
-| List the files of a commit or tag | planned |
-| List remotes, remove a remote, change its URL | in progress ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) |
-| Fetch with prune | in progress ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) |
-| Pull (fetch then merge; libgit2 has no single call) | in progress ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) |
+| Read trees and walk them; file modes of tree entries | done ([#59](https://github.com/marvinformatics/libgit4j/pull/59)) |
+| A file's contents at a commit | done ([#59](https://github.com/marvinformatics/libgit4j/pull/59)) |
+| List the files of a commit or tag | done ([#59](https://github.com/marvinformatics/libgit4j/pull/59)) |
+| List remotes, remove a remote, change its URL | done ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) |
+| Fetch with prune | done ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) |
+| Pull (fetch then merge; libgit2 has no single call) | done ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) |
 | Amend a commit | planned |
 | Inspect or update index entries | planned |
 | Log limited to paths | planned |
-| Apply a patch | planned |
+| Apply a patch | planned; [#62](https://github.com/marvinformatics/libgit4j/pull/62)'s `Patch` only reads diffs, and `git_apply` and `git_apply_to_tree` are still in `not-wrapped.txt` |
 | Signed commits and signature verification | planned |
 | Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | done ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
 | Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
