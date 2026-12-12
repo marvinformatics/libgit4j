@@ -50,7 +50,7 @@ public final class DiffFindOptions {
   /**
    * {@code -M<n>%}: the similarity a rename needs, {@code 50} by default.
    *
-   * @throws IllegalArgumentException unless it is a percentage, {@code 0} to {@code 100}
+   * @throws IllegalArgumentException unless it is {@code 1} to {@code 100}; libgit2 reads {@code 0} as the default
    */
   public DiffFindOptions renameThreshold(int renameThreshold) {
     this.renameThreshold = percentage("renameThreshold", renameThreshold);
@@ -60,7 +60,7 @@ public final class DiffFindOptions {
   /**
    * {@code -C<n>%}: the similarity a copy needs, {@code 50} by default.
    *
-   * @throws IllegalArgumentException unless it is a percentage, {@code 0} to {@code 100}
+   * @throws IllegalArgumentException unless it is {@code 1} to {@code 100}; libgit2 reads {@code 0} as the default
    */
   public DiffFindOptions copyThreshold(int copyThreshold) {
     this.copyThreshold = percentage("copyThreshold", copyThreshold);
@@ -68,8 +68,8 @@ public final class DiffFindOptions {
   }
 
   private static int percentage(String name, int value) {
-    if (value < 0 || value > 100) {
-      throw new IllegalArgumentException(name + " must be 0 to 100, not " + value);
+    if (value < 1 || value > 100) {
+      throw new IllegalArgumentException(name + " must be 1 to 100, not " + value);
     }
     return value;
   }

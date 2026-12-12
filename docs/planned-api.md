@@ -183,10 +183,11 @@ similarity); `stats()` is `--shortstat`; `toText(DiffFormat)` prints `PATCH`,
 `PATCH_HEADER`, `RAW`, `NAME_ONLY`, `NAME_STATUS` or `PATCH_ID`.
 `findSimilar()` and `findSimilar(DiffFindOptions)` turn deletes and adds into
 renames and copies (`-M`, `-C`, `-B`), following `diff.renames` when nothing
-is set. Their similarity thresholds are percentages, and any other value
-throws `IllegalArgumentException`. `merge(other)` appends another diff. `DiffOptions` sets pathspecs,
-context, untracked and ignored files, `-R`, whitespace and submodule handling;
-by default it is `git diff`.
+is set. `DiffFindOptions` thresholds are percentages, 1 to 100; libgit2 reads
+0 as the default, so 0 and anything outside the range throw
+`IllegalArgumentException`. `merge(other)` appends another diff. `DiffOptions`
+sets pathspecs, context, untracked and ignored files, `-R`, whitespace and
+submodule handling; by default it is `git diff`.
 
 ## Blame
 
