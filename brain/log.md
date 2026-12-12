@@ -515,3 +515,6 @@ Append-only. One entry per ingest, newest last.
   [#82](https://github.com/marvinformatics/libgit4j/pull/82) in the master
   plan, the snapshot phase, [SSH through libssh2](decisions/ssh-libssh2.md)
   and [LFS module](decisions/lfs-module.md).
+- [#69](https://github.com/marvinformatics/libgit4j/pull/69) merged as
+  723c6a7: show a commit, children and the tags a branch reaches, and
+  commit-graph file writing are done in the master plan. #72 is still open.

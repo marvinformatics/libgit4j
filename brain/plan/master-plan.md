@@ -137,9 +137,9 @@ cut, to refine as each area is wrapped.
 | Area | Left | JGit tasks | Status |
 |:-----|-----:|:-----------|:-------|
 | References, branches, reflog, refdb, transactions | 77 | look up refs, list, delete and rename branches, upstream, list and delete tags, reflog | in progress (branches, tags and reflog done in #40, #41, #47; `packRefs()` in #72) |
-| Reading objects: commit, tree, blob and tag accessors, `git_object`, `git_oid` | 118 | read and walk trees, file at a commit, file modes, annotated tags, show (author, committer and parents done in #26) | in progress |
+| Reading objects: commit, tree, blob and tag accessors, `git_object`, `git_oid` | 118 | read and walk trees, file at a commit, file modes, annotated tags, show (author, committer and parents done in #26; show done in #69) | in progress |
 | Object database and packing: `git_odb`, packbuilder, indexer | 62 | none directly (gc is not in libgit2) | in progress (`PackBuilder` in #72) |
-| History: graph, the rest of revwalk | 6 | ahead/behind, children (log, ranges and describe done in #26) | in progress |
+| History: graph, the rest of revwalk | 6 | ahead/behind, children (log, ranges and describe done in #26; children and commit-graph writing in #69) | in progress |
 | Index details | 43 | inspect or update index entries | planned |
 | Config details (iterate, multivars, levels) | 39 | none listed | planned |
 | Remotes: list, delete, rename, set URL, ls-remote, prune, refspecs | 41 | list, remove and change remotes, ls-remote, fetch with prune | in progress (ls-remote and push options done in #48) |
@@ -179,9 +179,9 @@ in the manager's question that libgit2 can do:
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
 | Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | done ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
-| Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | in review ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
-| Children of a commit and tags a branch reaches, as documented compositions, since libgit2 has no API for either | in review ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
-| Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | in review ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
+| Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
+| Children of a commit and tags a branch reaches, as documented compositions, since libgit2 has no API for either | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
+| Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Submodule sync; submodule deinit, built by hand to match git since libgit2 has none, refusing a submodule with an embedded `.git` directory with `NOT_SUPPORTED` even with force (manager's decision: deleting it would destroy history); update after deinit reuses `.git/modules`; public `Config.remove` and `removeMultivar` | in review ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
 | `Repository.packRefs()` and a `PackBuilder`, covering `pack-refs --all` and `repack -a` without `-d`; gc goes under "Not supported" (manager's decision; see [below](#what-libgit2-itself-cannot-do)) | in review ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
 | Archive, name-rev | planned, next in group 6 |
