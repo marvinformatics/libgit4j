@@ -7,6 +7,7 @@ sources:
   - owner 2026-12-12 "Enable parallel tests and threads on maven modules"
   - owner 2026-12-12 "Make faster build top priority."
   - owner 2026-12-12 "Ok, 2 minutes it's your goal on PRs."
+  - owner 2026-12-12 "Can we run warm up and build in the same runner?"
 ---
 
 # Full suite on main, platform-sensitive subset on PRs, red main gates PRs through the full suite
@@ -29,6 +30,8 @@ Answer: "Full suite on main only. But broken main should reject merges."
 2026-12-12: "Make faster build top priority."
 
 2026-12-12: "Ok, 2 minutes it's your goal on PRs."
+
+2026-12-12: "Can we run warm up and build in the same runner?"
 
 ## Decision
 
@@ -56,7 +59,14 @@ The manager's design, open to the owner's override:
 - JUnit runs tests concurrently in every module. Shared state is fixed
   with per-test resources or `@ResourceLock`/`@Isolated`, never with
   retries or disabled tests.
-- Who and when: agent A, both parts together, as the top priority before
+- Warm-up and build in the same runner, the manager's reading of the
+  owner's question as a go-ahead: the separate warm-up jobs are dropped,
+  and each test row fills its own cache first, then builds offline. On
+  `main`, one row per cache key saves the cache. The root AGENTS.md's
+  "only the warm-up talks to Maven Central" becomes "only a row's
+  cache-fill step does". The reason: a macOS row today waits for a runner
+  twice. It goes in agent A's first speed-up PR.
+- Who and when: agent A, all parts together, as the top priority before
   anything else ("Make faster build top priority."); #110 and #111 wait.
 
 See [CI and caching](../concepts/ci-and-caching.md),

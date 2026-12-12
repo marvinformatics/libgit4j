@@ -957,3 +957,12 @@ Append-only. One entry per ingest, newest last.
   (`maintenance.auto=false`, `gc.auto=0`). The master-plan row is done;
   facade #116 now targets `main`, so [Git facade](decisions/git-facade.md)
   and its row drop "stacked on #105".
+- Owner: "Can we run warm up and build in the same runner?" The manager
+  took it as a go-ahead, recorded in
+  [full suite on main](decisions/full-suite-on-main.md) and its
+  master-plan row: the warm-up jobs go, each test row fills its own cache
+  and then builds offline, and on `main` one row per cache key saves it.
+  The root AGENTS.md's "only the warm-up talks to Maven Central" becomes
+  "only a row's cache-fill step does". The reason: a macOS row today waits
+  for a runner twice. Agent A, in the first speed-up PR;
+  [CI and caching](concepts/ci-and-caching.md) changes once it lands.
