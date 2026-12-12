@@ -1,5 +1,6 @@
 package com.marvinformatics.libgit4j.internal.ffi;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.invoke.MethodType.methodType;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,10 +34,41 @@ class BindingsLoadTest {
   }
 
   @Test
-  void supportsSshThroughTheSystemSsh() {
+  void supportsSshThroughLibssh2() {
     assertThat(git2.git_libgit2_features() & git2.GIT_FEATURE_SSH()).isNotZero();
-    MemorySegment backend = git2.git_libgit2_feature_backend(git2.GIT_FEATURE_SSH());
-    assertThat(backend.reinterpret(Long.MAX_VALUE).getString(0)).isEqualTo("exec");
+    assertThat(backend(git2.GIT_FEATURE_SSH())).isEqualTo("libssh2");
+  }
+
+  @Test
+  void takesSshKeysFromMemory() {
+    assertThat(git2.git_libgit2_init()).isPositive();
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment credential = arena.allocate(ADDRESS);
+      int result =
+          git2.git_credential_ssh_key_memory_new(
+              credential,
+              arena.allocateFrom("git"),
+              MemorySegment.NULL,
+              arena.allocateFrom("-----BEGIN OPENSSH PRIVATE KEY-----"),
+              MemorySegment.NULL);
+
+      assertThat(result).isZero();
+      git2.git_credential_free(credential.get(ADDRESS, 0));
+    }
+  }
+
+  @Test
+  void negotiatesThroughGssFrameworkOnMacosAndSspiOnWindowsOnly() {
+    boolean negotiate = (git2.git_libgit2_features() & git2.GIT_FEATURE_AUTH_NEGOTIATE()) != 0;
+    switch (System.getProperty("libgit2.os")) {
+      case "macos" -> assertThat(backend(git2.GIT_FEATURE_AUTH_NEGOTIATE())).isEqualTo("gssframework");
+      case "windows" -> assertThat(backend(git2.GIT_FEATURE_AUTH_NEGOTIATE())).isEqualTo("sspi");
+      default -> assertThat(negotiate).isFalse();
+    }
+  }
+
+  private String backend(int feature) {
+    return git2.git_libgit2_feature_backend(feature).reinterpret(Long.MAX_VALUE).getString(0);
   }
 
   @Test

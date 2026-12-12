@@ -3,9 +3,7 @@
 --include-function git_stdalloc_init_allocator         # declared in sys/alloc.h but not exported by libgit2
 --include-function git_transport_dummy                 # declared in sys/transport.h but not exported by libgit2
 --include-function git_win32_crtdbg_init_allocator     # declared in sys/alloc.h but not exported by libgit2
---include-struct _LIBSSH2_SESSION                     # libssh2 type; SSH runs the system ssh, libssh2 is not built
---include-struct _LIBSSH2_USERAUTH_KBDINT_PROMPT       # libssh2 type; SSH runs the system ssh, libssh2 is not built
---include-struct _LIBSSH2_USERAUTH_KBDINT_RESPONSE     # libssh2 type; SSH runs the system ssh, libssh2 is not built
+--include-struct _LIBSSH2_SESSION                     # opaque: handled through pointers only
 --include-struct git_annotated_commit                  # opaque: handled through pointers only
 --include-struct git_blame                             # opaque: handled through pointers only
 --include-struct git_blob                              # opaque: handled through pointers only
