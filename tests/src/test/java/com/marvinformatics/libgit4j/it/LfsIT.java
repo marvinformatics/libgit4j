@@ -372,24 +372,6 @@ class LfsIT {
   }
 
   @Test
-  void aPushWhoseAttributesNeverMentionLfsLooksForNoObjects() throws IOException {
-    Path plain = directory.resolve("plain");
-    Repository.init(plain, new InitOptions().objectFormat(format).initialBranch("main")).close();
-    Files.writeString(plain.resolve("looks-like-a-pointer.txt"), pointer());
-    git(plain, "add", "looks-like-a-pointer.txt");
-    git(plain, "commit", "-q", "-m", "a pointer nobody filters");
-    git(plain, "config", "lfs.url", lfsEndpoint());
-
-    try (Repository repository = Repository.open(plain);
-        Remote remote = repository.remoteAnonymous(bare.toString())) {
-      remote.push(List.of("refs/heads/main:refs/heads/main"), new FetchOptions());
-    }
-
-    assertThat(lfs.requests()).isEmpty();
-    assertThat(git(bare, "rev-parse", "main")).isEqualTo(git(plain, "rev-parse", "main"));
-  }
-
-  @Test
   void aPushUploadsTheObjectsOfACommitWhoseAttributesALaterPushedCommitRemoved() {
     git(workTree, "config", "lfs.url", lfsEndpoint());
     git(workTree, "rm", "-q", "--cached", ".gitattributes");
@@ -422,15 +404,8 @@ class LfsIT {
   }
 
   @Test
-  void aCoreAttributesFileUnderHomeIsNeverSkippedAsLibgit4jCannotSeeLibgit2sHomeDirectory() throws IOException {
-    git(workTree, "config", "lfs.url", lfsEndpoint());
-    git(workTree, "config", "core.attributesFile", "~/libgit4j-no-such-attributes");
-    git(workTree, "rm", "-q", "--cached", ".gitattributes");
-    git(workTree, "commit", "-q", "--amend", "-m", "a pointer with no attributes in the tree");
-
-    push(bare.toString(), new FetchOptions());
-
-    assertThat(lfs.requests()).first().isEqualTo("POST /" + REPOSITORY + "/info/lfs/objects/batch upload");
+  void aPushUploadsWhenOnlyAnUntrackedGitattributesMentionsLfs() throws IOException {
+    assertAPushUploadsWhenOnlyThisFileMentionsLfs(plain -> plain.resolve(".gitattributes"));
   }
 
   private void assertAPushUploadsWhenOnlyThisFileMentionsLfs(Function<Path, Path> attributesFile) throws IOException {
@@ -459,6 +434,22 @@ class LfsIT {
     } finally {
       Files.delete(file);
     }
+  }
+
+  @Test
+  void anUploadHeaderTheHttpClientRejectsFailsThePushWithoutNamingItsValue() {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    lfs.giveUploadHeaderJson("s3cret\\u0100token");
+
+    assertThatThrownBy(() -> push(bare.toString(), new FetchOptions()))
+        .isInstanceOf(GitException.class)
+        .satisfies(e -> assertThat(messagesOf(e)).doesNotContain("s3cret", "X-Injected", "token"))
+        .rootCause()
+        .isInstanceOf(IOException.class)
+        .hasMessageStartingWith("cannot send a request to the Git LFS server at http://")
+        .hasMessageEndingWith(": " + IllegalArgumentException.class.getName());
+    assertThat(lfs.requests()).containsExactly("POST /" + REPOSITORY + "/info/lfs/objects/batch upload");
+    assertThat(git(bare, "for-each-ref")).isEmpty();
   }
 
   @Test

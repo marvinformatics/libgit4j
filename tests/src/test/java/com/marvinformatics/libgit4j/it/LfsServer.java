@@ -42,6 +42,7 @@ final class LfsServer implements HttpHandler, AutoCloseable {
   private volatile boolean padDownloadsEndlessly;
   private volatile boolean redirectDownloads;
   private final Map<String, String> givenHrefs = new ConcurrentHashMap<>();
+  private volatile String uploadHeaderJson = "yes";
   private volatile Duration uploadDelay = Duration.ZERO;
   private volatile Duration batchDelay = Duration.ZERO;
   private final List<Integer> batchSizes = new CopyOnWriteArrayList<>();
@@ -83,6 +84,10 @@ final class LfsServer implements HttpHandler, AutoCloseable {
 
   void giveHref(String operation, String href) {
     givenHrefs.put(operation, href);
+  }
+
+  void giveUploadHeaderJson(String jsonStringContent) {
+    uploadHeaderJson = jsonStringContent;
   }
 
   void giveRealHref(String operation) {
@@ -217,7 +222,7 @@ final class LfsServer implements HttpHandler, AutoCloseable {
             objects.containsKey(oid)
                 ? ""
                 : ",\"actions\":{\"upload\":{\"href\":\"" + givenHrefs.getOrDefault("upload", href)
-                    + "\",\"header\":{\"X-Upload\":\"yes\"}},"
+                    + "\",\"header\":{\"X-Upload\":\"" + uploadHeaderJson + "\"}},"
                     + "\"verify\":{\"href\":\"" + givenHrefs.getOrDefault("verify", href + "/verify") + "\"}}";
       } else {
         String downloadHref = givenHrefs.getOrDefault(

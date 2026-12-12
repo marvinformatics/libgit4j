@@ -79,17 +79,10 @@ libgit4j read or write any other file. An `href` must be an absolute `http` or
 `https` URL; any other fails naming only the object. A download stops one byte
 past the object's size and fails, so a server cannot fill the disk.
 
-A push looks for LFS objects only when `filter=lfs` appears in any of these
-places; otherwise it sends no LFS request:
-
-- a `.gitattributes` of any commit the push sends, not only the tips;
-- `info/attributes`;
-- the user's attributes file, found where libgit2 finds it: `core.attributesFile`,
-  else `attributes` in the XDG config search path;
-- `gitattributes` in the system search path.
-
-A `core.attributesFile` starting with `~` never skips the push, as libgit2
-expands it against a home directory that libgit4j does not expose.
+A push looks for pointers in every commit it sends, whatever the attributes say,
+as git-lfs's pre-push does. Attributes can come from a `.gitattributes` that was
+never committed, the index, `info/attributes` or the user's file, so skipping
+on them would risk pushing a pointer without its object.
 
 Checkout downloads each missing object on its own, with one batch request per
 file, as JGit's smudge does. libgit2 hands a filter one file at a time and never
