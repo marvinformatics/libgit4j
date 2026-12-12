@@ -176,8 +176,9 @@ sources:
   reset, tag; fetch, pull, push, merge, rebase, stash, remote.
 - **Where applied:** facade PR 1 is
   [#116](https://github.com/marvinformatics/libgit4j/pull/116). It adds
-  the front-door line to the root AGENTS.md API rules, and updates the README, the `docs/index.md` quick start,
-  `docs/examples.md`, `planned-api.md` and `coming-from-jgit.md`. Its
+  the front-door line to the root AGENTS.md API rules, and updates the
+  README, the `docs/index.md` quick start, `docs/examples.md`,
+  `planned-api.md` and `coming-from-jgit.md`. Its
   `docs/examples.md` keeps the old sections under "Going deeper: the
   Repository API"; per the docs decision above they move to
   `docs/advanced.md`.

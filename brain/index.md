@@ -52,7 +52,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [macOS jobs may wait longer, re-run, or be merged past when GitHub has no runner](decisions/macos-runner-capacity.md)
 - [Apple Silicon CI rows run on macos-latest](decisions/macos-latest.md)
 - [Brain-only and markdown-only PRs run a light build](decisions/light-ci-for-docs-only.md)
-- [Full suite on main, platform-sensitive subset on PRs, red main gates PRs through the full suite](decisions/full-suite-on-main.md)
+- [Full suite on main, one Ubuntu row on PRs, red main gates PRs through every row](decisions/full-suite-on-main.md)
 - [Publish to Maven Central and GitHub Packages in parallel](decisions/central-and-github-packages.md)
 - [Every registry holds the same files, checksums and signatures](decisions/identical-artifacts-and-signatures.md)
 - [Snapshots to GitHub Packages only until 0.3.0's examples are done](decisions/snapshot-phase.md)

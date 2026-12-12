@@ -1,6 +1,6 @@
 ---
 type: decision
-title: Full suite on main, platform-sensitive subset on PRs, red main gates PRs through the full suite
+title: Full suite on main, one Ubuntu row on PRs, red main gates PRs through every row
 updated: 2026-12-12
 sources:
   - owner dialog 2026-12-12 "Full suite on main only"
@@ -8,9 +8,10 @@ sources:
   - owner 2026-12-12 "Make faster build top priority."
   - owner 2026-12-12 "Ok, 2 minutes it's your goal on PRs."
   - owner 2026-12-12 "Can we run warm up and build in the same runner?"
+  - owner 2026-12-12 "On PRs that don't change the libgit2 library, build one Ubuntu only"
 ---
 
-# Full suite on main, platform-sensitive subset on PRs, red main gates PRs through the full suite
+# Full suite on main, one Ubuntu row on PRs, red main gates PRs through every row
 
 ## Order
 
@@ -48,20 +49,30 @@ cache."
 
 Answer: "Yes, same runner (Recommended)".
 
+2026-12-12: "On PRs that don't change the libgit2 library, build one Ubuntu
+only".
+
 ## Decision
 
 The target, the owner's: "2 minutes it's your goal on PRs". Reading it as
 about 2 minutes per PR row, excluding runner queueing, is the manager's
 reading.
 
-The manager's design, open to the owner's override:
+The rows, the owner's order ("On PRs that don't change the libgit2
+library, build one Ubuntu only"):
 
-- Linux PR rows run the full suite. Windows and macOS PR rows run only the
-  tests tagged platform-sensitive.
+- A PR that changes nothing under `libgit2/` runs only the linux-x86_64
+  row (`ubuntu-24.04`), with the full suite.
+- A PR touching `libgit2/` runs every row.
 - `main` runs the full suite on every row.
+
+The manager's design around it, open to the owner's override:
+
 - A required PR job checks the latest completed Main run, ignoring
-  cancelled ones. While `main` is red, PRs run the full suite on every
-  row, so only a PR that passes everything can merge, a fix included.
+  cancelled ones. While `main` is red, a PR runs every row with the full
+  suite, so only a PR that passes everything can merge, a fix included.
+  Keeping this gate under the one-Ubuntu rule is the manager's reading: it
+  carries "broken main should reject merges".
   This departs from a literal reading of "broken main should reject
   merges", which would also block the PR that fixes `main`; with the full
   suite on every row, a deterministic break fails every PR, so in practice
@@ -89,6 +100,12 @@ The manager's design, open to the owner's override:
   anything else ("Make faster build top priority."); #110 and #111 wait.
 
 ## Replaced
+
+The one-Ubuntu order replaces the manager's earlier design: Linux PR rows
+ran the full suite, and Windows and macOS PR rows ran only the tests tagged
+platform-sensitive. Agent A reworks
+[#127](https://github.com/marvinformatics/libgit4j/pull/127) to the new
+rule.
 
 The same-runner change replaces these:
 

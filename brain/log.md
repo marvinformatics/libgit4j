@@ -986,3 +986,16 @@ Append-only. One entry per ingest, newest last.
   input. That completes the LFS module's planned work, apart from a small
   follow-up PR from agent C (should-fixes, test tightening).
   [LFS module](decisions/lfs-module.md) and the master-plan rows follow.
+- Owner: "On PRs that don't change the libgit2 library, build one Ubuntu
+  only". It replaces the manager's platform-sensitive subset on Windows
+  and macOS PR rows: a PR that changes nothing under `libgit2/` runs only
+  linux-x86_64 (`ubuntu-24.04`) with the full suite, a PR touching
+  `libgit2/` runs every row, and `main` runs everything. The red-main gate
+  stays, the manager's reading: while `main` is red a PR runs every row.
+  Agent A reworks #127. [Full suite on main](decisions/full-suite-on-main.md)
+  is retitled, with its index link and master-plan row.
+- Correction to the first warm-up entry above ("Can we run warm up and
+  build in the same runner?"): its "test row" means "job", deploy and
+  release jobs included.
+- From #128's review: the "Where applied" line in
+  [Git facade](decisions/git-facade.md) is re-wrapped.
