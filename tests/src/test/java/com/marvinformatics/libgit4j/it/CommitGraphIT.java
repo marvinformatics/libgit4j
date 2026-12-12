@@ -60,6 +60,22 @@ class CommitGraphIT {
   }
 
   @Test
+  void refusesAWalkOfAnotherRepository() throws IOException {
+    commitThreeTimes("sha1");
+    Path other = workTree.resolve("other");
+    git(workTree, "init", "-q", "-b", "main", other.toString());
+
+    try (Repository repository = Repository.open(workTree);
+        Repository otherRepository = Repository.open(other);
+        CommitGraphWriter writer = repository.commitGraphWriter();
+        Revwalk otherWalk = otherRepository.revwalk()) {
+      assertThatThrownBy(() -> writer.addRevwalk(otherWalk))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("another repository");
+    }
+  }
+
+  @Test
   void refusesASha256RepositoryBeforeWritingAnything() throws IOException {
     commitThreeTimes("sha256");
 

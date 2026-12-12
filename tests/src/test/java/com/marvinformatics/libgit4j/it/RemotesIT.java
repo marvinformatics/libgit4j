@@ -188,6 +188,8 @@ class RemotesIT {
         assertThatThrownBy(change)
             .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
       }
+      assertThatThrownBy(() -> repository.remoteSetUrl("in..valid", "https://example.invalid/x.git"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID_SPEC));
       assertThat(git(clone, "config", "--list", "--local")).isEqualTo(configBefore);
     }
   }

@@ -473,7 +473,8 @@ public final class Repository extends NativeHandle {
   /**
    * {@code git remote set-url <name> <url>}; a {@link Remote} opened before keeps the old URL.
    *
-   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
+   *     ErrorCode#INVALID_SPEC} if the name is not valid
    */
   public void remoteSetUrl(String name, String url) {
     try (Remote _ = findRemote(name);
@@ -490,7 +491,8 @@ public final class Repository extends NativeHandle {
    * {@code git remote set-url --push <name> <url>}; {@code null} removes {@code remote.<name>.pushurl},
    * so pushes go to the URL again, and does nothing when it is not set.
    *
-   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
+   *     ErrorCode#INVALID_SPEC} if the name is not valid
    */
   public void remoteSetPushUrl(String name, String url) {
     try (Remote _ = findRemote(name);
@@ -510,7 +512,7 @@ public final class Repository extends NativeHandle {
    * Adds a {@code remote.<name>.fetch} refspec, as {@code git remote set-branches --add} does.
    *
    * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
-   *     ErrorCode#INVALID_SPEC} if the refspec is not valid
+   *     ErrorCode#INVALID_SPEC} if the name or the refspec is not valid
    */
   public void remoteAddFetch(String name, String refspec) {
     try (Remote _ = findRemote(name);
@@ -524,7 +526,7 @@ public final class Repository extends NativeHandle {
    * Adds a {@code remote.<name>.push} refspec, as {@code git config --add remote.<name>.push} does.
    *
    * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
-   *     ErrorCode#INVALID_SPEC} if the refspec is not valid
+   *     ErrorCode#INVALID_SPEC} if the name or the refspec is not valid
    */
   public void remoteAddPush(String name, String refspec) {
     try (Remote _ = findRemote(name);
@@ -539,7 +541,8 @@ public final class Repository extends NativeHandle {
    * otherwise: {@link Tags#NONE} is {@code --no-tags}, {@link Tags#ALL} is {@code --tags}, and {@link
    * Tags#AUTO} removes the setting.
    *
-   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
+   *     ErrorCode#INVALID_SPEC} if the name is not valid
    */
   public void remoteSetAutotag(String name, Tags tags) {
     try (Remote _ = findRemote(name);
@@ -1714,6 +1717,7 @@ public final class Repository extends NativeHandle {
       MemorySegment options = git2().git_commit_graph_writer_options$allocate(arena);
       Native.check(
           git2().git_commit_graph_writer_options_init(options, git2().GIT_COMMIT_GRAPH_WRITER_OPTIONS_VERSION()));
+      git2().git_commit_graph_writer_options$oid_type(options, objectFormat().toOidType());
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(
           git2().git_commit_graph_writer_new(out, arena.allocateFrom(objects.resolve("info").toString()), options));

@@ -37,7 +37,11 @@ public final class Commit extends NativeHandle {
     return Optional.ofNullable(Native.readCStringOrNull(git2().git_commit_body(requireOpenPointer())));
   }
 
-  /** The message exactly as stored, without the leading blank lines {@link #message()} drops. */
+  /**
+   * The message exactly as stored, without the leading blank lines {@link #message()} drops. Like
+   * {@link #message()}, {@link #summary()} and {@link #body()}, it decodes the bytes as UTF-8
+   * whatever {@link #messageEncoding()} says, so other encodings' non-ASCII bytes become U+FFFD.
+   */
   public String messageRaw() {
     return Native.readCStringOrNull(git2().git_commit_message_raw(requireOpenPointer()));
   }

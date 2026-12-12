@@ -21,8 +21,13 @@ public final class CommitGraphWriter extends NativeHandle {
   /**
    * Adds every commit the walk would return, as {@code git commit-graph write --reachable} does with a
    * walk from every reference, such as {@code revwalk().pushGlob("*")}.
+   *
+   * @throws IllegalArgumentException if another repository made the walk
    */
   public CommitGraphWriter addRevwalk(Revwalk revwalk) {
+    if (revwalk.owner() != owner()) {
+      throw new IllegalArgumentException(revwalk + " walks another repository than this writer's");
+    }
     Native.check(git2().git_commit_graph_writer_add_revwalk(requireOpenPointer(), revwalk.requireOpenPointer()));
     return this;
   }

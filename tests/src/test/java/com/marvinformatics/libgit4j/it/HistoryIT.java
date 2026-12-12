@@ -16,6 +16,7 @@ import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Revwalk;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -95,6 +96,26 @@ class HistoryIT {
       assertThat(root.messageEncoding()).isEmpty();
       assertThat(head.shortId()).isEqualTo(git(workTree, "rev-parse", "--short", "HEAD"));
     }
+  }
+
+  @Test
+  void decodesALatin1MessageAsUtf8WhateverItsEncodingHeaderSays() throws IOException {
+    Path message = workTree.resolve(".git/LATIN1_MSG");
+    Files.writeString(message, "café\n\nCrème brûlée.\n", StandardCharsets.ISO_8859_1);
+    git(workTree, "-c", "i18n.commitEncoding=ISO-8859-1", "commit", "-q", "--allow-empty", "-F", message.toString());
+    String replaced = "�";
+
+    try (Repository repository = Repository.open(workTree);
+        GitObject head = repository.revParse("HEAD");
+        Commit commit = head.peelToCommit()) {
+      assertThat(commit.messageEncoding()).contains("ISO-8859-1");
+      assertThat(commit.summary()).isEqualTo("caf" + replaced);
+      assertThat(commit.body()).contains("Cr" + replaced + "me br" + replaced + "l" + replaced + "e.");
+      assertThat(commit.message()).isEqualTo(commit.messageRaw());
+      assertThat(commit.messageRaw())
+          .isEqualTo("caf" + replaced + "\n\nCr" + replaced + "me br" + replaced + "l" + replaced + "e.\n");
+    }
+    assertThat(git(workTree, "log", "-1", "--format=%s")).isEqualTo("café");
   }
 
   @Test
