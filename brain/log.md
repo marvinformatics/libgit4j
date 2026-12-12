@@ -878,3 +878,23 @@ Append-only. One entry per ingest, newest last.
   config, dropped on `close()`; SSH defaults and no HTTPS credentials for
   an `open(path)` without them; `push.default=simple` targeting. The
   master-plan row follows.
+- Manager's choices for the [Git facade](decisions/git-facade.md): a `Git`
+  from `Git.local()` without `withCredentials` falls back to git's
+  credential helper for HTTPS, as the git CLI does, so an opened HTTPS
+  clone pushes with zero config. It is a deliberate deviation: git2-rs,
+  LibGit2Sharp, pygit2 and Rugged offer a helper only as an opt-in, which
+  is what `Git.builder()` does. The helper is read only from global and
+  system config, never from a repository's `.git/config`, so an untrusted
+  checkout can't run a command through `credential.helper`. This refines the entry above, where an
+  `open(path)` without credentials had none for HTTPS. `pull()` follows
+  `pull.rebase` and `pull.ff`; unset, it fast-forwards or fails clearly on
+  divergent branches, as modern git does. From #120's review, the page's
+  Replaced section notes that the sketch's `git.push().call()` gave way to
+  push, fetch and pull running at once.
+- Manager: facade PR 1 is #116, open and stacked on #105. It adds the
+  front-door line to the root AGENTS.md and updates the README and
+  `docs/` (`index.md`, `examples.md`, `planned-api.md`,
+  `coming-from-jgit.md`). [Git facade](decisions/git-facade.md) gains a
+  "Where applied" line. The master-plan row's status becomes open (#116),
+  stacked on #105, agent B, in batches; "after the signing follow-up" is
+  dropped.
