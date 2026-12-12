@@ -130,6 +130,7 @@ The per-area counts below are from #26.
 | Remotes: list, remove, rename and re-URL, fetch with prune, pull by composition | done in 0.3.0 | [#56](https://github.com/marvinformatics/libgit4j/pull/56) |
 | Trees: read and walk them, files and their modes at a commit | done in 0.3.0 | [#59](https://github.com/marvinformatics/libgit4j/pull/59) |
 | Diffs hunk by hunk and line by line, blob and buffer diffs (`Patch`) | done in 0.3.0 | [#62](https://github.com/marvinformatics/libgit4j/pull/62) |
+| Apply a patch to the work tree, the index or a tree, with a check mode | done in 0.3.0 | [#101](https://github.com/marvinformatics/libgit4j/pull/101) |
 | Archive: tar, tgz and zip, byte for byte as git | done in 0.3.0 | [#77](https://github.com/marvinformatics/libgit4j/pull/77) |
 | Amend, index entries, log limited to paths (a port of git's history simplification) | done in 0.3.0 | [#95](https://github.com/marvinformatics/libgit4j/pull/95) |
 | Submodule deinit and sync, pack references, `PackBuilder` | done in 0.3.0 | [#72](https://github.com/marvinformatics/libgit4j/pull/72) |
@@ -153,7 +154,7 @@ cut, to refine as each area is wrapped.
 | Config details (iterate, multivars, levels) | 39 | none listed | planned |
 | Remotes: list, delete, rename, set URL, ls-remote, prune, refspecs | 41 | list, remove and change remotes, ls-remote, fetch with prune | in progress (ls-remote and push options done in #48; list, remove, rename, re-URL and prune in #56) |
 | Submodule details (sync, status, set URL) | 18 | submodule sync | in progress (sync and deinit done in #72) |
-| Patch and hunk iteration, buffer diffs, apply, pathspec | 45 | apply a patch (status, diff and blame done in #26; hunks, lines, blob and buffer diffs in #62) | in progress |
+| Patch and hunk iteration, buffer diffs, apply, pathspec | 45 | apply a patch (status, diff and blame done in #26; hunks, lines, blob and buffer diffs in #62; apply in #101) | in progress |
 | Checkout of branches and paths, reset | 5 | check out a branch, discard changes, reset | done in #42 |
 | Merge, rebase, cherry-pick, revert, annotated commits | 45 | merge, merge base, pull, rebase, revert, cherry-pick | done in #42 to #45, except pull and interactive rebase |
 | Stash, worktrees, the rest of notes | 27 | stash (notes done in #26) | in progress (stash done in #46; stashing untracked files of some paths only is not supported) |
@@ -185,7 +186,7 @@ in the manager's question that libgit2 can do:
 | Amend a commit | done ([#95](https://github.com/marvinformatics/libgit4j/pull/95)) |
 | Inspect or update index entries | done ([#95](https://github.com/marvinformatics/libgit4j/pull/95)) |
 | Log limited to paths, a port of git's history simplification | done ([#95](https://github.com/marvinformatics/libgit4j/pull/95)) |
-| Apply a patch, through `git_apply` and `git_apply_to_tree` ([#62](https://github.com/marvinformatics/libgit4j/pull/62)'s `Patch` only reads diffs) | open ([#101](https://github.com/marvinformatics/libgit4j/pull/101)), agent B |
+| Apply a patch: `Repository.diffFromBuffer`, `apply` to the work tree, the index or both, `applyToTree`, and `ApplyOptions.check`, tested against `git apply`, `--cached`, `--index` and `--check` on SHA-1 and SHA-256; no `--reject`, `--3way` or hunk callbacks | done ([#101](https://github.com/marvinformatics/libgit4j/pull/101)) |
 | Signed commits and signature verification. The signature header follows the object format, `gpgsig` or `gpgsig-sha256`, as git does; this departs from libgit2's and git2-rs's `gpgsig` default, with which a SHA-256 commit fails `git verify-commit`. No keys in the library; tests sign with ed25519 SSH keys (manager's decision) | open ([#103](https://github.com/marvinformatics/libgit4j/pull/103)), agent B |
 | Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | done ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
 | Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |

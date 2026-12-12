@@ -690,3 +690,8 @@ Append-only. One entry per ingest, newest last.
   f930d6f, #95's follow-ups: hidden tags peeled, `insertWalk` refusing
   path-limited walks, index stage checks, and the glob guard tests. Its
   should-fixes go into agent B's interactive-rebase PR.
+- [#101](https://github.com/marvinformatics/libgit4j/pull/101) merged as
+  01c592a, apply a patch: `Repository.diffFromBuffer`, `apply(WORK_TREE|INDEX|BOTH)`,
+  `applyToTree` and `ApplyOptions.check`, tested against `git apply`,
+  `--cached`, `--index` and `--check` on SHA-1 and SHA-256. No `--reject`,
+  `--3way` or hunk callbacks. Apply is done.
