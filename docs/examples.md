@@ -424,6 +424,29 @@ try (Repository repository = Repository.clone(url, directory);
 }
 ```
 
+Signing is the caller's: libgit4j holds no keys. `commitCreateBuffer` returns
+the commit object `commit` would write; sign it with your tool (`sshSign` here
+runs `ssh-keygen -Y sign -n git` with an ed25519 key). `commitSigned` writes the
+commit with the signature in git's header, `gpgsig`, or `gpgsig-sha256` in a
+SHA-256 repository, and moves no reference. `extractSignature` returns the
+signature and the bytes it signs, for your tool to verify.
+
+<!-- DocsExamplesIT#signACommit -->
+```java
+Signature author = Signature.now("Jane Doe", "jane@example.com");
+
+try (Repository repository = Repository.clone(url, directory);
+    Reference head = repository.head();
+    Commit tip = head.peelToCommit()) {
+  String content = repository.commitCreateBuffer(author, author, "Signed\n", tip.treeId(), List.of(tip.id()));
+  Oid signed = repository.commitSigned(content, sshSign(content));
+
+  CommitSignature signature = repository.extractSignature(signed).orElseThrow();
+  assertThat(signature.signedData()).isEqualTo(content.getBytes(StandardCharsets.UTF_8));
+  assertThat(sshVerifies(signature)).isTrue();
+}
+```
+
 `Index.entries()` is `git ls-files --stage`; `add(IndexEntry)` stages an id
 directly, like `git update-index --cacheinfo`, and `remove(path, stage)` drops
 one stage.

@@ -36,7 +36,6 @@ git_commit_amend_from_stage # Commit.amend with Index.writeTree; this one reads 
 git_commit_amend_from_tree # Commit.amend; this one reads user.* config and the clock
 git_commit_author_with_mailmap # not wrapped yet
 git_commit_committer_with_mailmap # not wrapped yet
-git_commit_create_buffer # not wrapped yet
 git_commit_create_ext # not wrapped yet
 git_commit_create_ext_options_init # not wrapped yet
 git_commit_create_from_callback # not wrapped yet
@@ -45,9 +44,7 @@ git_commit_create_from_stage # not wrapped yet
 git_commit_create_from_tree # not wrapped yet
 git_commit_create_options_init # not wrapped yet
 git_commit_create_v # not wrapped yet
-git_commit_create_with_signature # not wrapped yet
 git_commit_dup # not wrapped yet
-git_commit_extract_signature # not wrapped yet
 git_commit_free # not wrapped yet
 git_commit_graph_free # not wrapped yet
 git_commit_graph_open # not wrapped yet
