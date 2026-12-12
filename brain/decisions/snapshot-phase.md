@@ -51,3 +51,10 @@ sources:
   Maven Central, and the warm-up being the only step that talks to Central.
 
 Agent A's CI PR updates the root AGENTS.md and `docs/` for the phase.
+
+## Proof run
+
+[#66](https://github.com/marvinformatics/libgit4j/pull/66)'s proof was a
+throwaway PR building a `4-SNAPSHOT`,
+[#74](https://github.com/marvinformatics/libgit4j/pull/74), closed after it
+passed all 27 checks, the native builds and the offline test rows included.
