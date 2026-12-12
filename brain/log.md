@@ -90,3 +90,13 @@ Append-only. One entry per ingest, newest last.
   cross-registry check. New page:
   [identical artifacts and signatures](decisions/identical-artifacts-and-signatures.md);
   planned.
+- Owner dialog on that decision:
+  - "Probe, then delete it (Recommended)": a throwaway CI publish finds out
+    whether GitHub Packages keeps uploaded checksum files and accepts new
+    files on an existing version.
+  - "Fix rc.1-2 too": rc.1-2 is deleted from GitHub Packages and re-uploaded
+    to match Central byte for byte; 0.1.0 is deleted from GitHub Packages and
+    published to both through the sign-once flow.
+- Corrected the earlier "being released" statements: rc.1-3 (run cancelled)
+  and 0.2.0 (run failed before building) are not published yet, and both
+  wait for the sign-once flow.

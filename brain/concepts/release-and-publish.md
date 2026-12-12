@@ -57,10 +57,14 @@ asking Central, which rate-limits runners.
 - Every release goes to both Central and GitHub Packages. Central accepts
   uploads again: the org got extra limits ("We got extra limits on central.
   Release central and ghrc").
-- Central: libgit4j-libgit2 rc.1-1 and rc.1-2. Being released there:
-  rc.1-3, libgit4j 0.2.0, and v0.1.0, re-published.
+- Central: libgit4j-libgit2 rc.1-1 and rc.1-2.
 - GitHub releases: `libgit2-v2.0.0-rc.1-1`, `libgit2-v2.0.0-rc.1-2`, `v0.1.0`.
-- GitHub Packages: libgit4j-api 0.1.0; rc.1-1 and rc.1-2 copied from Central
-  after #19.
+- GitHub Packages: libgit4j-api 0.1.0, with no `.asc`; rc.1-1 and rc.1-2
+  copied from Central after #19. rc.1-2 there has no `.asc`, and its checksum
+  files differ from Central's bytes.
+- Not published yet: rc.1-3 (its run was cancelled) and 0.2.0 (the v0.2.0
+  run failed before building). Both wait for the sign-once flow of
+  [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md),
+  which also repairs 0.1.0 and rc.1-2.
 
 See the [master plan](../plan/master-plan.md) milestones.

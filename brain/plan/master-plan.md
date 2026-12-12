@@ -125,10 +125,10 @@ direction and stay on the tracking list.
 | Milestone | State |
 |:----------|:------|
 | libgit4j-libgit2 2.0.0-rc.1-1 | on Central, 2026-12-10 |
-| libgit4j-libgit2 2.0.0-rc.1-2 (native loading fallback, [#7](https://github.com/marvinformatics/libgit4j/pull/7)) | on Central, 2026-12-11 |
-| libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): exposes everything libgit2 offers, the first release that binds every exported symbol | merged 2026-12-12 as 4a5beae; releasing to Central and GitHub Packages |
-| libgit4j 0.1.0: clone-and-checkout API | done: GitHub release `v0.1.0` on 2026-12-11, on GitHub Packages; being re-published to Central |
-| libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | being cut from `main`, to Central and GitHub Packages; see [one big release](../decisions/one-big-release.md) |
+| libgit4j-libgit2 2.0.0-rc.1-2 (native loading fallback, [#7](https://github.com/marvinformatics/libgit4j/pull/7)) | on Central, 2026-12-11. Its GitHub Packages copy has no `.asc` and different checksum bytes, so it is to be deleted there and re-uploaded to match Central byte for byte |
+| libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): exposes everything libgit2 offers, the first release that binds every exported symbol | merged 2026-12-12 as 4a5beae; not published yet (the run was cancelled), waiting for the sign-once flow. It is one of the first two releases under [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
+| libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. To be deleted there and published to both registries through the sign-once flow |
+| libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | not published yet (the v0.2.0 run failed before building), waiting for the sign-once flow; the other first release under the rule. See [one big release](../decisions/one-big-release.md) |
 | libgit4j 0.3.0: every JGit example libgit2 can do | planned; the one big release, see [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 
 ## What libgit2 itself cannot do
