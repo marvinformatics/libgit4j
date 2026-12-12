@@ -69,7 +69,8 @@ All of these, and libssh2 on OpenSSL below, go in agent A's libssh2
   feature. The manager made the change, then asked. Dialog, 2026-12-12:
   "OpenSSL everywhere (Recommended)". The option read: "Same key types on
   all platforms: ed25519, ECDSA, RSA-SHA2. Costs a static OpenSSL build on
-  the Windows rows (a few minutes and a few MB)." See [SSH through libssh2](ssh-libssh2.md).
+  the Windows rows (a few minutes and a few MB)."
+  See [SSH through libssh2](ssh-libssh2.md).
 - Dialog, 2026-12-12, on a musl build, since pygit2 and LibGit2Sharp ship one
   and libgit4j's glibc builds fail to load on Alpine: "Add musl in 0.3.0
   (Recommended)". The option read: "Two more Linux builds in a pinned

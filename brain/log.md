@@ -368,3 +368,19 @@ Append-only. One entry per ingest, newest last.
   off departs from git2-rs (libssh2-sys), pygit2 and Rugged, which inherit
   libssh2's default that allows it. LibGit2Sharp ships no SSH, so it is not
   named. Two long lines re-wrapped.
+- Group 4 progress, from the coding agents through the manager:
+  [#62](https://github.com/marvinformatics/libgit4j/pull/62), in review,
+  diffs hunks, lines, blobs and buffers through `Patch`, leaving libgit2's
+  callback-based blob and buffer diff functions unwrapped since `Patch` gives
+  the same result. [#69](https://github.com/marvinformatics/libgit4j/pull/69),
+  in CI, shows a commit through new `Commit` accessors and a `git show` docs
+  example (no `show()` method), documents children and the tags a branch
+  reaches as compositions (libgit2 has no API for either), adds a
+  commit-graph file writer, and lists JGit's `PlotWalk` under "Not
+  supported". Each is now a row in the master plan's 0.3.0 table.
+- New libgit2 bug: 2.0 writes SHA-256 commit-graph files with a SHA-1
+  header, which git rejects; `commitGraphWriter()` refuses SHA-256 with
+  `NOT_SUPPORTED`. A libgit2 fix is being prepared under "Upstream only,
+  wait"; its URL is to follow. Recorded in the master plan and
+  [upstream fixes](decisions/upstream-libgit2-fixes.md).
+- Re-wrapped long lines left from #70.
