@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
@@ -43,7 +44,8 @@ final class Symbols {
     read(property("libgit2.headerSymbols"))
         .forEach(
             (symbol, header) -> {
-              boolean declaredByHand = kind(symbol).equals(FUNCTION) && WRAPPER_HEADER.matcher(header).matches();
+              boolean declaredByHand =
+                  List.of(FUNCTION, STRUCT).contains(kind(symbol)) && WRAPPER_HEADER.matcher(header).matches();
               if (declaredByHand || LIBGIT2_HEADER.matcher(header).matches()) {
                 declared.put(symbol, header.replaceAll(".*[/\\\\]include[/\\\\]", ""));
               }

@@ -179,8 +179,9 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 
 The JGit tasks below have no libgit4j API yet; each is planned:
 
-- SSH keys and credentials through the API. `ssh://` and scp-style URLs run
-  the system `ssh`, which uses its own keys, agent and `known_hosts`
+- SSH keys and credentials through the API. `ssh://` and scp-style URLs go
+  through libssh2, which reads neither `~/.ssh/config` nor the system `ssh`'s
+  keys, so they fail authentication until that API lands
 - Interactive rebase: squash, fixup, reword and edit
 - Apply a patch
 - Signed commits and signature verification

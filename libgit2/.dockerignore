@@ -1,3 +1,4 @@
 *
 !libgit2
+!src/build/libssh2-check
 libgit2/.git

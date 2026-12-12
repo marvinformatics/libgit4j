@@ -139,7 +139,7 @@ jobs:
       - name: Build libgit2
         run: libgit2/build.sh
 
-      - name: Inspect libgit2
+      - name: Inspect libgit2, and fail on a runtime dependency beyond the system's base libraries
         run: |
           out="libgit2/build/${{ matrix.classifier }}"
           ls -l "${out}"
@@ -147,14 +147,22 @@ jobs:
             Linux)
               ldd "${out}/libgit2.so"
               objdump -T "${out}/libgit2.so" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
+              extra="$(objdump -p "${out}/libgit2.so" | awk '/NEEDED/ {print $2}' | grep -vxE 'lib(c|pthread|dl|rt|m)\.so\.[0-9]+|ld-linux.*' || true)"
               ;;
             macOS)
               otool -L "${out}/libgit2.dylib"
+              extra="$(otool -L "${out}/libgit2.dylib" | tail -n +3 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/Library/Frameworks/)' || true)"
               ;;
             Windows)
               file "${out}/git2.dll"
+              ldd "${out}/git2.dll"
+              extra="$(ldd "${out}/git2.dll" | awk '{print $3}' | grep -viE '^/c/windows/' || true)"
               ;;
           esac
+          if [[ -n "${extra}" ]]; then
+            echo "::error::libgit2 depends on more than the system's base libraries: ${extra//$'\n'/, }"
+            exit 1
+          fi
 
       - uses: ./.github/actions/setup-build
         with:

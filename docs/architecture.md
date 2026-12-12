@@ -52,9 +52,10 @@ libgit2 is built from the submodule with CMake, once per
 
 - zlib and PCRE linked statically
 - HTTPS through OpenSSL, linked statically, on Linux
-- SSH through libgit2's exec mode (`USE_SSH=exec`), which runs the system's
-  `ssh`, or `GIT_SSH_COMMAND`, `GIT_SSH` or `core.sshCommand`, so there is
-  no libssh2
+- SSH through libssh2 (`USE_SSH=libssh2`), with OpenSSL as its crypto backend,
+  both linked statically on every platform; see
+  [Building]({{ site.baseurl }}{% link building.md %}#libgit4j-libgit2)
+- Negotiate through GSS.framework on macOS and SSPI on Windows
 - `BUILD_TESTS=OFF`, `BUILD_CLI=OFF`
 - SHA-256 enabled
 

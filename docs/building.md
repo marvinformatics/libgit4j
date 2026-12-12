@@ -169,9 +169,32 @@ The profile runs `libgit2/build.sh` for the host, generates the host OS
 family's bindings and runs the binding tests. Add `-Dlibgit2.native.skip` to
 reuse the libraries already in `libgit2/build/<os>-<arch>`. Linux builds run
 in Docker, in the manylinux_2_28 image of the Python packaging project (glibc
-2.28), pinned by digest so Dependabot updates it. OpenSSL is built statically
-from a release pinned by version and sha256 in `libgit2/Dockerfile`. macOS
-uses SecureTransport and Windows uses WinHTTP, with the host toolchain.
+2.28), pinned by digest so Dependabot updates it. macOS and Windows build with
+the host toolchain, and use SecureTransport and WinHTTP for HTTPS.
+
+On every platform, SSH goes through libssh2, built statically with OpenSSL as
+its crypto backend. OpenSSL is also built statically, and on Linux it serves
+HTTPS too. Both come from releases pinned by version and sha256 in
+`libgit2/Dockerfile`; `build.sh` reads those same `ARG`s on macOS and Windows.
+
+OpenSSL is the only libssh2 backend with ed25519 keys. WinCNG has none and
+offers ECDSA only behind a build flag, and mbedTLS has none either. libssh2 is
+built with `LIBSSH2_NO_RSA_SHA1` and without `LIBSSH2_DSA_ENABLE`, so, like
+OpenSSH's defaults, it accepts ed25519, ECDSA and RSA with SHA-2
+(`rsa-sha2-256`/`512`), but neither SHA-1 `ssh-rsa` nor DSA.
+`src/build/libssh2-check` lists libssh2's host key algorithms after each build
+and fails on any other set. On macOS and Windows, OpenSSL is built with
+`no-autoload-config`, so it reads no `openssl.cnf` from a path that a user
+could write to. Linux keeps loading the distribution's root-owned
+configuration.
+
+Negotiate (Kerberos) authentication uses GSS.framework on macOS, and SSPI and
+WinHTTP's own on Windows. It is off on Linux, where it would need the system's
+GSSAPI library. The CI `native` job fails if libgit2 links anything beyond the
+system's base libraries: libc, libpthread, libdl and librt on Linux, `/usr/lib`
+and the system frameworks on macOS, and `C:\Windows` DLLs on Windows. The
+license texts of OpenSSL (`OPENSSL-LICENSE.txt`) and libssh2
+(`LIBSSH2-COPYING`) ship next to each library.
 
 A local build holds only the host's platform and OS family; CI assembles the
 jar with all six platforms and all three OS families.

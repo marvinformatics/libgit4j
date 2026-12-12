@@ -16,6 +16,37 @@ RUN mkdir -p /src/openssl \
  && make -j"$(nproc)" build_libs \
  && make install_dev
 
+ARG LIBSSH2_VERSION=1.11.1
+ARG LIBSSH2_SHA256=d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7
+
+ADD --checksum=sha256:${LIBSSH2_SHA256} https://github.com/libssh2/libssh2/releases/download/libssh2-${LIBSSH2_VERSION}/libssh2-${LIBSSH2_VERSION}.tar.gz /src/libssh2.tar.gz
+RUN mkdir -p /src/libssh2 \
+ && tar -xzf /src/libssh2.tar.gz -C /src/libssh2 --strip-components=1 \
+ && cmake -S /src/libssh2 -B /build-libssh2 \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/opt/libssh2 \
+      -DCMAKE_INSTALL_LIBDIR=lib \
+      -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+      -DCMAKE_C_FLAGS=-DLIBSSH2_NO_RSA_SHA1 \
+      -DBUILD_SHARED_LIBS=OFF \
+      -DBUILD_STATIC_LIBS=ON \
+      -DBUILD_EXAMPLES=OFF \
+      -DBUILD_TESTING=OFF \
+      -DCRYPTO_BACKEND=OpenSSL \
+      -DOPENSSL_ROOT_DIR=/opt/openssl \
+      -DOPENSSL_USE_STATIC_LIBS=TRUE \
+      -DENABLE_ZLIB_COMPRESSION=OFF \
+ && cmake --build /build-libssh2 -j"$(nproc)" \
+ && cmake --install /build-libssh2
+
+COPY src/build/libssh2-check /src/libssh2-check
+RUN cmake -S /src/libssh2-check -B /build-libssh2-check \
+      -DCMAKE_PREFIX_PATH=/opt/libssh2 \
+      -DOPENSSL_ROOT_DIR=/opt/openssl \
+      -DOPENSSL_USE_STATIC_LIBS=TRUE \
+ && cmake --build /build-libssh2-check \
+ && /build-libssh2-check/libssh2-check
+
 COPY libgit2 /src/libgit2
 RUN cmake -S /src/libgit2 -B /build \
       -DCMAKE_BUILD_TYPE=Release \
@@ -23,7 +54,10 @@ RUN cmake -S /src/libgit2 -B /build \
       -DBUILD_TESTS=OFF \
       -DBUILD_CLI=OFF \
       -DBUILD_EXAMPLES=OFF \
-      -DUSE_SSH=exec \
+      -DUSE_SSH=libssh2 \
+      -DLIBSSH2_INCLUDE_DIR=/opt/libssh2/include \
+      -DLIBSSH2_LIBRARY="/opt/libssh2/lib/libssh2.a;/opt/openssl/lib/libssl.a;/opt/openssl/lib/libcrypto.a" \
+      -DHAVE_LIBSSH2_MEMORY_CREDENTIALS=ON \
       -DUSE_HTTPS=OpenSSL \
       -DOPENSSL_ROOT_DIR=/opt/openssl \
       -DOPENSSL_USE_STATIC_LIBS=TRUE \
@@ -35,13 +69,14 @@ RUN cmake -S /src/libgit2 -B /build \
       -DUSE_HTTP_PARSER=builtin \
       -DUSE_AUTH_NEGOTIATE=OFF \
       -DUSE_AUTH_NTLM=builtin \
-      -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--exclude-libs,ALL" \
+      -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--exclude-libs,ALL -Wl,--no-undefined" \
  && cmake --build /build -j"$(nproc)" \
  && mkdir -p /out \
  && cp "$(readlink -f /build/libgit2.so)" /out/libgit2.so \
  && strip --strip-unneeded /out/libgit2.so \
  && cp /src/libgit2/COPYING /out/COPYING \
- && cp /src/openssl/LICENSE.txt /out/OPENSSL-LICENSE.txt
+ && cp /src/openssl/LICENSE.txt /out/OPENSSL-LICENSE.txt \
+ && cp /src/libssh2/COPYING /out/LIBSSH2-COPYING
 
 FROM scratch
 COPY --from=build /out/ /
