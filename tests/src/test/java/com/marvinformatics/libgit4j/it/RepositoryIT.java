@@ -551,7 +551,8 @@ class RepositoryIT {
     Files.writeString(
         hook,
         "#!/bin/sh\n"
-            + "printf '%s\\n' \"$GIT_PUSH_OPTION_COUNT\" \"$GIT_PUSH_OPTION_0\" \"$GIT_PUSH_OPTION_1\" > push-options\n");
+            + "printf '%s\\n' \"$GIT_PUSH_OPTION_COUNT\" \"$GIT_PUSH_OPTION_0\" \"$GIT_PUSH_OPTION_1\""
+            + " > push-options\n");
     if (Files.getFileStore(hook).supportsFileAttributeView(PosixFileAttributeView.class)) {
       Files.setPosixFilePermissions(hook, PosixFilePermissions.fromString("rwxr-xr-x"));
     }
