@@ -3,9 +3,12 @@ package com.marvinformatics.libgit4j.it;
 import static com.marvinformatics.libgit4j.it.GitCli.git;
 import static com.marvinformatics.libgit4j.it.GitCli.gitWithInput;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.marvinformatics.libgit4j.ArchiveFormat;
 import com.marvinformatics.libgit4j.ArchiveOptions;
+import com.marvinformatics.libgit4j.ErrorCode;
+import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitObject;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Repository;
@@ -85,15 +88,52 @@ class ArchiveIT {
   }
 
   @Test
-  void leavesOutADirectoryAnExportIgnorePatternWithASlashMatchesWhenTheWorkTreeHasIt() throws IOException {
+  void leavesOutADirectoryAnExportIgnorePatternWithASlashMatchesLikeGit() throws IOException {
     stage("100644", ".gitattributes", "build/ export-ignore\n");
     stage("100644", "build/output", "built\n");
     git(workTree, "commit", "-q", "-m", "build output");
-    Files.createDirectories(workTree.resolve("build"));
 
-    assertThat(tarEntries(archive("HEAD", new ArchiveOptions())))
-        .isEqualTo(tarEntries(gitArchive("--format=tar", "HEAD")))
-        .doesNotContain("5 build/");
+    assertThat(archive("HEAD", new ArchiveOptions())).isEqualTo(gitArchive("--format=tar", "HEAD"));
+    assertThat(tarEntries(archive("HEAD", new ArchiveOptions()))).noneMatch(entry -> entry.contains(" build/"));
+  }
+
+  @Test
+  void readsAttributesFromTheArchivedCommitAloneLikeGit() throws IOException {
+    String archived = git(workTree, "rev-parse", "HEAD");
+    stage("100644", ".gitattributes", "");
+    git(workTree, "commit", "-q", "-m", "no attributes");
+    stage("100644", ".gitattributes", "*.txt -text\nrun.sh export-ignore\n");
+    Files.writeString(workTree.resolve(".gitattributes"), "*.txt -text\na.txt export-ignore\n");
+
+    byte[] ours = archive(archived, new ArchiveOptions());
+
+    assertThat(ours).isEqualTo(gitArchive("--format=tar", archived));
+    assertThat(tarEntries(ours))
+        .anyMatch(entry -> entry.startsWith("0 run.sh "))
+        .anyMatch(entry -> entry.startsWith("0 a.txt "))
+        .noneMatch(entry -> entry.startsWith("0 secret "));
+  }
+
+  @Test
+  void archivesATagOfATreeAsATree() throws IOException {
+    git(workTree, "tag", "-a", "-m", "a tree", "tree-tag", "HEAD^{tree}");
+
+    long before = Instant.now().getEpochSecond();
+    byte[] ours = archive("tree-tag", new ArchiveOptions());
+    long after = Instant.now().getEpochSecond();
+
+    assertThat(tarEntries(withoutTimes(ours)))
+        .isEqualTo(tarEntries(withoutTimes(gitArchive("--format=tar", "tree-tag"))))
+        .doesNotContain("g pax_global_header");
+    assertThat(Long.parseLong(new String(ours, 136, 11, StandardCharsets.US_ASCII), 8)).isBetween(before, after);
+  }
+
+  @Test
+  void refusesAPathThatMatchesNothingLikeGit() {
+    assertThatThrownBy(() -> gitArchive("--format=tar", "HEAD", "missing")).hasMessageContaining("did not match");
+    assertThatThrownBy(() -> archive("HEAD", new ArchiveOptions().paths(List.of("a.txt", "missing"))))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND))
+        .hasMessageContaining("pathspec 'missing' did not match any files");
   }
 
   @Test

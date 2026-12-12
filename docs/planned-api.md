@@ -442,12 +442,10 @@ directories, without wildcards) deviate. The tar is byte for byte the one git
 writes, including the pax comment holding the commit id; the zip holds the same
 entries, modes, times and comment, though another zlib may deflate them
 differently. Like git, the archive applies the `.gitattributes` filters and
-leaves out `export-ignore` paths, with the attributes of the commit and the
-index; `export-subst` is not expanded. libgit2 knows a path is a directory only
-from the work tree, so a pattern ending in `/`, such as `build/ export-ignore`,
-applies only to directories the work tree has, and never in a bare repository;
-`build export-ignore` works everywhere. A zip needing ZIP64 fails with
-`NOT_SUPPORTED`.
+leaves out `export-ignore` paths, reading `.gitattributes` from the archived
+tree alone, never the index or the work tree; `export-subst` is not expanded. A
+path in `paths` that matches nothing fails with `NOT_FOUND`, as git does, and a
+zip needing ZIP64 fails with `NOT_SUPPORTED`.
 
 ## DescribeOptions
 
