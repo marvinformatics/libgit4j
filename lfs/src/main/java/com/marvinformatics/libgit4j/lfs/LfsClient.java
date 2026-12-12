@@ -128,7 +128,7 @@ final class LfsClient {
   void download(Pointer pointer, LocalStore store) throws IOException {
     Action action = action(batch("download", List.of(pointer)).get(pointer), "download")
         .orElseThrow(() -> new IOException("Git LFS server gave no download for object " + pointer.oid()));
-    URI href = href(action, pointer);
+    URI href = httpHrefNamingOnlyTheObject(action, pointer);
     Map<String, String> headers = headers(action);
     try (Response response = call(() -> api.download(href, headers, options(headers)));
         InputStream body = response.body() == null ? InputStream.nullInputStream() : response.body().asInputStream()) {
@@ -165,9 +165,10 @@ final class LfsClient {
                 + MAX_UPLOAD_SIZE + " bytes, as Feign sends a request body from one byte array ("
                 + FEIGN_STREAMING_ISSUE + ")");
       }
-      URI uploadHref = href(upload.get(), pointer);
+      URI uploadHref = httpHrefNamingOnlyTheObject(upload.get(), pointer);
       Optional<Action> verify = action(entry.getValue(), "verify");
-      Optional<URI> verifyHref = verify.isPresent() ? Optional.of(href(verify.get(), pointer)) : Optional.empty();
+      Optional<URI> verifyHref =
+          verify.isPresent() ? Optional.of(httpHrefNamingOnlyTheObject(verify.get(), pointer)) : Optional.empty();
       Map<String, String> uploadHeaders = headers(upload.get());
       byte[] content = Files.readAllBytes(store.path(pointer.oid()));
       Duration uploadTimeout = activityTimeout.plusSeconds(content.length / SLOWEST_UPLOAD_BYTES_PER_SECOND);
@@ -247,25 +248,21 @@ final class LfsClient {
     }
   }
 
-  /**
-   * The {@code href} of {@code action}, an absolute HTTP(S) URL.
-   *
-   * @throws IOException naming the object, never the URL, if it is anything else
-   */
-  private static URI href(Action action, Pointer pointer) throws IOException {
-    IOException invalid = new IOException("Git LFS server gave an invalid href for object " + pointer.oid());
-    if (action.href() == null) {
-      throw invalid;
+  private static URI httpHrefNamingOnlyTheObject(Action action, Pointer pointer) throws IOException {
+    Optional<URI> href = Optional.ofNullable(action.href()).flatMap(LfsClient::parseUri);
+    String scheme = href.map(URI::getScheme).orElse("");
+    if (("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) && href.get().getHost() != null) {
+      return href.get();
     }
+    throw new IOException("Git LFS server gave an invalid href for object " + pointer.oid());
+  }
+
+  private static Optional<URI> parseUri(String text) {
     try {
-      URI href = new URI(action.href());
-      String scheme = href.getScheme();
-      if (("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) && href.getHost() != null) {
-        return href;
-      }
-    } catch (URISyntaxException notAUri) {
+      return Optional.of(new URI(text));
+    } catch (URISyntaxException e) {
+      return Optional.empty();
     }
-    throw invalid;
   }
 
   /** The scheme, host and port of {@code url}, never its user info, path or query. */

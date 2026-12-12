@@ -26,9 +26,12 @@ configure:
 ```
 
 libgit4j finds it with `ServiceLoader` when libgit2 starts, on the class path
-or the module path (module `com.marvinformatics.libgit4j.lfs`). Only when
-`ServiceLoader` cannot see it, as with some plugin class loaders, call
-`Lfs.register()` once.
+or the module path (module `com.marvinformatics.libgit4j.lfs`). The lookup
+uses libgit4j-api's own class loader, not the starting thread's context class
+loader, so which extensions start does not depend on which thread touches
+libgit2 first. When libgit4j-lfs sits in a child class loader that the api's
+loader cannot see, as with some plugin class loaders, call `Lfs.register()`
+once.
 
 From then on, in every repository:
 
@@ -76,9 +79,17 @@ libgit4j read or write any other file. An `href` must be an absolute `http` or
 `https` URL; any other fails naming only the object. A download stops one byte
 past the object's size and fails, so a server cannot fill the disk.
 
-A push looks for LFS objects only when `filter=lfs` appears in a
-`.gitattributes` of a pushed commit, in `info/attributes` or in the user's
-attributes file; otherwise it sends no LFS request.
+A push looks for LFS objects only when `filter=lfs` appears in any of these
+places; otherwise it sends no LFS request:
+
+- a `.gitattributes` of any commit the push sends, not only the tips;
+- `info/attributes`;
+- the user's attributes file, found where libgit2 finds it: `core.attributesFile`,
+  else `attributes` in the XDG config search path;
+- `gitattributes` in the system search path.
+
+A `core.attributesFile` starting with `~` never skips the push, as libgit2
+expands it against a home directory that libgit4j does not expose.
 
 Checkout downloads each missing object on its own, with one batch request per
 file, as JGit's smudge does. libgit2 hands a filter one file at a time and never

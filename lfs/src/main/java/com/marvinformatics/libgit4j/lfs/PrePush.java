@@ -41,19 +41,13 @@ final class PrePush {
         .upload(pointers, new LocalStore(repository.commonDir()));
   }
 
-  private static Set<Pointer> pointersToSend(Repository repository, PushContext push) {
+  private static Set<Pointer> pointersToSend(Repository repository, PushContext push) throws IOException {
     Set<Pointer> pointers = new LinkedHashSet<>();
-    List<Oid> tips = new ArrayList<>();
-    push.updates().forEach(update -> commitOf(repository, update.newId()).ifPresent(tips::add));
-    if (tips.isEmpty() || !Attributes.mentionLfs(repository, tips)) {
-      return pointers;
-    }
-    Set<Oid> seen = new HashSet<>();
-    try (Revwalk walk = repository.revwalk();
-        Odb odb = repository.odb()) {
-      tips.forEach(walk::push);
-      List<Oid> remoteHas = new ArrayList<>();
+    List<Oid> pushed = new ArrayList<>();
+    List<Oid> remoteHas = new ArrayList<>();
+    try (Revwalk walk = repository.revwalk()) {
       for (PushUpdate update : push.updates()) {
+        commitOf(repository, update.newId()).ifPresent(walk::push);
         commitOf(repository, update.oldId()).ifPresent(remoteHas::add);
       }
       push.remoteName()
@@ -63,11 +57,18 @@ final class PrePush {
                   commitOf(repository, repository.referenceNameToId(name)).ifPresent(remoteHas::add);
                 }
               });
+      remoteHas.forEach(walk::hide);
+      walk.forEach(pushed::add);
+    }
+    if (pushed.isEmpty() || !Attributes.mentionLfs(repository, pushed)) {
+      return pointers;
+    }
+    Set<Oid> seen = new HashSet<>();
+    try (Odb odb = repository.odb()) {
       for (Oid commitId : remoteHas) {
-        walk.hide(commitId);
         markEverythingIn(repository, commitId, seen);
       }
-      for (Oid commitId : walk) {
+      for (Oid commitId : pushed) {
         try (Commit commit = repository.findCommit(commitId);
             Tree tree = commit.tree()) {
           tree.walk(

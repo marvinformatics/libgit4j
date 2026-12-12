@@ -41,7 +41,7 @@ final class LfsServer implements HttpHandler, AutoCloseable {
   private volatile boolean corruptDownloads;
   private volatile boolean padDownloadsEndlessly;
   private volatile boolean redirectDownloads;
-  private volatile String givenDownloadHref;
+  private final Map<String, String> givenHrefs = new ConcurrentHashMap<>();
   private volatile Duration uploadDelay = Duration.ZERO;
   private volatile Duration batchDelay = Duration.ZERO;
   private final List<Integer> batchSizes = new CopyOnWriteArrayList<>();
@@ -81,9 +81,12 @@ final class LfsServer implements HttpHandler, AutoCloseable {
     padDownloadsEndlessly = true;
   }
 
-  /** Gives every download action this {@code href}, as written into the JSON response. */
-  void giveDownloadHref(String href) {
-    givenDownloadHref = href;
+  void giveHref(String operation, String href) {
+    givenHrefs.put(operation, href);
+  }
+
+  void giveRealHref(String operation) {
+    givenHrefs.remove(operation);
   }
 
   /** Gives download actions an {@code href} that answers 302 to the object's real one. */
@@ -213,11 +216,12 @@ final class LfsServer implements HttpHandler, AutoCloseable {
         actions =
             objects.containsKey(oid)
                 ? ""
-                : ",\"actions\":{\"upload\":{\"href\":\"" + href + "\",\"header\":{\"X-Upload\":\"yes\"}},"
-                    + "\"verify\":{\"href\":\"" + href + "/verify\"}}";
+                : ",\"actions\":{\"upload\":{\"href\":\"" + givenHrefs.getOrDefault("upload", href)
+                    + "\",\"header\":{\"X-Upload\":\"yes\"}},"
+                    + "\"verify\":{\"href\":\"" + givenHrefs.getOrDefault("verify", href + "/verify") + "\"}}";
       } else {
-        String downloadHref =
-            givenDownloadHref != null ? givenDownloadHref : redirectDownloads ? base + "/objects/redirect/" + oid : href;
+        String downloadHref = givenHrefs.getOrDefault(
+            "download", redirectDownloads ? base + "/objects/redirect/" + oid : href);
         actions =
             objects.containsKey(oid)
                 ? ",\"actions\":{\"download\":{\"href\":\"" + downloadHref + "\"}}"
