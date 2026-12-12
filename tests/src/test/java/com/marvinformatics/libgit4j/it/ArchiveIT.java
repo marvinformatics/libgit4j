@@ -12,6 +12,7 @@ import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitObject;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Repository;
+import com.marvinformatics.libgit4j.it.FastImport.Entry;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -61,22 +62,34 @@ class ArchiveIT {
     workTree = scratch.resolve("work");
     String objectFormat = "--object-format=" + format.name().toLowerCase(Locale.ROOT);
     git(scratch, "init", "-q", objectFormat, "-b", "main", workTree.toString());
-    stage("100644", ".gitattributes", "*.txt text eol=crlf\nsecret export-ignore\nprivate export-ignore\n");
-    stage("100644", "a.txt", "one\ntwo\n");
-    stage("100755", "run.sh", "#!/bin/sh\necho run\n");
-    stage("120000", "link", "a.txt");
-    stage("120000", "far", "../".repeat(40) + "target");
-    stage("100644", "dir/sub/n", "n\n");
-    stage("100644", LONG_DIRECTORY + "/long", "long\n");
-    stage("100644", LONG_NAME, "very long\n");
-    stage("100644", "café/menu", "crème brûlée\n");
-    stage("100644", "big.log", "line\n".repeat(2000));
-    stage("100644", "bin.dat", "\0binary\0".repeat(100));
-    stage("100644", "secret", "hidden\n");
-    stage("100644", "private/key", "hidden\n");
-    String submoduleCommit = "1".repeat(format == ObjectFormat.SHA1 ? 40 : 64);
-    git(workTree, "update-index", "--add", "--cacheinfo", "160000," + submoduleCommit + ",module");
-    git(workTree, "commit", "-q", "-m", "everything");
+    FastImport everything = new FastImport();
+    List<Entry> entries =
+        List.of(
+            file(
+                everything,
+                "100644",
+                ".gitattributes",
+                "*.txt text eol=crlf\nsecret export-ignore\nprivate export-ignore\n"),
+            file(everything, "100644", "a.txt", "one\ntwo\n"),
+            file(everything, "100755", "run.sh", "#!/bin/sh\necho run\n"),
+            file(everything, "120000", "link", "a.txt"),
+            file(everything, "120000", "far", "../".repeat(40) + "target"),
+            file(everything, "100644", "dir/sub/n", "n\n"),
+            file(everything, "100644", LONG_DIRECTORY + "/long", "long\n"),
+            file(everything, "100644", LONG_NAME, "very long\n"),
+            file(everything, "100644", "café/menu", "crème brûlée\n"),
+            file(everything, "100644", "big.log", "line\n".repeat(2000)),
+            file(everything, "100644", "bin.dat", "\0binary\0".repeat(100)),
+            file(everything, "100644", "secret", "hidden\n"),
+            file(everything, "100644", "private/key", "hidden\n"),
+            Entry.gitlink("module", "1".repeat(format == ObjectFormat.SHA1 ? 40 : 64)));
+    everything.commit("refs/heads/main", List.of(), entries, 1_700_000_000L, "everything\n");
+    everything.run(workTree);
+    git(workTree, "read-tree", "main");
+  }
+
+  private static Entry file(FastImport history, String mode, String path, String content) {
+    return Entry.file(mode, path, history.blob(content));
   }
 
   @ParameterizedTest

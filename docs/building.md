@@ -271,6 +271,10 @@ The failure lists each new symbol as a ready-to-paste line with its header:
   and checks what libgit4j wrote, so it must be git 2.29 or newer.
 - A class annotated `@BothFormats` runs every test once on SHA-1 and once on
   SHA-256; its `@Parameter ObjectFormat format` field says which.
+- Each git process costs far more on Windows and macOS runners than on Linux,
+  so a generated history is written with one `git fast-import` through
+  `FastImport`, and built once per class and object format in a
+  `@BeforeParameterizedClassInvocation` when its tests only read it.
 - The `tests` module reads no system config and takes its global and XDG config
   from `tests/target/home`, so libgit2 never reads your own git config.
   `IsolatedGitConfig`, a JUnit `LauncherSessionListener`, sets this up through

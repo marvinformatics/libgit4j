@@ -9,6 +9,7 @@ import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Revwalk;
 import com.marvinformatics.libgit4j.Sort;
+import com.marvinformatics.libgit4j.it.FastImport.Entry;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,9 +19,11 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.BeforeParameterizedClassInvocation;
 import org.junit.jupiter.params.Parameter;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -37,25 +40,32 @@ class LogPathsIT {
   private static final long EPOCH = 1_700_000_000L;
   private static final List<String> FILES = List.of("f0", "f1", "f2", "d/g0", "d/g1");
 
-  @TempDir Path scratch;
+  private static final Map<ObjectFormat, History> HISTORIES = new ConcurrentHashMap<>();
+
+  @TempDir static Path root;
 
   @Parameter ObjectFormat format;
 
   private Path repository;
-  private final List<String> commits = new ArrayList<>();
-  private final List<String> secondParents = new ArrayList<>();
-  private final Map<String, String> blobs = new HashMap<>();
+  private List<String> commits;
+  private List<String> secondParents;
 
-  @BeforeEach
-  void generateAHistory() {
-    repository = scratch.resolve("history");
+  record History(Path repository, List<String> commits, List<String> secondParents) {}
+
+  @BeforeParameterizedClassInvocation
+  static void generateAHistory(ObjectFormat format) {
+    Path repository = root.resolve(format.name());
     String objectFormat = "--object-format=" + format.name().toLowerCase(Locale.ROOT);
-    git(scratch, "init", "-q", "--bare", objectFormat, repository.toString());
+    git(root, "init", "-q", "--bare", objectFormat, repository.toString());
+    FastImport history = new FastImport();
+    Map<String, Integer> blobs = new HashMap<>();
+    List<Integer> commits = new ArrayList<>();
+    List<Integer> secondParents = new ArrayList<>();
     Random random = new Random(11);
     List<Map<String, String>> contents = new ArrayList<>();
     for (int i = 0; i < 50; i++) {
       Map<String, String> files = new TreeMap<>();
-      List<String> parents = new ArrayList<>();
+      List<Integer> parents = new ArrayList<>();
       if (i == 0) {
         FILES.forEach(file -> files.put(file, "initial"));
       } else {
@@ -82,12 +92,25 @@ class LogPathsIT {
         }
       }
       contents.add(files);
-      commits.add(commit(tree(files), parents, EPOCH + i * 3_600L, i));
+      List<Entry> entries = new ArrayList<>();
+      files.forEach(
+          (path, content) -> entries.add(Entry.file("100644", path, blobs.computeIfAbsent(content, history::blob))));
+      commits.add(history.commit("refs/heads/main", parents, entries, EPOCH + i * 3_600L, "commit " + i + "\n"));
       if (parents.size() == 2) {
         secondParents.add(parents.get(1));
       }
     }
-    git(repository, "update-ref", "refs/heads/main", commits.getLast());
+    Map<Integer, String> ids = history.run(repository);
+    List<String> commitIds = commits.stream().map(ids::get).toList();
+    HISTORIES.put(format, new History(repository, commitIds, secondParents.stream().map(ids::get).toList()));
+  }
+
+  @BeforeEach
+  void useTheGeneratedHistory() {
+    History history = HISTORIES.get(format);
+    repository = history.repository();
+    commits = history.commits();
+    secondParents = history.secondParents();
   }
 
   static List<List<String>> walks() {
@@ -182,23 +205,6 @@ class LogPathsIT {
       withIds = withIds.replace("#" + i, commits.get(i));
     }
     return withIds;
-  }
-
-  private String tree(Map<String, String> files) {
-    StringBuilder root = new StringBuilder();
-    StringBuilder directory = new StringBuilder();
-    files.forEach(
-        (path, content) -> {
-          String blob =
-              blobs.computeIfAbsent(content, text -> gitWithInput(repository, text, "hash-object", "-w", "--stdin"));
-          if (path.startsWith("d/")) {
-            directory.append("100644 blob ").append(blob).append('\t').append(path.substring(2)).append('\n');
-          } else {
-            root.append("100644 blob ").append(blob).append('\t').append(path).append('\n');
-          }
-        });
-    root.append("040000 tree ").append(gitWithInput(repository, directory.toString(), "mktree")).append("\td\n");
-    return gitWithInput(repository, root.toString(), "mktree");
   }
 
   private String commit(String tree, List<String> parents, long time, int number) {
