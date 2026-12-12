@@ -47,7 +47,9 @@ public final class Git implements AutoCloseable {
   /**
    * git as this machine runs it: commits as {@code GIT_AUTHOR_*} and {@code GIT_COMMITTER_*}, else
    * {@code user.name} and {@code user.email}, with no signer and no extra settings, each of which
-   * the returned builder can still override.
+   * the returned builder can still override. Without {@link GitBuilder#withCredentials}, HTTPS
+   * remotes get their credentials from git's credential helpers, as {@link
+   * GitBuilder#withCredentialHelper()} describes.
    */
   public static GitBuilder local() {
     return new GitBuilder(true);
@@ -57,7 +59,7 @@ public final class Git implements AutoCloseable {
    * Starts from nothing taken from the process environment: commits as {@link
    * GitBuilder#withIdentity} sets, else {@code user.name} and {@code user.email} from the
    * repository's config and {@link GitBuilder#withConfigs}, never from {@code GIT_AUTHOR_*} or {@code
-   * GIT_COMMITTER_*}.
+   * GIT_COMMITTER_*}, and asks no credential helper unless {@link GitBuilder#withCredentialHelper()}.
    */
   public static GitBuilder builder() {
     return new GitBuilder(false);

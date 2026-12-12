@@ -139,13 +139,30 @@ overridden; its `open`, `init` and `clone` are the build methods.
 | `withSigner(signer)` | `-c user.signingKey=...` | Signs the commits that ask with `signed()` |
 | `withConfigs(map)` | `-c key=value` | In memory at the highest config level, never written to `.git/config` |
 | `withCredentials(username, password)`, `withFetchOptions(options)` | | Credentials, origin-bound, retries, logging and `allowFileProtocol` for every network command |
+| `withCredentialHelper()` | `git credential fill` | HTTPS credentials from git's helpers when none are set; the default for `Git.local()` |
 | `open(path)`, `init(path[, InitOptions])` | `git init` | A `Git` that owns the repository and closes it |
 | `clone(url, dir[, CloneOptions])` | `git clone` | `CloneOptions`: `revision(rev)`, `branch(name)`, `bare()`, `depth(n)`, `fetchOptions(options)`, which the `Git` keeps |
 
 A `GitBuilder` is reusable: each build takes what is set at that moment. A
 `Git` keeps its credentials only in memory, never in a config file, and drops
-them on `close()`. One built by `open` or `init` without `withCredentials` uses
-SSH defaults and no HTTPS credentials.
+them on `close()`. One built without `withCredentials` uses SSH defaults, and
+for HTTPS asks git's credential helpers if it comes from `Git.local()` or
+`withCredentialHelper()`, otherwise has no HTTPS credentials.
+
+The helpers are asked through `git credential fill`, run in an empty
+directory outside any repository with `GIT_CEILING_DIRECTORIES` set, so only
+the global (`~/.gitconfig` or `GIT_CONFIG_GLOBAL`), XDG, system and
+ProgramData config choose them, never a repository's `.git/config`. Prompts
+are off (`GIT_TERMINAL_PROMPT=0` and no `askpass` program), so without a
+helper that answers, or without `git` on the `PATH`, there are no credentials.
+Each helper answers for the host that asks, so its credentials go only there.
+Credentials the server rejects fail with `AUTH`; libgit4j does not run `git
+credential approve` or `reject`, so helpers such as `store` and `cache` are
+read but never updated. `withConfigs` settings are not passed to `git
+credential fill`. This is a deliberate deviation from git2-rs, LibGit2Sharp,
+pygit2 and Rugged, which offer a helper only as an opt-in: `Git.local()`
+behaves like the git CLI, and `Git.builder()` opts in with
+`withCredentialHelper()`.
 
 `Git`'s commands return records implementing `GitResult`: `command()`, the
 equivalent git command line, quoted for a POSIX shell, and `output()`, broadly
@@ -299,7 +316,10 @@ try (Repository repo = new CloneBuilder()
 `git remote add` does. The Repository layer has no pull, as git2-rs has none;
 `git.pull()` on the `Git` facade fetches and fast-forwards or merges like
 `git pull`; see
-[Fetch and pull]({{ site.baseurl }}{% link examples.md %}#fetch-and-pull).
+[Fetch and pull]({{ site.baseurl }}{% link examples.md %}#fetch-and-pull). To
+pull with the Repository layer, fetch, then fast-forward or merge as
+`mergeAnalysis` says, as in the
+[Pull]({{ site.baseurl }}{% link advanced.md %}#pull) recipe.
 
 `list()`, `list(FetchOptions)`, like `git ls-remote --symref <remote>`: the
 advertised references as `RemoteHead(name, id, symrefTarget)`, `HEAD` first,

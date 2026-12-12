@@ -49,7 +49,9 @@ final class PushCommand {
     List<PushUpdate> updates = new ArrayList<>();
     String url;
     try (Remote destination = git.repo().findRemote(remoteName)) {
-      FetchOptions network = options.fetchOptions() != null ? options.fetchOptions() : git.fetchOptions();
+      FetchOptions network = options.fetchOptions() == null ? git.fetchOptions()
+          : git.fetchOptions().usesCredentialHelper() ? options.fetchOptions().withCredentialHelper()
+          : options.fetchOptions();
       destination.push(forced, network.recordingPushUpdates(updates));
       url = destination.pushUrl() != null ? destination.pushUrl() : destination.url();
     }

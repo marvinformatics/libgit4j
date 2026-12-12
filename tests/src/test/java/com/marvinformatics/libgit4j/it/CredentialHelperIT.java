@@ -1,0 +1,126 @@
+package com.marvinformatics.libgit4j.it;
+
+import static com.marvinformatics.libgit4j.it.GitCli.git;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.marvinformatics.libgit4j.ErrorCode;
+import com.marvinformatics.libgit4j.Git;
+import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.Signature;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
+
+/**
+ * git's credential helpers for HTTPS, configured in the global git config the integration tests run
+ * with ({@code GIT_CONFIG_GLOBAL}). They run alone, so no concurrent test sees the helpers they set.
+ */
+@Isolated
+class CredentialHelperIT {
+
+  private static final String REPOSITORY = "private.git";
+  private static final String USERNAME = "x-access-token";
+  private static final String PASSWORD = "s3cret-token";
+  private static final Signature JANE = Signature.now("Jane Doe", "jane@example.com");
+
+  @TempDir Path served;
+  @TempDir Path work;
+  @TempDir Path scratch;
+
+  private final Path globalConfig = Path.of(System.getenv("GIT_CONFIG_GLOBAL"));
+  private GitHttpBackend server;
+  private String url;
+
+  @BeforeEach
+  void serveARepositoryThatNeedsCredentials() throws IOException {
+    git(work, "init", "-q", "-b", "main");
+    git(work, "commit", "-q", "--allow-empty", "-m", "one");
+    git(served, "clone", "-q", "--bare", work.toString(), REPOSITORY);
+    git(served.resolve(REPOSITORY), "config", "http.receivepack", "true");
+    server = new GitHttpBackend(served, served.resolve("http-backend.log"));
+    server.requireBasicAuth(REPOSITORY, USERNAME, PASSWORD);
+    url = server.url(REPOSITORY);
+  }
+
+  @AfterEach
+  void stopTheServerAndForgetTheHelper() throws IOException {
+    server.close();
+    Files.deleteIfExists(globalConfig);
+  }
+
+  @Test
+  void clonesAndPushesWithTheGlobalHelperLikeGit() {
+    configure(globalConfig, "store --file=" + forwardSlashes(storedCredentials(PASSWORD)));
+    Path clone = scratch.resolve("clone");
+
+    try (Git git = Git.local().withIdentity(JANE).clone(url, clone)) {
+      git.commit().allowEmpty().message("two").call();
+      git.push();
+
+      assertThat(git(served.resolve(REPOSITORY), "rev-parse", "main")).isEqualTo(git.head().toString());
+    }
+  }
+
+  @Test
+  void asksTheHelperFromABuilderOnlyWhenToldTo() {
+    configure(globalConfig, "store --file=" + forwardSlashes(storedCredentials(PASSWORD)));
+
+    assertThatThrownBy(() -> Git.builder().clone(url, scratch.resolve("without")))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
+        .hasMessageContaining("asked for credentials and none were given");
+    Git.builder().withCredentialHelper().clone(url, scratch.resolve("with")).close();
+  }
+
+  @Test
+  void ignoresAHelperInTheRepositoryConfig() {
+    Path clone = scratch.resolve("clone");
+    Git.builder().withCredentials(USERNAME, PASSWORD).clone(url, clone).close();
+    Path ran = scratch.resolve("helper-ran");
+    configure(clone.resolve(".git").resolve("config"), "!f() { echo ran > '" + forwardSlashes(ran) + "'; }; f");
+    git(clone, "config", "--add", "credential.helper", "store --file=" + forwardSlashes(storedCredentials(PASSWORD)));
+
+    try (Git git = Git.local().open(clone)) {
+      assertThatThrownBy(git::fetch)
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
+          .hasMessageContaining("asked for credentials and none were given");
+    }
+    assertThat(ran).doesNotExist();
+  }
+
+  @Test
+  void failsOnceWhenTheServerRejectsTheHelpersCredentials() {
+    configure(globalConfig, "store --file=" + forwardSlashes(storedCredentials("wrong")));
+
+    assertThatThrownBy(() -> Git.local().clone(url, scratch.resolve("clone")))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
+        .hasMessageContaining("rejected the credentials for user '" + USERNAME + "'");
+  }
+
+  private Path storedCredentials(String password) {
+    URI server = URI.create(url);
+    Path store = scratch.resolve("stored-credentials");
+    try {
+      Files.writeString(
+          store, server.getScheme() + "://" + USERNAME + ":" + password + "@" + server.getAuthority() + "\n");
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return store;
+  }
+
+  private void configure(Path config, String helper) {
+    git(scratch, "config", "--file", config.toString(), "credential.helper", helper);
+  }
+
+  private static String forwardSlashes(Path path) {
+    return path.toString().replace('\\', '/');
+  }
+}

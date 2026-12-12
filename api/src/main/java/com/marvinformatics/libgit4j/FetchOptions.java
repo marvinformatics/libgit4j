@@ -33,6 +33,7 @@ public final class FetchOptions {
   private Logger logger = DEFAULT_LOGGER;
   private Logger.Level logLevel = DEFAULT_LOG_LEVEL;
   private boolean allowFileProtocol;
+  private boolean credentialHelper;
   private List<String> pushOptions = List.of();
   private PushNegotiation pushNegotiation;
 
@@ -170,6 +171,7 @@ public final class FetchOptions {
     copy.logger = logger;
     copy.logLevel = logLevel;
     copy.allowFileProtocol = allowFileProtocol;
+    copy.credentialHelper = credentialHelper;
     copy.pushOptions = pushOptions;
     copy.pushNegotiation = pushNegotiation;
     return copy;
@@ -217,6 +219,16 @@ public final class FetchOptions {
 
   boolean allowFileProtocol() {
     return allowFileProtocol;
+  }
+
+  FetchOptions withCredentialHelper() {
+    FetchOptions copy = copy();
+    copy.credentialHelper = true;
+    return copy;
+  }
+
+  boolean usesCredentialHelper() {
+    return credentialHelper;
   }
 
   Retryer retryer() {

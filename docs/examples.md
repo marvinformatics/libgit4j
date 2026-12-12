@@ -57,7 +57,14 @@ repository's config. Either builder takes:
   `.git/config`;
 - `withCredentials` or `withFetchOptions`, used by every network command of
   the `Git`. They go only to the origin of the remote each command talks to,
-  stay in memory and are dropped on `close()`.
+  stay in memory and are dropped on `close()`;
+- `withCredentialHelper()`, which asks git's credential helpers for HTTPS
+  credentials when none are set, as `git credential fill` does. `Git.local()`
+  asks them by default, so a clone or an opened HTTPS repository pushes with
+  the credentials git itself would use. Only the global, XDG, system and
+  ProgramData config choose the helpers, never a repository's own config, so
+  opening an untrusted checkout cannot run a command through
+  `credential.helper`. It never prompts.
 
 A `GitBuilder` is reusable: each `open`, `init` or `clone` takes what is set at
 that moment.

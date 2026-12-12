@@ -18,6 +18,7 @@ import java.util.Objects;
 public final class GitBuilder {
 
   private final boolean environment;
+  private boolean credentialHelper;
   private Signature identity;
   private Signer signer;
   private FetchOptions fetchOptions = new FetchOptions();
@@ -25,6 +26,7 @@ public final class GitBuilder {
 
   GitBuilder(boolean environment) {
     this.environment = environment;
+    this.credentialHelper = environment;
   }
 
   /**
@@ -50,6 +52,21 @@ public final class GitBuilder {
    */
   public GitBuilder withCredentials(String username, String password) {
     fetchOptions = fetchOptions.copy().credentials(username, password);
+    return this;
+  }
+
+  /**
+   * Asks git's credential helpers for an HTTP(S) username and password when none are set, as {@code
+   * git credential fill} does, which {@link Git#local()} does by default. Only the global, XDG, system
+   * and ProgramData config levels choose the helpers ({@code credential.helper} and {@code
+   * credential.<url>.*}), never a repository's own config, so a cloned or opened repository cannot run
+   * a command through them. Each helper answers for the host that asks, so its credentials go only
+   * there. It never prompts, and without {@code git} on the {@code PATH} or a helper that answers
+   * there are no credentials. Credentials the server rejects fail with {@link ErrorCode#AUTH}; they
+   * are neither stored nor erased, as {@code git credential approve} and {@code reject} would.
+   */
+  public GitBuilder withCredentialHelper() {
+    credentialHelper = true;
     return this;
   }
 
@@ -81,7 +98,7 @@ public final class GitBuilder {
    * @throws GitException {@link ErrorCode#NOT_FOUND} if {@code path} is not a repository
    */
   public Git open(Path path) {
-    return build(Repository.open(path), fetchOptions);
+    return build(Repository.open(path), network(fetchOptions));
   }
 
   /** {@code git init <path>}: an empty repository, as {@link Repository#init(Path)} makes it. */
@@ -91,7 +108,7 @@ public final class GitBuilder {
 
   /** {@code git init} with {@code options}' object format, initial branch or {@code --bare}. */
   public Git init(Path path, InitOptions options) {
-    return build(Repository.init(path, options), fetchOptions);
+    return build(Repository.init(path, options), network(fetchOptions));
   }
 
   /**
@@ -114,8 +131,12 @@ public final class GitBuilder {
    *     {@link CloneBuilder#clone} does
    */
   public Git clone(String url, Path directory, CloneOptions options) {
-    FetchOptions network = options.fetchOptions().orElse(fetchOptions);
+    FetchOptions network = network(options.fetchOptions().orElse(fetchOptions));
     return build(options.toCloneBuilder(network).clone(url, directory), network);
+  }
+
+  private FetchOptions network(FetchOptions options) {
+    return credentialHelper ? options.withCredentialHelper() : options;
   }
 
   private Git build(Repository repository, FetchOptions network) {
