@@ -5,6 +5,8 @@ import static com.marvinformatics.libgit4j.Native.git2;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -51,6 +53,29 @@ public final class Config extends NativeHandle {
         git2().git_buf_dispose(buf);
       }
     }
+  }
+
+  List<String> valuesOfKeysMatching(String regexp) {
+    List<String> values = new ArrayList<>();
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_config_iterator_glob_new(out, requireOpenPointer(), arena.allocateFrom(regexp)));
+      MemorySegment iterator = Native.readPointer(out);
+      try {
+        MemorySegment entry = Native.allocateOutPointer(arena);
+        int next;
+        while ((next = git2().git_config_next(entry, iterator)) == 0) {
+          MemorySegment fields = Native.readPointer(entry).reinterpret(git2().git_config_entry$sizeof());
+          values.add(Native.readCStringOrNull(git2().git_config_entry$value(fields)));
+        }
+        if (next != git2().GIT_ITEROVER()) {
+          Native.check(next);
+        }
+      } finally {
+        git2().git_config_iterator_free(iterator);
+      }
+    }
+    return values;
   }
 
   /**

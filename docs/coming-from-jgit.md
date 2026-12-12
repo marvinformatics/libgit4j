@@ -133,9 +133,11 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   path or a `file://` URL.
 - **No pull command.** libgit2 has none; fetch, then fast-forward or merge, as
   the [Pull]({{ site.baseurl }}{% link examples.md %}#pull) example does.
-- **Renaming a remote with extra fetch refspecs.** libgit2 fails halfway
-  through renaming a remote that has its default fetch refspec and others, so
-  `remoteRename` refuses it with `NOT_SUPPORTED` before changing anything.
+- **Renaming some remotes.** libgit2 fails halfway through renaming a remote
+  that has its default fetch refspec and others, and writes the remote's
+  config values unescaped, breaking `.git/config` when one holds a backslash,
+  as a Windows path does, a double quote or a control character.
+  `remoteRename` refuses both with `NOT_SUPPORTED` before changing anything.
 - **One exception type.** Every failure is an unchecked `GitException`.
   Instead of JGit's exception types, check `code()`: a missing repository,
   revision or remote is `NOT_FOUND`. A missing config key is an empty

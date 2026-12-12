@@ -429,22 +429,35 @@ public final class Repository extends NativeHandle {
    * its default fetch refspec.
    *
    * <p>libgit2 fails halfway through renaming a remote that has its default fetch refspec and others
-   * too, so such a remote is refused before anything changes.
+   * too, and writes the remote's config values unescaped, which breaks {@code .git/config} when one
+   * holds a backslash, as a Windows path does, a double quote or a control character. Such remotes are
+   * refused before anything changes.
    *
    * @return the fetch refspecs that are not the default and were left as they were, which {@code git}
    *     warns about
    * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
    *     ErrorCode#EXISTS} if {@code newName} exists, {@link ErrorCode#INVALID_SPEC} if it is not
-   *     valid, {@link ErrorCode#NOT_SUPPORTED} if the remote has its default fetch refspec and others
+   *     valid, {@link ErrorCode#NOT_SUPPORTED} if the remote has its default fetch refspec and others,
+   *     or a config value libgit2 would write unescaped
    */
   public List<String> remoteRename(String name, String newName) {
-    try (Remote remote = findRemote(name)) {
+    try (Remote remote = findRemote(name); Config config = config()) {
       List<String> fetchRefspecs = remote.fetchRefspecs();
       if (fetchRefspecs.size() > 1 && fetchRefspecs.contains("+refs/heads/*:refs/remotes/" + name + "/*")) {
         throw new GitException(
             ErrorCode.NOT_SUPPORTED,
             ErrorClass.CONFIG,
             "libgit2 cannot rename remote '" + name + "' with its default fetch refspec and others: " + fetchRefspecs,
+            false);
+      }
+      String sectionPattern = "^remote\\." + name.replaceAll("[^A-Za-z0-9]", "\\\\$0") + "\\.";
+      if (config.valuesOfKeysMatching(sectionPattern).stream().anyMatch(Repository::needsConfigEscape)) {
+        throw new GitException(
+            ErrorCode.NOT_SUPPORTED,
+            ErrorClass.CONFIG,
+            "libgit2 cannot rename remote '" + name
+                + "' whose config holds a backslash, a double quote or a control character: it would write them"
+                + " unescaped",
             false);
       }
     }
@@ -1226,6 +1239,10 @@ public final class Repository extends NativeHandle {
       pointers.setAtIndex(ValueLayout.ADDRESS, i, commits.get(i).requireOpenPointer());
     }
     return pointers;
+  }
+
+  private static boolean needsConfigEscape(String value) {
+    return value != null && value.chars().anyMatch(c -> "\n\t\b\"\\".indexOf(c) >= 0);
   }
 
   private static MergeAnalysisResult analysisResult(MemorySegment analysis, MemorySegment preference) {

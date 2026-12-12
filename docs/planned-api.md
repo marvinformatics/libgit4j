@@ -67,7 +67,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `open(path)` | | Open an existing repository; the object format is detected |
 | `clone(url, path)` | `git clone` | Zero-config clone; see `CloneBuilder` |
 | `addRemote(name, url)`, `findRemote(name)` | `git remote add` | Create or look up a remote |
-| `remotes()`, `remoteDelete(name)`, `remoteRename(name, newName)` | `git remote`, `git remote remove`, `git remote rename` | List, remove or rename remotes with their remote-tracking branches; rename returns the non-default fetch refspecs it left alone, and refuses with `NOT_SUPPORTED` a remote that has its default fetch refspec and others, which libgit2 would rename only halfway |
+| `remotes()`, `remoteDelete(name)`, `remoteRename(name, newName)` | `git remote`, `git remote remove`, `git remote rename` | List, remove or rename remotes with their remote-tracking branches; rename returns the non-default fetch refspecs it left alone, and refuses with `NOT_SUPPORTED` a remote that has its default fetch refspec and others, which libgit2 would rename only halfway, or a config value with a backslash (such as a Windows path), a double quote or a control character, which libgit2 would write unescaped |
 | `remoteSetUrl(name, url)`, `remoteSetPushUrl(name, url)` | `git remote set-url [--push]` | Change the URLs in the config; a `null` push URL removes it |
 | `remoteAddFetch(name, refspec)`, `remoteAddPush(name, refspec)`, `remoteSetAutotag(name, Tags)` | `git remote set-branches --add`, `git config remote.<name>.tagOpt` | Add refspecs; set the tags fetches follow, `AUTO` removing the setting |
 | `revParse(spec)` | `git rev-parse` | Resolve ids, abbreviated ids, `origin/<branch>`, `<rev>^{commit}` |

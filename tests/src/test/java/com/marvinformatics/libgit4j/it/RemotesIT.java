@@ -107,8 +107,9 @@ class RemotesIT {
 
   @Test
   void renamesARemoteAndItsTrackingBranchesLikeGitRemoteRename() {
-    git(root, "clone", "-q", upstream.toString(), gitClone.toString());
-    try (Repository repository = Repository.clone(upstream.toString(), clone)) {
+    String url = upstream.toUri().toString();
+    git(root, "clone", "-q", url, gitClone.toString());
+    try (Repository repository = Repository.clone(url, clone)) {
       assertThat(repository.remoteRename("origin", "upstream")).isEmpty();
       git(gitClone, "remote", "rename", "origin", "upstream");
 
@@ -130,7 +131,7 @@ class RemotesIT {
   @Test
   void leavesARemoteWithoutItsDefaultRefspecAsItWasAndReturnsTheRefspecs() {
     try (Repository repository = Repository.init(clone, new InitOptions().objectFormat(format))) {
-      repository.addRemote("mirror", upstream.toString()).close();
+      repository.addRemote("mirror", upstream.toUri().toString()).close();
       git(clone, "config", "--replace-all", "remote.mirror.fetch", "+refs/heads/main:refs/heads/mirrored");
 
       assertThat(repository.remoteRename("mirror", "copy")).containsExactly("+refs/heads/main:refs/heads/mirrored");
@@ -141,14 +142,29 @@ class RemotesIT {
 
   @Test
   void refusesToRenameARemoteWithItsDefaultRefspecAndOthersBeforeChangingAnything() {
-    try (Repository repository = Repository.clone(upstream.toString(), clone)) {
+    try (Repository repository = Repository.clone(upstream.toUri().toString(), clone)) {
       repository.remoteAddFetch("origin", "+refs/heads/gone:refs/heads/gone-copy");
       String configBefore = git(clone, "config", "--list", "--local");
 
       assertThatThrownBy(() -> repository.remoteRename("origin", "upstream"))
+          .hasMessageContaining("default fetch refspec and others")
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
       assertThat(git(clone, "config", "--list", "--local")).isEqualTo(configBefore);
       assertThat(remoteTrackingBranches(clone)).contains("refs/remotes/origin/main");
+    }
+  }
+
+  @Test
+  void refusesToRenameARemoteWhoseConfigLibgit2WouldWriteUnescaped() {
+    try (Repository repository = Repository.init(clone, new InitOptions().objectFormat(format))) {
+      repository.addRemote("windows", "C:\\repositories\\project").close();
+      String configBefore = git(clone, "config", "--list", "--local");
+
+      assertThatThrownBy(() -> repository.remoteRename("windows", "renamed"))
+          .hasMessageContaining("unescaped")
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
+      assertThat(git(clone, "config", "--list", "--local")).isEqualTo(configBefore);
+      assertThat(git(clone, "remote", "get-url", "windows")).isEqualTo("C:\\repositories\\project");
     }
   }
 
