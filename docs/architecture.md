@@ -52,7 +52,9 @@ libgit2 is built from the submodule with CMake, once per
 
 - zlib and PCRE linked statically
 - HTTPS through OpenSSL, linked statically, on Linux
-- no libssh2, so SSH transport is not supported
+- SSH through libgit2's exec mode (`USE_SSH=exec`), which runs the system's
+  `ssh`, or `GIT_SSH_COMMAND`, `GIT_SSH` or `core.sshCommand`, so there is
+  no libssh2
 - `BUILD_TESTS=OFF`, `BUILD_CLI=OFF`
 - SHA-256 enabled
 
@@ -82,10 +84,14 @@ number the builds of one release differently.
 |:---------|:-----------|:-------|
 | Linux x86_64 | `linux-x86_64` | `ubuntu-24.04` |
 | Linux aarch64 | `linux-aarch64` | `ubuntu-24.04-arm` |
-| macOS aarch64 | `macos-aarch64` | `macos-15` |
+| macOS aarch64 | `macos-aarch64` | `macos-latest` |
 | macOS x86_64 | `macos-x86_64` | `macos-15-intel` |
 | Windows x86_64 | `windows-x86_64` | `windows-2025` |
 | Windows aarch64 | `windows-aarch64` | `windows-11-arm` |
+
+The macOS aarch64 rows follow `macos-latest`; the libgit2 they build still
+runs on macOS 11 and later, because `libgit2/build.sh` pins
+`CMAKE_OSX_DEPLOYMENT_TARGET=11.0`.
 
 No CI row runs on a RHEL-family host. `CertificateAuthoritiesTest` covers how
 libgit4j picks the distribution bundle there.
@@ -107,10 +113,10 @@ Test rows never download from Maven Central. A `warm-up` job runs once per
 cache family before them: Linux (shared by both Linux rows), macOS, Windows
 x86_64 and Windows aarch64. It fills three caches through
 `.github/actions/setup-build`: the JDK setup-java installs, keyed by
-distribution, `.java-version`, OS and architecture; the Maven wrapper distribution,
-keyed by `maven-wrapper.properties`; and the Maven repository, keyed by every
-`pom.xml`, `.mvn/maven.config`, the wrapper properties and the action itself.
-The warm-up first only looks them up; when all exist it sets up nothing
+distribution, `.java-version`, OS and architecture; the Maven wrapper
+distribution, keyed by `maven-wrapper.properties`; and the Maven repository,
+keyed by every `pom.xml`, `.mvn/maven.config`, the wrapper properties and the
+action itself. The warm-up first only looks them up; when all exist it sets up nothing
 and runs no Maven, so it finishes in seconds.
 
 Only pushes to `main` save caches. Pull requests and releases only restore
@@ -203,9 +209,11 @@ Bindings are generated during the libgit2 build by
 [jextract](https://jdk.java.net/jextract/), downloaded from jdk.java.net at a
 pinned version and verified against its sha256:
 
+- jextract reads `libgit2/src/jextract/libgit2.h`, which includes `git2.h`
+  and every `git2/sys/*.h`, the backend and transport API included.
 - `libgit2/src/jextract/includes.txt` lists the bound functions, structs,
   typedefs, unions and constants; `not-bound.txt` lists the rest of libgit2's
-  public symbols with a reason.
+  symbols with a reason.
 - jextract runs on each OS family because its output differs: on Windows C
   `long` is 32 bits, so `size_t` maps to `long long`.
 - `Git2Generator` checks the families agree and generates `Git2`, an interface

@@ -19,12 +19,11 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - `libgit2/` (`libgit4j-libgit2`, JPMS `com.marvinformatics.libgit4j.libgit2`): one jar with libgit2 for all six platforms and the jextract bindings of each OS family, behind the generated OS-neutral `Git2` interface that `Git2Loader.git2()` returns. Built only with `-Plibgit2`; otherwise the api uses the published jar.
   - Version `<libgit2.version>-<libgit2.build>` from the parent pom, e.g. `2.0.0-rc.1-1`, independent of the libgit4j version; the api depends on `<libgit4j-libgit2.version>`. Any change under `libgit2/` must increment `<libgit2.build>` (a libgit2 bump resets it to 1); CI enforces it and `libgit2-build-bump.yml` opens the PR that does it.
   - Changes under `libgit2/` go in their own PR, never mixed with api changes: such a PR rebuilds libgit2 on every platform, and merging it publishes a new libgit4j-libgit2 to Central.
-  - libgit4j-libgit2 exposes everything libgit2 offers and binds every libgit2 symbol, starting with `2.0.0-rc.1-3` (#22); no release adds a symbol an earlier one could have bound. `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol left out with a reason. `BindingsCoverageTest` fails until each header symbol is in one of them.
+  - libgit4j-libgit2 exposes everything libgit2 offers and binds every libgit2 symbol, starting with `2.0.0-rc.1-3` (#22); no release adds a symbol an earlier one could have bound. `src/jextract/includes.txt` lists every bound symbol, `src/jextract/not-bound.txt` every symbol left out with a reason. `BindingsCoverageTest` fails until each symbol declared by `src/jextract/libgit2.h` (`git2.h` and every `git2/sys/*.h`) and each `git_` symbol in the built library's export table is in one of them, so on every libgit2 version bump an agent reviews the new and changed headers and binds everything missing before the bump merges.
   - `not-bound.txt` holds only three kinds of symbol:
     - symbols libgit2 declares but does not export;
     - opaque structs, which are handled through pointers;
     - types of dependencies libgit4j does not build.
-  - On every libgit2 version bump, an agent reviews the new and changed headers and binds everything missing before the bump merges.
   - `src/build/Git2Generator.java` generates `Git2`, `Git2Callbacks` and each OS family's `Git2Impl` from the jextract output.
 - `api/` (`libgit4j-api`, JPMS `com.marvinformatics.libgit4j`): the public API; exports only `com.marvinformatics.libgit4j`.
 - `tests/` (`libgit4j-tests`): integration tests against real SHA-1 and SHA-256 repositories served by `git http-backend`; never published; public API only.
@@ -36,7 +35,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Normal builds need neither cmake, docker nor jextract: the api uses the libgit4j-libgit2 in `<libgit4j-libgit2.version>` from Maven Central. Only to change or test the `libgit2/` module, add `-Plibgit2`; it builds the host's libgit2 with `libgit2/build.sh` (Linux in a pinned manylinux container, macOS and Windows with the host toolchain), or reuses `libgit2/build/` with `-Dlibgit2.native.skip`.
 - Unit tests: `mvnw test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvnw clean install -Pdev`, never with `mvnw test`.
-- Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`.
+- Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`. The one exception, by the owner's decision: the Apple Silicon macOS rows run on `macos-latest`, while `libgit2/build.sh` pins the dylib's minimum macOS with `CMAKE_OSX_DEPLOYMENT_TARGET`.
 - CI test rows build offline (`-o`) from the Maven wrapper and repository caches that the `warm-up` job fills through `.github/actions/setup-build`; only the warm-up talks to Maven Central, and only for what the saved caches lack. Only `main` saves caches; elsewhere the warm-up packs what it fetched into a run artifact for the test rows.
 
 ## API rules

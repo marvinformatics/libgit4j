@@ -23,7 +23,7 @@ RUN cmake -S /src/libgit2 -B /build \
       -DBUILD_TESTS=OFF \
       -DBUILD_CLI=OFF \
       -DBUILD_EXAMPLES=OFF \
-      -DUSE_SSH=OFF \
+      -DUSE_SSH=exec \
       -DUSE_HTTPS=OpenSSL \
       -DOPENSSL_ROOT_DIR=/opt/openssl \
       -DOPENSSL_USE_STATIC_LIBS=TRUE \

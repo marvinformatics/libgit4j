@@ -77,7 +77,7 @@ jobs:
         include:
           - { classifier: linux-x86_64, runner: ubuntu-24.04, mvnw: ./mvnw }
           - { classifier: linux-aarch64, runner: ubuntu-24.04-arm, mvnw: ./mvnw }
-          - { classifier: macos-aarch64, runner: macos-15, mvnw: ./mvnw }
+          - { classifier: macos-aarch64, runner: macos-latest, mvnw: ./mvnw }
           - { classifier: macos-x86_64, runner: macos-15-intel, mvnw: ./mvnw }
           - { classifier: windows-x86_64, runner: windows-2025, mvnw: ./mvnw.cmd }
           - { classifier: windows-aarch64, runner: windows-11-arm, mvnw: ./mvnw.cmd, jdk: microsoft }
@@ -108,7 +108,7 @@ jobs:
         include:
           - { classifier: linux-x86_64, os: linux, runner: ubuntu-24.04, mvnw: ./mvnw, bindings: true }
           - { classifier: linux-aarch64, os: linux, runner: ubuntu-24.04-arm, mvnw: ./mvnw }
-          - { classifier: macos-aarch64, os: macos, runner: macos-15, mvnw: ./mvnw, bindings: true }
+          - { classifier: macos-aarch64, os: macos, runner: macos-latest, mvnw: ./mvnw, bindings: true }
           - { classifier: macos-x86_64, os: macos, runner: macos-15-intel, mvnw: ./mvnw }
           - { classifier: windows-x86_64, os: windows, runner: windows-2025, mvnw: ./mvnw.cmd, bindings: true }
           - { classifier: windows-aarch64, os: windows, runner: windows-11-arm, mvnw: ./mvnw.cmd, jdk: microsoft }

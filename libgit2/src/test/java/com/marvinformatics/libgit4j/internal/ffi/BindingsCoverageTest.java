@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
@@ -12,10 +13,34 @@ class BindingsCoverageTest {
   private final Map<String, String> declared = Symbols.declaredByLibgit2();
   private final Map<String, String> bound = Symbols.bound();
   private final Map<String, String> notBound = Symbols.notBound();
+  private final Set<String> exported = ExportedSymbols.of(NativeLibrary.load());
 
   @Test
   void findsLibgit2Headers() {
     assertThat(declared.keySet()).contains("function git_libgit2_init", "struct git_oid");
+  }
+
+  @Test
+  void readsTheLibraryExportTable() {
+    assertThat(exported).contains("git_libgit2_init", "git_repository_open");
+  }
+
+  @Test
+  void everyExportedSymbolIsBoundOrListedAsNotBound() {
+    TreeSet<String> listed = new TreeSet<>();
+    bound.keySet().forEach(symbol -> listed.add(Symbols.name(symbol)));
+    notBound.keySet().forEach(symbol -> listed.add(Symbols.name(symbol)));
+    List<String> missing =
+        exported.stream().filter(name -> name.startsWith("git_") && !listed.contains(name)).toList();
+
+    assertThat(missing)
+        .withFailMessage(
+            "libgit2 exports %d symbols that are neither bound nor listed as not bound. Declare each in"
+                + " src/jextract/libgit2.h, through its header or by hand, and add it to"
+                + " src/jextract/includes.txt or not-bound.txt:%n%s",
+            missing.size(),
+            String.join(System.lineSeparator(), missing))
+        .isEmpty();
   }
 
   @Test

@@ -29,10 +29,10 @@ final class NativeLibrary {
   private static final String RESOURCE_ROOT = "/com/marvinformatics/libgit4j/native/";
   private static final String JDK_UNKNOWN_HOME = "?";
 
+  private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
+
   private static final OnceWarning CACHE_NOT_WRITABLE =
-      new OnceWarning(
-          System.getLogger("com.marvinformatics.libgit4j"),
-          "Cannot use the libgit2 cache; extracting to a temporary directory");
+      new OnceWarning(LOG, "Cannot use the libgit2 cache; extracting to a temporary directory");
 
   private static volatile Path loaded;
 
@@ -189,16 +189,33 @@ final class NativeLibrary {
       byte[] library, String fileName, UncheckedIOException cacheFailure) {
     try {
       Path directory = Files.createTempDirectory("libgit4j-");
-      directory.toFile().deleteOnExit();
-      Path target = Files.write(directory.resolve(fileName), library, StandardOpenOption.CREATE_NEW);
-      target.toFile().deleteOnExit();
-      return target;
+      Path target = directory.resolve(fileName);
+      deleteOnShutdown(target, directory);
+      return Files.write(target, library, StandardOpenOption.CREATE_NEW);
     } catch (IOException e) {
       UncheckedIOException failure = new UncheckedIOException("Cannot extract libgit2 to a temporary directory", e);
       if (cacheFailure != null) {
         failure.addSuppressed(cacheFailure);
       }
       throw failure;
+    }
+  }
+
+  private static void deleteOnShutdown(Path target, Path directory) {
+    try {
+      Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(() -> deleteQuietly(target, directory)));
+    } catch (IllegalStateException e) {
+      LOG.log(Level.DEBUG, () -> "The JVM is shutting down; leaving " + directory + " behind: " + e.getMessage());
+    }
+  }
+
+  static void deleteQuietly(Path target, Path directory) {
+    for (Path path : List.of(target, directory)) {
+      try {
+        Files.deleteIfExists(path);
+      } catch (IOException e) {
+        LOG.log(Level.DEBUG, () -> "Cannot delete " + path + " on exit: " + e.getMessage());
+      }
     }
   }
 

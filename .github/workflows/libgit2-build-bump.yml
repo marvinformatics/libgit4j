@@ -67,11 +67,6 @@ jobs:
           body: |
             #${{ github.event.pull_request.number }} changes `libgit2/` but keeps the libgit4j-libgit2 version of its base, so CI rejects it.
             Merge this into `${{ github.head_ref }}` to increment `<libgit2.build>`; merging #${{ github.event.pull_request.number }} then publishes libgit4j-libgit2 ${{ steps.bump.outputs.next }}.
-
-            libgit4j-libgit2 binds every libgit2 symbol. Before merging, check in #${{ github.event.pull_request.number }}:
-            - [ ] `BindingsCoverageTest` passes: every header symbol is in `libgit2/src/jextract/includes.txt` or `not-bound.txt`
-            - [ ] `not-bound.txt` holds only symbols libgit2 does not export, opaque structs and types of dependencies libgit4j does not build
-            - [ ] A follow-up api PR wraps each new capability in the git2-rs shape
           add-paths: pom.xml
           author: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
           committer: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>

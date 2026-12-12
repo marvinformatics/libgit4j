@@ -92,8 +92,7 @@
                 <argument>git2_h</argument>
                 <argument>-I</argument>
                 <argument>${libgit2.include}</argument>
-                <argument>${libgit2.include}/git2.h</argument>
-                <argument>${libgit2.include}/git2/sys/errors.h</argument>
+                <argument>${project.basedir}/src/jextract/libgit2.h</argument>
               </arguments>
             </configuration>
           </execution>
@@ -115,8 +114,7 @@
                 <argument>--header-class-name</argument>
                 <argument>git2_h</argument>
                 <argument>@${project.basedir}/src/jextract/includes.txt</argument>
-                <argument>${libgit2.include}/git2.h</argument>
-                <argument>${libgit2.include}/git2/sys/errors.h</argument>
+                <argument>${project.basedir}/src/jextract/libgit2.h</argument>
               </arguments>
             </configuration>
           </execution>
