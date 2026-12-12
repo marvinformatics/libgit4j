@@ -6,6 +6,7 @@ sources:
   - owner dialog 2026-12-12 "Full suite on main only"
   - owner 2026-12-12 "Enable parallel tests and threads on maven modules"
   - owner 2026-12-12 "Make faster build top priority."
+  - owner 2026-12-12 "Ok, 2 minutes it's your goal on PRs."
 ---
 
 # Full suite on main, a platform-sensitive subset on PRs, red main blocks merges
@@ -27,7 +28,11 @@ Answer: "Full suite on main only. But broken main should reject merges."
 
 2026-12-12: "Make faster build top priority."
 
+2026-12-12: "Ok, 2 minutes it's your goal on PRs."
+
 ## Decision
+
+The target, the owner's: every PR row finishes in about 2 minutes.
 
 The manager's design, open to the owner's override:
 

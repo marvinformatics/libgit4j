@@ -937,3 +937,6 @@ Append-only. One entry per ingest, newest last.
 - From #123's review: [full suite on main](decisions/full-suite-on-main.md)
   explains its departure from a literal "broken main should reject
   merges", the manager's reading.
+- Owner: "Ok, 2 minutes it's your goal on PRs." The faster-build target
+  in [full suite on main](decisions/full-suite-on-main.md) and its
+  master-plan row: every PR row finishes in about 2 minutes.
