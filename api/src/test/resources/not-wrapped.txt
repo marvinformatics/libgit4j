@@ -149,9 +149,9 @@ git_credential_username_new # not wrapped yet
 git_credential_userpass # not wrapped yet
 git_describe_init_format_options # deprecated in libgit2 (deprecated.h)
 git_describe_init_options # deprecated in libgit2 (deprecated.h)
-git_diff_blob_to_buffer # not wrapped yet
-git_diff_blobs # not wrapped yet
-git_diff_buffers # not wrapped yet
+git_diff_blob_to_buffer # not wrapped yet; Patch.fromBlobAndBuffer gives the same hunks and lines without callbacks
+git_diff_blobs # not wrapped yet; Patch.fromBlobs gives the same hunks and lines without callbacks
+git_diff_buffers # not wrapped yet; Patch.fromBuffers gives the same hunks and lines without callbacks
 git_diff_commit_as_email # deprecated in libgit2 (deprecated.h)
 git_diff_find_init_options # deprecated in libgit2 (deprecated.h)
 git_diff_foreach # not wrapped yet
@@ -401,21 +401,8 @@ git_packbuilder_set_threads # not wrapped yet
 git_packbuilder_write # not wrapped yet
 git_packbuilder_write_buf # not wrapped yet
 git_packbuilder_written # not wrapped yet
-git_patch_free # not wrapped yet
-git_patch_from_blob_and_buffer # not wrapped yet
-git_patch_from_blobs # not wrapped yet
-git_patch_from_buffers # not wrapped yet
-git_patch_from_diff # not wrapped yet
-git_patch_get_delta # not wrapped yet
-git_patch_get_hunk # not wrapped yet
-git_patch_get_line_in_hunk # not wrapped yet
-git_patch_line_stats # not wrapped yet
-git_patch_num_hunks # not wrapped yet
-git_patch_num_lines_in_hunk # not wrapped yet
 git_patch_owner # not wrapped yet
-git_patch_print # not wrapped yet
-git_patch_size # not wrapped yet
-git_patch_to_buf # not wrapped yet
+git_patch_print # not wrapped yet; Patch.toText returns the same text in one piece
 git_path_is_gitfile # not wrapped yet
 git_pathspec_free # not wrapped yet
 git_pathspec_match_diff # not wrapped yet

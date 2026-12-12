@@ -15,6 +15,9 @@ import com.marvinformatics.libgit4j.Config;
 import com.marvinformatics.libgit4j.ConfigLevel;
 import com.marvinformatics.libgit4j.Diff;
 import com.marvinformatics.libgit4j.DiffFormat;
+import com.marvinformatics.libgit4j.DiffLine;
+import com.marvinformatics.libgit4j.DiffLineStats;
+import com.marvinformatics.libgit4j.DiffLineType;
 import com.marvinformatics.libgit4j.DiffOptions;
 import com.marvinformatics.libgit4j.DiffStats;
 import com.marvinformatics.libgit4j.ErrorCode;
@@ -36,6 +39,7 @@ import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.ObjectType;
 import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Operation;
+import com.marvinformatics.libgit4j.Patch;
 import com.marvinformatics.libgit4j.PushUpdate;
 import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
@@ -531,6 +535,39 @@ class DocsExamplesIT {
       assertThat(diff.toText(DiffFormat.NAME_STATUS)).isEqualTo("A\tthree\n");
       assertThat(diff.stats()).isEqualTo(new DiffStats(1, 1, 0));
       assertThat(diff.toText(DiffFormat.PATCH)).contains("+three\n");
+    }
+  }
+
+  @Test
+  void readADiffHunkByHunkAndLineByLine() {
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject head = repository.revParse("HEAD");
+        Commit newer = head.peelToCommit();
+        Commit older = repository.findCommit(newer.parentIds().getFirst());
+        Diff diff = repository.diffTreeToTree(older.treeId(), newer.treeId(), new DiffOptions());
+        Patch patch = Patch.fromDiff(diff, 0).orElseThrow()) {
+      assertThat(patch.delta().newFile().path()).isEqualTo("three");
+      assertThat(patch.hunk(0).header()).isEqualTo("@@ -0,0 +1 @@\n");
+      DiffLine line = patch.lineInHunk(0, 0);
+      assertThat(line.type()).isEqualTo(DiffLineType.ADDITION);
+      assertThat(line.newLineNumber()).isEqualTo(1);
+      assertThat(line.content()).isEqualTo("three\n");
+    }
+  }
+
+  @Test
+  void diffTwoBuffers() {
+    byte[] before = "one\ntwo\n".getBytes(StandardCharsets.UTF_8);
+    byte[] after = "one\n2\n".getBytes(StandardCharsets.UTF_8);
+
+    try (Patch patch = Patch.fromBuffers(before, "file.txt", after, "file.txt", new DiffOptions())) {
+      List<String> lines = new ArrayList<>();
+      for (int i = 0; i < patch.lineCountInHunk(0); i++) {
+        DiffLine line = patch.lineInHunk(0, i);
+        lines.add(line.type().origin() + line.content());
+      }
+      assertThat(lines).containsExactly(" one\n", "-two\n", "+2\n");
+      assertThat(patch.lineStats()).isEqualTo(new DiffLineStats(1, 1, 1));
     }
   }
 

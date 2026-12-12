@@ -378,6 +378,26 @@ is set. `DiffFindOptions` thresholds are percentages, 1 to 100; libgit2 reads
 sets pathspecs, context, untracked and ignored files, `-R`, whitespace and
 submodule handling; by default it is `git diff`.
 
+## Patch
+
+`AutoCloseable`: one file's text changes, like git2-rs `Patch`.
+`Patch.fromDiff(diff, index)` reads delta `index` of a diff; it is empty when
+the diff's options leave that delta out, and a binary file's patch has no
+hunks. `fromBlobs`, `fromBlobAndBuffer` and `fromBuffers` diff two blobs, a
+blob and new content, or two contents without a repository; a `null` side is
+an added or deleted file. A patch stays usable after its diff or blobs are
+closed, and keeps its own copy of the buffers.
+
+`delta()` is the `DiffDelta`; `hunkCount()` and `hunk(i)` read each
+`DiffHunk` (old and new start and line counts, and the `@@` header);
+`lineCountInHunk(i)` and `lineInHunk(i, j)` read each `DiffLine`: its
+`DiffLineType` (`CONTEXT`, `ADDITION`, `DELETION` or a missing-newline note,
+with `origin()` the character `git diff` prints), old and new line numbers
+(`-1` on the side it is not on), and its content as UTF-8. Indexes out of
+range throw `IndexOutOfBoundsException`. `lineStats()` counts context, added
+and deleted lines, `size(...)` the bytes of the text, and `toText()` prints
+the file's part of `git diff`.
+
 ## Blame
 
 `AutoCloseable`. `hunks()` lists `BlameHunk`s in line order, each with its
