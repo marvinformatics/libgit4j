@@ -259,13 +259,19 @@ final class Archiver {
   }
 
   private void createDirectoryIfRepresentable(String path) {
-    Path directory;
+    Path directory = directories;
     try {
-      directory = directories.resolve(path).normalize();
+      for (String name : path.split("/")) {
+        Path component = directories.getFileSystem().getPath(name);
+        if (component.getRoot() != null || component.getNameCount() != 1 || !component.toString().equals(name)) {
+          return;
+        }
+        directory = directory.resolve(component);
+      }
     } catch (InvalidPathException unrepresentable) {
       return;
     }
-    if (!directory.startsWith(directories)) {
+    if (!directory.normalize().startsWith(directories)) {
       throw new IllegalStateException(path + " resolves outside " + directories);
     }
     try {
