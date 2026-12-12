@@ -5,6 +5,7 @@ updated: 2026-12-12
 sources:
   - owner dialog 2026-12-12 "Full suite on main only"
   - owner 2026-12-12 "Enable parallel tests and threads on maven modules"
+  - owner 2026-12-12 "Make faster build top priority."
 ---
 
 # Full suite on main, a platform-sensitive subset on PRs, red main blocks merges
@@ -24,6 +25,8 @@ Answer: "Full suite on main only. But broken main should reject merges."
 
 2026-12-12: "Enable parallel tests and threads on maven modules"
 
+2026-12-12: "Make faster build top priority."
+
 ## Decision
 
 The manager's design, open to the owner's override:
@@ -38,7 +41,8 @@ The manager's design, open to the owner's override:
 - JUnit runs tests concurrently in every module. Shared state is fixed
   with per-test resources or `@ResourceLock`/`@Isolated`, never with
   retries or disabled tests.
-- Who and when: agent A, after #110 and #111, both parts together.
+- Who and when: agent A, both parts together, as the top priority before
+  anything else ("Make faster build top priority."); #110 and #111 wait.
 
 See [CI and caching](../concepts/ci-and-caching.md),
 [protect main](protect-main.md) and

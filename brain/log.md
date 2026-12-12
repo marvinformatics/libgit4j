@@ -928,3 +928,7 @@ Append-only. One entry per ingest, newest last.
   resources or `@ResourceLock`/`@Isolated`, never retries or disabling.
   Agent A does it together with the CI speed-up; the master-plan row
   follows.
+- Owner: "Make faster build top priority." Agent A does the CI speed-up
+  and parallel tests before anything else
+  ([full suite on main](decisions/full-suite-on-main.md)); #110 and #111
+  wait, and their master-plan rows say so.
