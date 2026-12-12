@@ -3,6 +3,7 @@ package com.marvinformatics.libgit4j;
 import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -86,12 +87,16 @@ public class GitException extends RuntimeException {
     if (!NETWORK_CLASSES.contains(errorClass)) {
       return false;
     }
-    String message = Objects.toString(detail, "");
-    Matcher status = HTTP_STATUS.matcher(message);
-    if (status.find()) {
-      int httpStatus = Integer.parseInt(status.group(1));
-      return httpStatus == TOO_MANY_REQUESTS || httpStatus >= FIRST_SERVER_ERROR;
+    OptionalInt httpStatus = httpStatus();
+    if (httpStatus.isPresent()) {
+      return httpStatus.getAsInt() == TOO_MANY_REQUESTS || httpStatus.getAsInt() >= FIRST_SERVER_ERROR;
     }
+    String message = Objects.toString(detail, "");
     return message.contains("EOF") || message.toLowerCase(Locale.ROOT).contains("connection");
+  }
+
+  OptionalInt httpStatus() {
+    Matcher status = HTTP_STATUS.matcher(Objects.toString(detail, ""));
+    return status.find() ? OptionalInt.of(Integer.parseInt(status.group(1))) : OptionalInt.empty();
   }
 }

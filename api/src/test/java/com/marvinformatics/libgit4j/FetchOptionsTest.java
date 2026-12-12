@@ -10,18 +10,8 @@ import org.junit.jupiter.api.Test;
 class FetchOptionsTest {
 
   @Test
-  void acceptsAPushOptionOfExactlyTheDocumented65516Bytes() {
-    String longest = "x".repeat(65516);
-
-    assertThat(new FetchOptions().pushOptions(List.of(longest)).pushOptions()).containsExactly(longest);
-    assertThatThrownBy(() -> new FetchOptions().pushOptions(List.of(longest + "x")))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage("A push option is at most 65516 UTF-8 bytes, not 65517");
-  }
-
-  @Test
   void keepsPushOptionsThatFitAPktLine() {
-    String longest = "é".repeat(FetchOptions.MAX_PUSH_OPTION_BYTES / 2);
+    String longest = "é".repeat(65516 / 2);
 
     FetchOptions options = new FetchOptions().pushOptions(List.of("ci.skip", "topic=one two", longest, ""));
 
@@ -39,7 +29,7 @@ class FetchOptionsTest {
 
   @Test
   void refusesOptionsLongerThanAPktLineInUtf8Bytes() {
-    String tooLong = "é".repeat(FetchOptions.MAX_PUSH_OPTION_BYTES / 2) + "x";
+    String tooLong = "é".repeat(65516 / 2) + "x";
 
     assertThatThrownBy(() -> new FetchOptions().pushOptions(List.of(tooLong)))
         .isInstanceOf(IllegalArgumentException.class)

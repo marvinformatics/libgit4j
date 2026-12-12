@@ -83,6 +83,28 @@ class RemoteCallbacksTest {
   }
 
   @Test
+  void keepsAClientErrorAfterAcceptedWindowsCredentials() {
+    for (String message : List.of("request failed with status code: 404", "request failed with status code: 413")) {
+      GitException unanswered = failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), message, -1);
+      GitException refused = refusal(withDefault(), git2().GIT_ERROR_HTTP(), message, -1);
+
+      for (GitException error : List.of(unanswered, refused)) {
+        assertThat(error.code()).isEqualTo(ErrorCode.GENERIC);
+        assertThat(error.errorClass()).isEqualTo(ErrorClass.HTTP);
+        assertThat(error).hasMessageStartingWith(message);
+      }
+    }
+  }
+
+  @Test
+  void reportsAProxyAuthenticationFailureAsAuth() {
+    GitException error =
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 407", -1);
+
+    assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+  }
+
+  @Test
   void reportsRejectedWindowsCredentialsAsAuth() {
     GitException unanswered =
         failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "too many redirects or authentication replays", -1);

@@ -8,9 +8,13 @@ import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
+
+  private static final int UNAUTHORIZED = 401;
+  private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
 
   private final Arena arena;
   private final NetworkOperationRunner runner;
@@ -105,9 +109,13 @@ final class RemoteCallbacks {
           false);
     }
     GitException error = Native.lastError(result);
+    OptionalInt httpStatus = error.httpStatus();
     boolean authenticationFailed =
         result == git2().GIT_EAUTH()
-            || (error.errorClass() == ErrorClass.HTTP && !error.isTransientNetworkFailure());
+            || (error.errorClass() == ErrorClass.HTTP
+                && (httpStatus.isEmpty()
+                    || httpStatus.getAsInt() == UNAUTHORIZED
+                    || httpStatus.getAsInt() == PROXY_AUTHENTICATION_REQUIRED));
     if (refusedUrl != null && authenticationFailed) {
       String origin = Urls.origin(credentialUrl);
       throw new GitException(
