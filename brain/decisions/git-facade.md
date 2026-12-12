@@ -131,10 +131,14 @@ sources:
     and drops them on `close()`;
   - a `Git` from `open(path)` without `withCredentials` uses the SSH
     defaults; for HTTPS, one built from `Git.local()` falls back to git's
-    configured credential helper, as git2-rs's `Cred::credential_helper`
-    and git itself do, so an opened HTTPS clone pushes with zero config,
-    following the bindings' consensus; one built from `Git.builder()` has
-    no helper unless asked for;
+    configured credential helper, as the git CLI does, so an opened HTTPS
+    clone pushes with zero config. That is a deliberate deviation:
+    git2-rs, LibGit2Sharp, pygit2 and Rugged offer a helper only as an
+    opt-in, which is what `Git.builder()` does, with no helper unless asked
+    for;
+  - the helper is read only from global and system config, never from a
+    repository's own `.git/config`, so an untrusted checkout can't run a
+    command through `credential.helper`;
   - `pull()` follows `pull.rebase` and `pull.ff` from config; when they
     are unset it fast-forwards if it can, and otherwise fails clearly on
     divergent branches, as modern git does.
@@ -155,14 +159,13 @@ sources:
     accessors for the details;
   - `command()` and `output()` never hold secrets: no URL userinfo, tokens
     or key material.
-- **Who and when:** agent B, in batches, after #105 and the signing
-  follow-up. The first batch, the manager's pick from "top 20": init,
-  clone, add, rm, mv, commit, status, log, diff, show; branch,
-  checkout/switch, restore, reset, tag; fetch, pull, push, merge, rebase,
-  stash, remote.
+- **Who and when:** agent B, in batches, starting with #116, stacked on
+  #105. The first batch, the manager's pick from "top 20": init, clone,
+  add, rm, mv, commit, status, log, diff, show; branch, checkout/switch,
+  restore, reset, tag; fetch, pull, push, merge, rebase, stash, remote.
 - **Where applied:** facade PR 1 is
-  [#116](https://github.com/marvinformatics/libgit4j/pull/116) (open),
-  stacked on #105. It adds the front-door line to the root AGENTS.md API
+  [#116](https://github.com/marvinformatics/libgit4j/pull/116), stacked on
+  #105. It adds the front-door line to the root AGENTS.md API
   rules, and updates the README, the `docs/index.md` quick start,
   `docs/examples.md` (the facade first, the old sections under "Going
   deeper: the Repository API"), `planned-api.md` and
