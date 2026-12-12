@@ -43,15 +43,17 @@ final class PrePush {
 
   private static Set<Pointer> pointersToSend(Repository repository, PushContext push) {
     Set<Pointer> pointers = new LinkedHashSet<>();
-    if (push.updates().stream().allMatch(update -> update.newId().isZero())) {
+    List<Oid> tips = new ArrayList<>();
+    push.updates().forEach(update -> commitOf(repository, update.newId()).ifPresent(tips::add));
+    if (tips.isEmpty() || !Attributes.mentionLfs(repository, tips)) {
       return pointers;
     }
     Set<Oid> seen = new HashSet<>();
     try (Revwalk walk = repository.revwalk();
         Odb odb = repository.odb()) {
+      tips.forEach(walk::push);
       List<Oid> remoteHas = new ArrayList<>();
       for (PushUpdate update : push.updates()) {
-        commitOf(repository, update.newId()).ifPresent(walk::push);
         commitOf(repository, update.oldId()).ifPresent(remoteHas::add);
       }
       push.remoteName()

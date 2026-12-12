@@ -371,6 +371,45 @@ class LfsIT {
   }
 
   @Test
+  void aPushWhoseAttributesNeverMentionLfsLooksForNoObjects() throws IOException {
+    Path plain = directory.resolve("plain");
+    Repository.init(plain, new InitOptions().objectFormat(format).initialBranch("main")).close();
+    Files.writeString(plain.resolve("looks-like-a-pointer.txt"), pointer());
+    git(plain, "add", "looks-like-a-pointer.txt");
+    git(plain, "commit", "-q", "-m", "a pointer nobody filters");
+    git(plain, "config", "lfs.url", lfsEndpoint());
+
+    try (Repository repository = Repository.open(plain);
+        Remote remote = repository.remoteAnonymous(bare.toString())) {
+      remote.push(List.of("refs/heads/main:refs/heads/main"), new FetchOptions());
+    }
+
+    assertThat(lfs.requests()).isEmpty();
+    assertThat(git(bare, "rev-parse", "main")).isEqualTo(git(plain, "rev-parse", "main"));
+  }
+
+  @Test
+  void aDownloadHrefThatIsNotAnHttpUrlFailsWithoutNamingIt() throws IOException {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    lfs.objects().put(oid, content);
+    Files.delete(workTree.resolve(".git/lfs/objects/" + oid.substring(0, 2) + "/" + oid.substring(2, 4) + "/" + oid));
+
+    for (String href : List.of("file:///etc/passwd", "http://[not-a-host/secret?token=s3cret", "/objects/relative", "")) {
+      lfs.giveDownloadHref(href);
+      Files.deleteIfExists(workTree.resolve("data.bin"));
+
+      try (Repository repository = Repository.open(workTree)) {
+        assertThatThrownBy(() -> repository.checkoutHead(new CheckoutOptions().force(true)))
+            .isInstanceOf(GitException.class)
+            .satisfies(e -> assertThat(messagesOf(e)).doesNotContain("passwd", "not-a-host", "s3cret", "relative"))
+            .rootCause()
+            .hasMessage("Git LFS server gave an invalid href for object " + oid);
+      }
+    }
+    assertThat(lfs.requests()).allMatch(request -> request.startsWith("POST "));
+  }
+
+  @Test
   void aRequestCarryingCredentialsFollowsNoRedirect() {
     git(workTree, "push", "-q", bare.toString(), "main:main");
     lfs.objects().put(oid, content);
@@ -481,6 +520,14 @@ class LfsIT {
         .hasMessageContaining("filter lfs failed to smudge data.bin")
         .rootCause()
         .hasMessage("Git LFS server cannot download object " + oid + ": 404 Object does not exist");
+  }
+
+  private static String messagesOf(Throwable failure) {
+    StringBuilder messages = new StringBuilder();
+    for (Throwable t = failure; t != null; t = t.getCause()) {
+      messages.append(t.getMessage()).append('\n');
+    }
+    return messages.toString();
   }
 
   private String lfsEndpoint() {

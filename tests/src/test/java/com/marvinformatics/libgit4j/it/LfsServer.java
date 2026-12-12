@@ -41,6 +41,7 @@ final class LfsServer implements HttpHandler, AutoCloseable {
   private volatile boolean corruptDownloads;
   private volatile boolean padDownloadsEndlessly;
   private volatile boolean redirectDownloads;
+  private volatile String givenDownloadHref;
   private volatile Duration uploadDelay = Duration.ZERO;
   private volatile Duration batchDelay = Duration.ZERO;
   private final List<Integer> batchSizes = new CopyOnWriteArrayList<>();
@@ -78,6 +79,11 @@ final class LfsServer implements HttpHandler, AutoCloseable {
   /** Follows each download's content with zero bytes until the client hangs up. */
   void padDownloadsEndlessly() {
     padDownloadsEndlessly = true;
+  }
+
+  /** Gives every download action this {@code href}, as written into the JSON response. */
+  void giveDownloadHref(String href) {
+    givenDownloadHref = href;
   }
 
   /** Gives download actions an {@code href} that answers 302 to the object's real one. */
@@ -210,7 +216,8 @@ final class LfsServer implements HttpHandler, AutoCloseable {
                 : ",\"actions\":{\"upload\":{\"href\":\"" + href + "\",\"header\":{\"X-Upload\":\"yes\"}},"
                     + "\"verify\":{\"href\":\"" + href + "/verify\"}}";
       } else {
-        String downloadHref = redirectDownloads ? base + "/objects/redirect/" + oid : href;
+        String downloadHref =
+            givenDownloadHref != null ? givenDownloadHref : redirectDownloads ? base + "/objects/redirect/" + oid : href;
         actions =
             objects.containsKey(oid)
                 ? ",\"actions\":{\"download\":{\"href\":\"" + downloadHref + "\"}}"
