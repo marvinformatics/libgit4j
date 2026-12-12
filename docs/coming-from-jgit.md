@@ -67,6 +67,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Cherry-pick | `git.cherryPick().include(id).call()` | `repository.cherrypick(id, new CherrypickOptions())`, then commit with `message()` and `stateCleanup()`; `mainline(1)` for a merge commit; `cherrypickCommit(id, onto, 0, options)` in memory |
 | Revert | `git.revert().include(id).call()` | `repository.revert(id, new RevertOptions())`, then commit with `message()` and `stateCleanup()`; `revertCommit(id, onto, 0, options)` in memory |
 | Rebase | `git.rebase().setUpstream("main").call()`, `RebaseResult.Status` | `try (Rebase rebase = repository.rebase(null, upstream, null))`, then `while (rebase.next().isPresent()) rebase.commit(null, committer, null);` and `rebase.finish(null)`; on a conflict resolve and `commit`, or `abort()`; `openRebase()` resumes; `RebaseOptions.inMemory(true)` without a work tree |
+| Stash | `git.stashCreate().call()`, `stashList()`, `stashApply()`, `stashDrop()` | `repository.stashSave(stasher)` (empty `Optional` when nothing changed), `stashes()`, `stashApply(0)`, `stashPop(0)`, `stashDrop(0)`; `StashSaveOptions` for `-m`, `--keep-index`, `-u` and paths, `StashApplyOptions.reinstateIndex(true)` for `--index` |
 | Conflicts | `MergeResult.getConflicts()`, `DirCache` stages | `index.hasConflicts()`, `index.conflicts()`, `index.conflict(path)`; resolve with `index.addPath(path)`, or drop the conflict without staging with `index.conflictRemove(path)` |
 | Repository state | `repository.getRepositoryState()` | `repository.state()`, `repository.message()` for `MERGE_MSG` |
 | List submodules | `git.submoduleStatus().call()` | `repository.submodules()` |
@@ -152,7 +153,7 @@ The JGit tasks below have no libgit4j API yet:
 - Push a SHA-256 repository over HTTP or SSH
 - Interactive rebase (squash, fixup, reword, edit, exec)
 - Apply a patch
-- Stash
+- Stash untracked or ignored files of some paths only
 - Reflog
 - Submodule deinit and sync
 - Archive

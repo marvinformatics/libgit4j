@@ -4,6 +4,7 @@ import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 
@@ -55,8 +56,9 @@ public final class Rebase extends NativeHandle {
    * conflicts there for the caller to resolve before {@link #commit}.
    *
    * @return the step applied; empty once every step is done, when it is time to {@link #finish}
-   * @throws GitException {@link ErrorCode#CONFLICT} if local or staged changes, such as a previous
-   *     step left uncommitted, are in the way
+   * @throws GitException {@link ErrorCode#CONFLICT} if a file the step touches has local or staged
+   *     changes, such as those of a previous step left uncommitted; the step then counts as current
+   *     without being applied, so {@link #abort()} is the way out
    */
   public Optional<RebaseOperation> next() {
     try (Arena arena = Arena.ofConfined()) {
@@ -88,14 +90,15 @@ public final class Rebase extends NativeHandle {
    * Commits the step {@link #next()} applied, as {@code git rebase --continue} does.
    *
    * @param author the author, or {@code null} to keep the original commit's
+   * @param committer the committer; required
    * @param message the message, or {@code null} to keep the original commit's
    * @return the new commit
    * @throws GitException {@link ErrorCode#UNMERGED} if conflicts are left or the work tree has
-   *     unstaged changes, {@link ErrorCode#APPLIED}
-   *     if the step changes nothing because upstream already has it; then go on with {@link #next()},
-   *     as git drops such a commit
+   *     unstaged changes, {@link ErrorCode#APPLIED} if the step changes nothing because upstream
+   *     already has it; then go on with {@link #next()}, as git drops such a commit
    */
   public Oid commit(Signature author, Signature committer, String message) {
+    Objects.requireNonNull(committer, "committer");
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment id = git2().git_oid$allocate(arena);
       Native.check(

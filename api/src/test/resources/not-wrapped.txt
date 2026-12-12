@@ -591,15 +591,8 @@ git_signature_now # not wrapped yet
 git_smart_subtransport_git # not wrapped yet
 git_smart_subtransport_http # not wrapped yet
 git_smart_subtransport_ssh # not wrapped yet
-git_stash_apply # not wrapped yet
 git_stash_apply_init_options # deprecated in libgit2 (deprecated.h)
-git_stash_apply_options_init # not wrapped yet
-git_stash_drop # not wrapped yet
-git_stash_foreach # not wrapped yet
-git_stash_pop # not wrapped yet
-git_stash_save # not wrapped yet
-git_stash_save_options_init # not wrapped yet
-git_stash_save_with_opts # not wrapped yet
+git_stash_save # git_stash_save_with_opts, which Repository.stashSave calls, does the same and takes paths too
 git_status_foreach # Repository.statuses returns the same entries as a list, like git2-rs
 git_status_foreach_ext # Repository.statuses returns the same entries as a list, like git2-rs
 git_status_init_options # deprecated in libgit2 (deprecated.h)

@@ -193,6 +193,43 @@ class RebaseIT {
   }
 
   @Test
+  void refusesTheNextStepOverAnUncommittedOneOnTheSameFile() throws IOException {
+    git(workTree, "switch", "-q", "-c", "twice", "main~1");
+    write("a.txt", "one\ntwo\nthree\nfour\n");
+    commitAll("add four");
+    write("a.txt", "one\ntwo\nthree\nfour\nfive\n");
+    commitAll("add five");
+
+    try (Repository repository = Repository.open(workTree);
+        AnnotatedCommit upstream = annotated(repository, "main");
+        Rebase rebase = repository.rebase(null, upstream, null)) {
+      assertThat(rebase.next()).isPresent();
+      assertThatThrownBy(rebase::next)
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT));
+      assertThat(rebase.currentOperation()).hasValue(1);
+
+      rebase.abort();
+    }
+    assertThat(git(workTree, "rev-parse", "--abbrev-ref", "HEAD")).isEqualTo("twice");
+    assertThat(git(workTree, "status", "--porcelain")).isEmpty();
+  }
+
+  @Test
+  void requiresACommitter() {
+    git(workTree, "switch", "-q", "feature");
+
+    try (Repository repository = Repository.open(workTree);
+        AnnotatedCommit upstream = annotated(repository, "main");
+        Rebase rebase = repository.rebase(null, upstream, null)) {
+      rebase.next();
+      assertThatThrownBy(() -> rebase.commit(null, null, null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("committer");
+      rebase.abort();
+    }
+  }
+
+  @Test
   void abortPutsTheBranchAndWorkTreeBack() {
     git(workTree, "switch", "-q", "clash");
     Oid clash = oid("clash");

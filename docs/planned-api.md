@@ -81,6 +81,8 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `cherrypick(commit, CherrypickOptions)`, `revert(commit, RevertOptions)` | `git cherry-pick --no-commit`, `git revert --no-commit` | Apply a commit, or its reverse, to the index and work tree, writing `CHERRY_PICK_HEAD` or `REVERT_HEAD` and `MERGE_MSG`; conflicts stay in the index |
 | `cherrypickCommit(commit, ours, mainline, MergeOptions)`, `revertCommit(commit, ours, mainline, MergeOptions)` | | The same in memory, onto the commit `ours`, into a new `Index` |
 | `rebase(branch, upstream, onto[, RebaseOptions])`, `openRebase([RebaseOptions])` | `git rebase --merge --onto <onto> <upstream> <branch>` | Start a `Rebase`, or resume the one in progress; `null` branch is HEAD, `null` onto is upstream |
+| `stashSave(stasher[, StashSaveOptions])`, `stashes()` | `git stash push`, `git stash list` | Save local changes as `stash@{0}`, empty when nothing changed; list `StashEntry(index, message, id)`, newest first |
+| `stashApply(index[, StashApplyOptions])`, `stashPop(index[, StashApplyOptions])`, `stashDrop(index)` | `git stash apply`, `pop`, `drop` | Bring a stash back, keeping or dropping it, or delete it |
 | `state()`, `stateCleanup()`, `message()`, `messageRemove()` | `git status`, `git merge --abort` minus the reset | The `RepositoryState`; remove `MERGE_HEAD` and friends; read or remove `MERGE_MSG` |
 | `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
 | `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
@@ -213,6 +215,20 @@ out, as git does.
 neither HEAD, the index nor the work tree: each step lands in
 `inMemoryIndex()`. `mergeOptions`, `checkoutOptions`, `quiet` and
 `rewriteNotesRef` deviate from the defaults.
+
+## StashSaveOptions and StashApplyOptions
+
+`StashSaveOptions` is `git stash push` by default: `message` is `-m`,
+`keepIndex` `--keep-index`, `includeUntracked` `-u`, `includeIgnored` adds
+ignored files, `keepAll` saves without resetting anything, and `paths` saves
+and resets only matching tracked paths. libgit2 would stash every untracked or
+ignored file whatever the paths, so `paths` with `includeUntracked` or
+`includeIgnored` throws `IllegalArgumentException`.
+
+`StashApplyOptions` is `git stash apply` by default: `reinstateIndex(true)` is
+`--index`, `checkoutOptions` updates the work tree, and `progress` is told each
+`StashApplyProgress` stage. Staged changes fail with `UNCOMMITTED` and local
+changes in the way with `CONFLICT`, leaving everything as it was.
 
 ## Signature
 
