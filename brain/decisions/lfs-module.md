@@ -119,20 +119,29 @@ It built:
 
 ## Still open, before 0.3.0
 
-- **Filter streaming**, below.
-- **The LFS follow-up PR**, [#108](https://github.com/marvinformatics/libgit4j/pull/108):
-  `Index.entry` for `.lfsconfig`; the pre-push walk skipped when no
-  `filter=lfs` exists anywhere, counting the work tree's and the index's
-  `.gitattributes` and checking names before deduplicating blobs (manager's
-  decision: if that fix is not modest, the skip goes and pre-push always
-  walks); #76's round-5 should-fixes
-  (`register()`'s Javadoc, no `href` in exceptions, the `ServiceLoader`
-  class loader); and `href`s restricted to absolute `http(s)` URLs.
-- **Release wiring** for `libgit4j-lfs`: done in
-  [#107](https://github.com/marvinformatics/libgit4j/pull/107), merged as cff189b;
-  lfs joins the snapshot deploy and the release through a reusable
-  `release-artifact.yml`. Its follow-up is
-  [#109](https://github.com/marvinformatics/libgit4j/pull/109).
+- **A small follow-up PR** from agent C: should-fixes and test
+  tightening. The module's planned work is otherwise complete.
+
+## Follow-ups done
+
+- **The LFS follow-up**,
+  [#108](https://github.com/marvinformatics/libgit4j/pull/108), merged as
+  02771be:
+  - `.lfsconfig` is read from the index entry, then from `HEAD`;
+  - `href`s must be absolute `http(s)` URLs and are never echoed in
+    errors;
+  - `Extensions` loads through `Extension.class`'s class loader;
+  - the pre-push skip is dropped, so a push always walks (manager's rule:
+    if a correct skip isn't modest, always walk);
+  - smudge stays per file through one shared client.
+- **Release wiring** for `libgit4j-lfs`:
+  [#107](https://github.com/marvinformatics/libgit4j/pull/107), merged as
+  cff189b, joins lfs to the snapshot deploy and the release through a
+  reusable `release-artifact.yml`. Its follow-up,
+  [#109](https://github.com/marvinformatics/libgit4j/pull/109), merged as
+  f8e2be9: a tag without a module's pom publishes nothing for that
+  artifact, the `packages: read` permission is dropped, and the docs are
+  updated.
 
 ## Smudge downloads one file at a time
 
@@ -151,7 +160,7 @@ downloads either:
 - JGit also downloads per object;
 - guessing the set would download files the checkout doesn't need.
 
-## Filter streaming, before 0.3.0
+## Filter streaming
 
 Manager's decision, 2026-12-12.
 [#57](https://github.com/marvinformatics/libgit4j/pull/57) (filters and push
@@ -161,13 +170,14 @@ filter `apply` callback and `git_buf_grow`, against the master plan's
 That is interim. Agent C's `libgit2/` bindings PR,
 [#82](https://github.com/marvinformatics/libgit4j/pull/82), merged, generated the 91
 struct-field function types the generator skipped, `git_writestream`'s among
-them. Now the filter moves to the `stream` callback, which drops the
+them. The filter then moved to the `stream` callback, which drops the
 deprecated calls and the full-file buffering that large LFS files can't
-afford. The move lands before 0.3.0, in
-[#99](https://github.com/marvinformatics/libgit4j/pull/99), stacked on #76: input
-spills to a temp file past 1 MiB, output goes out in 64 KiB chunks, the
-deprecated `apply` callback and `git_buf_grow` are gone, and the public API
-is unchanged.
+afford. Done in [#99](https://github.com/marvinformatics/libgit4j/pull/99),
+merged as fec2d08: filters stream through `git_writestream`, input spills
+to an owner-only temp file past 1 MiB, output goes out in 64 KiB chunks, a
+failed write closes the next stream once and keeps the error, nothing runs
+on truncated input, the deprecated `apply` callback and `git_buf_grow` are
+gone, and the public API is unchanged.
 
 LFS was first listed as something libgit2 cannot do; that was wrong. See the
 [master plan](../plan/master-plan.md) and

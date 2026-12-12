@@ -966,3 +966,15 @@ Append-only. One entry per ingest, newest last.
   "only a row's cache-fill step does". The reason: a macOS row today waits
   for a runner twice. Agent A, in the first speed-up PR;
   [CI and caching](concepts/ci-and-caching.md) changes once it lands.
+- Manager: #109 merged as f8e2be9: a tag without a module's pom publishes
+  nothing for that artifact, `packages: read` is dropped, docs updated.
+  #108 merged as 02771be: `.lfsconfig` from the index entry, then `HEAD`;
+  `href`s absolute `http(s)` and never echoed; `Extensions` through
+  `Extension.class`'s loader; the pre-push skip dropped, so a push always
+  walks (the manager's rule); smudge per file through one shared client.
+  #99 merged as fec2d08: filters stream through `git_writestream`,
+  spilling to an owner-only temp file past 1 MiB; a failed write closes
+  the next stream once and keeps the error; nothing runs on truncated
+  input. That completes the LFS module's planned work, apart from a small
+  follow-up PR from agent C (should-fixes, test tightening).
+  [LFS module](decisions/lfs-module.md) and the master-plan rows follow.
