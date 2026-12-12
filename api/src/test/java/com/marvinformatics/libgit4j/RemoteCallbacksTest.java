@@ -20,6 +20,7 @@ class RemoteCallbacksTest {
   private static final String URL = "https://host/repo.git";
   private static final String OTHER_ORIGIN_URL = "https://other.example/repo.git";
   private static final Operation OPERATION = new Operation.LsRemote(URL);
+  private static final String UNAUTHORIZED = "request failed with status code: 401";
 
   @Test
   void keepsLibgit2sErrorAsTheCauseOfAnAuthFailure() {
@@ -164,10 +165,59 @@ class RemoteCallbacksTest {
     String withPassword = "https://user:secret@host/repo.git";
     String withUsername = "https://user@host/repo.git";
 
-    assertThat(failure(withPassword, userpass(), git2().GIT_ERROR_HTTP(), "401", -1))
+    assertThat(failure(withPassword, userpass(), git2().GIT_ERROR_HTTP(), UNAUTHORIZED, -1))
         .hasMessageStartingWith("https://user:***@host/repo.git asked for credentials beyond those in its URL");
-    assertThat(failure(withUsername, userpass(), git2().GIT_ERROR_HTTP(), "401", -1))
+    assertThat(failure(withUsername, userpass(), git2().GIT_ERROR_HTTP(), UNAUTHORIZED, -1))
         .hasMessageContaining(" asked for credentials and none were given");
+  }
+
+  @Test
+  void keepsAnHttpFailureThatIsNotAboutAuthenticationAfterAcceptedWindowsCredentials() {
+    GitException error =
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "received unexpected content-type", -1);
+
+    assertThat(error.code()).isEqualTo(ErrorCode.GENERIC);
+    assertThat(error.errorClass()).isEqualTo(ErrorClass.HTTP);
+    assertThat(error).hasMessageStartingWith("received unexpected content-type");
+  }
+
+  @Test
+  void reportsEachOfLibgit2sAuthenticationMessagesAsAuth() {
+    for (String message :
+        List.of(
+            "too many redirects or authentication replays",
+            "remote authentication required but no callback set",
+            "server requires authentication that we do not support",
+            "proxy requires authentication that we do not support",
+            "unexpected authentication failure",
+            "failed to respond to authentication challenge",
+            "could not find appropriate mechanism for credentials",
+            "'Negotiate' authentication is not supported",
+            "invalid authentication scheme")) {
+      assertThat(failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), message, -1).code())
+          .as(message)
+          .isEqualTo(ErrorCode.AUTH);
+    }
+  }
+
+  @Test
+  void keepsLibgit2sErrorAsTheCauseOfRejectedCredentials() {
+    GitException error =
+        failure(
+            new FetchOptions().credentials("user", "wrong"),
+            URL,
+            URL,
+            userpass(),
+            2,
+            git2().GIT_ERROR_HTTP(),
+            "unexpected authentication failure",
+            git2().GIT_EAUTH());
+
+    assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+    assertThat(error).hasMessageStartingWith(URL + " rejected the credentials for user 'user'");
+    assertThat(error.getCause())
+        .isInstanceOf(GitException.class)
+        .hasMessageStartingWith("unexpected authentication failure");
   }
 
   private static int userpass() {
@@ -179,12 +229,12 @@ class RemoteCallbacksTest {
   }
 
   private static GitException failure(String url, int allowedTypes, int errorClass, String message, int result) {
-    return failure(new FetchOptions(), url, url, allowedTypes, errorClass, message, result);
+    return failure(new FetchOptions(), url, url, allowedTypes, 1, errorClass, message, result);
   }
 
   private static GitException refusal(int allowedTypes, int errorClass, String message, int result) {
     FetchOptions credentials = new FetchOptions().credentials("user", "secret");
-    return failure(credentials, URL, OTHER_ORIGIN_URL, allowedTypes, errorClass, message, result);
+    return failure(credentials, URL, OTHER_ORIGIN_URL, allowedTypes, 1, errorClass, message, result);
   }
 
   private static GitException failure(
@@ -192,6 +242,7 @@ class RemoteCallbacksTest {
       String credentialUrl,
       String challengeUrl,
       int allowedTypes,
+      int challenges,
       int errorClass,
       String message,
       int result) {
@@ -205,14 +256,21 @@ class RemoteCallbacksTest {
                 runner -> {
                   try (Arena arena = Arena.ofConfined()) {
                     RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, credentialUrl);
-                    int answer =
-                        callbacks.acquireCredentialOnce(
-                            arena.allocate(ADDRESS),
-                            arena.allocateFrom(challengeUrl),
-                            MemorySegment.NULL,
-                            allowedTypes,
-                            MemorySegment.NULL);
-                    assertThat(answer).isEqualTo(git2().GIT_PASSTHROUGH());
+                    for (int challenge = 1; challenge <= challenges; challenge++) {
+                      MemorySegment credential = arena.allocate(ADDRESS);
+                      int answer =
+                          callbacks.acquireCredentialOnce(
+                              credential,
+                              arena.allocateFrom(challengeUrl),
+                              MemorySegment.NULL,
+                              allowedTypes,
+                              MemorySegment.NULL);
+                      if (answer == 0) {
+                        git2().git_credential_free(credential.get(ADDRESS, 0));
+                      }
+                      int lastAnswer = challenges == 1 ? git2().GIT_PASSTHROUGH() : git2().GIT_EAUTH();
+                      assertThat(answer).isEqualTo(challenge < challenges ? 0 : lastAnswer);
+                    }
                     git2().git_error_set_str(errorClass, arena.allocateFrom(message));
                     callbacks.check(result);
                     return List.of();

@@ -15,6 +15,16 @@ final class RemoteCallbacks {
 
   private static final int UNAUTHORIZED = 401;
   private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
+  private static final List<String> AUTHENTICATION_MESSAGES =
+      List.of(
+          "too many redirects or authentication replays",
+          "authentication required but no callback set",
+          "requires authentication that we do not support",
+          "unexpected authentication failure",
+          "failed to respond to authentication challenge",
+          "could not find appropriate mechanism for credentials",
+          "authentication is not supported",
+          "invalid authentication scheme");
 
   private final Arena arena;
   private final NetworkOperationRunner runner;
@@ -113,9 +123,10 @@ final class RemoteCallbacks {
     boolean authenticationFailed =
         result == git2().GIT_EAUTH()
             || (error.errorClass() == ErrorClass.HTTP
-                && (httpStatus.isEmpty()
-                    || httpStatus.getAsInt() == UNAUTHORIZED
-                    || httpStatus.getAsInt() == PROXY_AUTHENTICATION_REQUIRED));
+                && (httpStatus.isPresent()
+                    ? httpStatus.getAsInt() == UNAUTHORIZED
+                        || httpStatus.getAsInt() == PROXY_AUTHENTICATION_REQUIRED
+                    : AUTHENTICATION_MESSAGES.stream().anyMatch(error.getMessage()::contains)));
     if (refusedUrl != null && authenticationFailed) {
       String origin = Urls.origin(credentialUrl);
       throw new GitException(
