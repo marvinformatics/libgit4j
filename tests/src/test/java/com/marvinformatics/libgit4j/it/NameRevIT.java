@@ -20,9 +20,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.BeforeParameterizedClassInvocation;
 import org.junit.jupiter.params.Parameter;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -39,55 +41,75 @@ class NameRevIT {
 
   private static final long EPOCH = 1_700_000_000L;
 
+  private static final Map<ObjectFormat, List<String>> OBJECTS = new ConcurrentHashMap<>();
+
+  @TempDir static Path root;
   @TempDir Path scratch;
 
   @Parameter ObjectFormat format;
 
   private Path repository;
-  private final List<String> objects = new ArrayList<>();
+  private List<String> objects;
+
+  @BeforeParameterizedClassInvocation
+  static void generateTheSharedHistory(ObjectFormat format) {
+    OBJECTS.put(format, generateAHistory(root.resolve(format.name()), format));
+  }
 
   @BeforeEach
-  void generateAHistory() {
-    repository = scratch.resolve("history");
+  void useTheSharedHistory() {
+    repository = root.resolve(format.name());
+    objects = OBJECTS.get(format);
+  }
+
+  private static List<String> generateAHistory(Path repository, ObjectFormat format) {
     String objectFormat = "--object-format=" + format.name().toLowerCase(Locale.ROOT);
-    git(scratch, "init", "-q", "--bare", objectFormat, repository.toString());
-    String tree = gitWithInput(repository, "", "mktree");
+    git(repository.getParent(), "init", "-q", "--bare", objectFormat, repository.toString());
+    FastImport history = new FastImport();
     Random random = new Random(7);
-    List<String> commits = new ArrayList<>();
+    List<Integer> commits = new ArrayList<>();
     for (int i = 0; i < 60; i++) {
-      List<String> parents = new ArrayList<>();
+      List<Integer> parents = new ArrayList<>();
       if (!commits.isEmpty()) {
         parents.add(commits.get(commits.size() - 1 - random.nextInt(Math.min(commits.size(), 4))));
       }
       int merged = random.nextInt(10) < 2 ? 1 + random.nextInt(2) : 0;
       for (int j = 0; j < merged && commits.size() > 1; j++) {
-        String other = commits.get(random.nextInt(commits.size()));
+        Integer other = commits.get(random.nextInt(commits.size()));
         if (!parents.contains(other)) {
           parents.add(other);
         }
       }
       long skew = random.nextInt(10) == 0 ? -2 * 86_400 : random.nextInt(3) * 3_600;
-      commits.add(commit(tree, parents, EPOCH + i * 7_200L + skew, i));
+      long time = EPOCH + i * 7_200L + skew;
+      commits.add(history.commit("refs/heads/main", parents, List.of(), time, "commit " + i + "\n"));
     }
-    Map<String, String> branches = new LinkedHashMap<>();
-    branches.put("refs/heads/main", commits.getLast());
+    Map<String, Integer> branches = new LinkedHashMap<>();
     branches.put("refs/heads/side", commits.get(41));
     branches.put("refs/heads/topic/a", commits.get(23));
     branches.put("refs/remotes/origin/main", commits.get(55));
     branches.put("refs/remotes/origin/v1", commits.get(12));
     branches.put("refs/tags/light", commits.get(30));
     branches.put("refs/tags/v0", commits.get(5));
-    branches.put("refs/tags/old-tree", tag("old-tree", tree, "tree", EPOCH));
-    branches.put("refs/tags/v1", tag("v1", commits.get(17), "commit", EPOCH + 50 * 7_200L));
-    branches.put("refs/tags/v2", tag("v2", commits.get(35), "commit", EPOCH + 52 * 7_200L));
-    branches.put("refs/tags/v2-again", tag("v2-again", commits.get(35), "commit", EPOCH + 51 * 7_200L));
-    String v3 = tag("v3", commits.get(48), "commit", EPOCH + 10 * 7_200L);
-    branches.put("refs/tags/v3", v3);
-    String v4 = tag("v4", commits.get(44), "commit", EPOCH + 11 * 7_200L);
-    branches.put("refs/tags/v4-nested", tag("v4-nested", v4, "tag", EPOCH + 9 * 7_200L));
-    branches.forEach((name, target) -> git(repository, "update-ref", name, target));
-    objects.addAll(commits);
-    objects.addAll(List.of(tree, v3, branches.get("refs/tags/old-tree")));
+    branches.forEach(history::reset);
+    Map<Integer, String> ids = history.run(repository);
+    List<String> commitIds = commits.stream().map(ids::get).toList();
+    String tree = git(repository, "rev-parse", commitIds.getFirst() + "^{tree}");
+    Map<String, String> tags = new LinkedHashMap<>();
+    tags.put("refs/tags/old-tree", tag(repository, "old-tree", tree, "tree", EPOCH));
+    tags.put("refs/tags/v1", tag(repository, "v1", commitIds.get(17), "commit", EPOCH + 50 * 7_200L));
+    tags.put("refs/tags/v2", tag(repository, "v2", commitIds.get(35), "commit", EPOCH + 52 * 7_200L));
+    tags.put("refs/tags/v2-again", tag(repository, "v2-again", commitIds.get(35), "commit", EPOCH + 51 * 7_200L));
+    String v3 = tag(repository, "v3", commitIds.get(48), "commit", EPOCH + 10 * 7_200L);
+    tags.put("refs/tags/v3", v3);
+    String v4 = tag(repository, "v4", commitIds.get(44), "commit", EPOCH + 11 * 7_200L);
+    tags.put("refs/tags/v4-nested", tag(repository, "v4-nested", v4, "tag", EPOCH + 9 * 7_200L));
+    StringBuilder updates = new StringBuilder();
+    tags.forEach((name, target) -> updates.append("create ").append(name).append(' ').append(target).append('\n'));
+    gitWithInput(repository, updates.toString(), "update-ref", "--stdin");
+    List<String> objects = new ArrayList<>(commitIds);
+    objects.addAll(List.of(tree, v3, tags.get("refs/tags/old-tree")));
+    return List.copyOf(objects);
   }
 
   static List<List<String>> optionSets() {
@@ -111,6 +133,7 @@ class NameRevIT {
 
   @Test
   void namesThroughASymbolicReferenceAndSkipsADanglingOneLikeGit() {
+    useAHistoryOfItsOwn();
     git(repository, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
     git(repository, "symbolic-ref", "refs/remotes/origin/gone", "refs/heads/missing");
 
@@ -121,6 +144,7 @@ class NameRevIT {
 
   @Test
   void matchesNoReferenceWithAGlobOutsideRefsLikeGit() throws IOException {
+    useAHistoryOfItsOwn();
     String main = git(repository, "rev-parse", "refs/heads/main");
     Files.writeString(scratch.resolve("leak"), main + "\n");
 
@@ -174,16 +198,12 @@ class NameRevIT {
     }
   }
 
-  private String commit(String tree, List<String> parents, long time, int number) {
-    StringBuilder content = new StringBuilder("tree " + tree + "\n");
-    parents.forEach(parent -> content.append("parent ").append(parent).append('\n'));
-    content.append("author A <a@example.com> ").append(time).append(" +0000\n");
-    content.append("committer C <c@example.com> ").append(time).append(" +0000\n\n");
-    content.append("commit ").append(number).append('\n');
-    return gitWithInput(repository, content.toString(), "hash-object", "-t", "commit", "-w", "--stdin");
+  private void useAHistoryOfItsOwn() {
+    repository = scratch.resolve("history");
+    objects = generateAHistory(repository, format);
   }
 
-  private String tag(String name, String object, String type, long time) {
+  private static String tag(Path repository, String name, String object, String type, long time) {
     String content =
         "object " + object + "\ntype " + type + "\ntag " + name + "\ntagger T <t@example.com> " + time + " +0000\n\n"
             + name + "\n";

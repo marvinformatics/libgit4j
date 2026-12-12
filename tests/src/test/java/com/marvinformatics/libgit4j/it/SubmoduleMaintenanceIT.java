@@ -15,14 +15,18 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.BeforeParameterizedClassInvocation;
 import org.junit.jupiter.params.Parameter;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -35,6 +39,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @BothFormats
 class SubmoduleMaintenanceIT {
 
+  @TempDir static Path templates;
   @TempDir Path scratch;
 
   @Parameter ObjectFormat format;
@@ -43,15 +48,55 @@ class SubmoduleMaintenanceIT {
   private Path parent;
   private Path twin;
 
-  @BeforeEach
-  void createTwoSuperprojects() throws IOException {
-    lib = scratch.resolve("lib");
-    git(scratch, "init", "-q", "--object-format=" + objectFormatName(), "-b", "main", lib.toString());
+  @BeforeParameterizedClassInvocation
+  static void createTwoSuperprojects(ObjectFormat format) throws IOException {
+    Path template = Files.createDirectories(templates.resolve(format.name()));
+    String objectFormat = "--object-format=" + format.name().toLowerCase(Locale.ROOT);
+    Path lib = template.resolve("lib");
+    git(template, "init", "-q", objectFormat, "-b", "main", lib.toString());
     Files.writeString(lib.resolve("lib.txt"), "lib\n");
     git(lib, "add", "lib.txt");
     git(lib, "commit", "-q", "-m", "lib");
-    parent = superproject("parent");
-    twin = superproject("twin");
+    for (String name : List.of("parent", "twin")) {
+      Path superproject = template.resolve(name);
+      git(template, "init", "-q", objectFormat, "-b", "main", superproject.toString());
+      git(superproject, "-c", "protocol.file.allow=always", "submodule", "add", "-q", "../lib", "lib");
+      git(superproject, "commit", "-q", "-m", "add lib");
+    }
+  }
+
+  @BeforeEach
+  void copyTheSuperprojects() throws IOException {
+    copyPointingAtTheCopy(templates.resolve(format.name()), scratch);
+    lib = scratch.resolve("lib");
+    parent = scratch.resolve("parent");
+    twin = scratch.resolve("twin");
+  }
+
+  private static void copyPointingAtTheCopy(Path template, Path copy) throws IOException {
+    Map<String, String> paths = new LinkedHashMap<>();
+    for (Path from : List.of(template.toRealPath(), template)) {
+      Path to = from.equals(template) ? copy : copy.toRealPath();
+      paths.put(from.toString().replace("\\", "\\\\"), to.toString().replace("\\", "\\\\"));
+      paths.put(from.toString(), to.toString());
+      paths.put(from.toString().replace('\\', '/'), to.toString().replace('\\', '/'));
+    }
+    try (Stream<Path> files = Files.walk(template)) {
+      for (Path file : files.toList()) {
+        Path target = copy.resolve(template.relativize(file).toString());
+        if (Files.isDirectory(file)) {
+          Files.createDirectories(target);
+        } else if (file.getFileName().toString().equals("config")) {
+          String content = Files.readString(file);
+          for (Map.Entry<String, String> path : paths.entrySet()) {
+            content = content.replace(path.getKey(), path.getValue());
+          }
+          Files.writeString(target, content);
+        } else {
+          Files.copy(file, target, StandardCopyOption.COPY_ATTRIBUTES);
+        }
+      }
+    }
   }
 
   @Test
@@ -278,18 +323,6 @@ class SubmoduleMaintenanceIT {
     }
 
     assertThat(localConfig(parent)).doesNotContain("submodule.");
-  }
-
-  private Path superproject(String name) throws IOException {
-    Path superproject = scratch.resolve(name);
-    git(scratch, "init", "-q", "--object-format=" + objectFormatName(), "-b", "main", superproject.toString());
-    git(superproject, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib.toString(), "lib");
-    git(superproject, "commit", "-q", "-m", "add lib");
-    return superproject;
-  }
-
-  private String objectFormatName() {
-    return format.name().toLowerCase(Locale.ROOT);
   }
 
   private static String localConfig(Path superproject) {
