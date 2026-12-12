@@ -1,0 +1,149 @@
+name: Publish
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: The artifactId, which is also the name of the run's artifact holding the built files
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      source:
+        description: Where the files come from, as published-files-source.sh picks it
+        required: true
+        type: string
+      on-central:
+        required: true
+        type: string
+    outputs:
+      central:
+        description: true once Maven Central serves the version this run published
+        value: ${{ jobs.central.outputs.published }}
+      github-packages:
+        description: true once GitHub Packages serves every file and signature
+        value: ${{ jobs.github-packages.outputs.published }}
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: sign ${{ inputs.artifact }} ${{ inputs.version }} once for every registry
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      ARTIFACT: ${{ inputs.artifact }}
+      VERSION: ${{ inputs.version }}
+      SOURCE: ${{ inputs.source }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.source == 'build'
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/files
+
+      - name: Fetch the files and signatures the registry that has the version serves
+        if: inputs.source != 'build'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .github/scripts/fetch-published.sh "${SOURCE}" "${RUNNER_TEMP}/files" com.marvinformatics.libgit4j "${ARTIFACT}" "${VERSION}"
+
+      - name: Sign only the files no registry has a signature for
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: .github/scripts/sign-missing.sh "${RUNNER_TEMP}/files" "${ARTIFACT}" "${VERSION}"
+
+      - name: Keep the signed files for both registries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact }}-signed
+          path: ${{ runner.temp }}/files
+          if-no-files-found: error
+
+  central:
+    name: publish ${{ inputs.artifact }} to Maven Central
+    needs: sign
+    if: inputs.on-central == 'false'
+    runs-on: ubuntu-24.04
+    environment: central
+    permissions:
+      contents: read
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    env:
+      ARTIFACT: ${{ inputs.artifact }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}-signed
+          path: ${{ runner.temp }}/files
+
+      - name: Publish the signed files through the Central Publisher API and wait until Maven Central serves them
+        id: publish
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+        run: |
+          .github/scripts/publish-to-central.sh "${RUNNER_TEMP}/files" com.marvinformatics.libgit4j "${ARTIFACT}" "${VERSION}"
+          echo "published=true" >> "${GITHUB_OUTPUT}"
+
+  github-packages:
+    name: publish ${{ inputs.artifact }} to GitHub Packages
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    env:
+      ARTIFACT: ${{ inputs.artifact }}
+      VERSION: ${{ inputs.version }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-build
+        with:
+          cache: restore
+          platform: linux
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}-signed
+          path: ${{ runner.temp }}/files
+
+      - name: Publish what GitHub Packages lacks of the signed files, and check it serves all of them as they are
+        id: publish
+        run: |
+          .github/scripts/publish-to-github-packages.sh "${RUNNER_TEMP}/files" com.marvinformatics.libgit4j "${ARTIFACT}" "${VERSION}"
+          echo "published=true" >> "${GITHUB_OUTPUT}"
+
+  compare:
+    needs: [sign, central, github-packages]
+    if: ${{ !cancelled() && needs.sign.result == 'success' }}
+    uses: ./.github/workflows/compare-registries.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      artifact: ${{ inputs.artifact }}
+      version: ${{ inputs.version }}

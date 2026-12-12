@@ -19,8 +19,8 @@ versions; see
 
 libgit4j-libgit2 is released by merging a new `<libgit2.version>` or
 `<libgit2.build>` into `main`: `.github/workflows/main.yml` builds and tests
-it on every platform, and publishes the jar it tested from two independent
-jobs, one for Maven Central (signed) and one for GitHub Packages. Only once
+it on every platform, and publishes the jar it tested through
+`.github/workflows/publish.yml`, the workflow libgit4j releases use too. Only once
 Maven Central has it does it create the `libgit2-v<version>` GitHub release
 and open a pull request that moves libgit4j to the new version and to its next
 patch version, because the api build resolves libgit4j-libgit2 from Central
@@ -28,19 +28,53 @@ and that release marks it as there. A Central failure, such as the monthly
 size limit, fails its own job and shows in the run, but does not block GitHub
 Packages; the next push to `main` retries Central.
 
-Both registries and the GitHub release hold the same bytes of a version by
-construction. Before publishing, `.github/scripts/published-files-source.sh`
-probes both registries once and picks where every job takes the four files
-from: Maven Central if it has the version, else GitHub Packages if it has it,
-else this run's build. A registry that already has the version is skipped. So
-once either registry has a version, the other one and the GitHub release get
-its files, never a rebuild: `.github/scripts/fetch-published.sh` downloads
-them, from Central only with a valid `.asc` signature by the release key for
-each. Only a version neither registry has is published from the build, and
-then both jobs publish that one build. Neither workflow runs twice at once, so
-no other build can land in between. The `libgit2-v<version>` release targets
-the commit that built its files: the run's own commit for a fresh build, else
-the last commit that changed `<libgit2.version>` or `<libgit2.build>`.
+Both registries serve the same bytes of a version, signatures included, and
+the GitHub release attaches those jars. Before publishing,
+`.github/scripts/published-files-source.sh` probes both registries once and
+picks where the four files (jar, sources, Javadoc, POM) come from: Maven
+Central if it has the version, else GitHub Packages if it has it, else this
+run's build. Once either registry has a version, the other one and the GitHub
+release get its files, never a rebuild: `.github/scripts/fetch-published.sh`
+downloads them with their `.asc` signatures. Neither workflow runs twice at
+once, so no other build can land in between. The `libgit2-v<version>` release
+targets the commit that built its files: the run's own commit for a fresh
+build, else the last commit that changed `<libgit2.version>` or
+`<libgit2.build>`.
+
+Every file is signed exactly once. A GPG signature embeds its creation time,
+so signing again gives a different `.asc`. `publish.yml` runs these jobs:
+
+1. `sign` signs, with `.github/scripts/sign-missing.sh`, only the files that
+   have no `.asc` yet, so a fresh build. It verifies all four signatures
+   against the release key, then hands the eight files to both registry jobs.
+2. `central` (`.github/scripts/publish-to-central.sh`) runs only when Central
+   lacks the version. It verifies the signatures, never signs, and uploads
+   the files through the Central Publisher API. It then waits until Maven
+   Central serves them, and fails on any other outcome.
+3. `github-packages` (`.github/scripts/publish-to-github-packages.sh`) uploads
+   the version with `deploy:deploy-file` if the registry lacks it, then each
+   `.asc` the registry lacks. It fails unless the registry serves every one of
+   the eight files byte for byte. The registry refuses to replace a file; if
+   it holds only some of the four files, the job fails naming the missing
+   ones. Delete that package version and run again.
+4. `compare` (`.github/workflows/compare-registries.yml`) runs after both,
+   even when one failed. `.github/scripts/compare-registries.sh` downloads the
+   eight files from both registries and fails unless:
+   - each file is byte-identical on both;
+   - every signature is valid;
+   - every `.md5`, `.sha1` and `.sha256` either registry serves holds its
+     file's digest.
+
+   The run's summary shows the table. Run the workflow by hand to compare any
+   published version again.
+
+GitHub Packages computes its own `.md5`, `.sha1` and `.sha256` for every file:
+lowercase hex with no trailing newline. It ignores uploaded checksum files.
+`publish-to-central.sh` writes Central's in that same format, so for every
+file, `.asc` included, both registries serve byte-identical checksums.
+Versions published before this rule, up to libgit4j-libgit2 2.0.0-rc.1-2, end
+Central's `.md5` and `.sha1` with a newline and have no `.sha256` there. The
+check therefore compares checksums by value.
 
 libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<patch>`:
 
@@ -49,31 +83,22 @@ libgit4j is released by publishing a GitHub release tagged `v<major>.<minor>.<pa
    every test on each platform's runner against the libgit4j-libgit2 in
    `<libgit4j-libgit2.version>`.
 3. The `package` job builds the api jar, its sources and Javadoc jars and its
-   consumer POM once with `-Drevision=<version>`. Two independent jobs publish
-   the files from the source picked as above, each only to a registry that
-   lacks the version; one failing does not stop the other:
-   - `central`: `.github/scripts/publish-to-central.sh`, the script that also
-     publishes libgit4j-libgit2, signs them, uploads them through the Central
-     Publisher API and waits until Maven Central has published them; it fails
-     on any other outcome.
-   - `github-packages`: `.github/scripts/publish-to-github-packages.sh`, also
-     shared with libgit4j-libgit2, uploads them with `deploy:deploy-file`. The
-     probe before it fails if the registry has only some of the four files,
-     naming the missing ones; delete that package version and run again.
+   consumer POM once with `-Drevision=<version>`, from the JDK, Maven wrapper
+   and dependencies the build cached. `publish.yml` signs and publishes them,
+   as above.
 
-   Once either succeeds, or a registry already had the version, the `attach`
-   job attaches the jars from that same source to the release.
+   Once either registry has them, the `attach` job attaches the jars from
+   that same source to the release.
 
 A release is not published unless every platform in the matrix passed.
 
 To publish an existing release again, for example after Central rejected an
 upload, run the Release workflow by hand with the release's tag. It skips the
 platform matrix, so it first requires the tag's GitHub release and a
-successful `ci` check on the tag's commit, then runs the same two jobs from
-that tag, with the JDK version in the tag's `.java-version`, or in the
-workflow's own for a tag that predates it. A version
-already on Central or on GitHub Packages is left as it is, and the registry
-that lacks it gets the other one's files, not this run's build.
+successful `ci` check on the tag's commit. It then builds from that tag and
+publishes with the workflow's own `publish.yml`. A version already on Central
+or on GitHub Packages is not rebuilt: the registry that lacks it gets the
+other one's files and signatures.
 
 ### Using a release from GitHub Packages
 
