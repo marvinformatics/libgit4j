@@ -73,6 +73,111 @@ public final class Index extends NativeHandle {
     }
   }
 
+  /**
+   * {@code git rm --cached -r <pathspec>...}: unstages every file that matches, the whole index when
+   * {@code pathspecs} is empty, leaving the working tree alone ({@code git_index_remove_all}).
+   */
+  public void removeAll(List<String> pathspecs) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_index_remove_all(
+              requireOpenPointer(),
+              Native.allocateGitStrarrayOrNull(arena, pathspecs),
+              MemorySegment.NULL,
+              MemorySegment.NULL));
+    }
+  }
+
+  /**
+   * {@code git add -u <pathspec>...}: restages the tracked files that match, the whole index when
+   * {@code pathspecs} is empty, and unstages those deleted from the working tree; new files stay
+   * untracked ({@code git_index_update_all}).
+   *
+   * @throws GitException {@link ErrorCode#BARE_REPO} in a bare repository
+   */
+  public void updateAll(List<String> pathspecs) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_index_update_all(
+              requireOpenPointer(),
+              Native.allocateGitStrarrayOrNull(arena, pathspecs),
+              MemorySegment.NULL,
+              MemorySegment.NULL));
+    }
+  }
+
+  /** {@code git ls-files --stage | wc -l}: how many entries the index holds, conflict stages included. */
+  public long entryCount() {
+    return git2().git_index_entrycount(requireOpenPointer());
+  }
+
+  /**
+   * {@code git ls-files --stage}: every entry, sorted by path and then stage, as git2-rs {@code
+   * Index::iter}.
+   */
+  public List<IndexEntry> entries() {
+    long count = entryCount();
+    List<IndexEntry> entries = new ArrayList<>();
+    for (long i = 0; i < count; i++) {
+      entries.add(IndexEntry.fromNativeOrNull(git2().git_index_get_byindex(requireOpenPointer(), i)));
+    }
+    return entries;
+  }
+
+  /** {@link #entry(String, int)} at stage 0, the stage of every file without a conflict. */
+  public Optional<IndexEntry> entry(String path) {
+    return entry(path, 0);
+  }
+
+  /**
+   * {@code git ls-files --stage -- <path>}: the entry of {@code path} at {@code stage}, as git2-rs
+   * {@code Index::get_path}.
+   *
+   * @param path relative to the working tree, with {@code /} as separator
+   * @param stage 0 for a file without a conflict; 1, 2 and 3 for the ancestor, ours and theirs of a
+   *     conflict
+   */
+  public Optional<IndexEntry> entry(String path, int stage) {
+    try (Arena arena = Arena.ofConfined()) {
+      return Optional.ofNullable(
+          IndexEntry.fromNativeOrNull(
+              git2().git_index_get_bypath(requireOpenPointer(), arena.allocateFrom(path), stage)));
+    }
+  }
+
+  /**
+   * {@code git update-index --add --cacheinfo <mode>,<id>,<path>}: adds the entry, or replaces the
+   * one at its path and stage, without reading the working tree ({@code git_index_add}, git2-rs
+   * {@code Index::add}). Its size and modification time are stored as given, so git compares the
+   * file's contents rather than trusting them.
+   *
+   * @throws GitException {@link ErrorCode#INVALID} if the mode is not one an index can hold, {@link
+   *     ErrorCode#GENERIC} if {@code id} is not in the repository's object database or the path is
+   *     one git refuses
+   */
+  public void add(IndexEntry entry) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(git2().git_index_add(requireOpenPointer(), entry.toNative(arena)));
+    }
+  }
+
+  /**
+   * {@code git update-index --force-remove}, for one stage: removes the entry of {@code path} at
+   * {@code stage} ({@code git_index_remove}, git2-rs {@code Index::remove}).
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such entry
+   */
+  public void remove(String path, int stage) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(git2().git_index_remove(requireOpenPointer(), arena.allocateFrom(path), stage));
+    }
+  }
+
+  /** {@code git read-tree --empty}: removes every entry, in memory until {@link #write()}. */
+  public void clear() {
+    Native.check(git2().git_index_clear(requireOpenPointer()));
+  }
+
   /** Saves the staged changes to {@code .git/index}. */
   public void write() {
     Native.check(git2().git_index_write(requireOpenPointer()));

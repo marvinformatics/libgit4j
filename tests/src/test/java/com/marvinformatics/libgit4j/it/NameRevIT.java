@@ -11,6 +11,8 @@ import com.marvinformatics.libgit4j.NameRevOptions;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Repository;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -104,6 +106,32 @@ class NameRevIT {
   @ParameterizedTest
   @MethodSource("optionSets")
   void namesEveryObjectLikeGitNameRev(List<String> arguments) {
+    assertThat(namesLikeGit(arguments)).anyMatch(name -> name.contains("~"));
+  }
+
+  @Test
+  void namesThroughASymbolicReferenceAndSkipsADanglingOneLikeGit() {
+    git(repository, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    git(repository, "symbolic-ref", "refs/remotes/origin/gone", "refs/heads/missing");
+
+    assertThat(namesLikeGit(List.of("--exclude=refs/remotes/origin/main")))
+        .anyMatch(name -> name.startsWith("remotes/origin/HEAD"))
+        .noneMatch(name -> name.contains("gone"));
+  }
+
+  @Test
+  void matchesNoReferenceWithAGlobOutsideRefsLikeGit() throws IOException {
+    String main = git(repository, "rev-parse", "refs/heads/main");
+    Files.writeString(scratch.resolve("leak"), main + "\n");
+
+    assertThat(namesLikeGit(List.of("--refs=../*"))).containsOnly("undefined");
+    try (Repository opened = Repository.open(repository)) {
+      assertThat(opened.referenceNames("../*")).isEmpty();
+      assertThat(opened.referenceNames("refs/../../*")).isEmpty();
+    }
+  }
+
+  private List<String> namesLikeGit(List<String> arguments) {
     NameRevOptions options = new NameRevOptions();
     List<String> refs = new ArrayList<>();
     List<String> exclude = new ArrayList<>();
@@ -132,7 +160,8 @@ class NameRevIT {
       }
     }
 
-    assertThat(ours).isEqualTo(expected).anyMatch(name -> name.contains("~"));
+    assertThat(ours).isEqualTo(expected);
+    return ours;
   }
 
   @Test

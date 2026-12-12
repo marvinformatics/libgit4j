@@ -398,6 +398,52 @@ try (Repository repository = Repository.init(directory, options);
 }
 ```
 
+`Commit.amend` is `git commit --amend`: a new commit with the same parents,
+keeping whatever is passed as `null`. Pass the committer, since a `null` one
+keeps the old committer and time.
+
+<!-- DocsExamplesIT#amendACommit -->
+```java
+Signature committer = new Signature("Jane Doe", "jane@example.com", OffsetDateTime.parse("2026-01-02T03:04:05Z"));
+
+try (Repository repository = Repository.clone(url, directory);
+    Index index = repository.index();
+    Reference head = repository.head();
+    Commit tip = head.peelToCommit()) {
+  Files.writeString(directory.resolve("three"), "three, fixed\n");
+  index.addPath("three");
+  index.write();
+
+  Oid amended = tip.amend("HEAD", null, committer, "three, fixed\n", index.writeTree());
+
+  try (Commit commit = repository.findCommit(amended)) {
+    assertThat(commit.parentIds()).isEqualTo(tip.parentIds());
+    assertThat(commit.author()).isEqualTo(tip.author());
+    assertThat(commit.summary()).isEqualTo("three, fixed");
+  }
+}
+```
+
+`Index.entries()` is `git ls-files --stage`; `add(IndexEntry)` stages an id
+directly, like `git update-index --cacheinfo`, and `remove(path, stage)` drops
+one stage.
+
+<!-- DocsExamplesIT#readAndChangeIndexEntries -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    Index index = repository.index()) {
+  assertThat(index.entries()).extracting(IndexEntry::path).containsExactly("one", "three", "two");
+  IndexEntry three = index.entry("three").orElseThrow();
+
+  index.add(new IndexEntry("copy-of-three", three.id(), FileMode.BLOB_EXECUTABLE));
+  index.remove("one", 0);
+  index.write();
+
+  assertThat(index.entry("copy-of-three").map(IndexEntry::id)).contains(three.id());
+  assertThat(index.entryCount()).isEqualTo(3);
+}
+```
+
 <!-- DocsExamplesIT#createABranchAndTags -->
 ```java
 Signature tagger = Signature.now("Jane Doe", "jane@example.com");
@@ -470,6 +516,25 @@ try (Repository repository = Repository.clone(url, directory);
 }
 
 assertThat(log).containsExactly("three by libgit4j, 1 parent(s)", "two by libgit4j, 1 parent(s)", "one by libgit4j, 0 parent(s)");
+```
+
+`Revwalk.paths` is `git log -- <path>`: only the commits that change one of
+the paths, with git's history simplification.
+
+<!-- DocsExamplesIT#logThePathsACommitChanged -->
+```java
+List<String> log = new ArrayList<>();
+
+try (Repository repository = Repository.clone(url, directory);
+    Revwalk walk = repository.revwalk().pushHead().paths(List.of("two"))) {
+  for (Oid id : walk) {
+    try (Commit commit = repository.findCommit(id)) {
+      log.add(commit.summary());
+    }
+  }
+}
+
+assertThat(log).containsExactly("two");
 ```
 
 `git show` is a commit's fields and its diff to the first parent; `shortId()`

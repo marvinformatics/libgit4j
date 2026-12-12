@@ -240,6 +240,13 @@ three stages of each conflicted file as an `IndexConflict` of optional
 returns, and `read(force)` reloads `.git/index` after another process wrote
 it.
 
+`entries()` (`git ls-files --stage`), `entryCount()`, `entry(path)` and
+`entry(path, stage)` read entries as `IndexEntry` records of path, id, mode,
+stage, size and modification time. `add(IndexEntry)` is `git update-index
+--add --cacheinfo`, at any stage, without touching the work tree; `remove(path,
+stage)` drops one stage, `removeAll(pathspecs)` is `git rm --cached -r`,
+`updateAll(pathspecs)` is `git add -u`, and `clear()` empties the index.
+
 ## MergeOptions
 
 Like `git merge` by default: renames are detected and conflicts recorded.
@@ -311,6 +318,11 @@ peel a commit or tag to its tree, and a tag or `<revision>:<path>` to a blob.
 cat-file commit` prints it. `parent(n)` opens `<commit>^<n+1>` and
 `nthGenAncestor(n)` `<commit>~<n>`. `GitObject.shortId()` is `git rev-parse
 --short`.
+
+`amend(updateRef, author, committer, message, tree)` is `git commit --amend`:
+a new commit with the same parents, keeping whatever is passed as `null`. Like
+`Repository.commit` it reads no `user.*` config and no clock, so a `null`
+committer keeps the old committer and time, where git records new ones.
 
 ## CommitGraphWriter
 
@@ -448,9 +460,14 @@ By default `git describe`: annotated tags only, 7-character ids. `tags`,
 pick the starting commits; `hide(oid)`, `hideHead()`, `hideReference(name)`
 and `hideGlob(glob)` leave commits and their ancestors out. `sorting(Set<Sort>)`
 takes `TOPOLOGICAL`, `TIME` and `REVERSE`; `firstParentOnly()` is
-`--first-parent`. `reset()` clears the pushed and hidden commits, the sorting
-and `firstParentOnly()`. A missing reference fails with `errorClass()`
-`REFERENCE`.
+`--first-parent`. `paths(pathspecs)` is `git rev-list -- <path>...`: only
+commits that change a path, with git's default history simplification, so a
+merge that matches one parent under the paths follows only that parent.
+libgit2's own path filter follows every parent, so libgit4j ports git's rule.
+`reset()` clears the pushed and hidden commits, the sorting,
+`firstParentOnly()` and the paths. A missing reference fails with
+`errorClass()` `REFERENCE`, and a glob reaching outside `refs/` matches
+nothing.
 
 ## TreeBuilder
 
