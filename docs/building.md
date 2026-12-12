@@ -280,11 +280,15 @@ The failure lists each new symbol as a ready-to-paste line with its header:
   in each module's `src/test/resources/junit-platform.properties`, with as
   many threads as the machine has cores. Each test owns its repositories and
   temporary directories, and never shares a `Repository` with another thread.
-  - A test that changes process-wide state takes a lock: `@ResourceLock` when
-    only tests that read the state back care, such as the server timeouts,
-    and `@Isolated` when every test would see it, such as the global config.
+  - A test that changes process-wide state runs alone, in a small class of
+    its own marked `@Isolated`. That covers the server timeouts, the config
+    search paths and the files under them, such as the XDG attributes file.
+    A method-level global lock would make JUnit run the method's whole class
+    alone, so `ProcessWideExamplesIT` and `LfsXdgAttributesIT` hold these
+    tests apart from `DocsExamplesIT` and `LfsIT`.
     `RestoresProcessWideSettings` puts the settings back after an example
-    that changes them.
+    that changes them. A named `@ResourceLock` fits only state that the
+    tests taking it alone can see, such as this JVM's filter spill files.
   - A test that injects failures into the git server or counts its requests
     starts a server of its own with `Fixture.startOwnServer()`, over the same
     repositories, so concurrent tests on the class's shared server neither

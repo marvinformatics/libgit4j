@@ -143,10 +143,12 @@ one integration test, so the test plugins resolve too. That fill step is the
 only place a build talks to Maven Central, through the resolver's own
 429 and `Retry-After` handling; every build after it runs offline.
 
-Only pushes to `main` save caches, and only from one job per key: the
-x86_64 row of each OS saves its family's wrapper and repository (the Linux
-and macOS families also serve the aarch64 rows), and every `main` job saves
-its own OS and architecture's JDK. Pull requests and releases only restore
+Only pushes to `main` save caches. The wrapper and repository are saved by
+one job per key, so no two jobs race to save them: the x86_64 row of each OS
+saves its family's (the Linux and macOS families also serve the aarch64
+rows). The JDK is saved by every `main` job whose key missed, since its key
+is the runner's own OS and architecture; jobs on the same kind of runner may
+try to save the same JDK key, and only the first save is kept. Pull requests and releases only restore
 `main`'s, so per-branch copies, such as a 750 MB macOS JDK per pull request,
 never push the repository past its cache quota and evict the entries `main`
 needs. The project's own SNAPSHOTs, except a published libgit4j-libgit2
@@ -174,8 +176,8 @@ since the pinned jextract download differs by OS and architecture. Its fill
 runs the go-offline plugin and `-Plibgit2,release install
 -Dlibgit2.native.skip` with `NativeLibraryTest` only, which needs no native
 library, and drops the project's own artifacts before saving. The native jobs
-and the assemble job then run Maven with `-o`. The api fill also downloads the jextract of
-every test row its cache serves (`-Plibgit2 -pl libgit2 initialize`). It picks
+and the assemble job then run Maven with `-o`. The api fill also downloads
+the jextract of every test row its cache serves (`-Plibgit2 -pl libgit2 initialize`). It picks
 each OS profile explicitly, because the linux cache also serves linux-aarch64
 and the macos cache also serves macos-aarch64. That lets the test rows of a new
 libgit4j-libgit2 version run the binding tests against the assembled jar

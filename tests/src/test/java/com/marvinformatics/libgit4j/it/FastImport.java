@@ -30,8 +30,8 @@ final class FastImport {
     }
   }
 
-  static final String AUTHOR = "A <a@example.com>";
-  static final String COMMITTER = "C <c@example.com>";
+  private static final String AUTHOR = "A <a@example.com>";
+  private static final String COMMITTER = "C <c@example.com>";
 
   private final StringBuilder stream = new StringBuilder();
   private int lastMark;

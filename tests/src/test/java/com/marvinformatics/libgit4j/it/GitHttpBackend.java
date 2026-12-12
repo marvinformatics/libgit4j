@@ -52,6 +52,7 @@ final class GitHttpBackend implements AutoCloseable {
   private final AtomicInteger unauthorizedResponseCount = new AtomicInteger();
   private final AtomicInteger remainingRequestsToFail = new AtomicInteger();
   private final Phaser inFlight = new Phaser(1);
+  private volatile boolean closing;
 
   GitHttpBackend(Path projectRoot, Path stderrLog) throws IOException {
     this.projectRoot = projectRoot;
@@ -122,6 +123,7 @@ final class GitHttpBackend implements AutoCloseable {
 
   @Override
   public void close() {
+    closing = true;
     server.stop(0);
     otherServer.stop(0);
     httpsServers.forEach(https -> https.stop(0));
@@ -153,6 +155,11 @@ final class GitHttpBackend implements AutoCloseable {
   private void handle(HttpExchange exchange) throws IOException {
     inFlight.register();
     try {
+      if (closing) {
+        exchange.sendResponseHeaders(503, -1);
+        exchange.close();
+        return;
+      }
       serve(exchange);
     } finally {
       inFlight.arriveAndDeregister();

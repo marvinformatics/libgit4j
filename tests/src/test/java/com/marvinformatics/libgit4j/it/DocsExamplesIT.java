@@ -17,7 +17,6 @@ import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.CommitGraphWriter;
 import com.marvinformatics.libgit4j.CommitSignature;
 import com.marvinformatics.libgit4j.Config;
-import com.marvinformatics.libgit4j.ConfigLevel;
 import com.marvinformatics.libgit4j.Diff;
 import com.marvinformatics.libgit4j.DiffFormat;
 import com.marvinformatics.libgit4j.DiffLine;
@@ -85,7 +84,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.Parameter;
@@ -99,7 +97,6 @@ class DocsExamplesIT {
 
   @TempDir static Path root;
   @TempDir Path directory;
-  @TempDir Path home;
 
   private static Fixture fixture;
   private static SshSigner sshSigner;
@@ -248,16 +245,6 @@ class DocsExamplesIT {
         .close();
 
     assertThat(lines).anyMatch(line -> line.startsWith("HEAD is now at "));
-  }
-
-  @ResourceLock(RestoresProcessWideSettings.LOCK)
-  @ExtendWith(RestoresProcessWideSettings.class)
-  @Test
-  void setServerTimeouts() {
-    Libgit4j.setServerConnectTimeout(Duration.ofSeconds(10));
-    Libgit4j.setServerTimeout(Duration.ofMinutes(2));
-
-    Repository.clone(url, directory).close();
   }
 
   @Test
@@ -870,6 +857,7 @@ class DocsExamplesIT {
     }
   }
 
+  @ResourceLock("libgit4j.filter-shout")
   @Test
   void filterFilesOnAddAndCheckout() throws IOException {
     Filter shout =
@@ -908,17 +896,6 @@ class DocsExamplesIT {
     assertThatThrownBy(() -> Repository.open(missing))
         .isInstanceOfSatisfying(
             GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
-  }
-
-  @ResourceLock(RestoresProcessWideSettings.LOCK)
-  @ExtendWith(RestoresProcessWideSettings.class)
-  @Test
-  void ignoreTheSystemAndUserGitConfig() {
-    Libgit4j.ignoreSystemConfig();
-    Libgit4j.setConfigSearchPath(ConfigLevel.GLOBAL, List.of(home));
-    Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of());
-
-    assertThat(Libgit4j.configSearchPath(ConfigLevel.SYSTEM)).isEmpty();
   }
 
   @Test

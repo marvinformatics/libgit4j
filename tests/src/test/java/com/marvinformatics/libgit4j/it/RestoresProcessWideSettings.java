@@ -10,8 +10,6 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  */
 final class RestoresProcessWideSettings implements AfterEachCallback {
 
-  static final String LOCK = "libgit4j.process-wide-settings";
-
   @Override
   public void afterEach(ExtensionContext context) {
     Libgit4j.setServerConnectTimeout(Libgit4j.DEFAULT_SERVER_CONNECT_TIMEOUT);
