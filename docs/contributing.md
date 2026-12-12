@@ -25,10 +25,9 @@ for people and coding agents alike. In short:
   run, `ci` fails on every pull request that changes more than markdown. Only
   the pull request that fixes `main` merges then, with an admin's bypass. A
   failed deploy or publish, or a macOS row cancelled without a runner, does
-  not count; a failed `changes` job does. A cancelled Main run is passed over
-  only when none of its test rows ran. A Main run still in progress for the
-  pull request's base only adds a notice; the gate still reads the latest
-  finished run.
+  not count. A cancelled Main run is passed over only when none of its test
+  rows ran. A Main run still in progress for the pull request's base only
+  adds a notice; the gate still reads the latest finished run.
 - Sign off and sign commits: `git commit -s -S`.
 - Every API or build change updates `docs/` in the same pull request.
 - `brain/` records the owner's decisions and the master plan of features;
