@@ -27,7 +27,8 @@ public final class GitObject extends NativeHandle {
   /**
    * {@code git rev-parse <object>^{commit}}, as a new handle owned by the same repository.
    *
-   * @throws GitException {@link ErrorCode#PEEL} if this object is a tree or blob
+   * @throws GitException {@link ErrorCode#INVALID_SPEC} if this object is a tree or blob, {@link
+   *     ErrorCode#PEEL} if it is a tag of one
    */
   public Commit peelToCommit() {
     try (Arena arena = Arena.ofConfined()) {
@@ -35,6 +36,37 @@ public final class GitObject extends NativeHandle {
       Native.check(
           git2().git_object_peel(out, requireOpenPointer(), ObjectType.COMMIT.libgit2Value()));
       return new Commit(Native.readPointer(out), owner());
+    }
+  }
+
+  /**
+   * {@code git rev-parse <object>^{tree}}: a commit's root tree, or the tree a tag points at, as a new
+   * handle owned by the same repository.
+   *
+   * @throws GitException {@link ErrorCode#INVALID_SPEC} if this object is a blob, {@link
+   *     ErrorCode#PEEL} if it is a tag of one
+   */
+  public Tree peelToTree() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_object_peel(out, requireOpenPointer(), ObjectType.TREE.libgit2Value()));
+      return new Tree(Native.readPointer(out), owner());
+    }
+  }
+
+  /**
+   * {@code git rev-parse <object>^{blob}}: this blob, or the blob a tag points at, as a new handle
+   * owned by the same repository. {@code repository.revParse("HEAD:path").peelToBlob()} reads a file
+   * at a commit.
+   *
+   * @throws GitException {@link ErrorCode#INVALID_SPEC} if this object is a commit or tree, {@link
+   *     ErrorCode#PEEL} if it is a tag of one
+   */
+  public Blob peelToBlob() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_object_peel(out, requireOpenPointer(), ObjectType.BLOB.libgit2Value()));
+      return new Blob(Native.readPointer(out), owner());
     }
   }
 

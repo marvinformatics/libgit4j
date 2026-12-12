@@ -11,6 +11,8 @@ abstract sealed class NativeHandle implements AutoCloseable
     permits Repository,
         GitObject,
         Commit,
+        Tree,
+        Blob,
         AnnotatedCommit,
         Tag,
         Reference,
