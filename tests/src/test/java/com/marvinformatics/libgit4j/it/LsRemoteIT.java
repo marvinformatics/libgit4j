@@ -84,7 +84,7 @@ class LsRemoteIT {
 
     try (Repository repository = Repository.init(target, new InitOptions().objectFormat(format));
         Remote remote = repository.remoteAnonymous(url)) {
-      assertThatThrownBy(remote::list)
+      assertThatThrownBy(() -> remote.list(new FetchOptions().credentials(Fixture.USERNAME, "wrong")))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH));
 
       assertThat(remote.list(new FetchOptions().credentials(Fixture.USERNAME, Fixture.PASSWORD)))
