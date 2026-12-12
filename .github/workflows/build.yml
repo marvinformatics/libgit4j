@@ -196,24 +196,36 @@ jobs:
           if [[ "${running}" != 0 ]]; then
             echo "::notice::main's Main run for ${BASE_SHA} is still running; this gate reads the latest finished one, and the merger checks the new one before merging."
           fi
-          latest="$(gh api "${runs}?branch=main&status=completed&per_page=100" \
-            --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0] // empty | [.id, .html_url] | @tsv')"
-          if [[ -z "${latest}" ]]; then
-            echo "::error::none of main's last 100 finished Main runs ran to the end, so nothing shows its tests are green."
+          finished="$(gh api "${runs}?branch=main&status=completed&per_page=100" \
+            --jq '.workflow_runs[] | [.id, .conclusion, .html_url] | @tsv')"
+          url=""
+          while IFS=$'\t' read -r id conclusion run_url; do
+            [[ -n "${id}" ]] || continue
+            jobs="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?per_page=100" \
+              --jq '.jobs[] | [.name, .conclusion, (.steps | length)] | @tsv')"
+            if [[ "${conclusion}" != cancelled ]] \
+              || awk -F '\t' '$1 ~ /^build \/ test / && $3 > 0 {ran = 1} END {exit !ran}' <<<"${jobs}"; then
+              url="${run_url}"
+              break
+            fi
+          done <<<"${finished}"
+          if [[ -z "${url}" ]]; then
+            echo "::error::none of main's last 100 finished Main runs ran a test row, so nothing shows its tests are green."
             exit 1
           fi
-          IFS=$'\t' read -r id url <<<"${latest}"
-          jobs="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?per_page=100" \
-            --jq '.jobs[] | [.name, .conclusion, (.steps | length)] | @tsv')"
           if [[ "$(awk -F '\t' '$1 == "build / ci" {print $2}' <<<"${jobs}")" == success ]]; then
             echo "main's tests are green: ${url}"
             exit 0
+          fi
+          if [[ "$(awk -F '\t' '$1 == "build / changes" {print $2}' <<<"${jobs}")" != success ]]; then
+            echo "::error::main's latest finished Main run (${url}) failed its changes check, so its test rows may not be the ones main needs."
+            exit 1
           fi
           if ! grep -q $'^build / test ' <<<"${jobs}"; then
             echo "::error::main's latest finished Main run (${url}) failed its ci check and has no test row, so nothing shows its tests are green."
             exit 1
           fi
-          red="$(awk -F '\t' '$1 ~ /^build \/ test / && $2 != "success" && !($2 == "cancelled" && $3 == 0) {print $1 " " $2}' <<<"${jobs}")"
+          red="$(awk -F '\t' '$1 ~ /^build \/ test / && $2 != "success" && !($1 ~ /macos/ && $2 == "cancelled" && $3 == 0) {print $1 " " $2}' <<<"${jobs}")"
           if [[ -n "${red}" ]]; then
             echo "::error::main's tests are red in its latest finished Main run (${url}): ${red//$'\n'/, }. Only the pull request that fixes them merges, with admin bypass."
             exit 1
