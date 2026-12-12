@@ -768,8 +768,10 @@ A `HostKey` carries the host, the key `type`, the `key` in SSH wire format, its
 libgit2's verdict against `known_hosts`. A host key that is not trusted fails
 the operation with `CERTIFICATE` and class `SSH`, naming the fingerprint.
 
-`~` is libgit2's home directory: `HOME`, or `USERPROFILE` on Windows, unless
+`~` is libgit2's home directory: `HOME`, or on Windows the first of `HOME`,
+`HOMEDRIVE``HOMEPATH` and `USERPROFILE` that exists, unless
 `Libgit4j.setHomeDirectory(path)` sets another (`GIT_OPT_SET_HOMEDIR`).
+`Libgit4j.homeSearchPath()` lists the directories in use.
 
 libssh2 is not OpenSSH: it reads neither `~/.ssh/config` nor
 `/etc/ssh/ssh_known_hosts`, so host aliases, `ProxyJump` and `IdentityFile`

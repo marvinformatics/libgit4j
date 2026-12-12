@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Predicate;
 
@@ -244,7 +245,7 @@ final class RemoteCallbacks {
               : defaultSshKeys(
                   System.getProperty("os.name"),
                   System.getenv(),
-                  Libgit4j.homeDirectory(),
+                  Libgit4j.homeSearchPath().stream().filter(Files::isDirectory).findFirst(),
                   Files::isRegularFile);
     }
     sshUser = user;
@@ -257,17 +258,20 @@ final class RemoteCallbacks {
     return key.newCredential(arena, credentialOut, user);
   }
 
-  static List<SshKey> defaultSshKeys(String osName, Map<String, String> env, Path home, Predicate<Path> isFile) {
+  static List<SshKey> defaultSshKeys(
+      String osName, Map<String, String> env, Optional<Path> home, Predicate<Path> isFile) {
     List<SshKey> keys = new ArrayList<>();
     if (env.containsKey("SSH_AUTH_SOCK") || osName.startsWith("Windows")) {
       keys.add(SshKey.fromAgent());
     }
-    for (String file : List.of("id_ed25519", "id_ecdsa")) {
-      Path key = home.resolve(".ssh").resolve(file);
-      if (isFile.test(key)) {
-        keys.add(SshKey.fromFile(key));
+    home.ifPresent(directory -> {
+      for (String file : List.of("id_ed25519", "id_ecdsa")) {
+        Path key = directory.resolve(".ssh").resolve(file);
+        if (isFile.test(key)) {
+          keys.add(SshKey.fromFile(key));
+        }
       }
-    }
+    });
     return keys;
   }
 

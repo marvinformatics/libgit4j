@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,13 +21,13 @@ class HomeDirectoryTest {
 
   @Test
   void readsBackTheDirectorySetAndResetsToTheDefault() {
-    Path defaultHome = Libgit4j.homeDirectory();
+    List<Path> defaultHome = Libgit4j.homeSearchPath();
 
     Libgit4j.setHomeDirectory(directory);
-    assertThat(Libgit4j.homeDirectory()).isEqualTo(directory);
+    assertThat(Libgit4j.homeSearchPath()).containsExactly(directory);
 
     Libgit4j.resetHomeDirectory();
-    assertThat(Libgit4j.homeDirectory()).isEqualTo(defaultHome);
+    assertThat(Libgit4j.homeSearchPath()).isEqualTo(defaultHome);
   }
 
   @Test

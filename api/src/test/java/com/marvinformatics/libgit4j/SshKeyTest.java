@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +24,7 @@ class SshKeyTest {
   @Test
   void triesTheAgentThenEd25519ThenEcdsaButNeverRsa() {
     List<SshKey> keys = RemoteCallbacks.defaultSshKeys(
-        "Linux", Map.of("SSH_AUTH_SOCK", "/run/agent"), HOME, Set.of(ED25519, ECDSA, RSA)::contains);
+        "Linux", Map.of("SSH_AUTH_SOCK", "/run/agent"), Optional.of(HOME), Set.of(ED25519, ECDSA, RSA)::contains);
 
     assertThat(keys).extracting(SshKey::toString).containsExactly(
         "the ssh-agent's keys", "the key file " + ED25519, "the key file " + ECDSA);
@@ -31,10 +32,18 @@ class SshKeyTest {
 
   @Test
   void triesTheAgentOnWindowsWithoutASocketAndSkipsMissingFiles() {
-    assertThat(RemoteCallbacks.defaultSshKeys("Windows 11", Map.of(), HOME, Set.of(ECDSA)::contains))
+    assertThat(RemoteCallbacks.defaultSshKeys("Windows 11", Map.of(), Optional.of(HOME), Set.of(ECDSA)::contains))
         .extracting(SshKey::toString)
         .containsExactly("the ssh-agent's keys", "the key file " + ECDSA);
-    assertThat(RemoteCallbacks.defaultSshKeys("Mac OS X", Map.of(), HOME, Set.of(RSA)::contains)).isEmpty();
+    assertThat(RemoteCallbacks.defaultSshKeys("Mac OS X", Map.of(), Optional.of(HOME), Set.of(RSA)::contains))
+        .isEmpty();
+  }
+
+  @Test
+  void triesOnlyTheAgentWithoutAHomeDirectory() {
+    assertThat(RemoteCallbacks.defaultSshKeys("Windows 11", Map.of(), Optional.empty(), Set.of(ECDSA)::contains))
+        .extracting(SshKey::toString)
+        .containsExactly("the ssh-agent's keys");
   }
 
   @Test

@@ -171,10 +171,7 @@ public final class Libgit4j {
               new MemoryLayout[] {JAVA_INT, ADDRESS},
               level.libgit2Value(),
               buffer));
-      String joined = readAndDispose(buffer);
-      return joined == null || joined.isEmpty()
-          ? List.of()
-          : Arrays.stream(joined.split(Pattern.quote(PATH_SEPARATOR))).map(Path::of).toList();
+      return splitSearchPath(readAndDispose(buffer));
     }
   }
 
@@ -211,13 +208,23 @@ public final class Libgit4j {
     }
   }
 
-  /** {@code GIT_OPT_GET_HOMEDIR}: the home directory libgit2 uses now; see {@link #setHomeDirectory}. */
-  public static Path homeDirectory() {
+  /**
+   * {@code GIT_OPT_GET_HOMEDIR}: the directories libgit2 looks in, in order, for files in the home
+   * directory. After {@link #setHomeDirectory} it is that one directory; by default on Windows it is
+   * {@code HOME}, {@code HOMEDRIVE}{@code HOMEPATH} and {@code USERPROFILE}.
+   */
+  public static List<Path> homeSearchPath() {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
       Native.check(git2().git_libgit2_opts(git2().GIT_OPT_GET_HOMEDIR(), new MemoryLayout[] {ADDRESS}, buffer));
-      return Path.of(readAndDispose(buffer));
+      return splitSearchPath(readAndDispose(buffer));
     }
+  }
+
+  private static List<Path> splitSearchPath(String joined) {
+    return joined == null || joined.isEmpty()
+        ? List.of()
+        : Arrays.stream(joined.split(Pattern.quote(PATH_SEPARATOR))).map(Path::of).toList();
   }
 
   private static String readAndDispose(MemorySegment buffer) {
