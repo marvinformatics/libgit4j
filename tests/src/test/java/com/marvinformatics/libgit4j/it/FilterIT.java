@@ -80,7 +80,8 @@ class FilterIT {
     assertThat(git(workTree, "cat-file", "blob", ":notes.md")).isEqualTo(PLAIN.strip());
     assertThat(cleaned)
         .containsExactly(
-            new FilterSource("hello.txt", Optional.empty(), workTree.resolve(".git"), Optional.of(workTree)));
+            new FilterSource(
+                "hello.txt", Optional.empty(), workTree.resolve(".git"), workTree.resolve(".git"), Optional.of(workTree)));
   }
 
   @Test
@@ -100,7 +101,8 @@ class FilterIT {
     assertThat(Files.readString(workTree.resolve("hello.txt"))).isEqualTo(PLAIN);
     assertThat(smudged)
         .containsExactly(
-            new FilterSource("hello.txt", Optional.of(blob), workTree.resolve(".git"), Optional.of(workTree)));
+            new FilterSource(
+                "hello.txt", Optional.of(blob), workTree.resolve(".git"), workTree.resolve(".git"), Optional.of(workTree)));
   }
 
   @Test
@@ -129,8 +131,42 @@ class FilterIT {
               e -> {
                 assertThat(e.code()).isEqualTo(ErrorCode.USER);
                 assertThat(e.errorClass()).isEqualTo(ErrorClass.FILTER);
-                assertThat(e).hasMessageContaining("filter " + name + " failed to smudge hello.txt");
+                assertThat(e)
+                    .hasMessageContaining("filter " + name + " failed to smudge hello.txt: the object store is offline");
                 assertThat(e).hasCause(offline);
+              });
+    }
+  }
+
+  @Test
+  void anExceptionWhoseGetMessageThrowsStillFailsTheCheckoutCleanly() throws IOException {
+    git(workTree, "add", "-A");
+    git(workTree, "commit", "-q", "-m", "filtered");
+    Files.delete(workTree.resolve("hello.txt"));
+    IOException unprintable =
+        new IOException() {
+          @Override
+          public String getMessage() {
+            throw new IllegalStateException("getMessage runs user code");
+          }
+
+          @Override
+          public String toString() {
+            throw new IllegalStateException("toString runs user code");
+          }
+        };
+
+    try (FilterRegistration registration = Libgit4j.registerFilter(name, new Failing(unprintable));
+        Repository repository = Repository.open(workTree)) {
+      assertThatThrownBy(() -> repository.checkoutHead(new CheckoutOptions().force(true)))
+          .isInstanceOfSatisfying(
+              GitException.class,
+              e -> {
+                assertThat(e.code()).isEqualTo(ErrorCode.USER);
+                assertThat(e)
+                    .hasMessageContaining(
+                        "filter " + name + " failed to smudge hello.txt: " + unprintable.getClass().getName());
+                assertThat(e).hasCause(unprintable);
               });
     }
   }
@@ -215,6 +251,21 @@ class FilterIT {
         .hasMessage("stream closed");
   }
 
+  @Test
+  void theStreamsWorkOnlyOnTheFiltersThread() throws IOException {
+    List<Throwable> failures = new CopyOnWriteArrayList<>();
+
+    try (FilterRegistration registration = Libgit4j.registerFilter(name, new UsingStreamsOnAnotherThread(failures));
+        Repository repository = Repository.open(workTree);
+        Index index = repository.index()) {
+      index.addPath("hello.txt");
+      index.write();
+    }
+
+    assertThat(failures).hasSize(2).allSatisfy(failure -> assertThat(failure).isInstanceOf(WrongThreadException.class));
+    assertThat(git(workTree, "cat-file", "blob", ":hello.txt")).isEqualTo(PLAIN.strip());
+  }
+
   private static String largeText() {
     StringBuilder text = new StringBuilder();
     for (int line = 0; text.length() < 600 * 1024; line++) {
@@ -270,6 +321,40 @@ class FilterIT {
     @Override
     public void smudge(FilterSource source, InputStream input, OutputStream output) throws IOException {
       clean(source, input, output);
+    }
+  }
+
+  private record UsingStreamsOnAnotherThread(List<Throwable> failures) implements Filter {
+
+    @Override
+    public void clean(FilterSource source, InputStream input, OutputStream output) throws IOException {
+      try {
+        Thread.ofPlatform().start(() -> failures.add(failureOf(input::read))).join();
+        Thread.ofPlatform().start(() -> failures.add(failureOf(() -> output.write('x')))).join();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IOException(e);
+      }
+      input.transferTo(output);
+    }
+
+    @Override
+    public void smudge(FilterSource source, InputStream input, OutputStream output) throws IOException {
+      clean(source, input, output);
+    }
+
+    private static Throwable failureOf(StreamCall call) {
+      try {
+        call.run();
+        return null;
+      } catch (IOException | RuntimeException e) {
+        return e;
+      }
+    }
+
+    @FunctionalInterface
+    private interface StreamCall {
+      void run() throws IOException;
     }
   }
 

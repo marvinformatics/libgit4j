@@ -239,6 +239,14 @@ public final class Remote extends NativeHandle {
   }
 
   private void pushTo(String destination, List<String> refspecs, FetchOptions options) {
+    Optional<String> remoteName = Optional.ofNullable(name());
+    PushNegotiation negotiation =
+        updates -> {
+          if (options.pushNegotiation() != null) {
+            options.pushNegotiation().beforePush(updates);
+          }
+          Extensions.beforePush(new PushContext(owner(), remoteName, destination, updates));
+        };
     NetworkOperationRunner.runWithRetriesAndLogging(
         new Operation.Push(destination, refspecs),
         options,
@@ -251,7 +259,7 @@ public final class Remote extends NativeHandle {
                   git2().git_remote_push(
                       requireOpenPointer(),
                       Native.allocateGitStrarrayOrNull(arena, refspecs),
-                      callbacks.pushOptions(git2().git_push_options$allocate(arena))));
+                      callbacks.pushOptions(git2().git_push_options$allocate(arena), negotiation)));
           return null;
         },
         () -> {});

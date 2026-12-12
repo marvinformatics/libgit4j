@@ -81,6 +81,14 @@ public final class Repository extends NativeHandle {
     return Path.of(Native.readCStringOrNull(git2().git_repository_path(requireOpenPointer())));
   }
 
+  /**
+   * {@code git rev-parse --git-common-dir}: the directory every worktree of the repository shares,
+   * holding its objects, refs and config; the same as {@link #gitDir()} outside a linked worktree.
+   */
+  public Path commonDir() {
+    return Path.of(Native.readCStringOrNull(git2().git_repository_commondir(requireOpenPointer())));
+  }
+
   /** {@code git rev-parse --show-toplevel}; empty if bare. */
   public Optional<Path> workTree() {
     return Optional.ofNullable(
@@ -1334,6 +1342,15 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** The repository's object database; close it when done. */
+  public Odb odb() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_repository_odb(out, requireOpenPointer()));
+      return new Odb(Native.readPointer(out), this);
+    }
+  }
+
   /** {@code git hash-object -w --stdin}: writes {@code content} as a blob. */
   public Oid blob(byte[] content) {
     try (Arena arena = Arena.ofConfined()) {
@@ -2047,6 +2064,7 @@ public final class Repository extends NativeHandle {
       try {
         NetworkOperationRunner.runWithRetriesAndLogging(
             new Operation.SubmoduleAdd(url, path, options.depth()),
+            credentialUrl,
             options,
             runner -> {
               NetworkCall.run(

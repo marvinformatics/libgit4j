@@ -40,6 +40,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | File modes | `treeWalk.getFileMode()` | `entry.mode()`, such as `FileMode.BLOB_EXECUTABLE` or `FileMode.LINK` |
 | A path in a tree | `TreeWalk.forPath(repository, path, tree)` | `tree.getPath("src/main.c")`, `NOT_FOUND` if missing |
 | A file's contents at a commit | `TreeWalk.forPath(...)`, then `repository.open(walk.getObjectId(0)).getBytes()` | `try (GitObject file = repository.revParse("HEAD:src/main.c"); Blob blob = file.peelToBlob())`, then `blob.content()`; or `repository.findBlob(entry.id())` ([example](examples.md#revisions)) |
+| An object's size and type | `reader.getObjectSize(id, OBJ_ANY)`, `reader.open(id).getType()` | `try (Odb odb = repository.odb())`, then `odb.readHeader(id)`, an `ObjectHeader(size, type)` |
 | Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
 | Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
@@ -120,6 +121,8 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Push options | `.setPushOptions(List.of("ci.skip"))` | `remote.push(refspecs, new FetchOptions().pushOptions(List.of("ci.skip")))` |
 | Pre-push hook | `PrePushHook`, run from `.git/hooks/pre-push` | `remote.push(refspecs, new FetchOptions().pushNegotiation(updates -> ...))`, in Java; no hook script runs |
 | Clean and smudge filters | `filter.<name>.clean` commands, or Java ones registered with `FilterCommandRegistry.register` and named `jgit://builtin/...` in that config | `Libgit4j.registerFilter(name, filter)` with a `Filter` in Java; no filter command runs |
+| Git LFS | `org.eclipse.jgit.lfs`: `BuiltinLFS.register()`, then `lfs.install` or `filter.lfs.*` config | the `libgit4j-lfs` dependency; nothing to call or configure ([Git LFS]({{ site.baseurl }}{% link lfs.md %})) |
+| Extend every push | `PrePushHook` subclasses installed per repository | `Extension.beforePush(push)`, found by `ServiceLoader` or `Libgit4j.registerExtension(extension)` |
 | ls-remote | `git.lsRemote().setRemote(url).call()`, `Ref.getObjectId()` | `repository.remoteAnonymous(url).list()`, each a `RemoteHead(name, id, symrefTarget)` |
 | Errors | `RepositoryNotFoundException`, `TransportException`, `RefNotFoundException`, ... | `GitException` with `code()`, `errorClass()`, `isTransientNetworkFailure()` |
 
@@ -178,7 +181,6 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 - Apply a patch
 - Archive
 - Signed commits and signature verification
-- LFS, as the opt-in `libgit4j-lfs` module
 
 ## Not supported
 

@@ -270,6 +270,7 @@ public final class Submodule {
         () ->
             NetworkOperationRunner.runWithRetriesAndLogging(
                 new Operation.SubmoduleUpdate(name, submoduleUrl, headId().orElse(null), options.depth()),
+                credentialUrl,
                 options,
                 runner ->
                     withLookedUpSubmodule(sm -> updateOnce(sm, workTree, gitdir, options, runner, credentialUrl)),
