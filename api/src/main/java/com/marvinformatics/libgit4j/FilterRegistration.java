@@ -122,8 +122,7 @@ public final class FilterRegistration implements AutoCloseable {
   private void reportFailure(boolean smudge, String path, Throwable failure) {
     try {
       String message =
-          "filter " + name + " failed to " + (smudge ? "smudge " : "clean ") + path + ": "
-              + failure.getClass().getName();
+          "filter " + name + " failed to " + (smudge ? "smudge " : "clean ") + path + ": " + describe(failure);
       try (Arena messages = Arena.ofConfined()) {
         git2().git_error_set_str(git2().GIT_ERROR_FILTER(), messages.allocateFrom(message));
       }
@@ -131,6 +130,17 @@ public final class FilterRegistration implements AutoCloseable {
     } catch (Throwable reportingFailed) {
       LAST_FAILURE.remove();
     }
+  }
+
+  private static String describe(Throwable failure) {
+    try {
+      String message = failure.getMessage();
+      if (message != null) {
+        return message;
+      }
+    } catch (RuntimeException | Error getMessageFailedSoUseTheClassName) {
+    }
+    return failure.getClass().getName();
   }
 
   private record Failure(String message, Throwable cause) {}

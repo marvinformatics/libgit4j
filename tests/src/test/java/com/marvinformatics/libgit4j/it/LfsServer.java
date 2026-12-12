@@ -35,6 +35,10 @@ final class LfsServer implements HttpHandler, AutoCloseable {
   private final List<String> authorizedRequests = new CopyOnWriteArrayList<>();
   private volatile String expectedAuthorization;
   private volatile int batchStatus = 200;
+  private volatile String foreignOid;
+  private volatile long foreignSize;
+  private volatile boolean corruptDownloads;
+  private volatile boolean redirectDownloads;
   private HttpServer server;
 
   /** Serves on a port of its own and returns its endpoint URL. */
@@ -53,6 +57,22 @@ final class LfsServer implements HttpHandler, AutoCloseable {
 
   void answerBatchRequestsWith(int status) {
     batchStatus = status;
+  }
+
+  /** Answers every upload batch request with an upload action for this object too, as a hostile server would. */
+  void answerUploadsAlsoFor(String oid, long size) {
+    foreignOid = oid;
+    foreignSize = size;
+  }
+
+  /** Serves each download with its first byte changed. */
+  void corruptDownloads() {
+    corruptDownloads = true;
+  }
+
+  /** Gives download actions an {@code href} that answers 302 to the object's real one. */
+  void redirectDownloads() {
+    redirectDownloads = true;
   }
 
   Map<String, byte[]> objects() {
@@ -100,12 +120,20 @@ final class LfsServer implements HttpHandler, AutoCloseable {
         requests.add("PUT " + path);
         objects.put(oid(path, ""), exchange.getRequestBody().readAllBytes());
         exchange.sendResponseHeaders(200, -1);
+      } else if (path.contains("/objects/redirect/")) {
+        requests.add("GET " + path);
+        exchange.getResponseHeaders().add("Location", origin + base + "/objects/" + oid(path, ""));
+        exchange.sendResponseHeaders(302, -1);
       } else {
         requests.add("GET " + path);
         byte[] content = objects.get(oid(path, ""));
         if (content == null) {
           exchange.sendResponseHeaders(404, -1);
           return;
+        }
+        if (corruptDownloads) {
+          content = content.clone();
+          content[0] ^= 1;
         }
         exchange.sendResponseHeaders(200, content.length);
         try (OutputStream body = exchange.getResponseBody()) {
@@ -141,12 +169,18 @@ final class LfsServer implements HttpHandler, AutoCloseable {
                 : ",\"actions\":{\"upload\":{\"href\":\"" + href + "\",\"header\":{\"X-Upload\":\"yes\"}},"
                     + "\"verify\":{\"href\":\"" + href + "/verify\"}}";
       } else {
+        String downloadHref = redirectDownloads ? base + "/objects/redirect/" + oid : href;
         actions =
             objects.containsKey(oid)
-                ? ",\"actions\":{\"download\":{\"href\":\"" + href + "\"}}"
+                ? ",\"actions\":{\"download\":{\"href\":\"" + downloadHref + "\"}}"
                 : ",\"error\":{\"code\":404,\"message\":\"Object does not exist\"}";
       }
       responses.add("{\"oid\":\"" + oid + "\",\"size\":" + size + actions + "}");
+    }
+    if (operation.equals("upload") && foreignOid != null) {
+      responses.add(
+          "{\"oid\":\"" + foreignOid.replace("\\", "\\\\") + "\",\"size\":" + foreignSize
+              + ",\"actions\":{\"upload\":{\"href\":\"" + base + "/objects/foreign\"}}}");
     }
     byte[] body =
         ("{\"transfer\":\"basic\",\"objects\":[" + String.join(",", responses) + "]}").getBytes(StandardCharsets.UTF_8);

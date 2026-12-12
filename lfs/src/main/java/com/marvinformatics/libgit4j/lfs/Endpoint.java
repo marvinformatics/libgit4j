@@ -21,6 +21,7 @@ final class Endpoint {
   private static final Pattern HTTP = Pattern.compile("https?://.+", Pattern.CASE_INSENSITIVE);
   private static final Pattern USER_INFO = Pattern.compile("^(https?://)[^@/]+@", Pattern.CASE_INSENSITIVE);
   private static final Pattern SSH = Pattern.compile("ssh://(?:[^@/]+@)?([^:/]+)(?::\\d+)?/(.+)");
+  private static final Pattern WINDOWS_DRIVE = Pattern.compile("[A-Za-z]:[\\\\/].*");
   private static final Pattern SCP_LIKE = Pattern.compile("(?:[^@/]+@)?([^:/]+):(?!//)(.+)");
 
   private Endpoint() {}
@@ -70,7 +71,7 @@ final class Endpoint {
       return withInfoLfs("https://" + ssh.group(1) + "/" + trimSlash(ssh.group(2)));
     }
     Matcher scpLike = SCP_LIKE.matcher(remoteUrl);
-    if (scpLike.matches() && !remoteUrl.contains("://")) {
+    if (scpLike.matches() && !remoteUrl.contains("://") && !WINDOWS_DRIVE.matcher(remoteUrl).matches()) {
       return withInfoLfs("https://" + scpLike.group(1) + "/" + trimSlash(scpLike.group(2)));
     }
     throw new IOException(

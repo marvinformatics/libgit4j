@@ -28,24 +28,33 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 /**
  * Talks to one Git LFS server: batch requests on its endpoint, then the basic transfer adapter's
- * downloads, uploads and verifications. Credentials go only to URLs of the origin the Git operation
- * sent them to; a request that carries them never follows a redirect.
+ * downloads, uploads and verifications. It acts only on the objects it asked for, as the request
+ * named them, so no server answer can make it read or write another file. Credentials go only to
+ * URLs of the origin the Git operation sent them to; a request that carries them never follows a
+ * redirect.
  */
 final class LfsClient {
+
+  static final long MAX_UPLOAD_SIZE = Integer.MAX_VALUE - 8;
 
   private static final String AUTHORIZATION = "Authorization";
   private static final List<String> BASIC_TRANSFER = List.of("basic");
   private static final int MAX_ERROR_BODY = 4096;
+  private static final String FEIGN_STREAMING_ISSUE = "https://github.com/OpenFeign/feign/issues/2734";
   private static final Gson GSON =
       new GsonBuilder().setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();
+  private static final Http2Client HTTP = new Http2Client();
+  private static final Encoder JSON = new GsonEncoder(GSON);
 
   private final BatchApi api;
   private final String endpoint;
@@ -54,16 +63,15 @@ final class LfsClient {
   LfsClient(String endpoint, Function<String, Optional<PasswordAuthentication>> credentials) {
     this.endpoint = endpoint;
     this.credentials = credentials;
-    Encoder json = new GsonEncoder(GSON);
     this.api =
         Feign.builder()
-            .client(new Http2Client())
+            .client(HTTP)
             .encoder(
                 (object, type, template) -> {
                   if (object instanceof byte[] content) {
                     template.body(content, null);
                   } else {
-                    json.encode(object, type, template);
+                    JSON.encode(object, type, template);
                   }
                 })
             .decoder(new GsonDecoder(GSON))
@@ -72,9 +80,9 @@ final class LfsClient {
             .target(BatchApi.class, endpoint);
   }
 
-  /** Downloads {@code pointer}'s object into {@code store}. */
+  /** Downloads {@code pointer}'s object into {@code store}, once its SHA-256 and size match. */
   void download(Pointer pointer, LocalStore store) throws IOException {
-    Action action = action(batch("download", List.of(pointer)).getFirst(), "download")
+    Action action = action(batch("download", List.of(pointer)).get(pointer), "download")
         .orElseThrow(() -> new IOException("Git LFS server gave no download for object " + pointer.oid()));
     Map<String, String> headers = headers(action);
     try (Response response = call(() -> api.download(URI.create(action.href()), headers, options(headers)));
@@ -86,31 +94,22 @@ final class LfsClient {
     }
   }
 
-  private static <T> T call(FeignCall<T> request) throws IOException {
-    try {
-      return request.run();
-    } catch (UncheckedIOException e) {
-      throw e.getCause();
-    } catch (FeignException e) {
-      throw new IOException("cannot reach the Git LFS server", e);
-    }
-  }
-
-  @FunctionalInterface
-  private interface FeignCall<T> {
-    T run() throws IOException;
-  }
-
   /** Uploads every object of {@code pointers} the server does not have yet, from {@code store}. */
   void upload(List<Pointer> pointers, LocalStore store) throws IOException {
-    for (BatchObject object : batch("upload", pointers)) {
-      Optional<Action> upload = action(object, "upload");
+    for (Map.Entry<Pointer, BatchObject> entry : batch("upload", pointers).entrySet()) {
+      Pointer pointer = entry.getKey();
+      Optional<Action> upload = action(entry.getValue(), "upload");
       if (upload.isEmpty()) {
         continue;
       }
-      Pointer pointer = new Pointer(object.oid(), object.size());
       if (!store.contains(pointer)) {
         throw new IOException("Git LFS object " + pointer.oid() + " is not in the local store, so it cannot be pushed");
+      }
+      if (Files.size(store.path(pointer.oid())) > MAX_UPLOAD_SIZE) {
+        throw new IOException(
+            "Git LFS object " + pointer.oid() + " is " + pointer.size() + " bytes; libgit4j-lfs uploads at most "
+                + MAX_UPLOAD_SIZE + " bytes, as Feign sends a request body from one byte array ("
+                + FEIGN_STREAMING_ISSUE + ")");
       }
       Map<String, String> uploadHeaders = headers(upload.get());
       byte[] content = Files.readAllBytes(store.path(pointer.oid()));
@@ -118,7 +117,7 @@ final class LfsClient {
         api.upload(URI.create(upload.get().href()), uploadHeaders, content, options(uploadHeaders));
         return null;
       });
-      Optional<Action> verify = action(object, "verify");
+      Optional<Action> verify = action(entry.getValue(), "verify");
       if (verify.isPresent()) {
         Map<String, String> verifyHeaders = headers(verify.get());
         LfsObject verified = new LfsObject(pointer.oid(), pointer.size());
@@ -130,7 +129,13 @@ final class LfsClient {
     }
   }
 
-  private List<BatchObject> batch(String operation, List<Pointer> pointers) throws IOException {
+  /**
+   * The server's answer for each of {@code pointers}, keyed by the pointer as requested.
+   *
+   * @throws IOException if the server reports an error for one, leaves one out, or answers for an
+   *     object, or a size, that was not asked for
+   */
+  private Map<Pointer, BatchObject> batch(String operation, List<Pointer> pointers) throws IOException {
     List<LfsObject> objects = pointers.stream().map(p -> new LfsObject(p.oid(), p.size())).toList();
     Map<String, String> headers = new HashMap<>();
     credentials.apply(endpoint).ifPresent(login -> headers.put(AUTHORIZATION, basic(login)));
@@ -139,15 +144,48 @@ final class LfsClient {
     if (response == null || response.objects() == null) {
       throw new IOException("Git LFS server answered the " + operation + " batch request without objects");
     }
+    Set<Pointer> requested = Set.copyOf(pointers);
+    Map<Pointer, BatchObject> answers = new LinkedHashMap<>();
     for (BatchObject object : response.objects()) {
+      Pointer answered = new Pointer(object.oid(), object.size());
+      if (!requested.contains(answered)) {
+        throw new IOException(
+            "Git LFS server answered the " + operation + " batch request for an object it was not asked for");
+      }
       ObjectError error = object.error();
       if (error != null) {
         throw new IOException(
             "Git LFS server cannot " + operation + " object " + object.oid() + ": " + error.code() + " "
                 + error.message());
       }
+      answers.put(answered, object);
     }
-    return response.objects();
+    for (Pointer pointer : pointers) {
+      if (!answers.containsKey(pointer)) {
+        throw new IOException(
+            "Git LFS server left object " + pointer.oid() + " out of its answer to the " + operation
+                + " batch request");
+      }
+    }
+    return answers;
+  }
+
+  private static <T> T call(FeignCall<T> request) throws IOException {
+    try {
+      return request.run();
+    } catch (UncheckedIOException e) {
+      throw e.getCause();
+    } catch (FeignException e) {
+      Throwable reason = e.getCause() != null ? e.getCause() : e;
+      throw new IOException(
+          "cannot reach the Git LFS server: " + reason.getClass().getName(),
+          new IOException(reason.getClass().getName() + (e.status() > 0 ? ", HTTP " + e.status() : "")));
+    }
+  }
+
+  @FunctionalInterface
+  private interface FeignCall<T> {
+    T run() throws IOException;
   }
 
   private static Optional<Action> action(BatchObject object, String name) {

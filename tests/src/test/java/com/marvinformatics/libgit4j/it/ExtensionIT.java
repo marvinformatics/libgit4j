@@ -14,6 +14,7 @@ import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.PushContext;
 import com.marvinformatics.libgit4j.PushUpdate;
+import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import java.io.IOException;
@@ -71,6 +72,22 @@ class ExtensionIT {
     Libgit4j.registerExtension(new Recording());
 
     assertThat(STARTS).hasValue(1);
+  }
+
+  @Test
+  void anExtensionThatFailsToStartIsNamedAndLeavesLibgit4jWorking() {
+    IllegalStateException broken = new IllegalStateException("cannot start");
+
+    assertThatThrownBy(() -> Libgit4j.registerExtension(new FailingToStart(broken)))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "libgit4j extension " + FailingToStart.class.getName() + " failed to start: "
+                + IllegalStateException.class.getName())
+        .hasCause(broken);
+    try (Repository repository = Repository.open(workTree);
+        Reference head = repository.head()) {
+      assertThat(head.target()).contains(main);
+    }
   }
 
   @Test
@@ -154,6 +171,19 @@ class ExtensionIT {
   @FunctionalInterface
   private interface OnPush {
     void accept(PushContext push) throws IOException;
+  }
+
+  private static final class FailingToStart implements Extension {
+    private final RuntimeException failure;
+
+    FailingToStart(RuntimeException failure) {
+      this.failure = failure;
+    }
+
+    @Override
+    public void start() {
+      throw failure;
+    }
   }
 
   private static final class Recording implements Extension {

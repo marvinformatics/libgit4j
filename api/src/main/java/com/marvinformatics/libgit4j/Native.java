@@ -25,34 +25,32 @@ final class Native {
   private static final Pattern SAFE_FOR_SHELL = Pattern.compile("[A-Za-z0-9+,\\-./:=@_^]+");
 
   private static volatile Git2 ready;
-  private static Git2 started;
-  private static boolean startingExtensions;
+  private static volatile Git2 started;
 
   private Native() {}
 
   /**
    * The bindings, after libgit2 and the discovered {@link Extension}s have started in this process,
-   * so no entry point can skip them.
+   * so no entry point can skip them. An extension's own {@code start()} gets them before the others
+   * have started.
    */
   static Git2 git2() {
     Git2 git2 = ready;
-    return git2 != null ? git2 : initialize();
+    if (git2 != null) {
+      return git2;
+    }
+    git2 = startLibgit2();
+    if (Extensions.startDiscovered()) {
+      ready = git2;
+    }
+    return git2;
   }
 
-  private static synchronized Git2 initialize() {
+  private static synchronized Git2 startLibgit2() {
     if (started == null) {
       Git2 git2 = Git2Loader.git2();
       Libgit4j.start(git2);
       started = git2;
-    }
-    if (ready == null && !startingExtensions) {
-      startingExtensions = true;
-      try {
-        Extensions.startDiscovered();
-        ready = started;
-      } finally {
-        startingExtensions = false;
-      }
     }
     return started;
   }

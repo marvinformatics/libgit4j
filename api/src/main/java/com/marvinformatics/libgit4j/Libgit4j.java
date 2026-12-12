@@ -157,6 +157,9 @@ public final class Libgit4j {
    * Starts {@code extension} for the rest of the process, for an extension that {@code ServiceLoader}
    * cannot find, such as one loaded by another class loader. Extensions on the class path or module
    * path start without it. An extension of a class already started is ignored.
+   *
+   * @throws IllegalStateException naming the extension's class, with its exception as the cause, if
+   *     its {@link Extension#start()} throws
    */
   public static void registerExtension(Extension extension) {
     Objects.requireNonNull(extension, "extension");

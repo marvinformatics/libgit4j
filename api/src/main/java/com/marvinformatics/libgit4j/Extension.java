@@ -11,7 +11,10 @@ public interface Extension {
 
   /**
    * Called once, when libgit2 starts or when the extension is registered, for example to {@link
-   * Libgit4j#registerFilter register filters}.
+   * Libgit4j#registerFilter register filters}. If it throws, the libgit4j call that started it throws
+   * an {@link IllegalStateException} naming this class, with the exception as its cause. For an
+   * extension found by {@code ServiceLoader}, every later call throws it too: libgit4j never runs
+   * without an extension it found.
    */
   default void start() {}
 
