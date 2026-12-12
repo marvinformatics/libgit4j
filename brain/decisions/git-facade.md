@@ -160,6 +160,13 @@ sources:
   clone, add, rm, mv, commit, status, log, diff, show; branch,
   checkout/switch, restore, reset, tag; fetch, pull, push, merge, rebase,
   stash, remote.
+- **Where applied:** facade PR 1 is
+  [#116](https://github.com/marvinformatics/libgit4j/pull/116) (open),
+  stacked on #105. It adds the front-door line to the root AGENTS.md API
+  rules, and updates the README, the `docs/index.md` quick start,
+  `docs/examples.md` (the facade first, the old sections under "Going
+  deeper: the Repository API"), `planned-api.md` and
+  `coming-from-jgit.md`.
 
 ## Replaced
 

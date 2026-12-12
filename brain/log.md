@@ -888,3 +888,8 @@ Append-only. One entry per ingest, newest last.
   divergent branches, as modern git does. From #120's review, the page's
   Replaced section notes that the sketch's `git.push().call()` gave way to
   push, fetch and pull running at once.
+- Manager: facade PR 1 is #116, open and stacked on #105. It adds the
+  front-door line to the root AGENTS.md and updates the README and
+  `docs/` (`index.md`, `examples.md`, `planned-api.md`,
+  `coming-from-jgit.md`). [Git facade](decisions/git-facade.md) gains a
+  "Where applied" line.
