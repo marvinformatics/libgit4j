@@ -526,3 +526,12 @@ Append-only. One entry per ingest, newest last.
   refuses. [#77](https://github.com/marvinformatics/libgit4j/pull/77),
   archive, came back with changes requested: attributes must come from the
   archived tree only, not the index or work tree. Agent B is fixing both.
+- The Feign streaming issue the owner asked for already exists, so agent C
+  opened none: [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)
+  (open, 51 comments) is recorded as the tracking issue in
+  [LFS module](decisions/lfs-module.md), with feign#220 open since 2015 and
+  Feign PRs #3360 and #3396 merged in 14.x making `Request.Body`
+  streaming-ready. `docs/lfs.md` and #76's over-limit error link #2734.
+- #76 now has the upload size check: an object over 2,147,483,639 bytes
+  fails the push before any reference moves, with an error naming the
+  object, its size, the limit and #2734.
