@@ -43,7 +43,8 @@ sources:
   `.java-version` (#18).
 - Lost on the way: the AlmaLinux 8 row (RHEL CA bundle end to end, glibc 2.28
   loading). Unit tests still cover the bundle choice.
-- The libgit2 native build keeps its manylinux container; see
+- The libgit2 native build keeps its manylinux container, and the planned
+  linux-musl builds use a musllinux container the same way; see
   [conflicts.md](../conflicts.md).
 - **The owner's one exception for tests:** the two linux-musl test rows run
   the full test suite in an Alpine container pinned by digest, on a stock
