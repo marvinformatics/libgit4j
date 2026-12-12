@@ -103,7 +103,8 @@ filters such as LFS run.
   Both may run on any thread. The streams throw `IOException` once the call
   returns.
 - `FilterSource` gives the `path` in the repository, the blob `id` being
-  checked out (empty when cleaning), the `gitDir` and the `workTree`.
+  checked out (empty when cleaning), the `gitDir`, the `commonDir` linked
+  worktrees share, and the `workTree`.
   `credentialsFor(url)` gives the `FetchOptions.credentials` of the clone,
   fetch, push or submodule update the filter runs in, for a URL of the same
   origin only; it is empty outside one, such as in `checkoutHead`.
@@ -155,6 +156,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `state()`, `stateCleanup()`, `message()`, `messageRemove()` | `git status`, `git merge --abort` minus the reset | The `RepositoryState`; remove `MERGE_HEAD` and friends; read or remove `MERGE_MSG` |
 | `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
 | `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
+| `commonDir()` | `git rev-parse --git-common-dir` | The directory every worktree shares; `gitDir()` outside a linked worktree |
 | `workTree()` | `git rev-parse --show-toplevel` | The work tree; empty when bare |
 | `index()` | | The staging area; see `Index` |
 | `commit(updateRef, author, committer, message, tree, parents)` | `git commit-tree`, `git update-ref` | Write a commit, returning its `Oid`; no hooks, signing or `user.*` config |
