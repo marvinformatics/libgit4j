@@ -4,10 +4,14 @@ import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * {@code git rev-list}: walks the commits reachable from the pushed ones and not from the hidden
@@ -17,6 +21,12 @@ import java.util.Set;
  */
 public final class Revwalk extends NativeHandle implements Iterable<Oid> {
 
+  private final List<Supplier<List<Oid>>> starts = new ArrayList<>();
+  private final List<Supplier<List<Oid>>> bottoms = new ArrayList<>();
+  private List<String> paths = List.of();
+  private boolean firstParentOnly;
+  private Iterator<Oid> simplified;
+
   Revwalk(MemorySegment pointer, Repository owner) {
     super(pointer, owner, ptr -> git2().git_revwalk_free(ptr));
   }
@@ -24,6 +34,7 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
   /** Starts from {@code HEAD}. */
   public Revwalk pushHead() {
     Native.check(git2().git_revwalk_push_head(requireOpenPointer()));
+    starts.add(() -> commitOf("HEAD"));
     return this;
   }
 
@@ -32,6 +43,7 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
     try (Arena arena = Arena.ofConfined()) {
       Native.check(git2().git_revwalk_push(requireOpenPointer(), Native.allocateNativeOid(arena, commit)));
     }
+    starts.add(() -> List.of(commit));
     return this;
   }
 
@@ -45,13 +57,21 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
     try (Arena arena = Arena.ofConfined()) {
       Native.check(git2().git_revwalk_push_ref(requireOpenPointer(), arena.allocateFrom(name)));
     }
+    starts.add(() -> commitOf(name));
     return this;
   }
 
-  /** Starts from every reference matching the glob, such as {@code refs/heads/*}, like {@code --glob}. */
+  /**
+   * Starts from every reference matching the glob, such as {@code refs/heads/*}, like {@code --glob}.
+   * A glob whose leading directories lie outside {@code refs/} matches nothing.
+   */
   public Revwalk pushGlob(String glob) {
-    try (Arena arena = Arena.ofConfined()) {
-      Native.check(git2().git_revwalk_push_glob(requireOpenPointer(), arena.allocateFrom(glob)));
+    String full = fullGlob(glob);
+    if (Repository.literalDirectoriesStayUnderRefs(full)) {
+      try (Arena arena = Arena.ofConfined()) {
+        Native.check(git2().git_revwalk_push_glob(requireOpenPointer(), arena.allocateFrom(glob)));
+      }
+      starts.add(() -> commitsOfGlob(full));
     }
     return this;
   }
@@ -61,6 +81,11 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
     try (Arena arena = Arena.ofConfined()) {
       Native.check(git2().git_revwalk_push_range(requireOpenPointer(), arena.allocateFrom(range)));
     }
+    int dots = range.indexOf("..");
+    String from = range.substring(0, dots);
+    String to = range.substring(dots + 2);
+    bottoms.add(() -> commitOf(from.isEmpty() ? "HEAD" : from));
+    starts.add(() -> commitOf(to.isEmpty() ? "HEAD" : to));
     return this;
   }
 
@@ -69,12 +94,14 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
     try (Arena arena = Arena.ofConfined()) {
       Native.check(git2().git_revwalk_hide(requireOpenPointer(), Native.allocateNativeOid(arena, commit)));
     }
+    bottoms.add(() -> List.of(commit));
     return this;
   }
 
   /** Leaves out {@code HEAD} and its ancestors. */
   public Revwalk hideHead() {
     Native.check(git2().git_revwalk_hide_head(requireOpenPointer()));
+    bottoms.add(() -> commitOf("HEAD"));
     return this;
   }
 
@@ -83,13 +110,21 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
     try (Arena arena = Arena.ofConfined()) {
       Native.check(git2().git_revwalk_hide_ref(requireOpenPointer(), arena.allocateFrom(name)));
     }
+    bottoms.add(() -> commitOf(name));
     return this;
   }
 
-  /** Leaves out the commits of every reference matching the glob, and their ancestors. */
+  /**
+   * Leaves out the commits of every reference matching the glob, and their ancestors. A glob whose
+   * leading directories lie outside {@code refs/} matches nothing.
+   */
   public Revwalk hideGlob(String glob) {
-    try (Arena arena = Arena.ofConfined()) {
-      Native.check(git2().git_revwalk_hide_glob(requireOpenPointer(), arena.allocateFrom(glob)));
+    String full = fullGlob(glob);
+    if (Repository.literalDirectoriesStayUnderRefs(full)) {
+      try (Arena arena = Arena.ofConfined()) {
+        Native.check(git2().git_revwalk_hide_glob(requireOpenPointer(), arena.allocateFrom(glob)));
+      }
+      bottoms.add(() -> commitsOfGlob(full));
     }
     return this;
   }
@@ -103,20 +138,62 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
   /** {@code --first-parent}: follows only the first parent of merges. */
   public Revwalk firstParentOnly() {
     Native.check(git2().git_revwalk_simplify_first_parent(requireOpenPointer()));
+    firstParentOnly = true;
     return this;
   }
 
   /**
-   * Forgets what was pushed and hidden, the sorting and {@link #firstParentOnly()}, so the walk can
-   * start again.
+   * {@code git rev-list -- <path>...}: only the commits that change one of the paths, with git's
+   * default history simplification. A commit is left out when its tree matches a parent's under
+   * the paths; a merge that matches one parent follows only that parent, so changes that came in
+   * only through its other parents are left out too, as in git and JGit. A path is a pathspec as
+   * in {@link DiffOptions#pathspecs}: a file, a directory, or a pattern such as {@code *.c}.
+   * Renames are not followed. The whole walk is read on the first {@link #next()}.
+   *
+   * @param paths relative to the work tree, with {@code /} as separator; empty walks every commit
+   */
+  public Revwalk paths(List<String> paths) {
+    this.paths = List.copyOf(paths);
+    simplified = null;
+    return this;
+  }
+
+  /**
+   * Forgets what was pushed and hidden, the sorting, {@link #firstParentOnly()} and {@link
+   * #paths}, so the walk can start again.
    */
   public Revwalk reset() {
     Native.check(git2().git_revwalk_reset(requireOpenPointer()));
+    forgetConfiguration();
     return this;
   }
 
   /** The next commit, or empty when the walk is over. */
   public Optional<Oid> next() {
+    if (paths.isEmpty()) {
+      Optional<Oid> next = nextWalked();
+      if (next.isEmpty()) {
+        forgetConfiguration();
+      }
+      return next;
+    }
+    if (simplified == null) {
+      List<Oid> walked = new ArrayList<>();
+      for (Optional<Oid> next = nextWalked(); next.isPresent(); next = nextWalked()) {
+        walked.add(next.orElseThrow());
+      }
+      simplified =
+          PathSimplification.shown(owner(), paths, firstParentOnly, walked, resolve(starts), resolve(bottoms))
+              .iterator();
+    }
+    if (simplified.hasNext()) {
+      return Optional.of(simplified.next());
+    }
+    forgetConfiguration();
+    return Optional.empty();
+  }
+
+  private Optional<Oid> nextWalked() {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment id = git2().git_oid$allocate(arena);
       int result = git2().git_revwalk_next(id, requireOpenPointer());
@@ -126,6 +203,45 @@ public final class Revwalk extends NativeHandle implements Iterable<Oid> {
       Native.check(result);
       return Optional.of(Native.toOidOrNull(id));
     }
+  }
+
+  private void forgetConfiguration() {
+    starts.clear();
+    bottoms.clear();
+    paths = List.of();
+    firstParentOnly = false;
+    simplified = null;
+  }
+
+  private static Set<Oid> resolve(List<Supplier<List<Oid>>> sources) {
+    Set<Oid> commits = new HashSet<>();
+    sources.forEach(source -> commits.addAll(source.get()));
+    return commits;
+  }
+
+  private List<Oid> commitOf(String revision) {
+    try (GitObject object = owner().revParse(revision);
+        Commit commit = object.peelToCommit()) {
+      return List.of(commit.id());
+    }
+  }
+
+  private List<Oid> commitsOfGlob(String full) {
+    return owner().referenceNames(full).stream().flatMap(reference -> commitOrNone(reference).stream()).toList();
+  }
+
+  private List<Oid> commitOrNone(String reference) {
+    try {
+      return commitOf(reference);
+    } catch (GitException notACommit) {
+      return List.of();
+    }
+  }
+
+  private static String fullGlob(String glob) {
+    String full = glob.startsWith("refs/") ? glob : "refs/" + glob;
+    boolean wildcard = glob.chars().anyMatch(c -> c == '?' || c == '*' || c == '[');
+    return wildcard ? full : full + (full.endsWith("/") ? "*" : "/*");
   }
 
   /** The remaining commits, read one at a time; it fails with a {@link GitException} if the walk does. */

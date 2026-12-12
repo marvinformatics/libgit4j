@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Runs the git CLI for the fixtures, isolated from the user's and the system's git configuration, so
@@ -60,13 +61,25 @@ final class GitCli {
     builder.redirectErrorStream(true);
     try {
       Process process = builder.start();
-      try (OutputStream stdin = process.getOutputStream()) {
-        stdin.write(input.getBytes(StandardCharsets.UTF_8));
-      }
+      AtomicReference<IOException> writeFailure = new AtomicReference<>();
+      Thread writer =
+          Thread.ofVirtual()
+              .start(
+                  () -> {
+                    try (OutputStream stdin = process.getOutputStream()) {
+                      stdin.write(input.getBytes(StandardCharsets.UTF_8));
+                    } catch (IOException e) {
+                      writeFailure.set(e);
+                    }
+                  });
       String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
       int exit = process.waitFor();
+      writer.join();
       if (exit != 0) {
         throw new IllegalStateException(command + " failed with " + exit + ":\n" + output);
+      }
+      if (writeFailure.get() != null) {
+        throw writeFailure.get();
       }
       return output.stripTrailing();
     } catch (IOException e) {

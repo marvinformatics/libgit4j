@@ -39,8 +39,9 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Walk a tree | `TreeWalk` with `setRecursive(true)` | `tree.walk(TreeWalkMode.PRE_ORDER, (root, entry) -> TreeWalkResult.OK)` |
 | File modes | `treeWalk.getFileMode()` | `entry.mode()`, such as `FileMode.BLOB_EXECUTABLE` or `FileMode.LINK` |
 | A path in a tree | `TreeWalk.forPath(repository, path, tree)` | `tree.getPath("src/main.c")`, `NOT_FOUND` if missing |
-| A file's contents at a commit | `TreeWalk.forPath(...)`, then `repository.open(walk.getObjectId(0)).getBytes()` | `try (GitObject file = repository.revParse("HEAD:src/main.c"); Blob blob = file.peelToBlob())`, then `blob.content()`; or `repository.findBlob(entry.id())` ([example](examples.md#revisions)) |
+| A file's contents at a commit | `TreeWalk.forPath(...)`, then `repository.open(walk.getObjectId(0)).getBytes()` | `try (GitObject file = repository.revParse("HEAD:src/main.c"); Blob blob = file.peelToBlob())`, then `blob.content()`; or `repository.findBlob(entry.id())` ([example]({{ site.baseurl }}{% link examples.md %}#revisions)) |
 | Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
+| Log of paths | `git.log().addPath("src").call()` | `repository.revwalk().pushHead().paths(List.of("src"))`, with git's history simplification ([example]({{ site.baseurl }}{% link examples.md %}#status-and-history)) |
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
 | Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
 | Name a commit | `git.nameRev().add(id).addPrefix("refs/tags/").call().get(id)` | `repository.nameRev(id, new NameRevOptions().tags(true))`, an `Optional` |
@@ -94,8 +95,11 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Write a pack | `PackWriter.preparePack(...)`, `writePack(...)` | `try (PackBuilder pack = repository.packBuilder(); Revwalk walk = repository.revwalk().pushGlob("*"))`, then `pack.insertWalk(walk).write()` |
 | Stage files | `git.add().addFilepattern(".").call()` | `index.addAll()`, or `index.addAll(pathspecs)`, then `index.write()` |
 | Unstage a file | `git.rm().setCached(true).addFilepattern(path).call()` | `index.removePath(path)` |
+| Stage tracked changes | `git.add().setUpdate(true).addFilepattern(".").call()` | `index.updateAll(List.of())`, then `index.write()` |
+| Index entries | `DirCache.getEntryCount()`, `getEntry(path)`, `DirCacheEditor` with a `PathEdit` | `index.entries()`, `entry(path)`, `entry(path, stage)`; `add(new IndexEntry(path, id, mode))`, `remove(path, stage)`, then `index.write()` ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
 | Identity | `new PersonIdent(name, email, instant, zone)` | `new Signature(name, email, offsetDateTime)`, `Signature.now(name, email)` |
 | Commit | `git.commit().setMessage(m).setAuthor(p).setCommitter(p).call()` | `repository.commit("HEAD", author, committer, m, index.writeTree(), parents)` |
+| Amend | `git.commit().setAmend(true).setMessage(m).call()` | `head.amend("HEAD", null, committer, m, index.writeTree())` on the `Commit` HEAD peels to; `null` keeps the old value ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
 | Write a tree without the index | `ObjectInserter`, `TreeFormatter` | `repository.blob(bytes)`, `repository.treeBuilder()` |
 | Create a branch | `git.branchCreate().setName("feature").setStartPoint(id).call()` | `repository.branch("feature", id, false)` |
 | List branches | `git.branchList().setListMode(ListMode.ALL).call()` | `repository.branches(null)`, or `BranchType.LOCAL`, `BranchType.REMOTE` |
@@ -171,9 +175,6 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 
 - SSH keys and credentials through the API. `ssh://` and scp-style URLs run
   the system `ssh`, which uses its own keys, agent and `known_hosts`
-- Amend a commit
-- Inspect or update index entries
-- Log limited to paths
 - Interactive rebase: squash, fixup, reword and edit
 - Apply a patch
 - Archive
