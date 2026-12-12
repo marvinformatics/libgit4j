@@ -10,6 +10,7 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -44,7 +45,6 @@ final class Archiver {
   private final Repository treeView;
   private final Path directories;
   private final ArchiveOptions options;
-  private final Set<String> matchedPaths = new HashSet<>();
 
   private Archiver(Repository treeView, Path directories, ArchiveOptions options) {
     this.treeView = treeView;
@@ -61,12 +61,30 @@ final class Archiver {
         time = peeled.committer().when().toInstant();
       }
     }
-    Path directories = createTemporaryDirectory();
-    try (Tree tree = treeish.peelToTree();
-        Repository treeView = treeView(repository, tree, directories)) {
+    try (Tree tree = treeish.peelToTree()) {
+      requireSafeNamesAndEveryPath(tree, options);
+      Path directories = createTemporaryDirectory();
+      try {
+        write(repository, tree, directories, out, options, time, commit);
+      } catch (RuntimeException failure) {
+        Directories.cleanUpAfter(failure, () -> Directories.removeWhatWasCreated(directories, false));
+        throw failure;
+      }
+      Directories.removeWhatWasCreated(directories, false);
+    }
+  }
+
+  private static void write(
+      Repository repository,
+      Tree tree,
+      Path directories,
+      OutputStream out,
+      ArchiveOptions options,
+      Instant time,
+      Oid commit) {
+    try (Repository treeView = treeView(repository, tree, directories)) {
       Archiver archiver = new Archiver(treeView, directories, options);
       List<Entry> entries = archiver.entriesOf(tree);
-      archiver.requireEveryPathMatched();
       switch (options.format()) {
         case TAR -> archiver.writeAll(new TarArchiveWriter(out, time, commit), entries);
         case TGZ -> {
@@ -78,8 +96,41 @@ final class Archiver {
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);
-    } finally {
-      Directories.removeWhatWasCreated(directories, false);
+    }
+  }
+
+  private static void requireSafeNamesAndEveryPath(Tree tree, ArchiveOptions options) {
+    Set<String> matched = new HashSet<>();
+    List<String> unsafe = new ArrayList<>();
+    tree.walk(
+        TreeWalkMode.PRE_ORDER,
+        (parent, entry) -> {
+          String name = entry.name();
+          String path = parent + name;
+          if (name.isEmpty() || name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\")) {
+            unsafe.add(path);
+            return TreeWalkResult.ABORT;
+          }
+          for (String wanted : options.paths()) {
+            String trimmed = wanted.endsWith("/") ? wanted.substring(0, wanted.length() - 1) : wanted;
+            if (path.equals(trimmed) || path.startsWith(trimmed + "/")) {
+              matched.add(wanted);
+            }
+          }
+          return TreeWalkResult.OK;
+        });
+    if (!unsafe.isEmpty()) {
+      throw new GitException(
+          ErrorCode.INVALID,
+          ErrorClass.TREE,
+          "Tree entry '" + unsafe.getFirst() + "' is not a safe path component; libgit4j does not archive it",
+          false);
+    }
+    for (String wanted : options.paths()) {
+      if (!matched.contains(wanted)) {
+        throw new GitException(
+            ErrorCode.NOT_FOUND, ErrorClass.INVALID, "pathspec '" + wanted + "' did not match any files", false);
+      }
     }
   }
 
@@ -162,26 +213,13 @@ final class Archiver {
     if (options.paths().isEmpty()) {
       return true;
     }
-    boolean selected = false;
     for (String wanted : options.paths()) {
       String trimmed = wanted.endsWith("/") ? wanted.substring(0, wanted.length() - 1) : wanted;
-      if (path.equals(trimmed) || path.startsWith(trimmed + "/")) {
-        matchedPaths.add(wanted);
-        selected = true;
-      } else if (directory && trimmed.startsWith(path + "/")) {
-        selected = true;
+      if (path.equals(trimmed) || path.startsWith(trimmed + "/") || directory && trimmed.startsWith(path + "/")) {
+        return true;
       }
     }
-    return selected;
-  }
-
-  private void requireEveryPathMatched() {
-    for (String wanted : options.paths()) {
-      if (!matchedPaths.contains(wanted)) {
-        throw new GitException(
-            ErrorCode.NOT_FOUND, ErrorClass.INVALID, "pathspec '" + wanted + "' did not match any files", false);
-      }
-    }
+    return false;
   }
 
   private void writeAll(ArchiveWriter writer, List<Entry> entries) throws IOException {
@@ -220,13 +258,26 @@ final class Archiver {
     }
   }
 
+  private void createDirectoryIfRepresentable(String path) {
+    Path directory;
+    try {
+      directory = directories.resolve(path).normalize();
+    } catch (InvalidPathException unrepresentable) {
+      return;
+    }
+    if (!directory.startsWith(directories)) {
+      throw new IllegalStateException(path + " resolves outside " + directories);
+    }
+    try {
+      Files.createDirectories(directory);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
   private boolean exportIgnored(String path, boolean directory) {
     if (directory) {
-      try {
-        Files.createDirectories(directories.resolve(path));
-      } catch (IOException e) {
-        throw new UncheckedIOException(e);
-      }
+      createDirectoryIfRepresentable(path);
     }
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment options = git2().git_attr_options$allocate(arena);

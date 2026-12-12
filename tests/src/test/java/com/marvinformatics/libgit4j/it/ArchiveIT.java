@@ -137,6 +137,44 @@ class ArchiveIT {
   }
 
   @Test
+  void refusesATreeWithADotDotEntryBeforeCreatingAnything() {
+    String escaped = "libgit4j-escaped-" + System.nanoTime();
+    String inner = mktree("040000 tree " + mktree("100644 blob " + blob("x\n") + "\tf") + "\t" + escaped);
+    String tree = mktree("040000 tree " + inner + "\t..");
+
+    assertThatThrownBy(() -> archive(tree, new ArchiveOptions()))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+        .hasMessageContaining("'..'");
+    assertThat(Path.of(System.getProperty("java.io.tmpdir")).resolve(escaped)).doesNotExist();
+  }
+
+  @Test
+  void archivesADirectoryNamedWithAColonLikeGit() throws IOException {
+    String file = "100644 blob " + blob("kept\n");
+    String colon = mktree(file + "\tkept\n" + file + "\tdrop.log");
+    String tree =
+        mktree(
+            "100644 blob " + blob("*.log export-ignore\n") + "\t.gitattributes\n040000 tree " + colon + "\ta:b");
+
+    byte[] ours = archive(tree, new ArchiveOptions());
+
+    assertThat(tarEntries(withoutTimes(ours))).isEqualTo(tarEntries(withoutTimes(gitArchive("--format=tar", tree))));
+    assertThat(tarEntries(ours))
+        .anyMatch(entry -> entry.contains(" a:b/kept "))
+        .noneMatch(entry -> entry.contains("drop.log"));
+  }
+
+  @Test
+  void archivesAPathUnderAnExportIgnoredDirectoryAsNothingLikeGit() throws IOException {
+    ArchiveOptions options = new ArchiveOptions().paths(List.of("private/key"));
+
+    byte[] ours = archive("HEAD", options);
+
+    assertThat(ours).isEqualTo(gitArchive("--format=tar", "HEAD", "private/key"));
+    assertThat(tarEntries(ours)).noneMatch(entry -> entry.contains("private"));
+  }
+
+  @Test
   void writesTheTarOfATreeWithoutACommitComment() throws IOException {
     String tree = git(workTree, "rev-parse", "HEAD^{tree}");
 
@@ -204,8 +242,15 @@ class ArchiveIT {
   }
 
   private void stage(String mode, String path, String content) {
-    String blob = gitWithInput(workTree, content, "hash-object", "-w", "--stdin");
-    git(workTree, "update-index", "--add", "--cacheinfo", mode + "," + blob + "," + path);
+    git(workTree, "update-index", "--add", "--cacheinfo", mode + "," + blob(content) + "," + path);
+  }
+
+  private String blob(String content) {
+    return gitWithInput(workTree, content, "hash-object", "-w", "--stdin");
+  }
+
+  private String mktree(String entries) {
+    return gitWithInput(workTree, entries + "\n", "mktree");
   }
 
   private byte[] archive(String revision, ArchiveOptions options) {
