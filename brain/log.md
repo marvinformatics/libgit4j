@@ -650,5 +650,6 @@ Append-only. One entry per ingest, newest last.
   auto-bump.
 - The four earlier #76 items (upload timeout, the store in the common dir,
   batches of 100, `credentialsFor`'s Javadoc) were fixed in round 2 and
-  checked with their ITs in round 3, so
-  [LFS module](decisions/lfs-module.md) lists only round 4's.
+  checked with their ITs in round 3, where they passed review.
+  [LFS module](decisions/lfs-module.md) lists them as passed and leaves
+  only round 4's still to fix.

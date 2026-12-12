@@ -237,8 +237,9 @@ The option text was loose: diffs are in group 4. Then, 2026-12-12: "One
 extra agent to LFS". The split as the manager runs it:
 
 - **Agent A:** group 1, the snapshot-phase CI change, and SSH through
-  libssh2: the `libgit2/` PR with the build-option changes ([#96](https://github.com/marvinformatics/libgit4j/pull/96)), then
-  the key and host-key API (SSH PR 2); after it, linux-musl and the OpenSSL
+  libssh2: the `libgit2/` PR with the build-option changes
+  ([#96](https://github.com/marvinformatics/libgit4j/pull/96)), then the
+  key and host-key API (SSH PR 2); after it, linux-musl and the OpenSSL
   and libssh2 auto-bump.
 - **Agent B:** groups 2 to 6 and interactive rebase; group 3, then group 5
   and interactive rebase, moved here from agent A (manager's decision).

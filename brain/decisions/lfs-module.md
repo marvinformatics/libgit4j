@@ -15,6 +15,7 @@ sources:
   - https://github.com/OpenFeign/feign/issues/2734
   - manager 2026-12-12 on #76's re-review
   - https://github.com/marvinformatics/libgit4j/pull/88
+  - manager 2026-12-12 on #76's round-4 review
 ---
 
 # LFS is an opt-in module with a Feign client, active through ServiceLoader
@@ -87,12 +88,19 @@ sources:
 ## What #76 builds
 
 [#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, has
-changes requested, which agent C takes next. The oid trust
-fix, the extension start rules and the size check above passed review:
-`LocalStore` rejects anything but 64 lowercase hex, only batch answers
-matching the requested oid and size are acted on, an IT covers a hostile
-path, and the first extension failure is cached and rethrown without the
-class lock. It builds:
+changes requested, which agent C takes next. These passed review:
+
+- the oid trust fix, the extension start rules and the size check above:
+  `LocalStore` rejects anything but 64 lowercase hex, only batch answers
+  matching the requested oid and size are acted on, an IT covers a hostile
+  path, and the first extension failure is cached and rethrown without the
+  class lock;
+- uploads with no 60 s total timeout (batch, verify and download keep
+  60 s), the store in the common dir (`.git/lfs/objects`), batch requests in
+  chunks of 100, and `PushContext.credentialsFor`'s Javadoc matching its
+  behaviour, each with its ITs.
+
+It builds:
 
 - the opt-in `libgit4j-lfs` module: Feign 13.19 on the JDK HttpClient,
   Gson 2.15.0, extensions found through `ServiceLoader`;
