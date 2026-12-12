@@ -10,10 +10,17 @@ if [[ $# -ne 3 ]]; then
 fi
 
 group="$1" artifact="$2" version="$3"
+url="https://repo1.maven.org/maven2/${group//.//}/${artifact}/${version}/"
 page="$(mktemp)"
-status="$(curl -sL --retry 3 -o "${page}" -w '%{http_code}' "https://repo1.maven.org/maven2/${group//.//}/${artifact}/${version}/")"
+trap 'rm -f "${page}"' EXIT
+status="$(curl -sL --retry 3 -o "${page}" -w '%{http_code}' "${url}")"
 case "${status}" in
-  200) grep -o 'href="[^"/]*"' "${page}" | sed -e 's/^href="//' -e 's/"$//' ;;
+  200)
+    if ! grep -o 'href="[^"/]*"' "${page}" | sed -e 's/^href="//' -e 's/"$//'; then
+      echo "::error::Maven Central answered ${url} with a page that lists no files." >&2
+      exit 1
+    fi
+    ;;
   404) ;;
   *)
     echo "::error::Maven Central answered HTTP ${status} for ${group}:${artifact}:${version}, so what it has is unknown." >&2

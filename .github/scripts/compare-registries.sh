@@ -52,7 +52,11 @@ fetch() {
   else
     download="$(mktemp)"
     status="$(curl -sL --retry 3 -o "${download}" -w '%{http_code}' "${central}${file}")"
-    [[ "${status}" == 200 ]] && mv "${download}" "${target}"
+    if [[ "${status}" == 200 ]]; then
+      mv "${download}" "${target}"
+    else
+      rm -f "${download}"
+    fi
     echo "${status}"
   fi
 }
