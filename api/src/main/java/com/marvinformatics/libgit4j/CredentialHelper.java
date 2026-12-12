@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.lang.ProcessBuilder.Redirect;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.nio.charset.StandardCharsets;
@@ -90,7 +91,7 @@ final class CredentialHelper {
   }
 
   private static Optional<Credential> run(String request, Path directory, Map<String, String> inherited) {
-    ProcessBuilder builder = new ProcessBuilder(COMMAND).directory(directory.toFile());
+    ProcessBuilder builder = new ProcessBuilder(COMMAND).directory(directory.toFile()).redirectError(Redirect.DISCARD);
     Map<String, String> environment = builder.environment();
     environment.clear();
     environment.putAll(inherited);
@@ -105,7 +106,6 @@ final class CredentialHelper {
     }
     try {
       CompletableFuture<String> stdout = readInBackground(process.getInputStream());
-      readInBackground(process.getErrorStream());
       try (OutputStream stdin = process.getOutputStream()) {
         stdin.write(request.getBytes(StandardCharsets.UTF_8));
       } catch (IOException exitedEarly) {
@@ -159,7 +159,7 @@ final class CredentialHelper {
       try (stream) {
         read.complete(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
       } catch (IOException e) {
-        read.complete("");
+        read.completeExceptionally(e);
       }
     });
     return read;

@@ -102,8 +102,8 @@ public final class Git implements AutoCloseable {
 
   /**
    * {@code git submodule status}: the submodules, whose {@link Submodule#init} is {@code git
-   * submodule init}; change {@code submodule.<name>.url} in {@code repo().config()} between that and
-   * {@link #submoduleUpdate()}.
+   * submodule init}; {@link Submodule#setUrl} before {@link #submoduleUpdate()} changes where it
+   * clones from.
    */
   public List<Submodule> submodules() {
     return repository.submodules();
@@ -113,8 +113,7 @@ public final class Git implements AutoCloseable {
    * {@code git submodule update --init}, run at once: initializes each submodule not yet initialized,
    * clones or fetches it and checks out the commit this repository records, with the credentials and
    * {@link FetchOptions} this {@code Git} was built with; without recursing. To change a submodule's
-   * URL first, {@link Submodule#init} it and set {@code submodule.<name>.url} in {@code
-   * repo().config()}.
+   * URL first, call its {@link Submodule#setUrl}.
    *
    * @throws GitException as {@link Submodule#update(FetchOptions)} does
    */

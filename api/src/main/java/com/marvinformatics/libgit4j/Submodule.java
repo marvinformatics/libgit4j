@@ -12,6 +12,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -63,6 +64,27 @@ public final class Submodule {
   public Optional<Oid> workTreeId() {
     return Optional.ofNullable(
         withLookedUpSubmodule(sm -> Native.toOidOrNull(git2().git_submodule_wd_id(sm))));
+  }
+
+  /**
+   * {@code git config submodule.<name>.url <url>}: the URL the next {@link #update} clones from,
+   * written to the repository's own config after {@link #init} if the submodule is not initialized
+   * yet, so a later {@code init} or {@link Git#submoduleUpdate()} keeps it. {@code .gitmodules} is
+   * untouched, unlike git2-rs {@code Repository::submodule_set_url} ({@code git_submodule_set_url}),
+   * which writes there. A submodule already cloned keeps fetching from its own {@code origin}, as
+   * with git.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if the repository has no such submodule
+   */
+  public void setUrl(String url) {
+    Objects.requireNonNull(url, "url");
+    String key = "submodule." + name + ".url";
+    try (Config config = repository.config()) {
+      if (config.get(key).isEmpty()) {
+        init(false);
+      }
+      config.set(key, url);
+    }
   }
 
   /** {@code git submodule init}, replacing a configured URL only if {@code overwrite}. */

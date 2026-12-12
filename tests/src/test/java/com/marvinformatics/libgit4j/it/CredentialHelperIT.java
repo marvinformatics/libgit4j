@@ -8,6 +8,7 @@ import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.Git;
 import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.PushOptions;
 import com.marvinformatics.libgit4j.Signature;
 import com.marvinformatics.libgit4j.Tags;
 import java.io.IOException;
@@ -70,6 +71,19 @@ class CredentialHelperIT {
     try (Git git = Git.local().withIdentity(JANE).clone(url, clone)) {
       git.commit().allowEmpty().message("two").call();
       git.push();
+
+      assertThat(git(served.resolve(REPOSITORY), "rev-parse", "main")).isEqualTo(git.head().toString());
+    }
+  }
+
+  @Test
+  void pushesWithTheGlobalHelperWhenThePushHasItsOwnFetchOptions() {
+    configure(globalConfig, "store --file=" + forwardSlashes(storedCredentials(PASSWORD)));
+    PushOptions noTags = new PushOptions().fetchOptions(new FetchOptions().tags(Tags.NONE));
+
+    try (Git git = Git.local().withIdentity(JANE).clone(url, scratch.resolve("clone"))) {
+      git.commit().allowEmpty().message("two").call();
+      git.push(noTags);
 
       assertThat(git(served.resolve(REPOSITORY), "rev-parse", "main")).isEqualTo(git.head().toString());
     }
