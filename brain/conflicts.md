@@ -13,6 +13,10 @@ they came from; typed messages carry their time (UTC).
 
 ## Open, needs the owner
 
+None.
+
+## Resolved
+
 ### Fold `Index` into `Repository`, or keep the git2-rs-shaped core
 
 - Root AGENTS.md, API rules: "The core is git2-rs-shaped. LibGit2Sharp-style
@@ -25,10 +29,13 @@ they came from; typed messages carry their time (UTC).
 
   Can you make me a proposal for that?!"
 
-Pending: the manager is writing the proposal and asking the owner in a
-dialog. Nothing changes until the answer.
+- Dialog, 2026-12-12: "Separate Git facade", then "Overload constructor.
+  User might just use whatever is on environment or set details."
 
-## Resolved
+**Resolution (owner, 2026-12-12):** git-style commands go in a separate
+`Git` facade layered over the git2-rs core; `Index` stays a class and
+`Repository` keeps its core, so the AGENTS.md rule stands unchanged. See
+[Git facade](decisions/git-facade.md).
 
 ### Snapshots to GitHub Packages only, or every libgit4j-libgit2 to Central
 
