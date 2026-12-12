@@ -3,6 +3,9 @@ package com.marvinformatics.libgit4j;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.net.URL;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -60,6 +63,35 @@ class ExtensionsTest {
     assertThat(discovery[0].run()).isTrue();
     assertThat(nestedRun).isFalse();
     assertThat(discovery[0].run()).isTrue();
+  }
+
+  @Test
+  void discoveryNeverAsksTheThreadsContextClassLoader() {
+    AtomicInteger contextLookups = new AtomicInteger();
+    ClassLoader recording =
+        new ClassLoader(null) {
+          @Override
+          public Enumeration<URL> getResources(String name) throws IOException {
+            contextLookups.incrementAndGet();
+            return super.getResources(name);
+          }
+
+          @Override
+          protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            contextLookups.incrementAndGet();
+            return super.loadClass(name, resolve);
+          }
+        };
+    Thread thread = Thread.currentThread();
+    ClassLoader original = thread.getContextClassLoader();
+    thread.setContextClassLoader(recording);
+    try {
+      Extensions.onTheApisClassLoader().stream().forEach(provider -> provider.type());
+    } finally {
+      thread.setContextClassLoader(original);
+    }
+
+    assertThat(contextLookups).hasValue(0);
   }
 
   private static final class Failing implements Extension {

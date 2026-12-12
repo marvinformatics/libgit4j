@@ -15,9 +15,13 @@ import java.util.function.Supplier;
 final class Extensions {
 
   private static final List<Extension> STARTED = new CopyOnWriteArrayList<>();
-  private static final Discovery DISCOVERY = new Discovery(() -> ServiceLoader.load(Extension.class));
+  private static final Discovery DISCOVERY = new Discovery(Extensions::onTheApisClassLoader);
 
   private Extensions() {}
+
+  static ServiceLoader<Extension> onTheApisClassLoader() {
+    return ServiceLoader.load(Extension.class, Extension.class.getClassLoader());
+  }
 
   /**
    * Starts the discovered extensions the first time; false while an extension's own {@code start()}

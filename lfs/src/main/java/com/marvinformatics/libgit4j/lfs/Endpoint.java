@@ -2,19 +2,16 @@ package com.marvinformatics.libgit4j.lfs;
 
 import com.marvinformatics.libgit4j.Blob;
 import com.marvinformatics.libgit4j.Config;
-import com.marvinformatics.libgit4j.Delta;
-import com.marvinformatics.libgit4j.Diff;
-import com.marvinformatics.libgit4j.DiffDelta;
-import com.marvinformatics.libgit4j.DiffOptions;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitObject;
+import com.marvinformatics.libgit4j.Index;
+import com.marvinformatics.libgit4j.IndexEntry;
 import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Repository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -79,15 +76,13 @@ final class Endpoint {
 
   /** The {@code .lfsconfig} blob staged in the index, else the one in {@code HEAD}, as git-lfs reads it. */
   private static Optional<Oid> committedLfsConfig(Repository repository) {
-    Optional<Oid> headTree = idOf(repository, "HEAD^{tree}");
-    try (Diff staged = repository.diffTreeToIndex(headTree.orElse(null), new DiffOptions().pathspecs(List.of(LFS_CONFIG)))) {
-      for (DiffDelta delta : staged.deltas()) {
-        if (delta.status() != Delta.DELETED && delta.newFile().path().equals(LFS_CONFIG)) {
-          return Optional.of(delta.newFile().id());
-        }
+    try (Index index = repository.index()) {
+      Optional<Oid> staged = index.entry(LFS_CONFIG).map(IndexEntry::id);
+      if (staged.isPresent()) {
+        return staged;
       }
     }
-    return headTree.isPresent() ? idOf(repository, "HEAD:" + LFS_CONFIG) : Optional.empty();
+    return idOf(repository, "HEAD:" + LFS_CONFIG);
   }
 
   private static Optional<Oid> idOf(Repository repository, String revision) {

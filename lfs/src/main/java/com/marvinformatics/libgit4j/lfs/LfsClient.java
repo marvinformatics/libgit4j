@@ -128,8 +128,9 @@ final class LfsClient {
   void download(Pointer pointer, LocalStore store) throws IOException {
     Action action = action(batch("download", List.of(pointer)).get(pointer), "download")
         .orElseThrow(() -> new IOException("Git LFS server gave no download for object " + pointer.oid()));
+    URI href = httpHrefNamingOnlyTheObject(action, pointer);
     Map<String, String> headers = headers(action);
-    try (Response response = call(() -> api.download(URI.create(action.href()), headers, options(headers)));
+    try (Response response = call(() -> api.download(href, headers, options(headers)));
         InputStream body = response.body() == null ? InputStream.nullInputStream() : response.body().asInputStream()) {
       if (response.status() / 100 != 2) {
         throw failure(response);
@@ -164,19 +165,22 @@ final class LfsClient {
                 + MAX_UPLOAD_SIZE + " bytes, as Feign sends a request body from one byte array ("
                 + FEIGN_STREAMING_ISSUE + ")");
       }
+      URI uploadHref = httpHrefNamingOnlyTheObject(upload.get(), pointer);
+      Optional<Action> verify = action(entry.getValue(), "verify");
+      Optional<URI> verifyHref =
+          verify.isPresent() ? Optional.of(httpHrefNamingOnlyTheObject(verify.get(), pointer)) : Optional.empty();
       Map<String, String> uploadHeaders = headers(upload.get());
       byte[] content = Files.readAllBytes(store.path(pointer.oid()));
       Duration uploadTimeout = activityTimeout.plusSeconds(content.length / SLOWEST_UPLOAD_BYTES_PER_SECOND);
       call(() -> {
-        api.upload(URI.create(upload.get().href()), uploadHeaders, content, options(uploadHeaders, uploadTimeout));
+        api.upload(uploadHref, uploadHeaders, content, options(uploadHeaders, uploadTimeout));
         return null;
       });
-      Optional<Action> verify = action(entry.getValue(), "verify");
       if (verify.isPresent()) {
         Map<String, String> verifyHeaders = headers(verify.get());
         LfsObject verified = new LfsObject(pointer.oid(), pointer.size());
         call(() -> {
-          api.verify(URI.create(verify.get().href()), verifyHeaders, verified, options(verifyHeaders));
+          api.verify(verifyHref.get(), verifyHeaders, verified, options(verifyHeaders));
           return null;
         });
       }
@@ -237,6 +241,27 @@ final class LfsClient {
           "cannot reach the Git LFS server" + origin.map(at -> " at " + at).orElse("") + ": "
               + reason.getClass().getName() + (message == null || URL.matcher(message).find() ? "" : ": " + message),
           new IOException(reason.getClass().getName() + (e.status() > 0 ? ", HTTP " + e.status() : "")));
+    } catch (IllegalArgumentException e) {
+      throw new IOException(
+          "cannot send a request to the Git LFS server" + origin(endpoint).map(at -> " at " + at).orElse("") + ": "
+              + e.getClass().getName());
+    }
+  }
+
+  private static URI httpHrefNamingOnlyTheObject(Action action, Pointer pointer) throws IOException {
+    Optional<URI> href = Optional.ofNullable(action.href()).flatMap(LfsClient::parseUri);
+    String scheme = href.map(URI::getScheme).orElse("");
+    if (("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) && href.get().getHost() != null) {
+      return href.get();
+    }
+    throw new IOException("Git LFS server gave an invalid href for object " + pointer.oid());
+  }
+
+  private static Optional<URI> parseUri(String text) {
+    try {
+      return Optional.of(new URI(text));
+    } catch (URISyntaxException e) {
+      return Optional.empty();
     }
   }
 

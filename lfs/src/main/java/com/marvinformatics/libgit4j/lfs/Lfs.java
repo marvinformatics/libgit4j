@@ -1,8 +1,6 @@
 package com.marvinformatics.libgit4j.lfs;
 
-import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.Extension;
-import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.Libgit4j;
 import com.marvinformatics.libgit4j.PushContext;
 import java.io.IOException;
@@ -29,7 +27,8 @@ public final class Lfs implements Extension {
   /**
    * Starts Git LFS when {@code ServiceLoader} cannot find it; does nothing if it has started.
    *
-   * @throws GitException {@link ErrorCode#EXISTS} if another filter named {@code lfs} is registered
+   * @throws IllegalStateException if Git LFS cannot start, such as when another filter named
+   *     {@code lfs} is registered: then its cause is a {@code GitException} of code {@code EXISTS}
    */
   public static void register() {
     Libgit4j.registerExtension(new Lfs());

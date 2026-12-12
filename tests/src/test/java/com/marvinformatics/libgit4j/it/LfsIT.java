@@ -28,6 +28,7 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -371,6 +372,127 @@ class LfsIT {
   }
 
   @Test
+  void aPushUploadsTheObjectsOfACommitWhoseAttributesALaterPushedCommitRemoved() {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    git(workTree, "rm", "-q", "--cached", ".gitattributes");
+    git(workTree, "commit", "-q", "-m", "drop the attributes, keep the pointer");
+
+    push(bare.toString(), new FetchOptions());
+
+    assertThat(lfs.objects()).containsOnlyKeys(oid);
+  }
+
+  @Test
+  void aPushUploadsWhenOnlyInfoAttributesMentionsLfs() throws IOException {
+    assertAPushUploadsWhenOnlyThisFileMentionsLfs(plain -> plain.resolve(".git/info/attributes"));
+  }
+
+  @Test
+  void aPushUploadsWhenOnlyTheUsersXdgAttributesFileMentionsLfs() throws IOException {
+    assertAPushUploadsWhenOnlyThisFileMentionsLfs(
+        plain -> IsolatedGitConfig.HOME.resolve(".config").resolve("git").resolve("attributes"));
+  }
+
+  @Test
+  void aPushUploadsWhenOnlyTheCoreAttributesFileMentionsLfs() throws IOException {
+    assertAPushUploadsWhenOnlyThisFileMentionsLfs(
+        plain -> {
+          Path file = directory.resolve("lfs-attributes");
+          git(plain, "config", "core.attributesFile", file.toString());
+          return file;
+        });
+  }
+
+  @Test
+  void aPushUploadsWhenOnlyAnUntrackedGitattributesMentionsLfs() throws IOException {
+    assertAPushUploadsWhenOnlyThisFileMentionsLfs(plain -> plain.resolve(".gitattributes"));
+  }
+
+  private void assertAPushUploadsWhenOnlyThisFileMentionsLfs(Function<Path, Path> attributesFile) throws IOException {
+    Path plain = directory.resolve("plain");
+    Repository.init(plain, new InitOptions().objectFormat(format).initialBranch("main")).close();
+    Path file = attributesFile.apply(plain);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, "*.bin filter=lfs diff=lfs merge=lfs -text\n");
+    try {
+      Files.write(plain.resolve("data.bin"), content);
+      try (Repository repository = Repository.open(plain);
+          Index index = repository.index()) {
+        index.addPath("data.bin");
+        index.write();
+      }
+      git(plain, "commit", "-q", "-m", "data under attributes outside the tree");
+      git(plain, "config", "lfs.url", lfsEndpoint());
+
+      try (Repository repository = Repository.open(plain);
+          Remote remote = repository.remoteAnonymous(bare.toString())) {
+        remote.push(List.of("refs/heads/main:refs/heads/main"), new FetchOptions());
+      }
+
+      assertThat(git(plain, "cat-file", "-p", "HEAD:data.bin") + "\n").isEqualTo(pointer());
+      assertThat(lfs.objects()).containsOnlyKeys(oid);
+    } finally {
+      Files.delete(file);
+    }
+  }
+
+  @Test
+  void anUploadHeaderTheHttpClientRejectsFailsThePushWithoutNamingItsValue() {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    lfs.giveUploadHeaderJson("s3cret\\u0100token");
+
+    assertThatThrownBy(() -> push(bare.toString(), new FetchOptions()))
+        .isInstanceOf(GitException.class)
+        .satisfies(e -> assertThat(messagesOf(e)).doesNotContain("s3cret", "X-Injected", "token"))
+        .rootCause()
+        .isInstanceOf(IOException.class)
+        .hasMessageStartingWith("cannot send a request to the Git LFS server at http://")
+        .hasMessageEndingWith(": " + IllegalArgumentException.class.getName());
+    assertThat(lfs.requests()).containsExactly("POST /" + REPOSITORY + "/info/lfs/objects/batch upload");
+    assertThat(git(bare, "for-each-ref")).isEmpty();
+  }
+
+  @Test
+  void anUploadOrVerifyHrefThatIsNotAnHttpUrlFailsThePushWithoutNamingIt() {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+
+    for (String operation : List.of("upload", "verify")) {
+      lfs.giveHref(operation, "file:///etc/passwd?token=s3cret");
+
+      assertThatThrownBy(() -> push(bare.toString(), new FetchOptions()))
+          .isInstanceOf(GitException.class)
+          .satisfies(e -> assertThat(messagesOf(e)).doesNotContain("passwd", "s3cret"))
+          .rootCause()
+          .hasMessage("Git LFS server gave an invalid href for object " + oid);
+      lfs.giveRealHref(operation);
+    }
+    assertThat(lfs.requests()).allMatch(request -> request.startsWith("POST ") && request.endsWith(" upload"));
+    assertThat(lfs.objects()).isEmpty();
+    assertThat(git(bare, "for-each-ref")).isEmpty();
+  }
+
+  @Test
+  void aDownloadHrefThatIsNotAnHttpUrlFailsWithoutNamingIt() throws IOException {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    lfs.objects().put(oid, content);
+    Files.delete(workTree.resolve(".git/lfs/objects/" + oid.substring(0, 2) + "/" + oid.substring(2, 4) + "/" + oid));
+
+    for (String href : List.of("file:///etc/passwd", "http://[not-a-host/secret?token=s3cret", "/objects/relative", "")) {
+      lfs.giveHref("download", href);
+      Files.deleteIfExists(workTree.resolve("data.bin"));
+
+      try (Repository repository = Repository.open(workTree)) {
+        assertThatThrownBy(() -> repository.checkoutHead(new CheckoutOptions().force(true)))
+            .isInstanceOf(GitException.class)
+            .satisfies(e -> assertThat(messagesOf(e)).doesNotContain("passwd", "not-a-host", "s3cret", "relative"))
+            .rootCause()
+            .hasMessage("Git LFS server gave an invalid href for object " + oid);
+      }
+    }
+    assertThat(lfs.requests()).allMatch(request -> request.startsWith("POST "));
+  }
+
+  @Test
   void aRequestCarryingCredentialsFollowsNoRedirect() {
     git(workTree, "push", "-q", bare.toString(), "main:main");
     lfs.objects().put(oid, content);
@@ -481,6 +603,14 @@ class LfsIT {
         .hasMessageContaining("filter lfs failed to smudge data.bin")
         .rootCause()
         .hasMessage("Git LFS server cannot download object " + oid + ": 404 Object does not exist");
+  }
+
+  private static String messagesOf(Throwable failure) {
+    StringBuilder messages = new StringBuilder();
+    for (Throwable t = failure; t != null; t = t.getCause()) {
+      messages.append(t.getMessage()).append('\n');
+    }
+    return messages.toString();
   }
 
   private String lfsEndpoint() {

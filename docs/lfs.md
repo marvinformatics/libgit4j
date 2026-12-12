@@ -26,9 +26,12 @@ configure:
 ```
 
 libgit4j finds it with `ServiceLoader` when libgit2 starts, on the class path
-or the module path (module `com.marvinformatics.libgit4j.lfs`). Only when
-`ServiceLoader` cannot see it, as with some plugin class loaders, call
-`Lfs.register()` once.
+or the module path (module `com.marvinformatics.libgit4j.lfs`). The lookup
+uses libgit4j-api's own class loader, not the starting thread's context class
+loader, so which extensions start does not depend on which thread touches
+libgit2 first. When libgit4j-lfs sits in a child class loader that the api's
+loader cannot see, as with some plugin class loaders, call `Lfs.register()`
+once.
 
 From then on, in every repository:
 
@@ -72,8 +75,22 @@ Requests use the batch API and the `basic` transfer adapter, with each
 action's `href` and headers as the server gives them. A push asks about 100
 objects per batch request, git-lfs's default `lfs.transfer.batchSize`. Only
 answers for the objects asked about are acted on, so a server cannot make
-libgit4j read or write any other file. A download stops one byte past the
-object's size and fails, so a server cannot fill the disk.
+libgit4j read or write any other file. An `href` must be an absolute `http` or
+`https` URL; any other fails naming only the object. A download stops one byte
+past the object's size and fails, so a server cannot fill the disk.
+
+A push looks for pointers in every commit it sends, whatever the attributes say,
+as git-lfs's pre-push does. Attributes can come from a `.gitattributes` that was
+never committed, the index, `info/attributes` or the user's file, so skipping
+on them would risk pushing a pointer without its object.
+
+Checkout downloads each missing object on its own, with one batch request per
+file, as JGit's smudge does. libgit2 hands a filter one file at a time and never
+the set a checkout will touch. git-lfs batches only through the filter-process
+`delay` capability, which libgit2 lacks. Guessing the set, such as every
+pointer in `HEAD`, would download files a sparse or path-limited checkout never
+writes. Every request shares one HTTP client, so connections are reused across
+files.
 
 Batch requests, verifications and the response headers of downloads time out
 after `lfs.activitytimeout` seconds, 60 unless set; git-lfs's own default is
