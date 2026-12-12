@@ -36,7 +36,8 @@ as `4-SNAPSHOT`, and the api depends on that same snapshot. Every merge into
 `main` deploys `libgit4j-api` at `<revision>`, and a merge that builds a new
 libgit4j-libgit2 deploys it first. Nothing goes to Maven Central, and no
 `libgit2-v<version>` GitHub release or bump pull request is made. Releases
-already on Central, such as `2.0.0-rc.1-3`, stay as they are.
+already on Central, such as `2.0.0-rc.1-3`, stay as they are. Outside the
+phase, a merge deploys no snapshot.
 
 GitHub Packages asks for a token even for public packages. The parent pom
 declares it as the repository `github`, for snapshots only, so a build reads

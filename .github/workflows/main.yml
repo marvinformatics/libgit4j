@@ -48,7 +48,9 @@ jobs:
   api-snapshot:
     name: deploy the libgit4j-api snapshot to GitHub Packages
     needs: [build, libgit2-snapshot]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.libgit2-snapshot.result != 'failure' }}
+    if: >-
+      !cancelled() && needs.build.result == 'success' && endsWith(needs.build.outputs.version, '-SNAPSHOT')
+      && needs.libgit2-snapshot.result != 'failure'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -66,7 +68,7 @@ jobs:
       - name: Build the api jar, its sources and Javadoc, and its consumer POM, and deploy them
         run: |
           version="$(.github/scripts/pom-property.sh revision)"
-          ./mvnw -B -ntp install -Prelease -DskipTests -Dgpg.skip -pl api -am
+          ./mvnw -B -ntp install -Prelease -DskipTests -pl api -am
           files="${RUNNER_TEMP}/libgit4j-api"
           mkdir -p "${files}"
           cp api/target/libgit4j-api-"${version}"{.jar,-sources.jar,-javadoc.jar} "${files}/"

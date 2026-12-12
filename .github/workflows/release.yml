@@ -130,7 +130,7 @@ jobs:
       - name: Build the api jar, its sources and Javadoc, and its consumer POM
         if: needs.version.outputs.source == 'build'
         run: |
-          ./mvnw -B -ntp install -Prelease -DskipTests -Dgpg.skip -Drevision="${VERSION}" -pl api -am
+          ./mvnw -B -ntp install -Prelease -DskipTests -Drevision="${VERSION}" -pl api -am
           files="${RUNNER_TEMP}/libgit4j-api"
           mkdir -p "${files}"
           cp api/target/libgit4j-api-"${VERSION}"{.jar,-sources.jar,-javadoc.jar} "${files}/"
