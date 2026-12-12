@@ -708,3 +708,9 @@ Append-only. One entry per ingest, newest last.
   interactive rebase (squash, fixup, reword, edit) plus the #100 and #101
   follow-ups. The generator PR is prepared at `7-SNAPSHOT` and waits for
   musl.
+- [#76](https://github.com/marvinformatics/libgit4j/pull/76), the LFS
+  module and the api's `Extension` SPI, passed its round-5 review and
+  merged. Still open: #99 (the stream switch), the LFS follow-up (batched
+  downloads, the pre-push skip, `Index.entry`, and three should-fixes:
+  `register()`'s Javadoc, no `href` in exceptions, the `ServiceLoader`
+  class loader), and the release wiring.
