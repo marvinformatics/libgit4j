@@ -17,7 +17,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [The API's bar is JGit feature parity for now; the bindings expose everything](decisions/feature-complete.md)
 - [Bind every libgit2 symbol at all times](decisions/bind-and-wrap-everything.md)
 - [git2-rs-shaped core with LibGit2Sharp sugar on top](decisions/git2-rs-core.md)
-- [Git commands through a separate Git facade over the core](decisions/git-facade.md)
+- [The Git facade is the main public API, over the git2-rs core](decisions/git-facade.md)
 - [Follow the consensus of git2-rs, LibGit2Sharp, pygit2 and Rugged](decisions/follow-other-bindings.md)
 - [No JGit-compatible module](decisions/jgit-compat-dropped.md)
 - [LFS is an opt-in module with a Feign client](decisions/lfs-module.md)
