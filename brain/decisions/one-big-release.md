@@ -6,6 +6,7 @@ sources:
   - owner dialog 2026-12-10 "v0.1.0 after #15"
   - owner dialog 2026-12-11 "One big release"
   - owner dialog 2026-12-11 "Release 0.2.0 now (Recommended)"
+  - owner dialog 2026-12-12 "After the next PR (Recommended)"
   - https://github.com/marvinformatics/libgit4j/pull/20
   - https://github.com/marvinformatics/libgit4j/pull/29
 ---
@@ -23,6 +24,14 @@ sources:
   (Recommended)". The chosen option read: "Cut 0.2.0 from main today (write
   and read sides, NIO, publishing) and publish it to GitHub Packages. JGit
   parity moves to 0.3.0."
+- Dialog, 2026-12-12, told that every item on the JGit-parity list for 0.3.0
+  is merged (branches, tags, checkout and reset, merge, cherry-pick, revert,
+  rebase, stash, reflog, ls-remote and push options), SSH comes through
+  rc.1-3, interactive rebase is not included, and one small Windows
+  error-mapping PR is still coming: "After the next PR (Recommended)". The
+  chosen option read: "Wait for the last error-mapping PR, about an hour,
+  then cut v0.3.0 to Central and GitHub Packages with signatures checked on
+  both."
 
 ## How it is applied
 
@@ -32,9 +41,13 @@ sources:
   Packages. It goes to Central too, since "Release central and ghrc" (see
   [Central and GitHub Packages](central-and-github-packages.md)). `main`
   then moved to `0.3.0-SNAPSHOT` (#29).
-- 0.3.0 is now the one big release. It ships once every JGit example libgit2
-  can do works ([feature complete](feature-complete.md)), with no
-  intermediate API releases before it. The
+- 0.3.0 is now the one big release, with no intermediate API releases
+  before it: JGit parity ([feature complete](feature-complete.md)), with
+  interactive rebase deferred. #40 to #49 are merged; `v0.3.0` is cut once
+  #50 merges, against libgit4j-libgit2 rc.1-3 (#32), and goes to Central and
+  GitHub Packages with signatures checked on both. `docs/coming-from-jgit.md`
+  still lists other JGit tasks as not supported; see
+  [conflicts.md](../conflicts.md). The
   [master plan](../plan/master-plan.md) maps the areas.
 - libgit4j-libgit2 keeps its own cycle; see
   [libgit2 versioning](libgit2-versioning.md).

@@ -13,7 +13,27 @@ they came from; typed messages carry their time (UTC).
 
 ## Open, needs the owner
 
-None.
+### 0.3.0 is JGit parity, but JGit tasks libgit2 can do are still open
+
+- Dialog, 2026-12-11: "for libgit4j if it is feature compatible with jgit
+  examples that is fine", recorded as: every JGit example libgit2 can do
+  works ([feature complete](decisions/feature-complete.md)), and 0.3.0
+  "ships once every JGit example libgit2 can do works"
+  ([one big release](decisions/one-big-release.md)).
+- Dialog, 2026-12-12, told "Every item on the JGit-parity list for libgit4j
+  0.3.0 is merged" (branches, tags, checkout and reset, merge, cherry-pick,
+  revert, rebase, stash, reflog, ls-remote and push options; interactive
+  rebase not included): "After the next PR (Recommended)", that is, cut
+  v0.3.0 once #50 merges.
+- `docs/coming-from-jgit.md` on `main` (43a12ae) still lists, under "Not
+  supported yet", JGit tasks libgit2 has functions for, among them: read
+  trees and walk them, a file's contents at a commit, list remotes, remove a
+  remote or change its URL, fetch with prune, amend a commit, inspect or
+  update index entries, apply a patch, and signed commits.
+
+Not resolved here. The release order is recorded as given; whether 0.3.0
+means the list in the question or every JGit task libgit2 can do needs the
+owner.
 
 ## Resolved
 

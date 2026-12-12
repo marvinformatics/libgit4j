@@ -148,3 +148,20 @@ Append-only. One entry per ingest, newest last.
 - Correction to the "Release central and ghrc" entry above: v0.1.0 was never
   on Central, so it is to be published to Central for the first time, not
   re-published. The state pages say so.
+- Owner dialog, asked when to release 0.3.0 after #40 to #49 merged (JGit
+  parity list done, SSH through rc.1-3, interactive rebase not included, one
+  Windows error-mapping PR left): "After the next PR (Recommended)", that is,
+  cut v0.3.0 to Central and GitHub Packages, signatures checked on both, once
+  #50 merges. Recorded in [one big release](decisions/one-big-release.md) and
+  the [master plan](plan/master-plan.md), which also lists #40 to #50 and the
+  libgit2 behaviours found along the way: a stash of some paths resets the
+  whole work tree (#46), `REMOVE_UNTRACKED` needs no `FORCE` (#42), a
+  threshold of 0 means the default (#38), and WinHTTP's `GENERIC` for a 401
+  without credentials plus the default-credentials fallback (#49, #50).
+- Open in [conflicts.md](conflicts.md): `docs/coming-from-jgit.md` still lists
+  JGit tasks libgit2 can do (read trees, file at a commit, list remotes,
+  amend, fetch with prune, and others), while 0.3.0, recorded as every JGit
+  example libgit2 can do, is to be cut after #50. Raised with the manager.
+- Two review nits on
+  [identical artifacts and signatures](decisions/identical-artifacts-and-signatures.md):
+  the 0.1.0 bullet says "for the first time", and a long line is rewrapped.
