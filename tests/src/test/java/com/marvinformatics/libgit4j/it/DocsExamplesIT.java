@@ -82,11 +82,12 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.Parameter;
 
 /**
@@ -132,13 +133,6 @@ class DocsExamplesIT {
     token = Fixture.PASSWORD;
     commitId = fixture.history(format).middle();
     localSubmodule = fixture.localPath(Fixture.submoduleRepositoryName(format));
-  }
-
-  @AfterEach
-  void restoreProcessWideSettings() {
-    Libgit4j.setServerConnectTimeout(Libgit4j.DEFAULT_SERVER_CONNECT_TIMEOUT);
-    Libgit4j.setServerTimeout(Libgit4j.DEFAULT_SERVER_TIMEOUT);
-    IsolatedGitConfig.isolate();
   }
 
   @Test
@@ -256,6 +250,8 @@ class DocsExamplesIT {
     assertThat(lines).anyMatch(line -> line.startsWith("HEAD is now at "));
   }
 
+  @ResourceLock(RestoresProcessWideSettings.LOCK)
+  @ExtendWith(RestoresProcessWideSettings.class)
   @Test
   void setServerTimeouts() {
     Libgit4j.setServerConnectTimeout(Duration.ofSeconds(10));
@@ -914,6 +910,8 @@ class DocsExamplesIT {
             GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
   }
 
+  @ResourceLock(RestoresProcessWideSettings.LOCK)
+  @ExtendWith(RestoresProcessWideSettings.class)
   @Test
   void ignoreTheSystemAndUserGitConfig() {
     Libgit4j.ignoreSystemConfig();

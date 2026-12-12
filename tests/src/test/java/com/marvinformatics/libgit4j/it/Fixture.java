@@ -45,12 +45,14 @@ final class Fixture implements AutoCloseable {
   record History(String middle, String tip, String feature, String unreachable) {}
 
   private final Map<ObjectFormat, History> histories = new EnumMap<>(ObjectFormat.class);
-  private final GitHttpBackend server;
   private final Path served;
+  private final Path serverLog;
+  private final GitHttpBackend server;
 
   Fixture(Path root) throws IOException {
     served = Files.createDirectories(root.resolve("served"));
-    server = new GitHttpBackend(served, root.resolve("http-backend.log"));
+    serverLog = root.resolve("http-backend.log");
+    server = startOwnServer();
     for (ObjectFormat format : ObjectFormat.values()) {
       String formatName = toGitObjectFormat(format);
       Path workTree = root.resolve("work-" + formatName);
@@ -70,7 +72,6 @@ final class Fixture implements AutoCloseable {
       git(permissive, "config", "uploadpack.allowAnySHA1InWant", "true");
       cloneBareWithoutSideBranch(workTree, served.resolve(strictRepositoryName(format)));
       cloneBareWithoutSideBranch(workTree, served.resolve(privateRepositoryName(format)));
-      server.requireBasicAuth(privateRepositoryName(format), USERNAME, PASSWORD);
 
       cloneBareWithoutSideBranch(workTree, served.resolve(submoduleRepositoryName(format)));
       cloneBareWithoutSideBranch(workTree, served.resolve(submoduleMirrorRepositoryName(format)));
@@ -86,6 +87,14 @@ final class Fixture implements AutoCloseable {
 
   GitHttpBackend server() {
     return server;
+  }
+
+  GitHttpBackend startOwnServer() throws IOException {
+    GitHttpBackend started = new GitHttpBackend(served, serverLog);
+    for (ObjectFormat format : ObjectFormat.values()) {
+      started.requireBasicAuth(privateRepositoryName(format), USERNAME, PASSWORD);
+    }
+    return started;
   }
 
   History history(ObjectFormat format) {

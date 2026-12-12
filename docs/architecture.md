@@ -125,7 +125,10 @@ markdown changed, the warm-ups and every test row passed too.
 
 Test rows never download from Maven Central. A `warm-up` job runs once per
 cache family before them: Linux (shared by both Linux rows), macOS, Windows
-x86_64 and Windows aarch64. It fills three caches through
+x86_64 and Windows aarch64. Each family is its own call of the reusable
+`tests.yml`, its warm-up then its test rows, so a family's rows wait only for
+their own warm-up: a queue for macOS runners delays only the macOS rows. The
+warm-up fills three caches through
 `.github/actions/setup-build`: the JDK setup-java installs, keyed by
 distribution, `.java-version`, OS and architecture; the Maven wrapper
 distribution, keyed by `maven-wrapper.properties`; and the Maven repository,
@@ -163,7 +166,7 @@ cover fails rather than downloading, and build with `-o`. The jobs that build
 the api and lfs snapshots on `main` and the release jars do the same, as the
 `release` profile's source and Javadoc plugins are in the cache. Only the
 warm-up can meet a 429 from Maven Central, and only for what changed. The `ci` job needs
-the warm-up and every test row, and is the one required check.
+every family's warm-up and test rows, and is the one required check.
 
 A macOS job that GitHub cancels because no hosted runner ever picked it up is
 re-run, with its dependent jobs, by `macos-runner-retry.yml`, at most three

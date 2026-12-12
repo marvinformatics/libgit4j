@@ -328,11 +328,12 @@ class RepositoryIT {
   }
 
   @Test
-  void aFailedSubmoduleUpdateLeavesNothingThatBlocksTheNextOne() {
-    try (Repository superproject =
-        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(format)), target)) {
+  void aFailedSubmoduleUpdateLeavesNothingThatBlocksTheNextOne() throws IOException {
+    try (GitHttpBackend server = fixture.startOwnServer();
+        Repository superproject = Repository.clone(server.url(Fixture.superprojectRepositoryName(format)), target)) {
+      superproject.config().set("submodule.lib.url", server.url(Fixture.submoduleRepositoryName(format)));
       Submodule lib = superproject.submodules().getFirst();
-      fixture.server().respondServiceUnavailableToNextRequests(1);
+      server.respondServiceUnavailableToNextRequests(1);
 
       assertThatThrownBy(lib::update)
           .isInstanceOfSatisfying(
@@ -345,17 +346,18 @@ class RepositoryIT {
   }
 
   @Test
-  void addingASubmoduleRetriesATransientFailureFromAFreshEmptyClone() {
+  void addingASubmoduleRetriesATransientFailureFromAFreshEmptyClone() throws IOException {
     String tip = fixture.history(format).tip();
     FetchOptions retrying =
         new FetchOptions()
             .retryer(new Retryer.Default(2, Duration.ZERO, Duration.ZERO))
             .logLevel(Logger.Level.NONE);
 
-    try (Repository parent = Repository.init(target, new InitOptions().objectFormat(format))) {
-      fixture.server().respondServiceUnavailableToNextRequests(1);
+    try (GitHttpBackend server = fixture.startOwnServer();
+        Repository parent = Repository.init(target, new InitOptions().objectFormat(format))) {
+      server.respondServiceUnavailableToNextRequests(1);
 
-      Submodule lib = parent.addSubmodule(fixture.url(Fixture.submoduleRepositoryName(format)), "lib", retrying);
+      Submodule lib = parent.addSubmodule(server.url(Fixture.submoduleRepositoryName(format)), "lib", retrying);
 
       assertThat(lib.workTreeId()).contains(Oid.fromString(tip));
     }
@@ -404,18 +406,16 @@ class RepositoryIT {
   }
 
   @Test
-  void submoduleCredentialsGoOnlyToTheParentOrigin() {
-    String otherOrigin = fixture.server().otherOrigin();
+  void submoduleCredentialsGoOnlyToTheParentOrigin() throws IOException {
     FetchOptions options =
         new FetchOptions()
             .credentials(Fixture.USERNAME, Fixture.PASSWORD)
             .logLevel(Logger.Level.NONE);
 
-    try (Repository superproject =
-        Repository.clone(fixture.url(Fixture.superprojectRepositoryName(format)), target)) {
-      superproject
-          .config()
-          .set("submodule.lib.url", fixture.server().otherOriginUrl(Fixture.privateRepositoryName(format)));
+    try (GitHttpBackend server = fixture.startOwnServer();
+        Repository superproject = Repository.clone(server.url(Fixture.superprojectRepositoryName(format)), target)) {
+      String otherOrigin = server.otherOrigin();
+      superproject.config().set("submodule.lib.url", server.otherOriginUrl(Fixture.privateRepositoryName(format)));
       Submodule lib = superproject.submodules().getFirst();
 
       assertThatThrownBy(() -> lib.update(options))
@@ -425,8 +425,8 @@ class RepositoryIT {
                 assertThat(e.code()).isEqualTo(ErrorCode.AUTH);
                 assertThat(e.getMessage()).contains(otherOrigin);
               });
+      assertThat(server.authorizedRequests()).noneMatch(request -> request.startsWith(otherOrigin));
     }
-    assertThat(fixture.server().authorizedRequests()).noneMatch(request -> request.startsWith(otherOrigin));
   }
 
   @Test

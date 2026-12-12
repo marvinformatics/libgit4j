@@ -276,6 +276,19 @@ The failure lists each new symbol as a ready-to-paste line with its header:
   so a generated history is written with one `git fast-import` through
   `FastImport`, and built once per class and object format in a
   `@BeforeParameterizedClassInvocation` when its tests only read it.
+- JUnit runs test classes and their methods concurrently in every module, set
+  in each module's `src/test/resources/junit-platform.properties`, with as
+  many threads as the machine has cores. Each test owns its repositories and
+  temporary directories, and never shares a `Repository` with another thread.
+  - A test that changes process-wide state takes a lock: `@ResourceLock` when
+    only tests that read the state back care, such as the server timeouts,
+    and `@Isolated` when every test would see it, such as the global config.
+    `RestoresProcessWideSettings` puts the settings back after an example
+    that changes them.
+  - A test that injects failures into the git server or counts its requests
+    starts a server of its own with `Fixture.startOwnServer()`, over the same
+    repositories, so concurrent tests on the class's shared server neither
+    see its failures nor add to its counts.
 - The `tests` module reads no system config and takes its global and XDG config
   from `tests/target/home`, so libgit2 never reads your own git config.
   `IsolatedGitConfig`, a JUnit `LauncherSessionListener`, sets this up through

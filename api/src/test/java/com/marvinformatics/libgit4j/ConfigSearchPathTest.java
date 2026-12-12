@@ -11,8 +11,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
 
 /** Checks that the config search paths decide which system, xdg and global config files libgit2 reads. */
+@Isolated
 class ConfigSearchPathTest {
 
   @TempDir Path directory;
