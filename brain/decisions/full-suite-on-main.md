@@ -155,8 +155,9 @@ job's cache-fill step talks to Maven Central and GitHub Packages", and the
 "less then 10 seconds on a follow up" order now applies to that step on a
 warm cache. The reason: a macOS row today waits for a runner twice. Agent
 A did it in [#125](https://github.com/marvinformatics/libgit4j/pull/125),
-merged as 6759b43: on `main` the x86_64 row of each OS saves its cache,
-and each libgit2 native key is saved per classifier.
+merged as 6759b43: on `main` one row per cache family saves (linux and
+macos, each by its x86_64 row, windows-x86_64 and windows-aarch64), and
+each libgit2 native key is saved per classifier.
 
 Maven `-T` stays off, the owner's decision ("Keep -T off (Recommended)"):
 the modules form a chain (api, then lfs, then tests), so #125 measured no
@@ -175,7 +176,7 @@ The rest of the design, the manager's, open to the owner's override:
   71b7bb6, builds the test fixtures with `git fast-import`.
 - Who and when: agent A, as the top priority ("Make faster build top
   priority.", then "Do PR speed up first"). #125, #126 and #127 merged in
-  that order, before #116, #110 and #111, which are no longer held. Left:
+  that order. Next is #116, then #110 and #111. Left:
   the gate follow-up and the concurrent-builder measurement.
 
 ## Replaced

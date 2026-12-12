@@ -1053,8 +1053,9 @@ Append-only. One entry per ingest, newest last.
   6759b43: parallel JUnit with process-wide tests in small `@Isolated`
   classes and named locks for the filter-temp and "shout" filter cases; no
   warm-up jobs, `setup-build` restoring the cache and filling a miss as
-  each job's first step, then `-o`; on `main` the x86_64 row of each OS
-  saves, plus each libgit2 native key per classifier; `GitHttpBackend`
+  each job's first step, then `-o`; on `main` one row per cache family
+  saves (linux and macos by their x86_64 rows, windows-x86_64,
+  windows-aarch64), plus each libgit2 native key per classifier; `GitHttpBackend`
   waits for every backend and refuses late requests with 503; no Maven
   `-T`, since the reactor is a chain (measured).
   [CI and caching](concepts/ci-and-caching.md) drops the warm-up jobs,
@@ -1080,5 +1081,18 @@ Append-only. One entry per ingest, newest last.
   before merging, since the gate runs only at PR CI time.
   [Full suite on main](decisions/full-suite-on-main.md) and the
   faster-build row follow: #125, #126 and #127 done, the gate follow-up
-  and the concurrent-builder measurement pending. #110, #111 and #116 are
-  no longer held.
+  and the concurrent-builder measurement pending. Next to merge: #116,
+  then #110 and #111.
+- From #134's review: cache saves are one row per cache family (linux and
+  macos, each by its x86_64 row, windows-x86_64, windows-aarch64), fixed
+  in [CI and caching](concepts/ci-and-caching.md),
+  [full suite on main](decisions/full-suite-on-main.md) and the #125
+  entry above, which is not yet merged. CI and caching's workflow table
+  and Gate section describe #127's row selection, `ci` needing `changes`,
+  `brain`, the rows and `test`, and the red-main step with the light-path
+  exemption; the master-plan cache row drops the pack artifacts.
+- Manager: #132 merged as 1d488ed, agent C's tiny LFS follow-up: a failed
+  stream setup no longer escapes the upcall, and the unknown-stream
+  message is tested. LFS for 0.3.0 is complete; only the generator PR
+  waits, for #111. [LFS module](decisions/lfs-module.md) and its rows
+  follow.
