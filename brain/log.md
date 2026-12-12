@@ -465,3 +465,22 @@ Append-only. One entry per ingest, newest last.
   than run without LFS and commit files raw; no `start()` under the class
   lock; the first failure is recorded and rethrown, not retried on every
   call.
+- From #79's review: [LFS module](decisions/lfs-module.md) cites the
+  manager's input on #76's review, #78 and #57 in its sources; the master
+  plan's filter-move row marks #57 merged.
+- Manager's SSH api decisions for agent A's PR 2, recorded in
+  [SSH through libssh2](decisions/ssh-libssh2.md): default keys from the
+  ssh-agent, then `~/.ssh/id_ed25519`, then `~/.ssh/id_ecdsa`, never an RSA
+  key automatically (an explicit one works with SHA-2 signatures); a
+  `Predicate<HostKey>` host-key check exposing `knownHost()` and only the
+  SHA-256 hash, departing from git2-rs's status enum;
+  `Libgit4j.setHomeDirectory`, `resetHomeDirectory` and `homeDirectory`
+  over libgit2's homedir option, after pygit2's `settings.homedir`; an SSH
+  password only for the original host, keys offered to any SSH host; a
+  rejected host key throws `CERTIFICATE`/`SSH`, no accepted key
+  `AUTH`/`SSH`.
+- [#66](https://github.com/marvinformatics/libgit4j/pull/66)'s proof run, a
+  throwaway PR building a `4-SNAPSHOT`
+  ([#74](https://github.com/marvinformatics/libgit4j/pull/74), closed),
+  passed all 27 checks, natives and offline test rows included
+  ([snapshot phase](decisions/snapshot-phase.md)).

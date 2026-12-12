@@ -9,6 +9,9 @@ sources:
   - manager 2026-12-12 on #57's deprecated filter calls
   - owner dialog 2026-12-12 "Feign only, raise issue with feign project"
   - https://github.com/marvinformatics/libgit4j/pull/76
+  - manager 2026-12-12 on #76's review (oid trust, extension start)
+  - https://github.com/marvinformatics/libgit4j/pull/78
+  - https://github.com/marvinformatics/libgit4j/pull/57
 ---
 
 # LFS is an opt-in module with a Feign client, active through ServiceLoader

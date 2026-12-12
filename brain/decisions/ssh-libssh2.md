@@ -6,6 +6,7 @@ sources:
   - owner dialog 2026-12-12 on SSH keys through the API
   - owner dialog 2026-12-12 "Switch to libssh2 (Recommended)"
   - owner dialog 2026-12-12 "OpenSSL everywhere (Recommended)"
+  - manager 2026-12-12 on the SSH api, for agent A's PR 2
 ---
 
 # SSH through libssh2, following git2-rs, pygit2 and Rugged
@@ -44,6 +45,24 @@ sources:
   lands first ([libgit2 versioning](libgit2-versioning.md)).
 - Then the api wraps SSH keys and host-key checks, for JGit parity in 0.3.0.
   Agent A owns both; see the [master plan](../plan/master-plan.md).
+
+## The api (manager's decisions)
+
+For agent A's second SSH PR, which wraps keys and host-key checks:
+
+- **Default keys:** the ssh-agent, then `~/.ssh/id_ed25519`, then
+  `~/.ssh/id_ecdsa`. An RSA key is never tried automatically; an explicit
+  RSA key still works, with SHA-2 signatures.
+- **Host-key check:** a `Predicate<HostKey>`, where `HostKey` exposes
+  `knownHost()` and only the SHA-256 hash. This departs from git2-rs's
+  status enum; the PR body gives the reason.
+- **Home directory:** `Libgit4j.setHomeDirectory`, `resetHomeDirectory` and
+  `homeDirectory` wrap libgit2's homedir option, following pygit2's
+  `settings.homedir`.
+- **Credentials per host:** a password over SSH is used only for the
+  original host; keys are offered to any SSH host, as ssh does.
+- **Errors:** a rejected host key throws `CERTIFICATE` with class `SSH`; no
+  accepted key throws `AUTH` with class `SSH`.
 
 ## Replaced
 
