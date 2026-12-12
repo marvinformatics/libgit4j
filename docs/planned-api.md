@@ -369,7 +369,7 @@ Push and ls-remote ignore `depth` and `tags`; only push sends `pushOptions`.
 | `retryer(Retryer)` | `Retryer.NEVER`; see [Retryer](#retryer) |
 | `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |
 | `allowFileProtocol(boolean)` | `false`; see [Submodule](#submodule) |
-| `pushOptions(List<String>)` | none; `git push -o`, needs `receive.advertisePushOptions` on the server |
+| `pushOptions(List<String>)` | none; `git push -o`, needs `receive.advertisePushOptions` on the server; refuses an option with a newline or NUL, or over 65516 UTF-8 bytes (one pkt-line) |
 
 libgit2's local transport cannot fetch shallow. A depth on a `file://` URL
 fails with `NOT_SUPPORTED` ("shallow fetch is not supported by the local
@@ -385,7 +385,11 @@ report and throws a `GitException` with `isCancelled()`.
 
 The username and password answer the server's first request for credentials
 over HTTP basic authentication. If the server rejects them, the operation fails
-with `AUTH` instead of asking again.
+with `AUTH` instead of asking again. Without credentials, a server that asks
+for them fails the operation with `AUTH` on every platform, naming the
+redacted URL. The one exception: on Windows, a server that offers only
+authentication schemes libgit2 does not know fails with `GENERIC`, because
+libgit2 rejects it before asking libgit4j.
 
 Credentials go only to the origin (scheme, host and port, not path) of the
 operation's URL:

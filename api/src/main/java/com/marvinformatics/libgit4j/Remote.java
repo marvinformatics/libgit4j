@@ -10,6 +10,7 @@ import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.IntSupplier;
 
 /** A remote such as {@code origin}, owned by its repository ({@code git_remote}, git2-rs {@code Remote}). */
 public final class Remote extends NativeHandle {
@@ -112,8 +113,10 @@ public final class Remote extends NativeHandle {
    * @throws GitException {@link ErrorCode#NOT_FAST_FORWARD} if a destination is not an ancestor of
    *     its source and the refspec has no {@code +}; {@link ErrorCode#GENERIC} if the remote rejected
    *     a reference, naming it and the remote's reason; {@link ErrorCode#NOT_SUPPORTED} for a SHA-256
-   *     repository and a URL that is not local; {@link ErrorCode#AUTH} if credentials are rejected;
-   *     see {@link GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
+   *     repository and a URL that is not local; {@link ErrorClass#INVALID} "push-options not
+   *     supported by remote" if push options are given and the server does not advertise them;
+   *     {@link ErrorCode#AUTH} if credentials are rejected, or asked for and none are given; see
+   *     {@link GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
    */
   public void push(List<String> refspecs, FetchOptions options) {
     String url = url();
@@ -180,28 +183,23 @@ public final class Remote extends NativeHandle {
         url,
         (arena, callbacks) -> {
           MemorySegment fetchOptions = callbacks.fetchOptions(git2().git_fetch_options$allocate(arena));
-          int connected =
-              git2().git_remote_connect_ext(
-                  requireOpenPointer(), git2().GIT_DIRECTION_FETCH(), connectOptions(arena, fetchOptions));
-          if (connected < 0) {
-            return connected;
-          }
-          try {
-            MemorySegment out = Native.allocateOutPointer(arena);
-            MemorySegment count = arena.allocate(JAVA_LONG);
-            int listed = git2().git_remote_ls(out, count, requireOpenPointer());
-            if (listed < 0) {
-              return listed;
-            }
-            long headCount = count.get(JAVA_LONG, 0);
-            MemorySegment array = Native.readPointer(out).reinterpret(ADDRESS.byteSize() * headCount);
-            for (long index = 0; index < headCount; index++) {
-              heads.add(RemoteHead.fromNative(array.getAtIndex(ADDRESS, index)));
-            }
-            return 0;
-          } finally {
-            git2().git_remote_disconnect(requireOpenPointer());
-          }
+          return whileConnectedForFetch(
+              arena,
+              fetchOptions,
+              () -> {
+                MemorySegment out = Native.allocateOutPointer(arena);
+                MemorySegment count = arena.allocate(JAVA_LONG);
+                int listed = git2().git_remote_ls(out, count, requireOpenPointer());
+                if (listed < 0) {
+                  return listed;
+                }
+                long headCount = count.get(JAVA_LONG, 0);
+                MemorySegment array = Native.readPointer(out).reinterpret(ADDRESS.byteSize() * headCount);
+                for (long index = 0; index < headCount; index++) {
+                  heads.add(RemoteHead.fromNative(array.getAtIndex(ADDRESS, index)));
+                }
+                return 0;
+              });
         });
     return List.copyOf(heads);
   }
@@ -250,22 +248,34 @@ public final class Remote extends NativeHandle {
         credentialUrl,
         (arena, callbacks) -> {
           MemorySegment fetchOptions = callbacks.fetchOptions(git2().git_fetch_options$allocate(arena));
-          int connected =
-              git2().git_remote_connect_ext(
-                  requireOpenPointer(), git2().GIT_DIRECTION_FETCH(), connectOptions(arena, fetchOptions));
-          if (connected < 0) {
-            return connected;
-          }
-          try {
-            singleBranch[0] = singleBranchRefspecOrNull(arena);
-            List<String> refspecs = singleBranch[0] == null ? List.of() : List.of(singleBranch[0]);
-            return git2().git_remote_fetch(
-                requireOpenPointer(), Native.allocateGitStrarrayOrNull(arena, refspecs), fetchOptions, MemorySegment.NULL);
-          } finally {
-            git2().git_remote_disconnect(requireOpenPointer());
-          }
+          return whileConnectedForFetch(
+              arena,
+              fetchOptions,
+              () -> {
+                singleBranch[0] = singleBranchRefspecOrNull(arena);
+                List<String> refspecs = singleBranch[0] == null ? List.of() : List.of(singleBranch[0]);
+                return git2().git_remote_fetch(
+                    requireOpenPointer(),
+                    Native.allocateGitStrarrayOrNull(arena, refspecs),
+                    fetchOptions,
+                    MemorySegment.NULL);
+              });
         });
     return Optional.ofNullable(singleBranch[0]);
+  }
+
+  private int whileConnectedForFetch(Arena arena, MemorySegment fetchOptions, IntSupplier body) {
+    int connected =
+        git2().git_remote_connect_ext(
+            requireOpenPointer(), git2().GIT_DIRECTION_FETCH(), connectOptions(arena, fetchOptions));
+    if (connected < 0) {
+      return connected;
+    }
+    try {
+      return body.getAsInt();
+    } finally {
+      git2().git_remote_disconnect(requireOpenPointer());
+    }
   }
 
   private static MemorySegment connectOptions(Arena arena, MemorySegment fetchOptions) {

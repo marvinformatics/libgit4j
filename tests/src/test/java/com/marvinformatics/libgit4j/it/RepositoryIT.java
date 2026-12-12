@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.marvinformatics.libgit4j.CloneBuilder;
 import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.Config;
+import com.marvinformatics.libgit4j.ErrorClass;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.GitException;
@@ -573,7 +574,14 @@ class RepositoryIT {
                 GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
         return;
       }
-      assertThatThrownBy(() -> remote.push(refspecs, options)).isInstanceOf(GitException.class);
+      assertThatThrownBy(() -> remote.push(refspecs, options))
+          .hasMessageContaining("push-options not supported by remote")
+          .isInstanceOfSatisfying(
+              GitException.class,
+              e -> {
+                assertThat(e.code()).isEqualTo(ErrorCode.GENERIC);
+                assertThat(e.errorClass()).isEqualTo(ErrorClass.INVALID);
+              });
       assertThat(origin.resolve("push-options")).doesNotExist();
 
       git(origin, "config", "receive.advertisePushOptions", "true");

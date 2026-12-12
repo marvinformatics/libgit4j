@@ -21,6 +21,8 @@ final class RemoteCallbacks {
   private int credentialAttempts;
   private String rejectedUrl;
   private String refusedUrl;
+  private String unansweredUrl;
+  private boolean urlHasUsername;
   private boolean connecting;
   private boolean reachedServer;
   private boolean cancelled;
@@ -72,10 +74,8 @@ final class RemoteCallbacks {
         git2().git_indexer_progress_cb$allocate(this::reportTransferProgressOrCancel, arena));
     git2().git_remote_callbacks$sideband_progress(
         callbacks, git2().git_transport_message_cb$allocate(this::reportSidebandLines, arena));
-    if (options.username() != null) {
-      git2().git_remote_callbacks$credentials(
-          callbacks, git2().git_credential_acquire_cb$allocate(this::acquireCredentialOnce, arena));
-    }
+    git2().git_remote_callbacks$credentials(
+        callbacks, git2().git_credential_acquire_cb$allocate(this::acquireCredentialOnce, arena));
   }
 
   void installCheckoutProgress(MemorySegment checkoutOptions) {
@@ -111,6 +111,16 @@ final class RemoteCallbacks {
           ErrorClass.HTTP,
           refusedUrl + " asked for credentials, which are only sent to "
               + (origin == null ? "the origin of the operation, and it has none" : origin),
+          false);
+    }
+    if (unansweredUrl != null) {
+      throw new GitException(
+          ErrorCode.AUTH,
+          ErrorClass.HTTP,
+          unansweredUrl
+              + (urlHasUsername
+                  ? " asked for credentials beyond those in its URL"
+                  : " asked for credentials and none were given"),
           false);
     }
     if (rejectedUrl != null && result == git2().GIT_EAUTH()) {
@@ -205,6 +215,11 @@ final class RemoteCallbacks {
         return git2().GIT_EUSER();
       }
       String challengeUrl = Native.readCStringOrNull(url);
+      if (options.username() == null) {
+        unansweredUrl = Urls.redact(challengeUrl);
+        urlHasUsername = !usernameFromUrl.equals(MemorySegment.NULL);
+        return git2().GIT_PASSTHROUGH();
+      }
       if (!Urls.sameOrigin(credentialUrl, challengeUrl)) {
         refusedUrl = Urls.redact(challengeUrl);
         return git2().GIT_PASSTHROUGH();
