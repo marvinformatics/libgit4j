@@ -163,7 +163,7 @@ the network commands run at once.
 | `fetch()` | `git fetch` | `FetchResult`: `url()`, `updates()` |
 | `pull()` | `git pull` | `PullResult`: `outcome()`, `fetch()`, `head()` |
 | `status()` | `git status` | `StatusResult`: `staged()`, `unstaged()`, `untracked()`, `conflicted()` |
-| `submoduleUpdate()` | `git submodule update` | `SubmoduleUpdateResult`: `updates()` |
+| `submoduleUpdate()` | `git submodule update --init` | `SubmoduleUpdateResult`: `updates()` |
 | `submodules()`, `head()`, `branch()`, `isShallow()`, `objectFormat()` | `git submodule status`, `git rev-parse` | The submodules to `init`, the HEAD commit and branch, whether shallow, SHA-1 or SHA-256 |
 | `repo()` | | The `Repository`, owned by the `Git` |
 

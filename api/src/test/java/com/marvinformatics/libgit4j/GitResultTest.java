@@ -102,7 +102,7 @@ class GitResultTest {
     assertThat(new AddResult("git add -A", List.of())).hasToString("$ git add -A");
     assertThat(new RmResult("git rm -- a b", List.of("a", "b"))).hasToString("$ git rm -- a b\nrm 'a'\nrm 'b'");
     assertThat(new SubmoduleUpdateResult(
-            "git submodule update", List.of(new SubmoduleUpdateResult.Update("lib", "lib", NEW))))
-        .hasToString("$ git submodule update\nSubmodule path 'lib': checked out '" + NEW + "'");
+            "git submodule update --init", List.of(new SubmoduleUpdateResult.Update("lib", "lib", NEW))))
+        .hasToString("$ git submodule update --init\nSubmodule path 'lib': checked out '" + NEW + "'");
   }
 }

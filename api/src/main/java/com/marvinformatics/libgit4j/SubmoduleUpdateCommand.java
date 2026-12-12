@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@link Git#submoduleUpdate()}: clones or fetches each submodule and checks out the commit the
- * parent records, as {@link Submodule#update(FetchOptions)} does, without recursing.
+ * {@link Git#submoduleUpdate()}: initializes, clones or fetches each submodule and checks out the
+ * commit the parent records, as {@link Submodule#update(FetchOptions)} does, without recursing.
  */
 final class SubmoduleUpdateCommand {
 
@@ -22,6 +22,6 @@ final class SubmoduleUpdateCommand {
       Oid checkedOut = submodule.workTreeId().orElseThrow();
       updates.add(new SubmoduleUpdateResult.Update(submodule.name(), submodule.path(), checkedOut));
     }
-    return new SubmoduleUpdateResult(GitCommandLine.git(List.of("submodule", "update")), updates);
+    return new SubmoduleUpdateResult(GitCommandLine.git(List.of("submodule", "update", "--init")), updates);
   }
 }

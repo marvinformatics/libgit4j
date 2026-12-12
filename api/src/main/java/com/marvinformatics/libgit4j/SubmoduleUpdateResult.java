@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * The submodules {@code git submodule update} checked out.
+ * The submodules {@code git submodule update --init} checked out.
  *
- * @param command such as {@code git submodule update}
+ * @param command such as {@code git submodule update --init}
  * @param updates one per submodule updated
  */
 public record SubmoduleUpdateResult(String command, List<Update> updates) implements GitResult {
