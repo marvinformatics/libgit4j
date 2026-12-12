@@ -730,3 +730,9 @@ Append-only. One entry per ingest, newest last.
   `core.bigFileThreshold` streaming and `Config.getLong`. The archive
   follow-up is done. Its should-fixes go into #105: only Windows
   device-name errors count as unrepresentable, and other IO errors fail.
+- [#96](https://github.com/marvinformatics/libgit4j/pull/96) merged as
+  c9730d5: libssh2 1.11.1 on static OpenSSL 3.5.10 on all six platforms, and `main`
+  is on `2.0.0-rc.1-5-SNAPSHOT`. Windows now reports Negotiate (SSPI),
+  because the old flag that turned it off was removed. `main`'s api has no
+  working SSH until agent A's SSH key PR lands next, which was accepted.
+  Musl (`6-SNAPSHOT`) and then the generator (`7-SNAPSHOT`) follow.
