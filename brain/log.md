@@ -140,3 +140,8 @@ Append-only. One entry per ingest, newest last.
   are byte-identical, and compare passed with every checksum matching. Main
   run 48912947131 added rc.1-3's `.asc` files to GitHub Packages, and its
   compare passed.
+- Correction to the rc.1-3 entry above: it was not identical on both
+  registries right after run 48909307494. That run signed it on Central and
+  put it on GitHub Packages without `.asc`. The manager's hash check came
+  after run 48912947131 had added the `.asc` files to GitHub Packages; that
+  run's compare passed and all eight files are identical on both.

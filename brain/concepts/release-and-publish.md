@@ -72,10 +72,11 @@ asking Central, which rate-limits runners.
   - rc.1-2: on both registries; GitHub Packages lacks its `.asc` files. Its
     checksums match Central by value; only Central's trailing newline
     differs, which the owner accepted.
-  - rc.1-3: published to both by Main run 48909307494 (on 71196cc), under
-    the flow before #31, with the `libgit2-v2.0.0-rc.1-3` release. Main run
-    48912947131 added its `.asc` files to GitHub Packages, and its compare
-    passed: jar, pom and their `.asc` are byte-identical on both.
+  - rc.1-3: Main run 48909307494 (on 71196cc) published it under the flow
+    before #31, with the `libgit2-v2.0.0-rc.1-3` release: signed on Central,
+    and on GitHub Packages without `.asc`. Main run 48912947131 added the
+    `.asc` files to GitHub Packages; its compare passed and all eight files
+    are identical on both.
 - libgit4j:
   - 0.1.0: on GitHub Packages only, with no `.asc`.
   - 0.2.0: cut from `main` at 3b5dd1a against rc.1-2. Published to both by
