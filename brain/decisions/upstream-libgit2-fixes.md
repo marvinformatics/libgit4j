@@ -75,8 +75,9 @@ sources:
 - **SHA-256 commit-graph files** get a header that says SHA-1, which git
   rejects. `commitGraphWriter()` refuses SHA-256 repositories with
   `NOT_SUPPORTED` ([#69](https://github.com/marvinformatics/libgit4j/pull/69))
-  until a libgit2 release has the fixes, all three commits of
-  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), pending:
+  until a libgit2 release has the fixes, three of the four commits of
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568) (commit-graph,
+  pack index, multi-pack-index), pending:
   - the commit-graph header's hash version, and a 20-byte checksum buffer
     overflow when opening a SHA-256 commit-graph;
   - the SHA-256 pack index object-id stride in `pack.c`, which caused

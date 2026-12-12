@@ -67,7 +67,7 @@ and pages.
 |:-------|:-----------------------|:-------|
 | `libgit2/` | `libgit4j-libgit2`, `com.marvinformatics.libgit4j.libgit2`: libgit2 for six platforms and the per-OS bindings | done; see [the libgit2 module](../concepts/libgit2-module.md) |
 | `api/` | `libgit4j-api`, `com.marvinformatics.libgit4j`: the public API | done; public filter and pre-push hooks for LFS planned |
-| `lfs/` | `libgit4j-lfs`, `com.marvinformatics.libgit4j.lfs`: opt-in LFS | planned for 0.3.0, last; see [LFS module](../decisions/lfs-module.md) |
+| `lfs/` | `libgit4j-lfs`, `com.marvinformatics.libgit4j.lfs`: opt-in LFS | in review for 0.3.0 (#76); see [LFS module](../decisions/lfs-module.md) |
 | `tests/` | `libgit4j-tests`: integration tests, never published | done |
 
 ## Feature areas
@@ -187,7 +187,7 @@ in the manager's question that libgit2 can do:
 | Archive, name-rev | planned, next in group 6 |
 | SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the rc.1-4 PR | planned, agent A; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
-| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
+| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs. Module PR in review ([#76](https://github.com/marvinformatics/libgit4j/pull/76)): all HTTP through Feign, uploads held in memory so objects over 2 GiB fail (owner's choice, a Feign streaming issue to follow); no ssh `git-lfs-authenticate`, non-`basic` transfer adapters, locking or prune. Release wiring follows [#66](https://github.com/marvinformatics/libgit4j/pull/66); see [LFS module](../decisions/lfs-module.md) | in progress |
 | Filter moves from libgit2's deprecated `apply` callback and `git_buf_grow` ([#57](https://github.com/marvinformatics/libgit4j/pull/57)) to the `stream` callback, once a `libgit2/` PR generates the 91 struct-field function types the generator skipped, `git_writestream`'s among them; this ends the full-file buffering that large LFS files can't afford (manager's decision; see [LFS module](../decisions/lfs-module.md)) | planned, agent C, before 0.3.0 |
 
 The rest of that list, to check against the headers: clone into memory.
@@ -237,7 +237,8 @@ extra agent to LFS". The split as the manager runs it:
   moved here from agent B. The filter and pre-push hooks are approved, merging
   after rebase ([#57](https://github.com/marvinformatics/libgit4j/pull/57));
   next, a `libgit2/` PR binding the skipped struct-field function types, then
-  the filter's move to the `stream` callback.
+  the filter's move to the `stream` callback. The module itself is in review
+  ([#76](https://github.com/marvinformatics/libgit4j/pull/76)).
 
 The groups:
 

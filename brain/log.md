@@ -436,3 +436,20 @@ Append-only. One entry per ingest, newest last.
   move to the two groups, and the grouping rule is marked applied. Upstream
   CI shows `action_required`, held until a maintainer approves a first-time
   contributor's workflows; no maintainer was contacted.
+- From #75's review: the commit-graph entry in
+  [upstream fixes](decisions/upstream-libgit2-fixes.md) says three of the
+  four commits of libgit2#7568, not "all three".
+- Owner dialog on LFS uploads: Feign sends request bodies as one byte
+  array, so uploads are read whole into memory and objects over 2 GiB can't
+  be pushed. Answer: "Feign only, raise issue with feign project to
+  supported streaming for large files". [LFS module](decisions/lfs-module.md)
+  records that all LFS HTTP goes through Feign, uploads are held in memory,
+  and objects over 2 GiB fail clearly with the limit documented; the Feign
+  issue's URL is to follow.
+- [#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, in
+  review: the opt-in `libgit4j-lfs` module (Feign 13.19 on the JDK
+  HttpClient, Gson 2.15.0, `ServiceLoader` extensions), a public `Extension`
+  API with `beforePush`, credentials scoped to the operation and sent only to
+  same-origin URLs, git-lfs endpoint discovery. Not supported: ssh
+  `git-lfs-authenticate`, transfer adapters other than `basic`, locking,
+  prune. Release wiring for lfs follows #66.
