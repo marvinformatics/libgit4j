@@ -23,15 +23,16 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.Parameter;
 
 /**
@@ -46,6 +47,7 @@ class FilterIT {
   private static final String PLAIN = "Hello, filter\n";
   private static final String STORED = "Uryyb, svygre\n";
   private static final int WRITE_CHUNK = 1000;
+  private static final AtomicInteger FILTER_NAMES = new AtomicInteger();
 
   @TempDir Path workTree;
 
@@ -56,7 +58,7 @@ class FilterIT {
   @BeforeEach
   void initARepositoryFilteringTxtFiles() throws IOException {
     workTree = workTree.toRealPath();
-    name = "rot13-" + format.name().toLowerCase(Locale.ROOT);
+    name = "rot13-" + FILTER_NAMES.incrementAndGet();
     Repository.init(workTree, new InitOptions().objectFormat(format).initialBranch("main")).close();
     git(workTree, "config", "filter." + name + ".clean", ROT13_COMMAND);
     git(workTree, "config", "filter." + name + ".smudge", ROT13_COMMAND);
@@ -199,6 +201,7 @@ class FilterIT {
   }
 
   @Test
+  @ResourceLock("libgit4j.filter-temporary-files")
   void addAndCheckoutFilterALargeFileThenASmallerOneLikeGitsTr() throws IOException {
     String large = largeText();
     write("big.txt", large);

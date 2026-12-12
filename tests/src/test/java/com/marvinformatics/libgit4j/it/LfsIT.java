@@ -388,12 +388,6 @@ class LfsIT {
   }
 
   @Test
-  void aPushUploadsWhenOnlyTheUsersXdgAttributesFileMentionsLfs() throws IOException {
-    assertAPushUploadsWhenOnlyThisFileMentionsLfs(
-        plain -> IsolatedGitConfig.HOME.resolve(".config").resolve("git").resolve("attributes"));
-  }
-
-  @Test
   void aPushUploadsWhenOnlyTheCoreAttributesFileMentionsLfs() throws IOException {
     assertAPushUploadsWhenOnlyThisFileMentionsLfs(
         plain -> {
@@ -630,7 +624,7 @@ class LfsIT {
     return "version https://git-lfs.github.com/spec/v1\noid sha256:" + oid + "\nsize " + content.length + "\n";
   }
 
-  private static String sha256(byte[] bytes) {
+  static String sha256(byte[] bytes) {
     try {
       return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     } catch (NoSuchAlgorithmException e) {

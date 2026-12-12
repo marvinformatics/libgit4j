@@ -66,15 +66,14 @@ class CloneIT {
 
   @Test
   void detectsObjectFormatOverProtocolV0() throws IOException {
-    try (Repository repository =
-        Repository.clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)) {
+    try (GitHttpBackend server = fixture.startOwnServer();
+        Repository repository = Repository.clone(server.url(Fixture.permissiveRepositoryName(format)), target)) {
       assertThat(repository.objectFormat()).isEqualTo(format);
       assertThat(readHeadCommitId(repository)).isEqualTo(fixture.history(format).tip());
       assertThat(repository.isShallow()).isFalse();
+      assertThat(server.requestsWithGitProtocolHeader(Fixture.permissiveRepositoryName(format))).isEmpty();
     }
     assertThat(Files.readString(target.resolve("three"))).isEqualToNormalizingNewlines("three\n");
-    assertThat(fixture.server().requestsWithGitProtocolHeader(Fixture.permissiveRepositoryName(format)))
-        .isEmpty();
   }
 
   @Test
@@ -193,23 +192,23 @@ class CloneIT {
   }
 
   @Test
-  void failsWithAuthErrorWithoutResubmittingRejectedCredentials() {
-    int unauthorizedResponsesBeforeClone = fixture.server().unauthorizedResponseCount();
+  void failsWithAuthErrorWithoutResubmittingRejectedCredentials() throws IOException {
     FetchOptions options = new FetchOptions().credentials(Fixture.USERNAME, "wrong");
 
-    assertThatThrownBy(
-            () ->
-                new CloneBuilder()
-                    .fetchOptions(options)
-                    .clone(fixture.url(Fixture.privateRepositoryName(format)), target))
-        .isInstanceOfSatisfying(
-            GitException.class,
-            e -> {
-              assertThat(e.code()).isEqualTo(ErrorCode.AUTH);
-              assertThat(e.isTransientNetworkFailure()).isFalse();
-            });
-    assertThat(fixture.server().unauthorizedResponseCount() - unauthorizedResponsesBeforeClone)
-        .isEqualTo(2);
+    try (GitHttpBackend server = fixture.startOwnServer()) {
+      assertThatThrownBy(
+              () ->
+                  new CloneBuilder()
+                      .fetchOptions(options)
+                      .clone(server.url(Fixture.privateRepositoryName(format)), target))
+          .isInstanceOfSatisfying(
+              GitException.class,
+              e -> {
+                assertThat(e.code()).isEqualTo(ErrorCode.AUTH);
+                assertThat(e.isTransientNetworkFailure()).isFalse();
+              });
+      assertThat(server.unauthorizedResponseCount()).isEqualTo(2);
+    }
   }
 
   @Test
@@ -295,27 +294,23 @@ class CloneIT {
 
   @ParameterizedTest
   @CsvSource({"false, 0", "true, 0", "false, 1"})
-  void credentialsNeverFollowARedirectToAnotherHost(boolean byFullId, int depth) {
+  void credentialsNeverFollowARedirectToAnotherHost(boolean byFullId, int depth) throws IOException {
     FetchOptions options =
         new FetchOptions()
             .credentials(Fixture.USERNAME, Fixture.PASSWORD)
             .depth(depth)
             .logLevel(Logger.Level.NONE);
-    String otherOrigin = fixture.server().otherOrigin();
     CloneBuilder builder = new CloneBuilder().fetchOptions(options);
     if (byFullId) {
       builder.revision(fixture.history(format).middle());
     }
 
-    assertThatThrownBy(
-            () ->
-                builder
-                    .clone(
-                        fixture.server().offSiteRedirectUrl(Fixture.privateRepositoryName(format)),
-                        target))
-        .isInstanceOf(GitException.class)
-        .hasMessageContaining(OS.WINDOWS.isCurrentOs() ? WINDOWS_REDIRECT_REPLAY_LOOP : "cannot redirect");
-    assertThat(fixture.server().authorizedRequests()).noneMatch(request -> request.startsWith(otherOrigin));
+    try (GitHttpBackend server = fixture.startOwnServer()) {
+      assertThatThrownBy(() -> builder.clone(server.offSiteRedirectUrl(Fixture.privateRepositoryName(format)), target))
+          .isInstanceOf(GitException.class)
+          .hasMessageContaining(OS.WINDOWS.isCurrentOs() ? WINDOWS_REDIRECT_REPLAY_LOOP : "cannot redirect");
+      assertThat(server.authorizedRequests()).noneMatch(request -> request.startsWith(server.otherOrigin()));
+    }
   }
 
   @ParameterizedTest
@@ -420,21 +415,23 @@ class CloneIT {
   }
 
   @Test
-  void retriesTransientFailuresAfterCleaningTheTarget() {
+  void retriesTransientFailuresAfterCleaningTheTarget() throws IOException {
     RecordingLogger logger = new RecordingLogger();
     FetchOptions options =
         new FetchOptions()
             .retryer(new Retryer.Default(2, Duration.ZERO, Duration.ZERO))
             .logger(logger)
             .logLevel(Logger.Level.BASIC);
-    fixture.server().respondServiceUnavailableToNextRequests(1);
 
-    try (Repository repository =
-        new CloneBuilder()
-            .revision(fixture.history(format).middle())
-            .fetchOptions(options)
-            .clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)) {
-      assertThat(readHeadCommitId(repository)).isEqualTo(fixture.history(format).middle());
+    try (GitHttpBackend server = fixture.startOwnServer()) {
+      server.respondServiceUnavailableToNextRequests(1);
+      try (Repository repository =
+          new CloneBuilder()
+              .revision(fixture.history(format).middle())
+              .fetchOptions(options)
+              .clone(server.url(Fixture.permissiveRepositoryName(format)), target)) {
+        assertThat(readHeadCommitId(repository)).isEqualTo(fixture.history(format).middle());
+      }
     }
     assertThat(logger.retriedErrors)
         .hasSize(1)

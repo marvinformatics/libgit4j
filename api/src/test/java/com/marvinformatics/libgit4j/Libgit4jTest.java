@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 
 /** Checks that the bundled libgit2 loads with the features libgit4j needs, and the timeout settings. */
+@Isolated
 class Libgit4jTest {
 
   @AfterEach

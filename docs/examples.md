@@ -13,8 +13,11 @@ nav_order: 2.5
 
 Each example is the body of a test in
 [`DocsExamplesIT`](https://github.com/marvinformatics/libgit4j/blob/main/tests/src/test/java/com/marvinformatics/libgit4j/it/DocsExamplesIT.java),
-run against SHA-1 and SHA-256 repositories served over HTTP, and
-`DocsExamplesTest` fails when a block here differs from its test. The
+run against SHA-1 and SHA-256 repositories served over HTTP, or, for the two
+that change process-wide settings, in
+[`ProcessWideExamplesIT`](https://github.com/marvinformatics/libgit4j/blob/main/tests/src/test/java/com/marvinformatics/libgit4j/it/ProcessWideExamplesIT.java),
+which runs alone. `DocsExamplesTest` fails when a block here differs from its
+test. The
 assertions show what each call returns. In them:
 
 - `url` is a repository with three commits on `main` (`one`, `two`, `three`)
@@ -165,7 +168,7 @@ assertThat(lines).anyMatch(line -> line.startsWith("HEAD is now at "));
 
 Server timeouts are process-wide.
 
-<!-- DocsExamplesIT#setServerTimeouts -->
+<!-- ProcessWideExamplesIT#setServerTimeouts -->
 ```java
 Libgit4j.setServerConnectTimeout(Duration.ofSeconds(10));
 Libgit4j.setServerTimeout(Duration.ofMinutes(2));
@@ -244,7 +247,7 @@ try (Config config = Config.open(file)) {
 
 The config search path is process-wide, like the timeouts.
 
-<!-- DocsExamplesIT#ignoreTheSystemAndUserGitConfig -->
+<!-- ProcessWideExamplesIT#ignoreTheSystemAndUserGitConfig -->
 ```java
 Libgit4j.ignoreSystemConfig();
 Libgit4j.setConfigSearchPath(ConfigLevel.GLOBAL, List.of(home));

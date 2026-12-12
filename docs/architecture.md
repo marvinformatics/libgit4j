@@ -113,7 +113,7 @@ Every platform also checks that a certificate from an untrusted CA fails with
 `CERTIFICATE`.
 
 A pull request that changes only markdown no Java code reads skips the
-libgit2 job, the warm-ups and the test rows. `.github/scripts/markdown-only.sh`
+libgit2 job and the test rows. `.github/scripts/markdown-only.sh`
 decides from the files the pull request's merge commit changes against its
 base: every one ends in `.md` and none is `docs/examples.md`, which
 `DocsExamplesTest` compiles, or under `libgit2/`, whose changes bump
@@ -121,49 +121,43 @@ libgit4j-libgit2. Pushes to `main` and releases always run everything. The
 `brain` job runs on every build: one Linux job that checks `brain/` with
 `.github/scripts/CheckBrain.java` and the runner's own JDK 25, building
 nothing. The `ci` job passes when the brain check passed and, unless only
-markdown changed, the warm-ups and every test row passed too.
+markdown changed, every test row passed too.
 
-Test rows never download from Maven Central. A `warm-up` job runs once per
-cache family before them: Linux (shared by both Linux rows), macOS, Windows
-x86_64 and Windows aarch64. It fills three caches through
-`.github/actions/setup-build`: the JDK setup-java installs, keyed by
-distribution, `.java-version`, OS and architecture; the Maven wrapper
-distribution, keyed by `maven-wrapper.properties`; and the Maven repository,
-keyed by every `pom.xml`, `.mvn/maven.config`, `.mvn/settings.xml`, the
-wrapper properties and the action itself. The warm-up first only looks them
-up; when all exist it sets up nothing and runs no Maven, so it finishes in
-seconds.
+Each job that runs Maven fills its own caches through
+`.github/actions/setup-build` as its first step, then builds with `-o`; no
+job waits for another runner to warm a cache. A macOS runner queue therefore
+delays only the macOS rows, once. The action restores three caches: the JDK
+setup-java installs, keyed by distribution, `.java-version`, OS and
+architecture; the Maven wrapper distribution, keyed by
+`maven-wrapper.properties`; and the Maven repository, keyed by every
+`pom.xml`, `.mvn/maven.config`, `.mvn/settings.xml`, the wrapper properties
+and the action itself. When all three hit, as on most pull requests, the job
+downloads nothing.
 
-Only pushes to `main` save caches. Pull requests and releases only restore
+When a change misses the repository cache, for example any `pom.xml` edit,
+the action restores the newest saved repository of its family
+(`restore-keys`), so only what changed since comes from Maven Central:
+usually nothing. It then fills the rest with the go-offline plugin, with the
+`dev` and `release` profiles, plus an `install` that runs one unit test and
+one integration test, so the test plugins resolve too. That fill step is the
+only place a build talks to Maven Central, through the resolver's own
+429 and `Retry-After` handling; every build after it runs offline.
+
+Only pushes to `main` save caches. The wrapper and repository are saved by
+one job per key, so no two jobs race to save them: the x86_64 row of each OS
+saves its family's (the Linux and macOS families also serve the aarch64
+rows). The JDK is saved by every `main` job whose key missed, since its key
+is the runner's own OS and architecture; jobs on the same kind of runner may
+try to save the same JDK key, and only the first save is kept. Pull requests and releases only restore
 `main`'s, so per-branch copies, such as a 750 MB macOS JDK per pull request,
-no longer push the repository past its cache quota and evict the entries
-`main` needs. When a change misses the repository cache, for example any
-`pom.xml` edit, the warm-up first restores the newest saved repository of its
-family (`restore-keys`), so only what changed since comes from Maven Central:
-usually nothing, where it used to download every dependency into an empty
-repository and draw 429s. It then packs the files it fetched, plus the wrapper
-distribution if that was missing, into a one-day `maven-pack-<module>-<family>`
-artifact naming the cache it builds on. Test rows restore exactly that cache
-and unpack the artifact over it. Fetched files are those whose change time is
-later than the restore. Their modification time cannot be used, because Maven
-sets it to the server's `Last-Modified`. On `main` the warm-up saves the new
-cache instead.
-
-The repository cache is filled by the go-offline plugin, with the `dev` and
-`release` profiles, plus an `install` that runs one unit test and one
-integration test, so the test plugins resolve too, and the project's own
-SNAPSHOTs, except a published libgit4j-libgit2
-snapshot, are dropped before saving or packing. A `main` run that assembles
-the libgit4j-libgit2 the api depends on, snapshot or release, packs instead of
-saving, as that version is published only after the build and the cache must
-hold only published files. A
-failed warm-up saves and packs nothing. Test rows restore the JDK, and the
-wrapper and repository with `cache: require`, so a miss that the pack does not
-cover fails rather than downloading, and build with `-o`. The jobs that build
-the api and lfs snapshots on `main` and the release jars do the same, as the
-`release` profile's source and Javadoc plugins are in the cache. Only the
-warm-up can meet a 429 from Maven Central, and only for what changed. The `ci` job needs
-the warm-up and every test row, and is the one required check.
+never push the repository past its cache quota and evict the entries `main`
+needs. The project's own SNAPSHOTs, except a published libgit4j-libgit2
+snapshot, are dropped before saving. A row testing a libgit4j-libgit2 that
+this run assembled never saves, as the cache must hold only published files.
+The jobs that build the api and lfs snapshots on `main` and the release jars
+run the same action, so they build offline too, normally from the cache
+`main`'s rows saved. The `ci` job needs every test row, and is the one
+required check.
 
 A macOS job that GitHub cancels because no hosted runner ever picked it up is
 re-run, with its dependent jobs, by `macos-runner-retry.yml`, at most three
@@ -177,13 +171,13 @@ acts only on a job that matches all of the following:
 A test failure always ran on a runner, so it never matches.
 
 Builds of libgit4j-libgit2 get the same treatment with the action's
-`module: libgit2`. `libgit2.yml` warms one cache per native runner, since the
-pinned jextract download differs by OS and architecture. The warm-up runs the
-go-offline plugin and `-Plibgit2,release install -Dlibgit2.native.skip` with
-`NativeLibraryTest` only, which needs no native library, then drops the
-project's own artifacts. The native jobs and the assemble job restore those
-caches and run Maven with `-o`. The api warm-up also downloads the jextract of
-every test row its cache serves (`-Plibgit2 -pl libgit2 initialize`). It picks
+`module: libgit2`. Each native job fills and, on `main`, saves its own cache,
+since the pinned jextract download differs by OS and architecture. Its fill
+runs the go-offline plugin and `-Plibgit2,release install
+-Dlibgit2.native.skip` with `NativeLibraryTest` only, which needs no native
+library, and drops the project's own artifacts before saving. The native jobs
+and the assemble job then run Maven with `-o`. The api fill also downloads
+the jextract of every test row its cache serves (`-Plibgit2 -pl libgit2 initialize`). It picks
 each OS profile explicitly, because the linux cache also serves linux-aarch64
 and the macos cache also serves macos-aarch64. That lets the test rows of a new
 libgit4j-libgit2 version run the binding tests against the assembled jar

@@ -11,8 +11,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
 
 /** Checks that libgit2 reads only the tests' own global config, never the developer's or the system's. */
+@Isolated
 class ConfigIsolationTest {
 
   @TempDir Path directory;

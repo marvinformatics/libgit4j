@@ -70,8 +70,8 @@ declare, nor would send them to a `github` repository some dependency's pom
 declares elsewhere. It also keeps the repository out of the published POMs.
 
 In CI, `setup-java` writes that `github` server with the job's
-`GITHUB_TOKEN`, and the warm-up resolves the snapshot with `packages: read`,
-while test rows stay offline. Pull requests from forks get a read-only
+`GITHUB_TOKEN`, and each job's cache-fill step resolves the snapshot with
+`packages: read`, while the build after it stays offline. Pull requests from forks get a read-only
 `GITHUB_TOKEN`, which should still read this repository's packages. If
 GitHub Packages refuses it (401 or 403), the fork's pull request treats the
 snapshot as unpublished, with a warning, and builds libgit4j-libgit2 itself;
@@ -276,6 +276,23 @@ The failure lists each new symbol as a ready-to-paste line with its header:
   so a generated history is written with one `git fast-import` through
   `FastImport`, and built once per class and object format in a
   `@BeforeParameterizedClassInvocation` when its tests only read it.
+- JUnit runs test classes and their methods concurrently in every module, set
+  in each module's `src/test/resources/junit-platform.properties`, with as
+  many threads as the machine has cores. Each test owns its repositories and
+  temporary directories, and never shares a `Repository` with another thread.
+  - A test that changes process-wide state runs alone, in a small class of
+    its own marked `@Isolated`. That covers the server timeouts, the config
+    search paths and the files under them, such as the XDG attributes file.
+    A method-level global lock would make JUnit run the method's whole class
+    alone, so `ProcessWideExamplesIT` and `LfsXdgAttributesIT` hold these
+    tests apart from `DocsExamplesIT` and `LfsIT`.
+    `RestoresProcessWideSettings` puts the settings back after an example
+    that changes them. A named `@ResourceLock` fits only state that the
+    tests taking it alone can see, such as this JVM's filter spill files.
+  - A test that injects failures into the git server or counts its requests
+    starts a server of its own with `Fixture.startOwnServer()`, over the same
+    repositories, so concurrent tests on the class's shared server neither
+    see its failures nor add to its counts.
 - The `tests` module reads no system config and takes its global and XDG config
   from `tests/target/home`, so libgit2 never reads your own git config.
   `IsolatedGitConfig`, a JUnit `LauncherSessionListener`, sets this up through
@@ -305,7 +322,8 @@ version, and its sha256 in the pom is verified before it is unpacked.
 
 CI installs nothing on its runners: the test rows use the git, curl and unzip
 that ship on each GitHub-hosted runner, and fail with a clear error if that git
-is older than 2.29.
+is older than 2.29. Each row fills its own Maven caches and builds on the same
+runner, with no separate warm-up job.
 
 ## libgit2 updates
 

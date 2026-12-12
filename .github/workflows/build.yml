@@ -58,61 +58,20 @@ jobs:
     if: needs.changes.outputs.markdown-only != 'true'
     uses: ./.github/workflows/libgit2.yml
 
-  warm-up:
-    name: warm-up ${{ matrix.cache-platform }}
+  test:
+    name: test ${{ matrix.classifier }}
     needs: libgit2
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { cache-platform: linux, runner: ubuntu-24.04, mvnw: ./mvnw }
-          - { cache-platform: macos, runner: macos-15-intel, mvnw: ./mvnw }
-          - { cache-platform: windows-x86_64, runner: windows-2025, mvnw: ./mvnw.cmd }
-          - { cache-platform: windows-aarch64, runner: windows-11-arm, mvnw: ./mvnw.cmd, jdk: microsoft }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Fetch only the files the cache keys hash; setup-build checks out the rest if a cache is missing
-        env:
-          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          git init -q .
-          git remote add origin "${REPOSITORY}"
-          git sparse-checkout set --no-cone '**/pom.xml' '.mvn/' '.github/actions/' '.java-version'
-          git fetch -q --depth 1 --filter=blob:none origin "${SHA}"
-          git checkout -q FETCH_HEAD
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.libgit2.outputs.dependency-assembled == 'true'
-        with:
-          name: libgit4j-libgit2
-          path: ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.libgit2.outputs.version }}
-
-      - uses: ./.github/actions/setup-build
-        with:
-          cache: warm-up
-          platform: ${{ matrix.cache-platform }}
-          mvnw: ${{ matrix.mvnw }}
-          jdk: ${{ matrix.jdk || 'temurin' }}
-          unpublished-libgit2-version: ${{ needs.libgit2.outputs.dependency-assembled == 'true' && needs.libgit2.outputs.version || '' }}
-
-  test:
-    name: test ${{ matrix.classifier }}
-    needs: [libgit2, warm-up]
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { classifier: linux-x86_64, runner: ubuntu-24.04, cache-platform: linux, mvnw: ./mvnw }
+          - { classifier: linux-x86_64, runner: ubuntu-24.04, cache-platform: linux, mvnw: ./mvnw, save-cache: true }
           - { classifier: linux-aarch64, runner: ubuntu-24.04-arm, cache-platform: linux, mvnw: ./mvnw }
           - { classifier: macos-aarch64, runner: macos-latest, cache-platform: macos, mvnw: ./mvnw }
-          - { classifier: macos-x86_64, runner: macos-15-intel, cache-platform: macos, mvnw: ./mvnw }
-          - { classifier: windows-x86_64, runner: windows-2025, cache-platform: windows-x86_64, mvnw: ./mvnw.cmd }
-          - { classifier: windows-aarch64, runner: windows-11-arm, cache-platform: windows-aarch64, mvnw: ./mvnw.cmd, jdk: microsoft }
+          - { classifier: macos-x86_64, runner: macos-15-intel, cache-platform: macos, mvnw: ./mvnw, save-cache: true }
+          - { classifier: windows-x86_64, runner: windows-2025, cache-platform: windows-x86_64, mvnw: ./mvnw.cmd, save-cache: true }
+          - { classifier: windows-aarch64, runner: windows-11-arm, cache-platform: windows-aarch64, mvnw: ./mvnw.cmd, jdk: microsoft, save-cache: true }
     defaults:
       run:
         shell: bash
@@ -121,17 +80,18 @@ jobs:
         with:
           submodules: ${{ needs.libgit2.outputs.published == 'false' }}
 
-      - uses: ./.github/actions/setup-build
-        with:
-          platform: ${{ matrix.cache-platform }}
-          mvnw: ${{ matrix.mvnw }}
-          jdk: ${{ matrix.jdk || 'temurin' }}
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.libgit2.outputs.dependency-assembled == 'true'
         with:
           name: libgit4j-libgit2
           path: ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.libgit2.outputs.version }}
+
+      - uses: ./.github/actions/setup-build
+        with:
+          platform: ${{ matrix.cache-platform }}
+          mvnw: ${{ matrix.mvnw }}
+          jdk: ${{ matrix.jdk || 'temurin' }}
+          save: ${{ matrix.save-cache == true && needs.libgit2.outputs.dependency-assembled != 'true' }}
 
       - name: Environment
         run: |
@@ -184,21 +144,20 @@ jobs:
             **/target/failsafe-reports
 
   ci:
-    needs: [changes, brain, warm-up, test]
+    needs: [changes, brain, test]
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Fail unless the brain check passed, and the warm-up and every test row too unless only markdown changed
+      - name: Fail unless the brain check passed, and every test row too unless only markdown changed
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           BRAIN_RESULT: ${{ needs.brain.result }}
           MARKDOWN_ONLY: ${{ needs.changes.outputs.markdown-only }}
-          WARM_UP_RESULT: ${{ needs.warm-up.result }}
           TEST_RESULT: ${{ needs.test.result }}
         run: |
           test "${CHANGES_RESULT}" = success && test "${BRAIN_RESULT}" = success
           if [[ "${MARKDOWN_ONLY}" == true ]]; then
-            test "${WARM_UP_RESULT}" = skipped && test "${TEST_RESULT}" = skipped
+            test "${TEST_RESULT}" = skipped
           else
-            test "${WARM_UP_RESULT}" = success && test "${TEST_RESULT}" = success
+            test "${TEST_RESULT}" = success
           fi

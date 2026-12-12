@@ -21,6 +21,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Phaser;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.SSLContext;
 
@@ -48,6 +51,8 @@ final class GitHttpBackend implements AutoCloseable {
   private final Map<String, String> expectedAuthorizationByPathPrefix = new ConcurrentHashMap<>();
   private final AtomicInteger unauthorizedResponseCount = new AtomicInteger();
   private final AtomicInteger remainingRequestsToFail = new AtomicInteger();
+  private final Phaser inFlight = new Phaser(1);
+  private volatile boolean closing;
 
   GitHttpBackend(Path projectRoot, Path stderrLog) throws IOException {
     this.projectRoot = projectRoot;
@@ -118,9 +123,18 @@ final class GitHttpBackend implements AutoCloseable {
 
   @Override
   public void close() {
+    closing = true;
     server.stop(0);
     otherServer.stop(0);
     httpsServers.forEach(https -> https.stop(0));
+    try {
+      inFlight.awaitAdvanceInterruptibly(inFlight.arrive(), 1, TimeUnit.MINUTES);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Interrupted waiting for git http-backend to exit", e);
+    } catch (TimeoutException e) {
+      throw new IllegalStateException("git http-backend still serving a request a minute after closing", e);
+    }
   }
 
   void requireBasicAuth(String repository, String username, String password) {
@@ -139,6 +153,20 @@ final class GitHttpBackend implements AutoCloseable {
   }
 
   private void handle(HttpExchange exchange) throws IOException {
+    inFlight.register();
+    try {
+      if (closing) {
+        exchange.sendResponseHeaders(503, -1);
+        exchange.close();
+        return;
+      }
+      serve(exchange);
+    } finally {
+      inFlight.arriveAndDeregister();
+    }
+  }
+
+  private void serve(HttpExchange exchange) throws IOException {
     String query = exchange.getRequestURI().getRawQuery();
     String path = exchange.getRequestURI().getPath();
     String suffix = query == null ? "" : "?" + query;
@@ -200,8 +228,21 @@ final class GitHttpBackend implements AutoCloseable {
     try (InputStream cgiOut = new BufferedInputStream(process.getInputStream());
         OutputStream body = respond(exchange, cgiOut)) {
       cgiOut.transferTo(body);
+    } catch (IOException | RuntimeException e) {
+      process.descendants().forEach(ProcessHandle::destroyForcibly);
+      process.destroyForcibly();
+      throw e;
     } finally {
-      process.destroy();
+      awaitExit(process);
+    }
+  }
+
+  private static void awaitExit(Process process) {
+    try {
+      process.waitFor();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      process.destroyForcibly();
     }
   }
 

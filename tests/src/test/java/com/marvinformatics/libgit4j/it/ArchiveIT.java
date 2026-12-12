@@ -58,7 +58,7 @@ class ArchiveIT {
   private Path workTree;
 
   @BeforeEach
-  void commitEveryKindOfEntry() throws IOException {
+  void commitEveryKindOfEntry() {
     workTree = scratch.resolve("work");
     String objectFormat = "--object-format=" + format.name().toLowerCase(Locale.ROOT);
     git(scratch, "init", "-q", objectFormat, "-b", "main", workTree.toString());
@@ -84,7 +84,7 @@ class ArchiveIT {
             file(everything, "100644", "private/key", "hidden\n"),
             Entry.gitlink("module", "1".repeat(format == ObjectFormat.SHA1 ? 40 : 64)));
     everything.commit("refs/heads/main", List.of(), entries, 1_700_000_000L, "everything\n");
-    everything.run(workTree);
+    everything.run(workTree, scratch);
     git(workTree, "read-tree", "main");
   }
 
