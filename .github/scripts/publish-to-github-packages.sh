@@ -13,6 +13,7 @@ fi
 files="$1" group="$2" artifact="$3" version="$4"
 : "${GITHUB_TOKEN:?}" "${GITHUB_REPOSITORY:?}"
 script_dir="$(dirname "$0")"
+. "${script_dir}/registry-curl.sh"
 "${script_dir}/verify-signatures.sh" "${files}" "${artifact}" "${version}"
 local_base="${files}/${artifact}-${version}"
 remote_base="https://maven.pkg.github.com/${GITHUB_REPOSITORY}/${group//.//}/${artifact}/${version}/${artifact}-${version}"
@@ -25,11 +26,11 @@ fi
 served="$(mktemp)"
 for suffix in .jar -sources.jar -javadoc.jar .pom; do
   for file in "${suffix}" "${suffix}.asc"; do
-    status="$(curl -sL --retry 3 -u "token:${GITHUB_TOKEN}" -o "${served}" -w '%{http_code}' "${remote_base}${file}")"
+    status="$(registry_curl -sL -u "token:${GITHUB_TOKEN}" -o "${served}" -w '%{http_code}' "${remote_base}${file}")"
     if [[ "${status}" == 404 && "${file}" == *.asc ]]; then
       curl -sS --fail-with-body -u "token:${GITHUB_TOKEN}" --upload-file "${local_base}${file}" "${remote_base}${file}"
       echo
-      status="$(curl -sL --retry 3 -u "token:${GITHUB_TOKEN}" -o "${served}" -w '%{http_code}' "${remote_base}${file}")"
+      status="$(registry_curl -sL -u "token:${GITHUB_TOKEN}" -o "${served}" -w '%{http_code}' "${remote_base}${file}")"
     fi
     if [[ "${status}" != 200 ]] || ! cmp -s "${served}" "${local_base}${file}"; then
       echo "::error::GitHub Packages answers HTTP ${status} for ${artifact}-${version}${file}, or serves other bytes than were published." >&2

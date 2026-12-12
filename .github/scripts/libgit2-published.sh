@@ -14,8 +14,9 @@ fi
 version="$1"
 if [[ "${version}" == *-SNAPSHOT ]]; then
   : "${GITHUB_TOKEN:?}" "${GITHUB_REPOSITORY:?}"
+  . "$(dirname "$0")/registry-curl.sh"
   url="https://maven.pkg.github.com/${GITHUB_REPOSITORY}/com/marvinformatics/libgit4j/libgit4j-libgit2/${version}/maven-metadata.xml"
-  status="$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 -u "token:${GITHUB_TOKEN}" "${url}")"
+  status="$(registry_curl -sS -o /dev/null -w '%{http_code}' -u "token:${GITHUB_TOKEN}" "${url}")"
   case "${status}" in
     200 | 302) echo true ;;
     404) echo false ;;

@@ -10,6 +10,7 @@ if [[ $# -ne 5 ]]; then
 fi
 
 registry="$1" dir="$2" group="$3" artifact="$4" version="$5"
+. "$(dirname "$0")/registry-curl.sh"
 path="${group//.//}/${artifact}/${version}/${artifact}-${version}"
 case "${registry}" in
   central)
@@ -31,8 +32,8 @@ mkdir -p "${dir}"
 signatures=0
 for suffix in .jar -sources.jar -javadoc.jar .pom; do
   file="${dir}/${artifact}-${version}${suffix}"
-  curl -sfL --retry 3 "${auth[@]}" -o "${file}" "${base}${suffix}"
-  status="$(curl -sL --retry 3 "${auth[@]}" -o "${file}.asc" -w '%{http_code}' "${base}${suffix}.asc")"
+  registry_curl -sfL "${auth[@]}" -o "${file}" "${base}${suffix}"
+  status="$(registry_curl -sL "${auth[@]}" -o "${file}.asc" -w '%{http_code}' "${base}${suffix}.asc")"
   case "${status}" in
     200) signatures=$((signatures + 1)) ;;
     404) rm "${file}.asc" ;;
