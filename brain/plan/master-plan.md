@@ -178,14 +178,16 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
+| Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | in review ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
+| Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | in CI ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
+| Children of a commit and tags a branch reaches, as documented compositions, since libgit2 has no API for either | in CI ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
+| Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | in CI ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the rc.1-4 PR | planned, agent A; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
 | LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 | Filter moves from libgit2's deprecated `apply` callback and `git_buf_grow` ([#57](https://github.com/marvinformatics/libgit4j/pull/57)) to the `stream` callback, once a `libgit2/` PR generates the 91 struct-field function types the generator skipped, `git_writestream`'s among them; this ends the full-file buffering that large LFS files can't afford (manager's decision; see [LFS module](../decisions/lfs-module.md)) | planned, agent C, before 0.3.0 |
 
-The rest of that list, each to check against the headers: tags reachable
-from a branch, children of a commit, commit-graph file writing, show an
-object, diff hunks and lines and diffs of blobs or buffers, submodule sync,
+The rest of that list, each to check against the headers: submodule sync,
 pack-refs, and clone into memory. Tasks libgit2 cannot do are listed under
 [what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
 
@@ -295,7 +297,7 @@ Found by the tests, with libgit4j's answer:
 - **No ProgramData config level** in libgit2 2.0.
 - **No history graph layout**, so JGit's `PlotWalk` (lanes for drawing a
   commit graph) has no counterpart; libgit4j wraps only commit-graph file
-  writing.
+  writing, and `docs/` lists `PlotWalk` under "Not supported" (#69).
 
 ### libgit2 behaviours worked around
 
@@ -324,6 +326,11 @@ Found while wrapping the 0.3.0 areas:
   refuses both cases with `NOT_SUPPORTED`
   ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) until a
   libgit2 release contains the fixes.
+- **libgit2 2.0 writes SHA-256 commit-graph files with a SHA-1 header**,
+  which git rejects. libgit4j's `commitGraphWriter()` refuses SHA-256
+  repositories with `NOT_SUPPORTED`
+  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)); a libgit2
+  fix is being prepared under "Upstream only, wait".
 - **A rename or copy threshold of 0 means the default, 50**
   (`USE_DEFAULT` in `diff_tform.c`), so libgit4j accepts only 1 to 100
   ([#38](https://github.com/marvinformatics/libgit4j/pull/38)).
@@ -359,7 +366,8 @@ tests over `git://` (not HTTP or SSH). Also pending, from the
 [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), renaming a
 remote with several fetch refspecs, and
 [libgit2#7570](https://github.com/libgit2/libgit2/pull/7570),
-`git_config_set_multivar` writing values unescaped.
+`git_config_set_multivar` writing values unescaped. Being prepared: the
+SHA-1 header in SHA-256 commit-graph files (#69).
 Other candidates: the shallow SHA-256 grafts bug and the local transport
 ignoring the push URL.
 

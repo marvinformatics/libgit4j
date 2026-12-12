@@ -50,6 +50,10 @@ sources:
   `git_config_set_multivar` writing values unescaped, the root cause in
   `config_file.c` rather than in rename. libgit4j refuses both cases with
   `NOT_SUPPORTED` until a libgit2 release contains the fixes.
+- **SHA-256 commit-graph files** get a header that says SHA-1, which git
+  rejects. `commitGraphWriter()` refuses SHA-256 repositories with
+  `NOT_SUPPORTED` ([#69](https://github.com/marvinformatics/libgit4j/pull/69));
+  the libgit2 fix is being prepared.
 - Clone and fetch of SHA-256 need no push to test: the fixtures come from the
   git CLI and are served by `git http-backend`, end to end over HTTP
   ([both object formats](both-object-formats.md),
