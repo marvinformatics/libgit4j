@@ -44,7 +44,6 @@ git_commit_amend # not wrapped yet
 git_commit_amend_from_stage # not wrapped yet
 git_commit_amend_from_tree # not wrapped yet
 git_commit_author_with_mailmap # not wrapped yet
-git_commit_body # not wrapped yet
 git_commit_committer_with_mailmap # not wrapped yet
 git_commit_create_buffer # not wrapped yet
 git_commit_create_ext # not wrapped yet
@@ -62,23 +61,10 @@ git_commit_free # not wrapped yet
 git_commit_graph_free # not wrapped yet
 git_commit_graph_open # not wrapped yet
 git_commit_graph_open_options_init # not wrapped yet
-git_commit_graph_writer_add_index_file # not wrapped yet
-git_commit_graph_writer_add_revwalk # not wrapped yet
-git_commit_graph_writer_commit # not wrapped yet
-git_commit_graph_writer_dump # not wrapped yet
-git_commit_graph_writer_free # not wrapped yet
-git_commit_graph_writer_new # not wrapped yet
-git_commit_graph_writer_options_init # not wrapped yet
-git_commit_header_field # not wrapped yet
 git_commit_lookup_prefix # not wrapped yet
-git_commit_message_encoding # not wrapped yet
-git_commit_message_raw # not wrapped yet
-git_commit_nth_gen_ancestor # not wrapped yet
 git_commit_owner # not wrapped yet
-git_commit_parent # not wrapped yet
-git_commit_raw_header # not wrapped yet
-git_commit_time # not wrapped yet
-git_commit_time_offset # not wrapped yet
+git_commit_time # not wrapped yet; Commit.committer().when() holds the time and its offset
+git_commit_time_offset # not wrapped yet; Commit.committer().when() holds the time and its offset
 git_commitarray_dispose # not wrapped yet
 git_commitbuilder_add_header # not wrapped yet
 git_config_add_backend # not wrapped yet
@@ -313,7 +299,6 @@ git_object_lookup_bypath # not wrapped yet
 git_object_lookup_prefix # not wrapped yet
 git_object_owner # not wrapped yet
 git_object_rawcontent_is_valid # not wrapped yet
-git_object_short_id # not wrapped yet
 git_object_string2type # not wrapped yet
 git_object_type2string # not wrapped yet
 git_object_type_is_valid # not wrapped yet
@@ -498,7 +483,6 @@ git_repository_init # not wrapped yet
 git_repository_init_init_options # deprecated in libgit2 (deprecated.h)
 git_repository_is_empty # not wrapped yet
 git_repository_is_worktree # not wrapped yet
-git_repository_item_path # not wrapped yet
 git_repository_mergehead_foreach # not wrapped yet
 git_repository_new # not wrapped yet
 git_repository_new_ext # not wrapped yet

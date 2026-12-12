@@ -104,7 +104,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `addRemote(name, url)`, `findRemote(name)` | `git remote add` | Create or look up a remote |
 | `remotes()`, `remoteDelete(name)`, `remoteRename(name, newName)` | `git remote`, `git remote remove`, `git remote rename` | List, remove or rename remotes with their remote-tracking branches; rename returns the non-default fetch refspecs it left alone, and refuses with `NOT_SUPPORTED` a remote that has its default fetch refspec and others, which libgit2 would rename only halfway, or a config value with a backslash (such as a Windows path), a double quote or a control character, which libgit2 would write unescaped |
 | `remoteSetUrl(name, url)`, `remoteSetPushUrl(name, url)` | `git remote set-url [--push]` | Change the URLs in the config; a `null` push URL removes it |
-| `remoteAddFetch(name, refspec)`, `remoteAddPush(name, refspec)`, `remoteSetAutotag(name, Tags)` | `git remote set-branches --add`, `git config remote.<name>.tagOpt` | Add refspecs; set the tags fetches follow, `AUTO` removing the setting |
+| `remoteAddFetch(name, refspec)`, `remoteAddPush(name, refspec)`, `remoteSetAutotag(name, Tags)` | `git remote set-branches --add`, `git config remote.<name>.tagOpt` | Add refspecs; set the tags fetches follow, `AUTO` removing the setting. Like git, these and `remoteSetUrl` fail with `NOT_FOUND` for a missing remote |
 | `revParse(spec)` | `git rev-parse` | Resolve ids, abbreviated ids, `origin/<branch>`, `<rev>^{commit}` |
 | `head()` | `git symbolic-ref HEAD` | The `HEAD` reference |
 | `checkoutTree(obj)`, `checkoutTree(obj, CheckoutOptions)` | `git checkout <rev> -- .` | Update the work tree without moving `HEAD` |
@@ -145,6 +145,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `statuses()`, `statuses(StatusOptions)` | `git status --porcelain` | One `StatusEntry` per changed path; see `StatusOptions` |
 | `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
 | `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
+| `commitGraphWriter()` | `git commit-graph write` | A `CommitGraphWriter`; a SHA-256 repository fails with `NOT_SUPPORTED`, since libgit2 marks the file as SHA-1 |
 | `findTree(oid)`, `findBlob(oid)` | `git ls-tree`, `git cat-file blob` | Read a tree or a file's contents; see `Tree` and `Blob` |
 | `diffTreeToTree(old, new, DiffOptions)`, `diffTreeToIndex(tree, DiffOptions)`, `diffIndexToWorkTree(DiffOptions)`, `diffTreeToWorkTreeWithIndex(tree, DiffOptions)`, `diffTreeToWorkTree(tree, DiffOptions)` | `git diff <old> <new>`, `git diff --cached <tree>`, `git diff`, `git diff <tree>` | A `Diff`; a `null` tree is the empty tree. `diffTreeToWorkTree` ignores the index |
 | `blameFile(path)`, `blameFile(path, BlameOptions)` | `git blame -- <path>` | A `Blame` of the committed file |
@@ -303,6 +304,18 @@ seconds. `Signature.now(name, email)` uses the current time.
 a root commit) and `treeId()`, like `git log -1 --format=%B/%s/%an/%cn/%P/%T`;
 `tree()` opens the root `Tree`. `GitObject.peelToTree()` and `peelToBlob()`
 peel a commit or tag to its tree, and a tag or `<revision>:<path>` to a blob.
+`body()` is `%b`, `messageEncoding()` the `encoding` header, and
+`rawHeader()`, `messageRaw()` and `headerField(name)` read the commit as `git
+cat-file commit` prints it. `parent(n)` opens `<commit>^<n+1>` and
+`nthGenAncestor(n)` `<commit>~<n>`. `GitObject.shortId()` is `git rev-parse
+--short`.
+
+## CommitGraphWriter
+
+Writes `objects/info/commit-graph` like `git commit-graph write`:
+`addRevwalk(revwalk)` adds the commits a walk reaches (`--reachable` with
+`pushGlob("*")`), `addIndexFile(path)` those of a pack (`--stdin-packs`);
+`write()` replaces the file and `dump()` returns its bytes instead.
 
 ## Tree and Blob
 

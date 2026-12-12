@@ -20,6 +20,22 @@ public final class GitObject extends NativeHandle {
     return Native.toOidOrNull(git2().git_object_id(requireOpenPointer()));
   }
 
+  /**
+   * {@code git rev-parse --short <id>}: the shortest prefix, at least {@code core.abbrev} characters
+   * (7 by default), that names only this object in the repository.
+   */
+  public String shortId() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      try {
+        Native.check(git2().git_object_short_id(buffer, requireOpenPointer()));
+        return Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+      } finally {
+        git2().git_buf_dispose(buffer);
+      }
+    }
+  }
+
   public ObjectType type() {
     return ObjectType.fromLibgit2(git2().git_object_type(requireOpenPointer()));
   }

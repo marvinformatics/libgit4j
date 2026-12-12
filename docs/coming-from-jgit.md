@@ -99,6 +99,11 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Upstream tracking | `BranchConfig`, `StoredConfig.setString("branch", name, "merge", ...)` | `branch.upstream()`, `branch.setUpstream("origin/main")`, `repository.branchUpstreamName(ref)` |
 | Ahead/behind | `BranchTrackingStatus.of(repository, "main")` | `repository.graphAheadBehind(local, upstream)` |
 | Is a commit merged | `RevWalkUtils`, `walk.isMergedInto(commit, tip)` | `repository.graphReachableFromAny(commit, List.of(tip))`, true when `commit` is `tip` as in JGit; `graphDescendantOf(tip, commit)` is false then |
+| Tags a branch reaches | `git.tagList().setContains(...)`, or `RevWalkUtils.findBranchesReachableFrom` per tag | For each of `repository.tagNames(null)`, `repository.graphReachableFromAny(tagCommit, List.of(branchTip))`, as `git tag --merged` |
+| Show an object | `revWalk.parseCommit(id)`, `getRawBuffer()`, `RevCommit.getFullMessage()`, `reader.abbreviate(id)` | `commit.rawHeader()`, `messageRaw()`, `body()`, `headerField(name)`, `object.shortId()`, plus a `Diff` to `commit.parent(0)` |
+| Children of a commit | `RevWalk` over every ref, checking `getParents()` | `repository.revwalk().pushGlob("*")`, keeping the commits whose `parentIds()` contain it |
+| Ancestors | `commit.getParent(n)`, `repository.resolve("HEAD~3")` | `commit.parent(n)`, `commit.nthGenAncestor(3)` |
+| Write a commit-graph | `GC` with `gc.writeCommitGraph` | `try (CommitGraphWriter writer = repository.commitGraphWriter(); Revwalk walk = repository.revwalk().pushGlob("*"))`, then `writer.addRevwalk(walk).write()` |
 | Look up a ref | `repository.exactRef("refs/heads/main")`, `findRef("main")` | `repository.findReference("refs/heads/main")`, `resolveReferenceFromShortName("main")` |
 | List refs | `repository.getRefDatabase().getRefsByPrefix("refs/tags/")` | `repository.referenceNames("refs/tags/*")` |
 | Point HEAD at a branch | `RefUpdate.link("refs/heads/main")` | `repository.setHead("refs/heads/main")` |
@@ -147,7 +152,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   revision or remote is `NOT_FOUND`. A missing config key is an empty
   `Optional`.
 - **Handles hold native memory.** `Repository`, `Reference`, `GitObject`,
-  `Commit`, `Tree`, `Blob`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `Diff`, `Patch` and `Blame` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
+  `Commit`, `Tree`, `Blob`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `CommitGraphWriter`, `Diff`, `Patch` and `Blame` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
   free them in time, and a leak is only logged.
 - **Native access.** libgit4j calls libgit2 through the Foreign Function &
   Memory API, so the JVM needs `--enable-native-access` (see
@@ -162,12 +167,9 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 
 - SSH keys and credentials through the API. `ssh://` and scp-style URLs run
   the system `ssh`, which uses its own keys, agent and `known_hosts`
-- List tags reachable from a branch
 - Amend a commit
 - Inspect or update index entries
 - Log limited to paths
-- Children of a commit, and history graphs
-- Show an object
 - Interactive rebase: squash, fixup, reword and edit
 - Apply a patch
 - Submodule deinit and sync
@@ -190,3 +192,8 @@ These JGit tasks have no libgit4j API because libgit2 cannot do them:
   untracked or ignored file, whatever the paths.
 - Serve repositories (daemon, smart HTTP, upload-pack, receive-pack):
   libgit2 is a client and has no server side.
+- Draw the history graph (`PlotWalk`, `PlotCommitList` lanes): libgit2 has no
+  graph-layout API; walk the commits with a `Revwalk` and lay them out
+  yourself.
+- Write a commit-graph in a SHA-256 repository: libgit2 marks every
+  commit-graph it writes as SHA-1, so git refuses the file.

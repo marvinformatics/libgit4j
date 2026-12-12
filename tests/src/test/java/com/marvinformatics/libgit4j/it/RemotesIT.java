@@ -30,6 +30,7 @@ import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -85,6 +86,8 @@ class RemotesIT {
 
       repository.remoteSetPushUrl("backup", null);
       assertThat(git(clone, "remote", "get-url", "--push", "backup")).isEqualTo("https://example.invalid/moved.git");
+      repository.remoteSetPushUrl("backup", null);
+      assertThat(git(clone, "config", "--get-regexp", "remote\\.backup\\.")).doesNotContain("pushurl");
 
       repository.remoteAddFetch("origin", "+refs/heads/gone:refs/heads/gone-copy");
       repository.remoteAddPush("origin", "refs/heads/main:refs/heads/published");
@@ -165,6 +168,27 @@ class RemotesIT {
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
       assertThat(git(clone, "config", "--list", "--local")).isEqualTo(configBefore);
       assertThat(git(clone, "remote", "get-url", "windows")).isEqualTo("C:\\repositories\\project");
+    }
+  }
+
+  @Test
+  void changingAMissingRemoteFailsWithNotFoundLikeGitRemote() {
+    try (Repository repository = Repository.init(clone, new InitOptions().objectFormat(format))) {
+      String configBefore = git(clone, "config", "--list", "--local");
+
+      List<ThrowingCallable> changes =
+          List.of(
+              () -> repository.remoteSetUrl("missing", "https://example.invalid/x.git"),
+              () -> repository.remoteSetPushUrl("missing", "https://example.invalid/x.git"),
+              () -> repository.remoteSetPushUrl("missing", null),
+              () -> repository.remoteAddFetch("missing", "+refs/heads/*:refs/remotes/missing/*"),
+              () -> repository.remoteAddPush("missing", "refs/heads/main:refs/heads/main"),
+              () -> repository.remoteSetAutotag("missing", Tags.NONE));
+      for (ThrowingCallable change : changes) {
+        assertThatThrownBy(change)
+            .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+      }
+      assertThat(git(clone, "config", "--list", "--local")).isEqualTo(configBefore);
     }
   }
 
@@ -291,14 +315,12 @@ class RemotesIT {
   }
 
   @Test
-  void pullMergesDivergedHistoryLikeGitPull() throws IOException {
+  void pullMergesDivergedHistoryLikeGitPull() {
     git(root, "clone", "-q", upstream.toString(), gitClone.toString());
     try (Repository repository = Repository.clone(upstream.toString(), clone)) {
       commitNewFile(upstream, "theirs");
       commitNewFile(clone, "ours");
-      Files.writeString(gitClone.resolve("ours"), "ours\n");
-      git(gitClone, "add", "ours");
-      git(gitClone, "commit", "-q", "-m", "ours");
+      commitNewFile(gitClone, "ours");
       Oid ours = Oid.fromString(git(clone, "rev-parse", "HEAD"));
       Oid theirs = Oid.fromString(git(upstream, "rev-parse", "HEAD"));
 
