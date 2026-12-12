@@ -314,12 +314,16 @@ Found while wrapping the 0.3.0 areas:
   tracked files, which `git clean` never does. A `HARD` reset ignores the
   caller's strategy flags and forces
   ([#42](https://github.com/marvinformatics/libgit4j/pull/42)).
-- **`git_remote_rename` in 2.0.0-rc.1 has two bugs.** A remote with extra
-  fetch refspecs ends up half renamed, and config values are written back
-  unescaped, so a backslash, quote or control character corrupts
-  `.git/config`. libgit4j refuses both cases with `NOT_SUPPORTED`
-  ([#56](https://github.com/marvinformatics/libgit4j/pull/56)); both are
-  going upstream.
+- **`git_remote_rename` in 2.0.0-rc.1 has two bugs.** A remote with several
+  fetch refspecs ends up half renamed: only the old default refspec is
+  replaced ([libgit2#7569](https://github.com/libgit2/libgit2/pull/7569)).
+  Config values are written back unescaped, so a backslash, quote or control
+  character corrupts `.git/config`; the root cause is
+  `git_config_set_multivar` in `config_file.c`, not rename
+  ([libgit2#7570](https://github.com/libgit2/libgit2/pull/7570)). libgit4j
+  refuses both cases with `NOT_SUPPORTED`
+  ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) until a
+  libgit2 release contains the fixes.
 - **A rename or copy threshold of 0 means the default, 50**
   (`USE_DEFAULT` in `diff_tform.c`), so libgit4j accepts only 1 to 100
   ([#38](https://github.com/marvinformatics/libgit4j/pull/38)).
@@ -350,8 +354,12 @@ libgit2 bugs are fixed upstream and never patched locally
 ([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Pending:
 [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), which sends
 `object-format` on push, fails early when the object formats differ, and adds
-tests over `git://` (not HTTP or SSH). Going upstream: the two
-`git_remote_rename` bugs (#56). Other candidates: the shallow SHA-256 grafts
+tests over `git://` (not HTTP or SSH). Also pending, from the
+`git_remote_rename` bugs (#56):
+[libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), renaming a
+remote with several fetch refspecs, and
+[libgit2#7570](https://github.com/libgit2/libgit2/pull/7570),
+`git_config_set_multivar` writing values unescaped. Other candidates: the shallow SHA-256 grafts
 bug and the local transport ignoring the push URL.
 
 ## Open questions

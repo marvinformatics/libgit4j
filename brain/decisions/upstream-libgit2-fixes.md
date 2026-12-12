@@ -6,6 +6,8 @@ sources:
   - owner 2026-12-12 "Why pushing sha 256 can't be done?"
   - owner dialog 2026-12-12 "Upstream only, wait"
   - https://github.com/libgit2/libgit2/pull/7568
+  - https://github.com/libgit2/libgit2/pull/7569
+  - https://github.com/libgit2/libgit2/pull/7570
 ---
 
 # libgit2 bugs are fixed upstream, never patched locally
@@ -38,6 +40,16 @@ sources:
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), pending: it
   sends `object-format` on push, fails early when the object formats differ,
   and adds tests. It is tested over `git://`, not HTTP or SSH.
+- **`git_remote_rename`'s two bugs**
+  ([#56](https://github.com/marvinformatics/libgit4j/pull/56)), both
+  pending upstream:
+  [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569) fixes renaming
+  a remote with several fetch refspecs, where only the old default refspec
+  is replaced;
+  [libgit2#7570](https://github.com/libgit2/libgit2/pull/7570) fixes
+  `git_config_set_multivar` writing values unescaped, the root cause in
+  `config_file.c` rather than in rename. libgit4j refuses both cases with `NOT_SUPPORTED` until a
+  libgit2 release contains the fixes.
 - Clone and fetch of SHA-256 need no push to test: the fixtures come from the
   git CLI and are served by `git http-backend`, end to end over HTTP
   ([both object formats](both-object-formats.md),
