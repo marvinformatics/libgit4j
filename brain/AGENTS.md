@@ -115,5 +115,6 @@ and `title`, every relative link resolves, and `index.md` links every doc.
 
 - Locally, `BrainTest` in the `tests` module runs it with `mvnw test`.
 - In CI, the `brain` job runs it. A PR that changes only `.md` files runs only
-  that job, unless it touches `docs/examples.md` or anything under `libgit2/`
+  that job, unless it touches `docs/examples.md`, `docs/introduction.md`,
+  `docs/advanced.md` or anything under `libgit2/`
   ([light CI for docs-only PRs](decisions/light-ci-for-docs-only.md)).

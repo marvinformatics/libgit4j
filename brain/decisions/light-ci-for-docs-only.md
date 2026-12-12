@@ -18,7 +18,11 @@ build java code on .md changes".
 
 - A PR takes the light path only if every changed file is `.md`, with two
   exceptions that still take the full build:
-  - `docs/examples.md`, because `DocsExamplesTest` compiles it;
+  - `docs/examples.md`, `docs/introduction.md` and `docs/advanced.md`,
+    because `DocsExamplesTest` checks all three
+    ([#137](https://github.com/marvinformatics/libgit4j/pull/137), merged
+    as e62c1e2; adding the two pages is the manager's reading, keeping the
+    owner's rule that only pages that can't break the build skip it);
   - anything under `libgit2/`, because a change there bumps
     libgit4j-libgit2.
 - The light path runs the brain validation and nothing else: no Java build,
