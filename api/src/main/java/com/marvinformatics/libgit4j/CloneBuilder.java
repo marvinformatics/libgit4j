@@ -76,8 +76,9 @@ public final class CloneBuilder {
    * @throws IllegalStateException if both {@link #branch} and {@link #revision} are set
    * @throws GitException {@link ErrorCode#EXISTS} if {@code path} exists and is not an empty
    *     directory, checked before anything is written; {@link ErrorCode#NOT_FOUND} if the revision
-   *     does not exist, {@link ErrorCode#AUTH} if credentials are rejected or refused; see {@link
-   *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
+   *     does not exist, {@link ErrorCode#AUTH} if credentials are rejected or refused, or
+   *     asked for and none are given; see {@link GitException#isTransientNetworkFailure()} and
+   *     {@link GitException#isCancelled()}
    */
   public Repository clone(String url, Path path) {
     if (branch != null && revision != null) {

@@ -1771,8 +1771,8 @@ public final class Repository extends NativeHandle {
    * @throws GitException {@link ErrorCode#EXISTS} if {@code path} is in the index or {@code
    *     .gitmodules} already, or is a non-empty directory; {@link ErrorCode#NOT_SUPPORTED} if the URL
    *     is local and {@link FetchOptions#allowFileProtocol} is not set; {@link ErrorCode#AUTH} if
-   *     credentials are rejected; see {@link GitException#isTransientNetworkFailure()} and {@link
-   *     GitException#isCancelled()}
+   *     credentials are rejected, or asked for and none are given; see {@link
+   *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
    */
   public Submodule addSubmodule(String url, String path, FetchOptions options) {
     String credentialUrl;

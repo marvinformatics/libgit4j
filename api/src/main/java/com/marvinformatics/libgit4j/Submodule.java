@@ -87,8 +87,8 @@ public final class Submodule {
    *     its path is neither absent nor an empty directory; {@link ErrorCode#NOT_SUPPORTED} if the
    *     submodule URL is a local path or a {@code file://} URL and {@link
    *     FetchOptions#allowFileProtocol} is not set; {@link ErrorCode#AUTH} if credentials are
-   *     rejected or refused; see {@link GitException#isTransientNetworkFailure()} and {@link
-   *     GitException#isCancelled()}
+   *     rejected or refused, or asked for and none are given; see {@link
+   *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
    */
   public void update(FetchOptions options) {
     boolean alreadyCloned = workTreeId().isPresent();

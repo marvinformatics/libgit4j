@@ -84,12 +84,37 @@ class LsRemoteIT {
 
     try (Repository repository = Repository.init(target, new InitOptions().objectFormat(format));
         Remote remote = repository.remoteAnonymous(url)) {
+      assertThatThrownBy(remote::list)
+          .hasMessageContaining(url + " asked for credentials and none were given")
+          .isInstanceOfSatisfying(
+              GitException.class,
+              e -> {
+                assertThat(e.code()).isEqualTo(ErrorCode.AUTH);
+                assertThat(e.isTransientNetworkFailure()).isFalse();
+              });
       assertThatThrownBy(() -> remote.list(new FetchOptions().credentials(Fixture.USERNAME, "wrong")))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH));
 
       assertThat(remote.list(new FetchOptions().credentials(Fixture.USERNAME, Fixture.PASSWORD)))
           .extracting(RemoteHead::name)
           .contains("HEAD", "refs/heads/main");
+    }
+  }
+
+  @Test
+  void failsWithAuthWhenTheServerRejectsTheCredentialsInTheUrl() {
+    String url =
+        fixture
+            .url(Fixture.privateRepositoryName(format))
+            .replace("http://", "http://" + Fixture.USERNAME + ":wrong-secret@");
+
+    try (Repository repository = Repository.init(target, new InitOptions().objectFormat(format));
+        Remote remote = repository.remoteAnonymous(url)) {
+      assertThatThrownBy(remote::list)
+          .hasMessageContaining(":***@127.0.0.1:")
+          .hasMessageContaining(" asked for credentials beyond those in its URL")
+          .hasMessageNotContaining("wrong-secret")
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH));
     }
   }
 

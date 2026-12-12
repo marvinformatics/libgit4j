@@ -54,6 +54,20 @@ final class Urls {
     return isLocal(url) && !url.toLowerCase(Locale.ROOT).startsWith("file:");
   }
 
+  static boolean hasPassword(String url) {
+    int scheme = url == null ? -1 : url.indexOf(SCHEME_END);
+    if (scheme < 0) {
+      return false;
+    }
+    String rest = url.substring(scheme + SCHEME_END.length());
+    int end = 0;
+    while (end < rest.length() && AUTHORITY_END.indexOf(rest.charAt(end)) < 0) {
+      end++;
+    }
+    int at = rest.lastIndexOf('@', end - 1);
+    return at > 0 && rest.substring(0, at).indexOf(':') >= 0;
+  }
+
   static String origin(String url) {
     int scheme = url == null ? -1 : url.indexOf(SCHEME_END);
     if (scheme <= 0) {
