@@ -634,6 +634,8 @@ public final class Repository extends NativeHandle {
   /**
    * What merging {@code theirs} into HEAD would do, and what {@code merge.ff} prefers, before
    * {@link #merge} changes anything.
+   *
+   * @throws IllegalArgumentException if {@code theirs} is empty
    */
   public MergeAnalysisResult mergeAnalysis(List<AnnotatedCommit> theirs) {
     try (Arena arena = Arena.ofConfined()) {
@@ -646,7 +648,11 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  /** {@link #mergeAnalysis} for merging into the branch {@code ours} rather than HEAD. */
+  /**
+   * {@link #mergeAnalysis} for merging into the branch {@code ours} rather than HEAD.
+   *
+   * @throws IllegalArgumentException if {@code theirs} is empty
+   */
   public MergeAnalysisResult mergeAnalysisForRef(Reference ours, List<AnnotatedCommit> theirs) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment analysis = arena.allocate(ValueLayout.JAVA_INT);
@@ -671,6 +677,7 @@ public final class Repository extends NativeHandle {
    *
    * @throws GitException {@link ErrorCode#CONFLICT} if local changes are in the way, {@link
    *     ErrorCode#MERGE_CONFLICT} with {@link MergeOptions#failOnConflict}
+   * @throws IllegalArgumentException if {@code theirs} is empty
    */
   public void merge(List<AnnotatedCommit> theirs, MergeOptions mergeOptions, CheckoutOptions checkoutOptions) {
     try (Arena arena = Arena.ofConfined()) {
@@ -758,7 +765,10 @@ public final class Repository extends NativeHandle {
   }
 
   private static MemorySegment annotatedCommitArray(Arena arena, List<AnnotatedCommit> commits) {
-    MemorySegment pointers = arena.allocate(ValueLayout.ADDRESS, Math.max(1, commits.size()));
+    if (commits.isEmpty()) {
+      throw new IllegalArgumentException("A merge needs at least one commit to merge");
+    }
+    MemorySegment pointers = arena.allocate(ValueLayout.ADDRESS, commits.size());
     for (int i = 0; i < commits.size(); i++) {
       pointers.setAtIndex(ValueLayout.ADDRESS, i, commits.get(i).requireOpenPointer());
     }

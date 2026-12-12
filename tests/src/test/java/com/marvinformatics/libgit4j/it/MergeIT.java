@@ -85,8 +85,9 @@ class MergeIT {
       assertThat(repository.mergeAnalysis(List.of(baseCommit)))
           .isEqualTo(new MergeAnalysisResult(Set.of(MergeAnalysis.UP_TO_DATE), MergePreference.FASTFORWARD_ONLY));
       assertThat(repository.mergeAnalysis(List.of(clean)).analysis()).containsExactly(MergeAnalysis.NORMAL);
-      assertThat(repository.mergeAnalysisForRef(ahead, List.of(baseCommit)).analysis())
-          .containsExactly(MergeAnalysis.UP_TO_DATE);
+      assertThat(repository.mergeAnalysis(List.of(main)).analysis()).containsExactly(MergeAnalysis.UP_TO_DATE);
+      assertThat(repository.mergeAnalysisForRef(ahead, List.of(main)).analysis())
+          .containsExactly(MergeAnalysis.NORMAL);
       git(workTree, "switch", "-q", "ahead");
       git(workTree, "reset", "-q", "--hard", base.toString());
       assertThat(repository.mergeAnalysis(List.of(main)).analysis())
@@ -167,6 +168,8 @@ class MergeIT {
     try (Repository repository = Repository.open(workTree);
         Index index = repository.index()) {
       index.conflictRemove("file.txt");
+      assertThat(index.hasConflicts()).isFalse();
+      assertThat(index.conflict("file.txt")).isEmpty();
       index.addPath("file.txt");
       index.write();
 
@@ -176,6 +179,46 @@ class MergeIT {
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
     }
     assertThat(git(workTree, "status", "--porcelain")).isEqualTo("M  file.txt");
+  }
+
+  @Test
+  void removesTheMergeMessageButStaysInTheMerge() {
+    mergeConflict();
+
+    try (Repository repository = Repository.open(workTree)) {
+      assertThat(repository.message()).isPresent();
+
+      repository.messageRemove();
+
+      assertThat(repository.message()).isEmpty();
+      assertThat(repository.state()).isEqualTo(RepositoryState.MERGE);
+    }
+    assertThat(workTree.resolve(".git/MERGE_MSG")).doesNotExist();
+    assertThat(workTree.resolve(".git/MERGE_HEAD")).exists();
+  }
+
+  @Test
+  void rereadsTheIndexAfterTheCliChangedIt() throws IOException {
+    try (Repository repository = Repository.open(workTree);
+        Index index = repository.index()) {
+      Oid before = index.writeTree();
+      write("new.txt", "new\n");
+      git(workTree, "add", "new.txt");
+      assertThat(index.writeTree()).isEqualTo(before);
+
+      index.read(false);
+
+      assertThat(index.writeTree()).hasToString(git(workTree, "write-tree"));
+    }
+  }
+
+  @Test
+  void refusesToMergeNothing() {
+    try (Repository repository = Repository.open(workTree)) {
+      assertThatThrownBy(() -> repository.mergeAnalysis(List.of()))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("A merge needs at least one commit to merge");
+    }
   }
 
   @Test

@@ -107,7 +107,7 @@ class CheckoutResetIT {
     Files.delete(workTree.resolve("b.txt"));
 
     try (Repository repository = Repository.open(workTree)) {
-      repository.checkoutHead(new CheckoutOptions());
+      repository.checkoutHead();
       assertThat(workTree.resolve("b.txt")).doesNotExist();
 
       repository.checkoutHead(new CheckoutOptions().recreateMissing(true));

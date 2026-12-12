@@ -35,6 +35,6 @@ public enum MergeAnalysis {
         analysis.add(value);
       }
     }
-    return Set.copyOf(analysis);
+    return analysis;
   }
 }

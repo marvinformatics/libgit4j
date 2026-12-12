@@ -13,7 +13,7 @@ public enum FileFavor {
   OURS,
   /** {@code -X theirs}: takes their side of each conflicting hunk. */
   THEIRS,
-  /** {@code merge.<driver> union}: keeps the lines of both sides. */
+  /** {@code git merge-file --union}, as the {@code merge=union} attribute does: keeps the lines of both sides. */
   UNION;
 
   int libgit2Value() {
