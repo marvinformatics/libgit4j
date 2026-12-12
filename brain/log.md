@@ -904,3 +904,12 @@ Append-only. One entry per ingest, newest last.
   `Git.local()` without credentials uses it too; `Git.builder()` opts in
   with `withCredentialHelper()`, the manager's choice. The over-long line
   in the #121 entry above stays as merged.
+- Owner: "Are documentation and examples oriented to new Git API? Must
+  also include advanced docs that exposes repo, index and all
+  complications/complexity". [Git facade](decisions/git-facade.md):
+  `docs/examples.md` is facade-only; a new `docs/advanced.md` covers the
+  Repository API through `git.repo()`, covering `Index` versus in-memory
+  indexes, handle ownership and `close()`, one `Repository` per thread,
+  `TreeBuilder`, low-level and signed commits, callbacks, SHA-256 limits
+  and errors. Agent B does it in #116 or a docs PR right after it; #116's
+  "Going deeper" sections in `docs/examples.md` move there.

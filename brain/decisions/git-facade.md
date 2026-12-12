@@ -13,6 +13,7 @@ sources:
   - owner 2026-12-12 "both local() and builder() return a GitBuilder"
   - owner 2026-12-12 "Push is a tricky command for us"
   - owner 2026-12-12 "push(), fetch() and pull() all like addAll()"
+  - owner 2026-12-12 "Are documentation and examples oriented to new Git API?"
 ---
 
 # The Git facade is the main public API, over the git2-rs core
@@ -76,6 +77,9 @@ sources:
   arguments"
 - 2026-12-12, following up: "push(), fetch() and pull() all like
   addAll()"
+- 2026-12-12, on the docs: "Are documentation and examples oriented to new
+  Git API? Must also include advanced docs that exposes repo, index and
+  all complications/complexity"
 
 ## Decision
 
@@ -87,6 +91,12 @@ sources:
 - **Digging deeper:** the git2-rs-shaped layer stays and is reached from
   the bound `Git` through `repo()`, as in `git.repo().index()`. `docs/`
   presents it as the way into the internals.
+- **Docs:** `docs/examples.md` shows only the facade. A new
+  `docs/advanced.md` covers the Repository API reached through
+  `git.repo()`, with its complexity in the open: `Index` versus in-memory
+  indexes, handle ownership and `close()`, one `Repository` per thread,
+  `TreeBuilder`, low-level and signed commits, callbacks, SHA-256 limits
+  and errors. Agent B writes it in #116 or in a docs PR right after it.
 - **Root AGENTS.md:** the API rules gain a matching line, that the facade
   is the documented front door and the git2-rs core underneath is
   unchanged. Agent B adds it in facade PR 1, alongside the git2-rs rule,
@@ -168,9 +178,10 @@ sources:
   [#116](https://github.com/marvinformatics/libgit4j/pull/116), stacked on
   #105. It adds the front-door line to the root AGENTS.md API
   rules, and updates the README, the `docs/index.md` quick start,
-  `docs/examples.md` (the facade first, the old sections under "Going
-  deeper: the Repository API"), `planned-api.md` and
-  `coming-from-jgit.md`.
+  `docs/examples.md`, `planned-api.md` and `coming-from-jgit.md`. Its
+  `docs/examples.md` keeps the old sections under "Going deeper: the
+  Repository API"; per the docs decision above they move to
+  `docs/advanced.md`.
 
 ## Replaced
 
