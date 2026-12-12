@@ -56,7 +56,8 @@ public final class Git2Generator {
     }
 
     String group() {
-      return facadeName() + "/" + params.size();
+      return facadeName()
+          + params.stream().map(p -> INTEGER_WIDTHS.contains(p.type) ? "integer" : p.type).toList();
     }
 
     Member widenedTo(List<Param> facadeParams) {
@@ -134,11 +135,6 @@ public final class Git2Generator {
     }
   }
 
-  /**
-   * Gives a parameter whose C type has a different width per OS family, such as {@code mode_t} (an
-   * {@code int} on Linux, a {@code short} on macOS and Windows), the widest of its Java types in
-   * {@code Git2}; each family's {@code Git2Impl} narrows it back to its own.
-   */
   private static void widenIntegersThatDifferBetweenFamilies(List<Bindings> families) {
     Map<String, List<Param>> facadeParams = new HashMap<>();
     for (Bindings family : families) {
@@ -295,7 +291,11 @@ public final class Git2Generator {
   }
 
   private static void add(Map<String, Member> members, Member member) {
-    members.put(member.key(), member);
+    Member existing = members.putIfAbsent(member.key(), member);
+    if (existing != null) {
+      throw new IllegalStateException(
+          "two bindings map to " + member.key() + ": " + existing + " and " + member + "; update Git2Generator");
+    }
   }
 
   private static List<Param> params(String list) {
