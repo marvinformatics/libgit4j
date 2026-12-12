@@ -132,13 +132,14 @@ sources:
   - a `Git` from `open(path)` without `withCredentials` uses the SSH
     defaults; for HTTPS, one built from `Git.local()` falls back to git's
     configured credential helper, as the git CLI does, so an opened HTTPS
-    clone pushes with zero config. That is a deliberate deviation:
+    clone pushes with zero config. A `clone` through `Git.local()` without
+    credentials uses the helper too. That is a deliberate deviation:
     git2-rs, LibGit2Sharp, pygit2 and Rugged offer a helper only as an
-    opt-in, which is what `Git.builder()` does, with no helper unless asked
-    for;
-  - the helper is read only from global and system config, never from a
-    repository's own `.git/config`, so an untrusted checkout can't run a
-    command through `credential.helper`;
+    opt-in, which is what `Git.builder()` does: no helper unless it opts
+    in with `withCredentialHelper()`;
+  - the helper is read only from the global (including XDG), system and
+    ProgramData config levels, never the local or worktree levels, so an
+    untrusted checkout can't run a command through `credential.helper`;
   - `pull()` follows `pull.rebase` and `pull.ff` from config; when they
     are unset it fast-forwards if it can, and otherwise fails clearly on
     divergent branches, as modern git does.

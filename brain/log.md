@@ -898,3 +898,9 @@ Append-only. One entry per ingest, newest last.
   "Where applied" line. The master-plan row's status becomes open (#116),
   stacked on #105, agent B, in batches; "after the signing follow-up" is
   dropped.
+- From #121's review, the [Git facade](decisions/git-facade.md)'s
+  credential helper is read from the global (including XDG), system and
+  ProgramData config levels, never local or worktree. A `clone` through
+  `Git.local()` without credentials uses it too; `Git.builder()` opts in
+  with `withCredentialHelper()`, the manager's choice. The over-long line
+  in the #121 entry above stays as merged.
