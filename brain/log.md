@@ -928,3 +928,15 @@ Append-only. One entry per ingest, newest last.
   resources or `@ResourceLock`/`@Isolated`, never retries or disabling.
   Agent A does it together with the CI speed-up; the master-plan row
   follows.
+- Owner: "Make faster build top priority." Agent A does the CI speed-up
+  and parallel tests before anything else
+  ([full suite on main](decisions/full-suite-on-main.md)); #110 and #111
+  wait, and their master-plan rows say so.
+- Correction to the full-suite entry above: its master-plan row and index
+  link landed in #123, not later.
+- From #123's review: [full suite on main](decisions/full-suite-on-main.md)
+  explains its departure from a literal "broken main should reject
+  merges", the manager's reading.
+- Owner: "Ok, 2 minutes it's your goal on PRs." The faster-build target
+  in [full suite on main](decisions/full-suite-on-main.md) and its
+  master-plan row: every PR row finishes in about 2 minutes.

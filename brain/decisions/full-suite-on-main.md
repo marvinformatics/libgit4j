@@ -5,6 +5,8 @@ updated: 2026-12-12
 sources:
   - owner dialog 2026-12-12 "Full suite on main only"
   - owner 2026-12-12 "Enable parallel tests and threads on maven modules"
+  - owner 2026-12-12 "Make faster build top priority."
+  - owner 2026-12-12 "Ok, 2 minutes it's your goal on PRs."
 ---
 
 # Full suite on main, a platform-sensitive subset on PRs, red main blocks merges
@@ -24,7 +26,13 @@ Answer: "Full suite on main only. But broken main should reject merges."
 
 2026-12-12: "Enable parallel tests and threads on maven modules"
 
+2026-12-12: "Make faster build top priority."
+
+2026-12-12: "Ok, 2 minutes it's your goal on PRs."
+
 ## Decision
+
+The target, the owner's: every PR row finishes in about 2 minutes.
 
 The manager's design, open to the owner's override:
 
@@ -34,11 +42,17 @@ The manager's design, open to the owner's override:
 - A required PR job checks the latest completed Main run, ignoring
   cancelled ones. While `main` is red, PRs run the full suite on every
   row, so only a PR that passes everything can merge, a fix included.
+  This departs from a literal reading of "broken main should reject
+  merges", which would also block the PR that fixes `main`; with the full
+  suite on every row, a deterministic break fails every PR, so in practice
+  only a fix can merge. That is the manager's reading, open to the owner's
+  override.
 - Maven builds modules in parallel, with `-T` in `.mvn/maven.config`.
 - JUnit runs tests concurrently in every module. Shared state is fixed
   with per-test resources or `@ResourceLock`/`@Isolated`, never with
   retries or disabled tests.
-- Who and when: agent A, after #110 and #111, both parts together.
+- Who and when: agent A, both parts together, as the top priority before
+  anything else ("Make faster build top priority."); #110 and #111 wait.
 
 See [CI and caching](../concepts/ci-and-caching.md),
 [protect main](protect-main.md) and
