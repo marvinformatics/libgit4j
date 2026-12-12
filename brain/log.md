@@ -45,3 +45,93 @@ Append-only. One entry per ingest, newest last.
 - #19 merged as 468d019: every registry and the GitHub release take a
   version's files from whichever registry already has it. The first GitHub
   Packages run was in progress.
+- #28 merged as 3b5dd1a.
+- Corrections to the entries above, from the manager's review of #28:
+  - the writing rule on how to refer to the owner came from the manager, not
+    the owner;
+  - until #22 merges, rc.1-3 is meant to be, not is, the first release that
+    binds everything.
+  - The 989/111 gap now lives only in
+    [bind and wrap everything](decisions/bind-and-wrap-everything.md), which
+    also lists #22 as a source; the other pages link to it.
+- Owner: "the brain builder agent is allowed to do whatever changes it want
+  to brain straight to main". This conflicts with "Never push to `main`",
+  "Brain changes go through a PR" and the "Protect main" ruleset. Asked in
+  the dialog, the owner answered "Keep it as it is", so brain PRs keep the
+  fresh review and the manager's merge. Recorded in [conflicts.md](conflicts.md).
+- Owner: "macos-latest it is". The macos-15 arm64 pool kept failing to give
+  jobs a runner. Every Apple Silicon row (tests and the libgit2 native build)
+  moves to `macos-latest` in #22; Intel stays on `macos-15-intel`, and the
+  library's minimum macOS is pinned in the build. New page:
+  [macos-latest](decisions/macos-latest.md). Also noted that aarch64 and
+  arm64 are the same architecture.
+- Owner dialog: "Release 0.2.0 now (Recommended)", choosing "Cut 0.2.0 from
+  main today (write and read sides, NIO, publishing) and publish it to GitHub
+  Packages. JGit parity moves to 0.3.0." 0.2.0 is cut from `main` as it
+  stands; the JGit-parity bar and the one big release now apply to 0.3.0.
+  Listed in [conflicts.md](conflicts.md) as an amendment.
+
+## 2026-12-12
+
+- #22 merged as 4a5beae. libgit4j-libgit2 2.0.0-rc.1-3 builds SSH through the
+  system ssh and binds every exported symbol: 989 of 989, `includes.txt` 2,108
+  entries, `not-bound.txt` 58. `BindingsCoverageTest` reads the library's
+  export table. Apple Silicon rows run on `macos-latest`, with the minimum
+  macOS pinned at 11.0. The "meant to be" and "in progress" statements are
+  now facts.
+- Owner, asked how to handle #22 with Central blocked: "We got extra limits
+  on central. Release central and ghrc". Central accepts uploads again, and
+  every release goes to both registries: rc.1-3, 0.2.0, and v0.1.0
+  re-published to Central. The statements that Central refused uploads until
+  2027-01-01 are gone.
+- Owner: "Release on central been identical is not enough. Must have same
+  checksum and signatures". Every registry holds byte-identical artifacts,
+  `.asc` signatures and checksum files, each version signed once, with a
+  cross-registry check. New page:
+  [identical artifacts and signatures](decisions/identical-artifacts-and-signatures.md);
+  planned.
+- Owner dialog on that decision:
+  - "Probe, then delete it (Recommended)": a throwaway CI publish finds out
+    whether GitHub Packages keeps uploaded checksum files and accepts new
+    files on an existing version.
+  - "Fix rc.1-2 too": rc.1-2 is deleted from GitHub Packages and re-uploaded
+    to match Central byte for byte; 0.1.0 is deleted from GitHub Packages and
+    published to both through the sign-once flow.
+- Corrected the earlier "being released" statements: rc.1-3 (run cancelled)
+  and 0.2.0 (run failed before building) are not published yet, and both
+  wait for the sign-once flow.
+- Probe result (CI run 48909321037; the probe package was deleted):
+  - GitHub Packages ignores uploaded checksum files and serves its own
+    `.md5`, `.sha1` and `.sha256`, lowercase with no trailing newline.
+  - It accepts new files on an existing version and refuses overwrites with
+    409.
+- Owner, on rc.1-2's newline-terminated Central checksums: "Line ending on
+  checksum been different, I can live with that. The important bit is the
+  jars been exact copies". This replaces the delete-and-re-upload plan:
+  - no deletions;
+  - `.asc` files are added to rc.1-2 and 0.1.0 on GitHub Packages, and 0.1.0
+    goes to Central signed once;
+  - new versions write Central checksums in GitHub's format;
+  - the cross-registry check compares artifacts and signatures byte for
+    byte, and checksums by value.
+  Listed in [conflicts.md](conflicts.md) as an amendment.
+- Correction: the earlier entry saying rc.1-3 was not published was wrong.
+  Main run 48909307494 (on 71196cc, #29's merge) published it under the flow
+  before #31 to Central and GitHub Packages, with the
+  `libgit2-v2.0.0-rc.1-3` release. Its jar, pom and their `.asc` are
+  byte-identical on both registries.
+- rc.1-1 is on Central only; under the rule it gets a GitHub Packages copy
+  (Central's files plus `.asc`), planned with the rc.1-2 and 0.1.0 repair.
+- #29 merged: `main` is on `0.3.0-SNAPSHOT`. v0.2.0 was cut at 3b5dd1a
+  against rc.1-2. Its first run failed when the package job's `wget` of
+  `apache-maven-4.0.0-rc-7-bin.zip` failed. 0.2.0 is on GitHub Packages with
+  `.asc` and being published to Central.
+- #31 merged as f93d950: each version is signed once, the `.asc` files travel
+  to both registries, Central gets checksums in GitHub's format, and a
+  compare-registries check runs after every publish. The package job restores
+  the Maven wrapper from the cache. Pages updated:
+  [identical artifacts and signatures](decisions/identical-artifacts-and-signatures.md),
+  [release and publish](concepts/release-and-publish.md),
+  [master plan](plan/master-plan.md),
+  [one big release](decisions/one-big-release.md),
+  [SSH exec](decisions/ssh-exec.md).

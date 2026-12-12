@@ -1,9 +1,10 @@
 ---
 type: decision
 title: libgit4j keeps an OKF brain, updated by a dedicated agent
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner 2026-12-11 (brain request)
+  - owner dialog 2026-12-11 "Keep it as it is"
 ---
 
 # libgit4j keeps an OKF brain, updated by a dedicated agent
@@ -27,7 +28,10 @@ The owner also said this brain is independent of any other knowledge base.
 
 ## What it means
 
-- `brain/` at the repo root, committed and changed through PRs.
+- `brain/` at the repo root, committed and changed through PRs, each with a
+  fresh review and merged by the manager. The owner first allowed brain
+  changes straight to `main`, then kept PRs when told that would need a
+  ruleset bypass ([conflicts.md](../conflicts.md)).
 - Every session and agent reads [index.md](../index.md) and the
   [master plan](../plan/master-plan.md) first.
 - Every session starts a brain agent and forwards it every owner message and

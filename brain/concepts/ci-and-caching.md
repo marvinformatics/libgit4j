@@ -1,7 +1,7 @@
 ---
 type: concept
 title: CI and caching
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/6
   - https://github.com/marvinformatics/libgit4j/pull/8
@@ -33,6 +33,15 @@ Plain GitHub-hosted runners, no containers for api and tests; see
 [vanilla runners](../decisions/vanilla-runners.md). The JDK comes from
 `actions/setup-java` at the version in `.java-version` (Temurin; Microsoft's
 build on Windows arm64).
+
+Apple Silicon rows (tests and the libgit2 native build) run on
+`macos-latest`; Intel stays on `macos-15-intel`. The library's minimum macOS
+is pinned at 11.0 in the build, not taken from the runner
+([macos-latest](../decisions/macos-latest.md), #22).
+
+aarch64 and arm64 are the same architecture. libgit4j's classifiers say
+`aarch64` because that is what the JVM's `os.arch` reports; GitHub's runner
+labels say `arm64`.
 
 ## Caches (`.github/actions/setup-build`)
 

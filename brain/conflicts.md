@@ -1,9 +1,9 @@
 ---
 type: conflicts
 title: Conflicting and reversed owner orders
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
-  - every libgit4j owner message and dialog answer, 2026-12-10 to 2026-12-11
+  - every libgit4j owner message and dialog answer, 2026-12-10 to 2026-12-12
 ---
 
 # Conflicting and reversed owner orders
@@ -16,6 +16,22 @@ they came from; typed messages carry their time (UTC).
 None.
 
 ## Resolved
+
+### Brain changes straight to main, or through PRs
+
+- 2026-12-11: "the brain builder agent is allowed to do whatever changes it
+  want to brain straight to main"
+- AGENTS.md (Git): "Never push to `main`; work on a branch and open a PR." AGENTS.md
+  (Brain): "Brain changes go through a PR like everything else." The
+  "Protect main" ruleset lets `main` change only through squash-merged PRs
+  with green CI. A direct push would need a ruleset bypass for the account
+  every agent pushes as, which would switch off protection for all code.
+- Dialog, 2026-12-11, asked how the brain agent should land its changes:
+  "Keep it as it is"
+
+**Resolution (owner, 2026-12-11):** no change. Brain changes go through PRs,
+each with a fresh review and merged by the manager. See
+[the OKF brain](decisions/okf-brain.md).
 
 ### Wrap every libgit2 capability, or stop at JGit parity
 
@@ -131,6 +147,18 @@ These extend or adjust an earlier order without contradicting it.
   now, feel free to merge if Mac failed due to lack of runners". This is a
   narrow, temporary exception the owner set on their own rule; see
   [macOS runner capacity](decisions/macos-runner-capacity.md).
+- **One big 0.2.0, then 0.2.0 now and one big 0.3.0.** Dialog, 2026-12-11:
+  "One big release", then "Release 0.2.0 now (Recommended)" ("Cut 0.2.0 from
+  main today ... JGit parity moves to 0.3.0"). The one big release still
+  holds; it moves to 0.3.0. See [one big release](decisions/one-big-release.md).
+- **Same checksum files, then same checksum values.** 2026-12-12: "Must have
+  same checksum and signatures", and "Fix rc.1-2 too" (re-upload it to match
+  Central byte for byte). Then, after a probe showed that GitHub Packages
+  computes its own checksums without a trailing newline: "Line ending on
+  checksum been different, I can live with that. The important bit is the
+  jars been exact copies". Artifacts and signatures stay byte-identical;
+  checksums must match by value. See
+  [identical artifacts and signatures](decisions/identical-artifacts-and-signatures.md).
 - **Org ruleset, then per repo.** Dialog: "Try the ruleset (Recommended)";
   the free plan refused it, then 2026-12-10T14:51: "per repo it is".
 - **Document what exists, then feature complete.** Dialog, 2026-12-10:

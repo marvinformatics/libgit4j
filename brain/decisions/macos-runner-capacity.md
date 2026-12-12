@@ -1,7 +1,7 @@
 ---
 type: decision
 title: macOS jobs may wait longer, re-run, or be merged past when GitHub has no runner
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner dialog 2026-12-10 on macOS runner capacity
   - owner dialog 2026-12-11 "Allow longer mac waits"
@@ -46,7 +46,8 @@ with no runner, no steps and GitHub's "not acquired by Runner" annotation,
 one job at a time, never `rerun --failed`, and stops after the run reaches 4
 attempts.
 See the [master plan](../plan/master-plan.md) and
-[CI and caching](../concepts/ci-and-caching.md).
+[CI and caching](../concepts/ci-and-caching.md). The pool kept failing, so
+Apple Silicon rows move to `macos-latest`; see [macos-latest](macos-latest.md).
 
 ## Replaced
 

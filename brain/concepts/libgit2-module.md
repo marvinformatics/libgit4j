@@ -1,7 +1,7 @@
 ---
 type: concept
 title: The libgit2 module (libgit4j-libgit2)
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/2
   - https://github.com/marvinformatics/libgit4j/pull/21
@@ -35,24 +35,24 @@ One jar, JPMS `com.marvinformatics.libgit4j.libgit2`:
 - NTLM on, Negotiate off.
 - SSH: off in rc.1-2; `exec` in rc.1-3 ([SSH exec](../decisions/ssh-exec.md)).
 - Linux builds in a pinned manylinux_2_28 image (glibc 2.28).
+- macOS targets macOS 11.0 (`CMAKE_OSX_DEPLOYMENT_TARGET=11.0`), and the build
+  fails unless the dylib says `minos 11.0`, whatever macOS the runner has.
 
 These follow the other bindings; see
 [follow the other bindings](../decisions/follow-other-bindings.md).
 
 ## Coverage tests (with `-Plibgit2`, on all six runners)
 
-- `BindingsCoverageTest`: every header symbol is in `includes.txt` or
-  `not-bound.txt`.
+- `BindingsCoverageTest`: every header symbol, and every `git_` symbol in the
+  loaded library's export table, is in `includes.txt` or `not-bound.txt`.
+  jextract reads `libgit2/src/jextract/libgit2.h`, which includes `git2.h` and
+  every `git2/sys/*.h` header.
 - `BindingsParityTest`: every family binds the same symbols, and `Git2` maps
   them all.
 - `BindingsLoadTest`: the host family loads and every bound function resolves.
 
-**Gap, being fixed in #22.** jextract and `BindingsCoverageTest` scanned only
-`git2.h` and `git2/sys/errors.h`, never the other `git2/sys/*.h` headers. On
-`main` the built library exports 989 `git_` functions, and 111 of them are
-neither bound nor listed. #22 binds them all and checks coverage against the
-library's real export table, so rc.1-3 is the first release that truly binds
-everything.
+Before rc.1-3 the `git2/sys/*.h` headers were never scanned; #22 closed that
+gap, see [bind and wrap everything](../decisions/bind-and-wrap-everything.md).
 
 On a new libgit2 version an agent reviews new and changed headers and binds
 what is missing before the bump merges; see

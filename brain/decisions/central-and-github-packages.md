@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Publish to Maven Central and GitHub Packages in parallel
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner 2026-12-10T09:24
   - owner dialog 2026-12-11 "Reuse the working script"
@@ -27,6 +27,13 @@ sources:
   Packages).
 - 2026-12-11T17:04: "GitHub Packages and Central could happen in 2 steps that
   run in parallel, if one break I can re-run the other"
+- 2026-12-12, asked how to handle #22 with Central blocked: "We got extra
+  limits on central. Release central and ghrc". Central accepts uploads
+  again, and every release goes to both. rc.1-3 is on both; 0.2.0 is on
+  GitHub Packages and being published to Central. rc.1-1 gets a GitHub
+  Packages copy and 0.1.0 is added to Central, through the sign-once flow of
+  [identical artifacts and signatures](identical-artifacts-and-signatures.md)
+  (#31).
 
 ## How it is applied
 
@@ -40,6 +47,10 @@ sources:
   Packages), and from this run's build only when neither has it. So both
   registries hold the same bytes. Files from Central must carry a valid
   signature by the release key.
+- Same bytes is not enough: the signatures must match too, and the checksums
+  must have the same values. Each version is signed once, and a step verifies
+  it across registries. See
+  [identical artifacts and signatures](identical-artifacts-and-signatures.md).
 - The `libgit2-v<version>` GitHub release still means "on Central", because
   the api build resolves libgit4j-libgit2 from Central only.
 
