@@ -8,8 +8,10 @@ import com.marvinformatics.libgit4j.CherryPickResult;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.Git;
 import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.MergeResult;
 import com.marvinformatics.libgit4j.MvResult;
 import com.marvinformatics.libgit4j.ObjectFormat;
+import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.RemoteResult;
 import com.marvinformatics.libgit4j.RevertResult;
 import com.marvinformatics.libgit4j.StashResult;
@@ -252,6 +254,111 @@ class GitIntegrationIT {
   }
 
   @Test
+  void fastForwardsMergesSquashesAndStopsLikeGitMerge() throws IOException {
+    for (Path clone : new Path[] {work, twin}) {
+      git(clone, "branch", "t1", "origin/topic~2");
+      git(clone, "checkout", "-q", "-b", "ahead");
+      commit(clone, "ahead.txt", "ahead\n", "ahead");
+      git(clone, "checkout", "-q", "main");
+    }
+
+    try (Git git = Git.local().open(work)) {
+      MergeResult fastForward = git.merge("ahead");
+      git(twin, "merge", "-q", "ahead");
+
+      assertThat(fastForward.outcome()).isEqualTo(MergeResult.Outcome.FAST_FORWARD);
+      assertThat(fastForward.output()).isEqualTo("Updating " + abbreviated(fastForward.before().orElseThrow()) + ".."
+          + abbreviated(fastForward.head().orElseThrow()) + "\nFast-forward");
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD"));
+      assertThat(git(work, "status", "--porcelain")).isEmpty();
+      assertThat(git.merge("ahead").outcome()).isEqualTo(MergeResult.Outcome.UP_TO_DATE);
+
+      MergeResult merged = git.merge("t1");
+      git(twin, "merge", "-q", "--no-edit", "t1");
+      assertThat(merged.outcome()).isEqualTo(MergeResult.Outcome.MERGED);
+      assertThat(merged.output()).isEqualTo("Merge made by the 'ort' strategy.");
+      assertThat(git(work, "log", "-1", "--format=%B|%T|%P")).isEqualTo(git(twin, "log", "-1", "--format=%B|%T|%P"))
+          .startsWith("Merge branch 't1'");
+
+      git(work, "reset", "-q", "--hard", "HEAD~1");
+      git(twin, "reset", "-q", "--hard", "HEAD~1");
+      MergeResult squashed = git.merge().squash().revision("t1").call();
+      git(twin, "merge", "-q", "--squash", "t1");
+      assertThat(squashed.outcome()).isEqualTo(MergeResult.Outcome.SQUASHED);
+      assertThat(squashed.command()).isEqualTo("git merge --squash t1");
+      assertThat(work.resolve(".git/MERGE_HEAD")).doesNotExist();
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain")).isNotEmpty();
+
+      git(work, "reset", "-q", "--hard");
+      git(twin, "reset", "-q", "--hard");
+      MergeResult stopped = git.merge().noCommit().revision("t1").call();
+      git(twin, "merge", "-q", "--no-commit", "t1");
+      assertThat(stopped.outcome()).isEqualTo(MergeResult.Outcome.STOPPED_BEFORE_COMMIT);
+      assertThat(work.resolve(".git/MERGE_HEAD")).exists();
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+      git.commit(Files.readString(work.resolve(".git/MERGE_MSG")));
+      git(twin, "commit", "-q", "--no-edit");
+      assertThat(git(work, "log", "-1", "--format=%s|%T|%P")).isEqualTo(git(twin, "log", "-1", "--format=%s|%T|%P"));
+
+      git(work, "checkout", "-q", "-b", "side", "HEAD~1");
+      git(twin, "checkout", "-q", "-b", "side", "HEAD~1");
+      MergeResult noFastForward = git.merge().noFastForward().revision("main").call();
+      git(twin, "merge", "-q", "--no-ff", "--no-edit", "main");
+      assertThat(noFastForward.outcome()).isEqualTo(MergeResult.Outcome.MERGED);
+      assertThat(git(work, "log", "-1", "--format=%s|%T")).isEqualTo(git(twin, "log", "-1", "--format=%s|%T"))
+          .startsWith("Merge branch 'main' into side|");
+      assertThat(git(work, "rev-parse", "HEAD^2")).isEqualTo(git(work, "rev-parse", "main"));
+
+      assertThatInvalid(() -> git.merge().call());
+      assertThatInvalid(() -> git.merge().squash().noFastForward().revision("t1").call());
+      assertThatInvalid(() -> git.merge().fastForwardOnly().squash().revision("t1").call());
+      assertThatInvalid(() -> git.merge().abort().revision("t1").call());
+      assertThatThrownBy(() -> git.merge().abort().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+  }
+
+  @Test
+  void stopsOnConflictsAbortsAndRefusesLocalChangesLikeGitMerge() throws IOException {
+    try (Git git = Git.local().open(work)) {
+      assertThatThrownBy(() -> git.merge().fastForwardOnly().revision("origin/topic").call())
+          .isInstanceOfSatisfying(
+              GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FAST_FORWARD));
+
+      Files.writeString(work.resolve("a.txt"), "local\n");
+      assertThatThrownBy(() -> git.merge("origin/topic"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT));
+      assertThat(work.resolve("a.txt")).hasContent("local");
+      assertThat(work.resolve(".git/MERGE_HEAD")).doesNotExist();
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(" M a.txt");
+      git(work, "checkout", "-q", "--", "a.txt");
+
+      MergeResult conflicted = git.merge("origin/topic");
+      assertThatThrownBy(() -> git(twin, "merge", "origin/topic")).isInstanceOf(IllegalStateException.class);
+
+      assertThat(conflicted.outcome()).isEqualTo(MergeResult.Outcome.CONFLICTS);
+      assertThat(conflicted.conflicts()).containsExactly("a.txt");
+      assertThat(conflicted.output()).isEqualTo("CONFLICT (content): Merge conflict in a.txt\n"
+          + "Automatic merge failed; fix conflicts and then commit the result.");
+      assertThat(work.resolve(".git/MERGE_HEAD")).hasContent(git(work, "rev-parse", "origin/topic"));
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+      assertThat(Files.readString(work.resolve("a.txt")))
+          .isEqualTo(Files.readString(twin.resolve("a.txt")).replace(">>>>>>> origin/topic", ">>>>>>> topic"));
+      assertThat(Files.readAllLines(work.resolve(".git/MERGE_MSG")).getFirst())
+          .isEqualTo(Files.readAllLines(twin.resolve(".git/MERGE_MSG")).getFirst())
+          .isEqualTo("Merge remote-tracking branch 'origin/topic'");
+
+      assertThatInvalid(() -> git.merge("origin/topic~2"));
+      MergeResult aborted = git.merge().abort().call();
+      git(twin, "merge", "--abort");
+      assertThat(aborted.command()).isEqualTo("git merge --abort");
+      assertThat(aborted.outcome()).isEqualTo(MergeResult.Outcome.ABORTED);
+      assertThat(work.resolve(".git/MERGE_HEAD")).doesNotExist();
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain")).isEmpty();
+    }
+  }
+
+  @Test
   void movesFilesAndDirectoriesAndRefusesWhatGitMvRefuses() throws IOException {
     for (Path clone : new Path[] {work, twin}) {
       Files.createDirectories(clone.resolve("dir"));
@@ -374,6 +481,10 @@ class GitIntegrationIT {
       assertThatThrownBy(() -> git.stash().drop().call())
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
     }
+  }
+
+  private String abbreviated(Oid id) {
+    return git(work, "rev-parse", "--short=7", id.toString());
   }
 
   private boolean cliCanStashIn(ObjectFormat objectFormat) {
