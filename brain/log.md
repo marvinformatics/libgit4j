@@ -609,3 +609,9 @@ Append-only. One entry per ingest, newest last.
 - From #92's review: "API wrapped so far" gains rows for #56, #59 and #62;
   the per-area rows credit them; the tree-name entry says #77, still open,
   implements the rule.
+- [#82](https://github.com/marvinformatics/libgit4j/pull/82) merged as
+  eb87b0f: bindings for all 91 struct-field function types. `main` is on
+  `2.0.0-rc.1-4-SNAPSHOT`, the snapshot phase is active, and its Main run
+  makes the first deploy to GitHub Packages. The libssh2 PR is next, at
+  `2.0.0-rc.1-5-SNAPSHOT`. Agent C's next work: #76's changes and the
+  filter's move to the `stream` callback.
