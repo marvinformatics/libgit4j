@@ -136,6 +136,34 @@ class FilterIT {
   }
 
   @Test
+  void anExceptionWhoseToStringThrowsStillFailsTheCheckoutCleanly() throws IOException {
+    git(workTree, "add", "-A");
+    git(workTree, "commit", "-q", "-m", "filtered");
+    Files.delete(workTree.resolve("hello.txt"));
+    IOException unprintable =
+        new IOException() {
+          @Override
+          public String toString() {
+            throw new IllegalStateException("toString runs user code");
+          }
+        };
+
+    try (FilterRegistration registration = Libgit4j.registerFilter(name, new Failing(unprintable));
+        Repository repository = Repository.open(workTree)) {
+      assertThatThrownBy(() -> repository.checkoutHead(new CheckoutOptions().force(true)))
+          .isInstanceOfSatisfying(
+              GitException.class,
+              e -> {
+                assertThat(e.code()).isEqualTo(ErrorCode.USER);
+                assertThat(e)
+                    .hasMessageContaining(
+                        "filter " + name + " failed to smudge hello.txt: " + unprintable.getClass().getName());
+                assertThat(e).hasCause(unprintable);
+              });
+    }
+  }
+
+  @Test
   void aClosedRegistrationNoLongerFilters() {
     FilterRegistration registration = Libgit4j.registerFilter(name, new Rot13(new CopyOnWriteArrayList<>()));
     registration.close();
