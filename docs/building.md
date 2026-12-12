@@ -310,11 +310,11 @@ The failure lists each new symbol as a ready-to-paste line with its header:
   `BrainTest` runs it, so `mvnw test` checks the brain too.
 - CI on a pull request runs the whole suite on linux-x86_64 only, or on every
   platform when the pull request changes `libgit2/`. `main` and releases
-  always run every platform. While a test row failed in `main`'s latest
-  finished Main run, `ci` fails on every pull request; only the fix merges,
-  with admin bypass. A
-  change that may behave differently on macOS or Windows, such as paths, file
-  modes, line endings or transports, is worth running on that OS locally.
+  always run every platform. While a test row failed or was skipped in
+  `main`'s latest finished Main run, `ci` fails on every pull request; only
+  the fix merges, with admin bypass. A change that may behave differently on
+  macOS or Windows, such as paths, file modes, line endings or transports, is
+  worth running on that OS locally.
 
 ## Pinned downloads
 
