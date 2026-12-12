@@ -12,8 +12,10 @@ import com.marvinformatics.libgit4j.Revwalk;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,18 +84,39 @@ class PackIT {
   }
 
   @Test
-  void refusesAWalkLimitedToPathsAndForgetsAWalkItRan() {
+  void refusesAWalkLimitedToPathsAndForgetsAWalkItRanLikeGitRevList() throws IOException {
+    git(workTree, "switch", "-q", "-c", "p-base");
+    Files.writeString(workTree.resolve("p.txt"), "0\n");
+    git(workTree, "add", "p.txt");
+    git(workTree, "commit", "-q", "-m", "p base");
+    git(workTree, "switch", "-q", "-c", "p-side");
+    Files.writeString(workTree.resolve("p.txt"), "1\n");
+    git(workTree, "commit", "-q", "-am", "p on the side");
+    Oid side = Oid.fromString(git(workTree, "rev-parse", "HEAD"));
+    git(workTree, "switch", "-q", "p-base");
+    Files.writeString(workTree.resolve("p.txt"), "1\n");
+    git(workTree, "commit", "-q", "-am", "p on the main line");
+    git(workTree, "merge", "-q", "--no-ff", "-m", "same p", "p-side");
+    Oid merge = Oid.fromString(git(workTree, "rev-parse", "HEAD"));
+    List<Oid> expected =
+        git(workTree, "rev-list", merge.toString(), "--", "p.txt").lines().map(Oid::fromString).toList();
+
     try (Repository repository = Repository.open(workTree);
         PackBuilder packBuilder = repository.packBuilder();
         Revwalk limited = repository.revwalk().pushGlob("*").paths(List.of("a.txt"));
-        Revwalk everything = repository.revwalk().pushGlob("*")) {
+        Revwalk walk = repository.revwalk().push(side)) {
       assertThatThrownBy(() -> packBuilder.insertWalk(limited)).isInstanceOf(IllegalArgumentException.class);
       assertThat(packBuilder.objectCount()).isZero();
 
-      packBuilder.insertWalk(everything);
+      packBuilder.insertWalk(walk);
 
-      assertThat(everything.next()).isEmpty();
       assertThat(packBuilder.objectCount()).isPositive();
+      walk.push(merge).paths(List.of("p.txt"));
+      List<Oid> shown = new ArrayList<>();
+      for (Optional<Oid> next = walk.next(); next.isPresent(); next = walk.next()) {
+        shown.add(next.orElseThrow());
+      }
+      assertThat(shown).containsExactlyInAnyOrderElementsOf(expected).doesNotContain(side);
     }
   }
 

@@ -12,12 +12,19 @@ import java.util.OptionalLong;
  * A rebase in progress ({@code git_rebase}, git2-rs {@code Rebase}), started by {@link
  * Repository#rebase} or resumed by {@link Repository#openRebase}. Drive it like {@code git rebase}:
  * {@link #next()} applies a commit, {@link #commit} records it, and {@link #finish} moves the branch,
- * or {@link #abort()} puts everything back. It owns a native handle: close it, and use it only on
- * the thread of the {@link Repository} that made it.
+ * or {@link #abort()} puts everything back. Like {@code git rebase -i}, {@link #commit} with a
+ * message rewords a step, changing the index between {@link #next()} and {@link #commit} edits it,
+ * and {@link #squash} and {@link #fixup} fold it into the previous commit; libgit2 replays the
+ * steps in their original order, so they cannot be reordered or dropped. It owns a native handle:
+ * close it, and use it only on the thread of the {@link Repository} that made it.
  */
 public final class Rebase extends NativeHandle {
 
-  Rebase(MemorySegment pointer, Repository owner, Arena options) {
+  private final RebaseSquash squash;
+  private final boolean inMemory;
+  private Oid lastCommit;
+
+  Rebase(MemorySegment pointer, Repository owner, Arena options, RebaseSquash squash, boolean inMemory) {
     super(
         pointer,
         owner,
@@ -25,6 +32,8 @@ public final class Rebase extends NativeHandle {
           git2().git_rebase_free(ptr);
           options.close();
         });
+    this.squash = squash;
+    this.inMemory = inMemory;
   }
 
   /** How many steps the rebase has. */
@@ -109,7 +118,89 @@ public final class Rebase extends NativeHandle {
               committer.toNativeFreedWith(arena),
               MemorySegment.NULL,
               Native.allocateOrNull(arena, message)));
-      return Native.toOidOrNull(id);
+      lastCommit = Native.toOidOrNull(id);
+      return lastCommit;
+    }
+  }
+
+  /**
+   * {@code squash} in {@code git rebase -i}: folds the step {@link #next()} applied into the
+   * previous commit, which keeps its author and parents and takes the combined changes.
+   *
+   * @param committer the committer; required
+   * @param message the message, or {@code null} for git's default: the previous commit's message, a
+   *     blank line and this step's message, without the lines that start with {@code core.commentChar}, {@code #}
+   *     by default
+   * @return the commit that replaces the previous one
+   * @throws IllegalStateException if no step is applied or this rebase has written no commit yet to
+   *     squash into, as git refuses a {@code squash} first in the list
+   * @throws GitException as {@link #commit} does
+   */
+  public Oid squash(Signature committer, String message) {
+    Objects.requireNonNull(committer, "committer");
+    Oid step = currentStep();
+    Oid previous = previousCommit("squash");
+    String combined = message != null ? message : prettify(messageOf(previous) + "\n" + messageOf(step));
+    return squashInto(committer, combined);
+  }
+
+  /**
+   * {@code fixup} in {@code git rebase -i}: {@link #squash} that keeps the previous commit's message
+   * as it is, comment lines included, and drops this step's.
+   *
+   * @param committer the committer; required
+   * @return the commit that replaces the previous one
+   * @throws IllegalStateException if no step is applied or this rebase has written no commit yet
+   * @throws GitException as {@link #commit} does
+   */
+  public Oid fixup(Signature committer) {
+    Objects.requireNonNull(committer, "committer");
+    currentStep();
+    return squashInto(committer, messageOf(previousCommit("fixup")));
+  }
+
+  private Oid squashInto(Signature committer, String message) {
+    lastCommit = squash.squashing(message, () -> commit(null, committer, message));
+    return lastCommit;
+  }
+
+  private Oid currentStep() {
+    long current = currentOperation().orElseThrow(() -> new IllegalStateException("No step applied; call next()"));
+    return operation(current).id();
+  }
+
+  private Oid previousCommit(String command) {
+    Optional<Oid> onto = ontoId();
+    Oid previous = lastCommit;
+    if (previous == null && !inMemory && onto.isPresent()) {
+      try (GitObject head = owner().revParse("HEAD")) {
+        previous = head.id();
+      }
+    }
+    if (previous == null || onto.filter(previous::equals).isPresent()) {
+      throw new IllegalStateException("Cannot " + command + " without a previous commit in this rebase");
+    }
+    return previous;
+  }
+
+  private String messageOf(Oid commit) {
+    try (Commit found = owner().findCommit(commit)) {
+      return found.message();
+    }
+  }
+
+  private String prettify(String message) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      Native.check(git2().git_message_prettify(buffer, arena.allocateFrom(message), 1, (byte) commentChar()));
+      return Native.readAndDisposeGitBuf(buffer);
+    }
+  }
+
+  private char commentChar() {
+    try (Config config = owner().config()) {
+      return config.get("core.commentChar").filter(value -> value.length() == 1).map(value -> value.charAt(0))
+          .orElse('#');
     }
   }
 

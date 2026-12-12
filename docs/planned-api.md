@@ -149,7 +149,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `mergeCommits(ours, theirs, MergeOptions)`, `mergeTrees(base, ours, theirs, MergeOptions)` | `git merge-tree --write-tree` | Merge in memory into a new `Index`; `index.writeTreeTo(repository)` writes the result. A `null` base merges unrelated trees |
 | `diffFromBuffer(bytes)` | | Read a patch, as `git diff` or `git format-patch` writes it, into a `Diff`; ids are read in the repository's object format |
 | `apply(diff, ApplyLocation)`, `apply(diff, ApplyLocation, ApplyOptions)` | `git apply`, `--cached`, `--index` | Apply a patch to the work tree, the index or both; nothing changes unless every hunk applies, else `APPLY_FAIL` |
-| `applyToTree(tree, diff, ApplyOptions)` | | Apply a patch to a tree in memory into a new `Index` |
+| `applyToTree(tree, diff[, ApplyOptions])` | | Apply a patch to a tree in memory into a new `Index`; `index.writeTreeTo(repository)` writes it as a tree |
 | `cherrypick(commit, CherrypickOptions)`, `revert(commit, RevertOptions)` | `git cherry-pick --no-commit`, `git revert --no-commit` | Apply a commit, or its reverse, to the index and work tree, writing `CHERRY_PICK_HEAD` or `REVERT_HEAD` and `MERGE_MSG`; conflicts stay in the index |
 | `cherrypickCommit(commit, ours, mainline, MergeOptions)`, `revertCommit(commit, ours, mainline, MergeOptions)` | | The same in memory, onto the commit `ours`, into a new `Index` |
 | `rebase(branch, upstream, onto[, RebaseOptions])`, `openRebase([RebaseOptions])` | `git rebase --merge --onto <onto> <upstream> <branch>` | Start a `Rebase`, or resume the one in progress; `null` branch is HEAD, `null` onto is upstream |
@@ -320,6 +320,20 @@ read the plan; `originalHeadName()`, `originalHeadId()`, `ontoName()` and
 `ontoId()` say what is rebased onto what. A step whose change upstream already
 has fails `commit` with `APPLIED`; go on with `next()`. Merge commits are left
 out, as git does.
+
+The steps of `git rebase -i` work through the same loop: `commit` with a
+message is `reword`; changing the index between `next()` and `commit` is
+`edit`; `squash(committer, message)` and `fixup(committer)` fold the step into
+the previous commit, keeping its author and parents, in the work tree or in
+memory. A `null` squash message is git's default: both messages without the
+lines that start with `core.commentChar`, `#` by default; `fixup` keeps the
+previous message as it is. Both fail with `IllegalStateException` before the
+rebase has written a commit, in memory too, as git refuses a leading `squash`.
+libgit2 replays the steps in their original order, so they cannot be reordered
+or dropped, and there is no `exec`. After a squash or fixup, `finish` copies
+the notes of the folded commits to the commit the squash replaced, not to the
+squashed one, since libgit2 rewrites notes from its own list of written
+commits.
 
 `RebaseOptions` is `git rebase --merge` by default. `inMemory(true)` touches
 neither HEAD, the index nor the work tree: each step lands in

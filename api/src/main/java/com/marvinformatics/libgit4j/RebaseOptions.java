@@ -35,6 +35,10 @@ public final class RebaseOptions {
     return this;
   }
 
+  boolean isInMemory() {
+    return inMemory;
+  }
+
   /** The notes reference, such as {@code refs/notes/commits}, whose notes follow rewritten commits. */
   public RebaseOptions rewriteNotesRef(String rewriteNotesRef) {
     this.rewriteNotesRef = rewriteNotesRef;
@@ -53,7 +57,7 @@ public final class RebaseOptions {
     return this;
   }
 
-  MemorySegment toNative(Arena arena) {
+  MemorySegment toNative(Arena arena, RebaseSquash squash) {
     MemorySegment options = git2().git_rebase_options$allocate(arena);
     Native.check(git2().git_rebase_options_init(options, git2().GIT_REBASE_OPTIONS_VERSION()));
     git2().git_rebase_options$quiet(options, quiet ? 1 : 0);
@@ -61,6 +65,7 @@ public final class RebaseOptions {
     git2().git_rebase_options$rewrite_notes_ref(options, Native.allocateOrNull(arena, rewriteNotesRef));
     git2().git_rebase_options$merge_options(options, mergeOptions.toNative(arena));
     git2().git_rebase_options$checkout_options(options, checkoutOptions.toNative(arena));
+    git2().git_rebase_options$commit_create_cb(options, squash.upcall(arena));
     return options;
   }
 }

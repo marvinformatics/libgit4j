@@ -78,9 +78,11 @@ public final class PackBuilder extends NativeHandle {
     }
     try {
       Native.check(git2().git_packbuilder_insert_walk(requireOpenPointer(), walk.requireOpenPointer()));
-    } finally {
-      walk.forgetConfiguration();
+    } catch (RuntimeException | Error failure) {
+      Failures.cleanUpAfter(failure, walk::reset);
+      throw failure;
     }
+    walk.forgetConfiguration();
     return this;
   }
 

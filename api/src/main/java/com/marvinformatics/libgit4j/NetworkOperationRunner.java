@@ -63,7 +63,7 @@ final class NetworkOperationRunner {
       result =
           runner.attemptUntilSuccessOrGivingUp(options.retryer().clone(), attemptFunction, undoFailedAttempt);
     } catch (RuntimeException | Error fatal) {
-      Directories.cleanUpAfter(fatal, undoFailedAttempt);
+      Failures.cleanUpAfter(fatal, undoFailedAttempt);
       Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
       try {
         runner.logUnlessLevelNone(() -> runner.logger.logFatalError(operation, fatal, elapsed));
@@ -77,7 +77,7 @@ final class NetworkOperationRunner {
       runner.logUnlessLevelNone(() -> runner.logger.logSuccess(operation, elapsed));
     } catch (RuntimeException | Error loggingFailure) {
       closeQuietly(result, loggingFailure);
-      Directories.cleanUpAfter(loggingFailure, undoFailedAttempt);
+      Failures.cleanUpAfter(loggingFailure, undoFailedAttempt);
       throw loggingFailure;
     }
     return result;

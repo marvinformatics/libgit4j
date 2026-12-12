@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -87,7 +88,7 @@ final class Archiver {
       try {
         write(repository, tree, directories, out, options, time, commit);
       } catch (RuntimeException | Error failure) {
-        Directories.cleanUpAfter(failure, () -> Directories.removeWhatWasCreated(directories, false));
+        Failures.cleanUpAfter(failure, () -> Directories.removeWhatWasCreated(directories, false));
         throw failure;
       }
       Directories.removeWhatWasCreated(directories, false);
@@ -121,7 +122,16 @@ final class Archiver {
 
   private static long bigFileThreshold(Repository repository) {
     try (Config config = repository.config()) {
-      return config.getLong("core.bigFileThreshold").orElse(DEFAULT_BIG_FILE_THRESHOLD);
+      long threshold = config.getLong("core.bigFileThreshold").orElse(DEFAULT_BIG_FILE_THRESHOLD);
+      if (threshold < 0) {
+        throw new GitException(
+            ErrorCode.INVALID,
+            ErrorClass.CONFIG,
+            "bad numeric config value '" + config.get("core.bigFileThreshold").orElseThrow()
+                + "' for 'core.bigfilethreshold': invalid unit",
+            false);
+      }
+      return threshold;
     }
   }
 
@@ -301,8 +311,9 @@ final class Archiver {
     }
     try {
       Files.createDirectories(directory);
-    } catch (IOException unrepresentable) {
-      return;
+    } catch (FileAlreadyExistsException windowsDeviceName) {
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
   }
 

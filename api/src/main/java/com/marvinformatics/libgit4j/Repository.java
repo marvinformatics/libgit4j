@@ -910,10 +910,15 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** {@link #applyToTree(Oid, Diff, ApplyOptions)} with default options. */
+  public Index applyToTree(Oid tree, Diff diff) {
+    return applyToTree(tree, diff, new ApplyOptions());
+  }
+
   /**
    * Applies the patch to {@code tree} in memory, touching neither the index nor the work tree, and
    * returns the result as a new {@link Index} ({@code git_apply_to_tree}, git2-rs {@code
-   * Repository::apply_to_tree}); {@link Index#writeTreeTo} this repository writes its tree.
+   * Repository::apply_to_tree}); {@code index.writeTreeTo(this)} writes the result as a tree.
    *
    * @throws GitException {@link ErrorCode#APPLY_FAIL} if a hunk does not apply to {@code tree}
    */
@@ -1093,6 +1098,7 @@ public final class Repository extends NativeHandle {
       throw new IllegalArgumentException("A rebase needs an upstream or a commit to rebase onto");
     }
     Arena optionsArena = Arena.ofConfined();
+    RebaseSquash squash = new RebaseSquash(this);
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(
@@ -1102,8 +1108,8 @@ public final class Repository extends NativeHandle {
               pointerOrNull(branch),
               pointerOrNull(upstream),
               pointerOrNull(onto),
-              options.toNative(optionsArena)));
-      return new Rebase(Native.readPointer(out), this, optionsArena);
+              options.toNative(optionsArena, squash)));
+      return new Rebase(Native.readPointer(out), this, optionsArena, squash, options.isInMemory());
     } catch (RuntimeException e) {
       optionsArena.close();
       throw e;
@@ -1123,10 +1129,11 @@ public final class Repository extends NativeHandle {
    */
   public Rebase openRebase(RebaseOptions options) {
     Arena optionsArena = Arena.ofConfined();
+    RebaseSquash squash = new RebaseSquash(this);
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
-      Native.check(git2().git_rebase_open(out, requireOpenPointer(), options.toNative(optionsArena)));
-      return new Rebase(Native.readPointer(out), this, optionsArena);
+      Native.check(git2().git_rebase_open(out, requireOpenPointer(), options.toNative(optionsArena, squash)));
+      return new Rebase(Native.readPointer(out), this, optionsArena, squash, false);
     } catch (RuntimeException e) {
       optionsArena.close();
       throw e;

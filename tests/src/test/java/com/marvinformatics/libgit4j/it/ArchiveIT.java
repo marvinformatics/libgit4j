@@ -189,12 +189,26 @@ class ArchiveIT {
     git(workTree, "commit", "-q", "-m", "large");
 
     byte[] zip = archive("HEAD", new ArchiveOptions().format(ArchiveFormat.ZIP));
+    byte[] gitZip = gitArchive("--format=zip", "HEAD");
 
     assertThat(archive("HEAD", new ArchiveOptions())).isEqualTo(gitArchive("--format=tar", "HEAD"));
-    assertThat(zipEntries(zip)).isEqualTo(zipEntries(gitArchive("--format=zip", "HEAD")));
+    assertThat(zipEntries(zip)).isEqualTo(zipEntries(gitZip));
     assertThat(zipEntries(zip))
         .anyMatch(entry -> entry.startsWith("large.txt ") && entry.contains(" flags=8 "))
         .anyMatch(entry -> entry.startsWith("a.txt ") && entry.contains(" flags=0 "));
+    assertThat(localHeaderAndDataDescriptor(zip, "large.txt"))
+        .isEqualTo(localHeaderAndDataDescriptor(gitZip, "large.txt"))
+        .endsWith(" compressedSizeMatchesCentral=true");
+  }
+
+  @Test
+  void refusesANegativeBigFileThresholdLikeGit() {
+    git(workTree, "config", "core.bigFileThreshold", "-1");
+
+    assertThatThrownBy(() -> gitArchive("--format=zip", "HEAD")).hasMessageContaining("bad numeric config value");
+    assertThatThrownBy(() -> archive("HEAD", new ArchiveOptions()))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+        .hasMessageContaining("bad numeric config value '-1' for 'core.bigfilethreshold'");
   }
 
   @Test
@@ -375,6 +389,32 @@ class ArchiveIT {
       }
     }
     return entries;
+  }
+
+  private static String localHeaderAndDataDescriptor(byte[] zip, String name) {
+    ByteBuffer bytes = ByteBuffer.wrap(zip).order(ByteOrder.LITTLE_ENDIAN);
+    int offset = bytes.getInt(zip.length - 22 - zipComment(zip).length() + 16);
+    while (bytes.getInt(offset) == 0x02014b50) {
+      int nameLength = Short.toUnsignedInt(bytes.getShort(offset + 28));
+      if (new String(zip, offset + 46, nameLength, StandardCharsets.UTF_8).equals(name)) {
+        int compressedSize = bytes.getInt(offset + 20);
+        int local = bytes.getInt(offset + 42);
+        int localEnd = local + 30 + nameLength + Short.toUnsignedInt(bytes.getShort(local + 28));
+        int descriptor = localEnd + compressedSize;
+        return HexFormat.of().formatHex(zip, local, localEnd)
+            + " descriptor "
+            + HexFormat.of().formatHex(zip, descriptor, descriptor + 8)
+            + HexFormat.of().formatHex(zip, descriptor + 12, descriptor + 16)
+            + " compressedSizeMatchesCentral="
+            + (bytes.getInt(descriptor + 8) == compressedSize);
+      }
+      offset +=
+          46
+              + nameLength
+              + Short.toUnsignedInt(bytes.getShort(offset + 30))
+              + Short.toUnsignedInt(bytes.getShort(offset + 32));
+    }
+    throw new IllegalStateException(name + " is not in the zip");
   }
 
   private static String zipComment(byte[] zip) {

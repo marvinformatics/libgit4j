@@ -49,6 +49,7 @@ import com.marvinformatics.libgit4j.Operation;
 import com.marvinformatics.libgit4j.PackBuilder;
 import com.marvinformatics.libgit4j.Patch;
 import com.marvinformatics.libgit4j.PushUpdate;
+import com.marvinformatics.libgit4j.Rebase;
 import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
@@ -755,6 +756,27 @@ class DocsExamplesIT {
       }
     }
     assertThat(names).containsExactly("project/", "project/one", "project/three", "project/two");
+  }
+
+  @Test
+  void squashTheLastTwoCommits() {
+    Signature committer = Signature.now("Jane Doe", "jane@example.com");
+
+    try (Repository repository = Repository.clone(url, directory);
+        AnnotatedCommit upstream = repository.annotatedCommitFromRevspec("HEAD~2");
+        Rebase rebase = repository.rebase(null, upstream, null)) {
+      rebase.next();
+      rebase.commit(null, committer, "two, reworded\n");
+      rebase.next();
+      Oid squashed = rebase.squash(committer, null);
+      rebase.finish(null);
+
+      try (Commit commit = repository.findCommit(squashed);
+          GitObject head = repository.revParse("HEAD")) {
+        assertThat(commit.message()).isEqualTo("two, reworded\n\nthree\n");
+        assertThat(head.id()).isEqualTo(squashed);
+      }
+    }
   }
 
   @Test
