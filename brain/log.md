@@ -806,3 +806,32 @@ Append-only. One entry per ingest, newest last.
   now names #107 and #109.
 - From #112's review: #96 joins
   [libgit2 build options](decisions/libgit2-build-options.md)'s sources.
+- Owner, on the Git facade: "I was thinking an api like this: var git =
+  Git.local(); or var git =
+  Git.builder().withIdentity(...).withSigner(...).withConfigs(...).build();
+  …", with no-argument methods acting as builders until `call()`, and "I
+  would like this for most commands available on git… start there" with
+  the top 20. It supersedes the `Git.of(...)` factories, the withers and
+  the environment-signing reading in
+  [Git facade](decisions/git-facade.md), kept in its Replaced section.
+  `Git.local()` takes the environment's context; `Git.builder()` sets it;
+  `.open(path)` and `.clone(url)` return the `AutoCloseable`
+  repository-bound object; argument forms run at once, and so does the
+  owner's no-argument `addAll()`. Which environment settings drive signing
+  for `Git.local()` stays open. Agent B builds it in batches; the
+  master-plan row lists the first, the manager's pick from "top 20".
+- Manager: Main run 49001117778 (cff189b, #107) deployed libgit4j-api
+  `0.3.0-SNAPSHOT` build 7 (`20261212.173129`) and libgit4j-lfs
+  `0.3.0-SNAPSHOT` build 1 (`20261212.173142`, its first) to GitHub
+  Packages, answering the open question in the 48993098998 correction
+  above. It still resolved the release plugins from Central; #114 fixes
+  that. Recorded in [snapshot phase](decisions/snapshot-phase.md).
+- Owner: "for each command, return a result type that hold the git command
+  string that would be executed and the text output for that", with a
+  pretty `toString()`, detail accessors and broad-brush output, leaving
+  one type or one per command open. Manager's choice, open to the owner's
+  override: a common `GitResult` interface (`command()`, `output()`,
+  `toString()` as `$ command` then the output), a typed record per command
+  (`CommitResult`, `PushResult`, `StatusResult`, `LogResult`…), and no
+  secrets in either. Recorded in [Git facade](decisions/git-facade.md) and
+  the master-plan row.

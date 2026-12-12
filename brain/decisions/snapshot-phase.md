@@ -9,6 +9,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/85
   - https://github.com/marvinformatics/libgit4j/pull/86
   - https://github.com/marvinformatics/libgit4j/pull/96
+  - https://github.com/marvinformatics/libgit4j/pull/107
 ---
 
 # Snapshots to GitHub Packages only until 0.3.0's examples are done
@@ -77,8 +78,13 @@ consumer with an empty `~/.m2`. Agent A's libssh2 PR,
 libgit4j-libgit2 `2.0.0-rc.1-5-SNAPSHOT` (build
 `2.0.0-rc.1-5-20261212.165923-1`); its libgit4j-api snapshot deploy failed
 on a Maven Central 429, because the deploy job resolved
-`maven-source-plugin` from Central. Agent A is fixing that; the run that
-deploys the api snapshot is not yet known. The musl PR follows at
+`maven-source-plugin` from Central. Main run 49001117778 on cff189b
+([#107](https://github.com/marvinformatics/libgit4j/pull/107)) then
+deployed libgit4j-api `0.3.0-SNAPSHOT` build 7 (`20261212.173129`) and
+libgit4j-lfs `0.3.0-SNAPSHOT` build 1 (`20261212.173142`), lfs's first. It
+still resolved the release plugins from Central;
+[#114](https://github.com/marvinformatics/libgit4j/pull/114) fixes that.
+The musl PR follows at
 `2.0.0-rc.1-6-SNAPSHOT`, then the generator PR at `2.0.0-rc.1-7-SNAPSHOT`.
 
 ## Proof run

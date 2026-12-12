@@ -7,6 +7,8 @@ sources:
   - owner dialog 2026-12-12 "Separate Git facade"
   - owner dialog 2026-12-12 "Overload constructor"
   - owner 2026-12-12 "Maybe constructor methods."
+  - owner 2026-12-12 "I was thinking an api like this"
+  - owner 2026-12-12 "for each command, return a result type"
 ---
 
 # Git commands through a separate Git facade over the git2-rs core
@@ -29,30 +31,91 @@ sources:
   signer?": "Overload constructor. User might just use whatever is on
   environment or set details."
 - 2026-12-12, refining that answer: "Maybe constructor methods."
+- 2026-12-12, superseding that shape:
+
+  ```text
+  I was thinking an api like this:
+
+  var git = Git.local();
+  or
+  var git = Git.builder().withIdentity(...).withSigner(...).withConfigs(...).build();
+
+  try (var git = Git.local().open(Path.of(..));)  { // or var git = Git.local().clone("https://....");
+  {
+    git.addAll();
+    git.commit().all().signed().message("").call(); // or shortcut git.commit("message");
+  // commit(message, options) is a good option too.
+    git.push().call(); // or git.push(options);
+  }
+
+
+  Methods without args on git will act like a builder, and only do anything after `call()`
+
+
+  I would like this for most commands available on git... you probably know what the top 20 most popular git commands, start there
+  ```
+- 2026-12-12, on results: "for each command, return a result type that
+  hold the git command string that would be executed and the text output
+  for that. so a toString() would pretty print the gitCommand + the
+  output. And with methods that allow extract the details from result.
+  I'm not sure if it's a single result, or each command holds it's own
+  result type. the output don't need to match verbatin the git command
+  output... just broad brushes"
 
 ## Decision
 
-- **A `Git` facade**, layered on top: `Git.of(repo).add(".").commit(...)
-  .push()`, JGit-porcelain style, so `Repository` does not grow.
+- **A `Git` facade**, layered on top, JGit-porcelain style, so
+  `Repository` does not grow.
 - **`Index` stays a class**, and `Repository` keeps its git2-rs core. The
   owner chose the facade instead of folding `Index` in, so the root
   AGENTS.md rule ("The core is git2-rs-shaped… never replacing the git2-rs
   layer") stands unchanged ([git2-rs core](git2-rs-core.md)).
-- **Static factory methods, private constructor** ("Maybe constructor
-  methods."):
-  - `Git.of(repo)` takes identity and signing from the environment, as git
-    does: `user.name` and `user.email` from config or the `GIT_AUTHOR_*`
-    and `GIT_COMMITTER_*` variables, and signing from `commit.gpgSign`,
-    `gpg.format=ssh` and `user.signingKey`. Reading signing from the
-    environment is the manager's interpretation of "whatever is on
-    environment".
-  - `Git.of(repo, identity)` and `Git.of(repo, identity, signer)` set them
-    explicitly.
-  - `Git.open(path)` and `Git.clone(url, dir)` own the repository they
-    create.
-  - If needed, immutable withers (`withIdentity`, `withSigner`), the
-    manager's choice.
-- **Who and when:** agent B, after #105 and the signing follow-up.
+- **Context:**
+  - `Git.local()` takes the environment's context: identity from
+    `user.name` and `user.email` in config or the `GIT_AUTHOR_*` and
+    `GIT_COMMITTER_*` variables, as git does.
+  - `Git.builder().withIdentity(...).withSigner(...).withConfigs(...)
+    .build()` sets it explicitly.
+  - The context's `.open(path)` and `.clone(url)` return the
+    `AutoCloseable` object bound to that repository.
+- **Commands:**
+  - A no-argument command method returns a command builder that acts only
+    on `call()`: `git.commit().all().signed().message("...").call()`,
+    `git.push().call()`.
+  - An argument form is a shortcut that runs at once: `git.commit("msg")`,
+    `git.commit(msg, options)`, `git.push(options)`.
+  - `git.addAll()` is a no-argument shortcut that runs at once, the
+    owner's own example and an exception to "Methods without args on git
+    will act like a builder".
+- **Signing:** the signer comes from `withSigner`, and from the environment
+  for `Git.local()`. Which environment settings drive it (for example
+  `commit.gpgSign`, `gpg.format=ssh`, `user.signingKey`) is still open: the
+  owner has not answered that question.
+- **Scope:** the top ~20 git commands first, then most git commands.
+- **Results:** every command returns a result that carries the git
+  command line it stands for and a broad-brush text output, not git's
+  verbatim output. The owner left one type or one per command open; the
+  manager chose, and the owner may override:
+  - a common `GitResult` interface with `command()`, the equivalent git
+    command line, and `output()`; `toString()` is `$ command`, a newline,
+    then the output;
+  - each command returns its own record implementing it, such as
+    `CommitResult`, `PushResult`, `StatusResult` and `LogResult`, with
+    accessors for the details;
+  - `command()` and `output()` never hold secrets: no URL userinfo, tokens
+    or key material.
+- **Who and when:** agent B, in batches, after #105 and the signing
+  follow-up. The first batch, the manager's pick from "top 20": init,
+  clone, add, rm, mv, commit, status, log, diff, show; branch,
+  checkout/switch, restore, reset, tag; fetch, pull, push, merge, rebase,
+  stash, remote.
+
+## Replaced
+
+The earlier shape, from "Maybe constructor methods.": `Git.of(repo)`,
+`Git.of(repo, identity)` and `Git.of(repo, identity, signer)` factories,
+`Git.open(path)` and `Git.clone(url, dir)`, optional withers, and the
+manager's reading that `Git.of(repo)` signs from the environment.
 
 See the [master plan](../plan/master-plan.md) and
 [conflicts.md](../conflicts.md).
