@@ -686,27 +686,12 @@ git_submodule_status # not wrapped yet
 git_submodule_sync # not wrapped yet
 git_submodule_update_init_options # deprecated in libgit2 (deprecated.h)
 git_submodule_update_strategy # not wrapped yet
-git_tag_annotation_create # not wrapped yet
 git_tag_create_from_buffer # not wrapped yet
 git_tag_create_frombuffer # deprecated in libgit2 (deprecated.h)
-git_tag_delete # not wrapped yet
 git_tag_dup # not wrapped yet
 git_tag_foreach # not wrapped yet
-git_tag_free # not wrapped yet
-git_tag_id # not wrapped yet
-git_tag_list # not wrapped yet
-git_tag_list_match # not wrapped yet
-git_tag_lookup # not wrapped yet
 git_tag_lookup_prefix # not wrapped yet
-git_tag_message # not wrapped yet
-git_tag_name # not wrapped yet
-git_tag_name_is_valid # not wrapped yet
 git_tag_owner # not wrapped yet
-git_tag_peel # not wrapped yet
-git_tag_tagger # not wrapped yet
-git_tag_target # not wrapped yet
-git_tag_target_id # not wrapped yet
-git_tag_target_type # not wrapped yet
 git_trace_set # not wrapped yet
 git_transaction_commit # not wrapped yet
 git_transaction_free # not wrapped yet

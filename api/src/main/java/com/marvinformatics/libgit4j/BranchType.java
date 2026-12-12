@@ -20,8 +20,4 @@ public enum BranchType {
   static int libgit2ValueOrAll(BranchType type) {
     return type == null ? git2().GIT_BRANCH_ALL() : type.libgit2Value();
   }
-
-  static BranchType fromLibgit2(int libgit2BranchType) {
-    return libgit2BranchType == git2().GIT_BRANCH_LOCAL() ? LOCAL : REMOTE;
-  }
 }
