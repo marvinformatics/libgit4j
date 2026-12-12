@@ -73,8 +73,6 @@ git_config_backend_foreach_match # not wrapped yet
 git_config_backend_from_string # not wrapped yet
 git_config_backend_from_values # not wrapped yet
 git_config_backend_memory_options_init # not wrapped yet
-git_config_delete_entry # not wrapped yet
-git_config_delete_multivar # not wrapped yet
 git_config_entry_free # not wrapped yet
 git_config_find_global # not wrapped yet
 git_config_find_programdata # deprecated in libgit2 (deprecated.h)
@@ -91,7 +89,6 @@ git_config_get_multivar_foreach # not wrapped yet
 git_config_get_path # not wrapped yet
 git_config_get_string # not wrapped yet
 git_config_init_backend # not wrapped yet
-git_config_iterator_new # not wrapped yet
 git_config_lock # not wrapped yet
 git_config_lookup_map_value # not wrapped yet
 git_config_multivar_iterator_new # not wrapped yet
@@ -317,7 +314,7 @@ git_odb_backend_pack_options_init # not wrapped yet
 git_odb_exists_ext # not wrapped yet
 git_odb_exists_prefix # not wrapped yet
 git_odb_expand_ids # not wrapped yet
-git_odb_foreach # not wrapped yet
+git_odb_foreach # not wrapped yet; libgit2 2.0 lists made-up ids for SHA-256 packs (libgit2#7572)
 git_odb_get_backend # not wrapped yet
 git_odb_hash # deprecated in libgit2 (deprecated.h)
 git_odb_hashfile # deprecated in libgit2 (deprecated.h)
@@ -370,22 +367,9 @@ git_oid_streq # not wrapped yet
 git_oid_tostr # not wrapped yet
 git_oidarray_free # deprecated in libgit2 (deprecated.h)
 git_openssl_set_locking # not wrapped yet
-git_packbuilder_foreach # not wrapped yet
-git_packbuilder_free # not wrapped yet
-git_packbuilder_hash # not wrapped yet
-git_packbuilder_insert # not wrapped yet
-git_packbuilder_insert_commit # not wrapped yet
-git_packbuilder_insert_recur # not wrapped yet
-git_packbuilder_insert_tree # not wrapped yet
-git_packbuilder_insert_walk # not wrapped yet
-git_packbuilder_name # not wrapped yet
-git_packbuilder_new # not wrapped yet
-git_packbuilder_object_count # not wrapped yet
+git_packbuilder_foreach # not wrapped yet; PackBuilder.writeToBytes returns the same pack in one piece
+git_packbuilder_hash # deprecated in libgit2 (pack.h) for git_packbuilder_name, which PackBuilder.name wraps
 git_packbuilder_set_callbacks # not wrapped yet
-git_packbuilder_set_threads # not wrapped yet
-git_packbuilder_write # not wrapped yet
-git_packbuilder_write_buf # not wrapped yet
-git_packbuilder_written # not wrapped yet
 git_patch_owner # not wrapped yet
 git_patch_print # not wrapped yet; Patch.toText returns the same text in one piece
 git_path_is_gitfile # not wrapped yet
@@ -408,8 +392,6 @@ git_push_init_options # deprecated in libgit2 (deprecated.h)
 git_rebase_init_options # deprecated in libgit2 (deprecated.h)
 git_refdb_backend_fs # not wrapped yet
 git_refdb_backend_reftable # not wrapped yet
-git_refdb_compress # not wrapped yet
-git_refdb_free # not wrapped yet
 git_refdb_init_backend # not wrapped yet
 git_refdb_new # not wrapped yet
 git_refdb_open # not wrapped yet
@@ -490,7 +472,6 @@ git_repository_new_options_init # not wrapped yet
 git_repository_open_bare # not wrapped yet
 git_repository_open_ext # not wrapped yet
 git_repository_open_from_worktree # not wrapped yet
-git_repository_refdb # not wrapped yet
 git_repository_reinit_filesystem # not wrapped yet
 git_repository_set_bare # not wrapped yet
 git_repository_set_config # not wrapped yet
@@ -544,8 +525,6 @@ git_submodule_set_fetch_recurse_submodules # not wrapped yet
 git_submodule_set_ignore # not wrapped yet
 git_submodule_set_update # not wrapped yet
 git_submodule_set_url # not wrapped yet
-git_submodule_status # not wrapped yet
-git_submodule_sync # not wrapped yet
 git_submodule_update_init_options # deprecated in libgit2 (deprecated.h)
 git_submodule_update_strategy # not wrapped yet
 git_tag_create_from_buffer # not wrapped yet

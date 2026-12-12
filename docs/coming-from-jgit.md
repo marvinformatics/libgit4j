@@ -88,6 +88,9 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Update submodules | `git.submoduleInit().call()`, then `git.submoduleUpdate().call()` | `submodule.update()` for each |
 | Shallow submodule update | not supported | `submodule.update(new FetchOptions().depth(1))` |
 | Add a submodule | `git.submoduleAdd().setPath("lib").setURI(url).call()` | `repository.addSubmodule(url, "lib")`, then commit |
+| Deinit, sync a submodule | `git.submoduleDeinit().addPath("lib").setForce(true).call()`, `git.submoduleSync().call()` | `submodule.deinit(true)`, `submodule.sync()` |
+| Pack references | `git.packRefs().setAll(true).call()` | `repository.packRefs()` |
+| Write a pack | `PackWriter.preparePack(...)`, `writePack(...)` | `try (PackBuilder pack = repository.packBuilder(); Revwalk walk = repository.revwalk().pushGlob("*"))`, then `pack.insertWalk(walk).write()` |
 | Stage files | `git.add().addFilepattern(".").call()` | `index.addAll()`, or `index.addAll(pathspecs)`, then `index.write()` |
 | Unstage a file | `git.rm().setCached(true).addFilepattern(path).call()` | `index.removePath(path)` |
 | Identity | `new PersonIdent(name, email, instant, zone)` | `new Signature(name, email, offsetDateTime)`, `Signature.now(name, email)` |
@@ -152,7 +155,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
   revision or remote is `NOT_FOUND`. A missing config key is an empty
   `Optional`.
 - **Handles hold native memory.** `Repository`, `Reference`, `GitObject`,
-  `Commit`, `Tree`, `Blob`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `CommitGraphWriter`, `Diff`, `Patch` and `Blame` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
+  `Commit`, `Tree`, `Blob`, `Remote`, `Config`, `Index`, `TreeBuilder`, `Revwalk`, `CommitGraphWriter`, `PackBuilder`, `Diff`, `Patch` and `Blame` own libgit2 handles. Open them in try-with-resources; the garbage collector does not
   free them in time, and a leak is only logged.
 - **Native access.** libgit4j calls libgit2 through the Foreign Function &
   Memory API, so the JVM needs `--enable-native-access` (see
@@ -172,9 +175,7 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 - Log limited to paths
 - Interactive rebase: squash, fixup, reword and edit
 - Apply a patch
-- Submodule deinit and sync
 - Archive
-- Garbage collection and pack-refs
 - Signed commits and signature verification
 - name-rev
 - LFS, as the opt-in `libgit4j-lfs` module
@@ -197,3 +198,7 @@ These JGit tasks have no libgit4j API because libgit2 cannot do them:
   yourself.
 - Write a commit-graph in a SHA-256 repository: libgit2 marks every
   commit-graph it writes as SHA-1, so git refuses the file.
+- Garbage collection (`git.gc()`): libgit2 cannot delete loose objects, old
+  packs or unreachable objects. `repository.packRefs()` and a `PackBuilder`
+  pack references and objects, like `git pack-refs --all` and `git repack -a`
+  without `-d`.

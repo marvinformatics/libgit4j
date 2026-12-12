@@ -78,6 +78,61 @@ public final class Config extends NativeHandle {
     return values;
   }
 
+  List<String> keysOfSubsection(String section, String subsection) {
+    String prefix = section + "." + subsection + ".";
+    List<String> keys = new ArrayList<>();
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_config_iterator_new(out, requireOpenPointer()));
+      MemorySegment iterator = Native.readPointer(out);
+      try {
+        MemorySegment entry = Native.allocateOutPointer(arena);
+        int next;
+        while ((next = git2().git_config_next(entry, iterator)) == 0) {
+          MemorySegment fields = Native.readPointer(entry).reinterpret(git2().git_config_entry$sizeof());
+          String key = Native.readCStringOrNull(git2().git_config_entry$name(fields));
+          if (key.startsWith(prefix) && key.indexOf('.', prefix.length()) < 0 && !keys.contains(key)) {
+            keys.add(key);
+          }
+        }
+        if (next != git2().GIT_ITEROVER()) {
+          Native.check(next);
+        }
+      } finally {
+        git2().git_config_iterator_free(iterator);
+      }
+    }
+    return keys;
+  }
+
+  /**
+   * {@code git config unset <key>}.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if the key is not set, {@link
+   *     ErrorCode#INVALID_SPEC} if it is malformed; {@link ErrorClass#CONFIG} if it has several values,
+   *     which {@link #removeMultivar} removes
+   */
+  public void remove(String key) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(git2().git_config_delete_entry(requireOpenPointer(), arena.allocateFrom(key)));
+    }
+  }
+
+  /**
+   * {@code git config unset --all --value=<regexp> <key>}: removes every value of the key that the
+   * regular expression matches, {@code ".*"} removing them all.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if no value matches, {@link
+   *     ErrorCode#INVALID_SPEC} if the key is malformed
+   */
+  public void removeMultivar(String key, String regexp) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_config_delete_multivar(
+              requireOpenPointer(), arena.allocateFrom(key), arena.allocateFrom(regexp)));
+    }
+  }
+
   /**
    * {@code git config set <key> <value>}.
    *

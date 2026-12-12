@@ -737,6 +737,47 @@ try (Repository superproject = Repository.init(directory, new InitOptions().obje
 }
 ```
 
+`sync()` copies a changed `.gitmodules` URL into the config, and `deinit` empties
+the working tree and unregisters the submodule, like `git submodule sync` and
+`git submodule deinit`. The git directory stays in `.git/modules`, so the next
+update checks out again without cloning.
+
+<!-- DocsExamplesIT#syncAndDeinitASubmodule -->
+```java
+try (Repository superproject = Repository.clone(superprojectUrl, directory)) {
+  Submodule lib = superproject.submodules().getFirst();
+  lib.update();
+  lib.sync();
+
+  lib.deinit(false);
+  assertThat(lib.workTreeId()).isEmpty();
+  assertThat(directory.resolve(lib.path())).isEmptyDirectory();
+
+  lib.update();
+  assertThat(lib.workTreeId()).isEqualTo(lib.headId());
+}
+```
+
+## Pack references and objects
+
+`packRefs()` is `git pack-refs --all`. A `PackBuilder` writes the objects it is
+given into one pack, like `git repack -a`; libgit2 cannot delete loose objects
+or old packs, so there is no `gc`.
+
+<!-- DocsExamplesIT#packReferencesAndObjects -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    PackBuilder pack = repository.packBuilder();
+    Revwalk everyReference = repository.revwalk().pushGlob("*")) {
+  repository.packRefs();
+  pack.insertWalk(everyReference).write();
+
+  assertThat(directory.resolve(".git/refs/remotes/origin/main")).doesNotExist();
+  assertThat(directory.resolve(".git/objects/pack/pack-" + pack.name().orElseThrow() + ".pack")).exists();
+  assertThat(pack.written()).isEqualTo(pack.objectCount());
+}
+```
+
 ## Errors and version
 
 Every failure is an unchecked `GitException` with an `ErrorCode`.
