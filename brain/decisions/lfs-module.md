@@ -16,6 +16,8 @@ sources:
   - manager 2026-12-12 on #76's re-review
   - https://github.com/marvinformatics/libgit4j/pull/88
   - manager 2026-12-12 on #76's round-4 review
+  - https://github.com/marvinformatics/libgit4j/pull/99
+  - manager 2026-12-12 on #76's round-5 review
 ---
 
 # LFS is an opt-in module with a Feign client, active through ServiceLoader
@@ -117,16 +119,37 @@ It built:
 
 ## Still open, before 0.3.0
 
-- **The stream switch**, below.
-- **The LFS follow-up PR** (manager's decision): batched downloads with a
-  cached client per operation; the pre-push walk skipped when no pushed
-  `.gitattributes` mentions `filter=lfs`; `Index.entry`; and three
-  should-fixes from #76: `register()`'s Javadoc, no `href` in exceptions,
-  and the `ServiceLoader` class loader.
-- **Release wiring** for `libgit4j-lfs`, below.
+- **Filter streaming**, below.
+- **The LFS follow-up PR**, [#108](https://github.com/marvinformatics/libgit4j/pull/108):
+  `Index.entry` for `.lfsconfig`; the pre-push walk skipped when no
+  `filter=lfs` exists anywhere, counting the work tree's and the index's
+  `.gitattributes` and checking names before deduplicating blobs (manager's
+  decision: if that fix is not modest, the skip goes and pre-push always
+  walks); #76's round-5 should-fixes
+  (`register()`'s Javadoc, no `href` in exceptions, the `ServiceLoader`
+  class loader); and `href`s restricted to absolute `http(s)` URLs.
+- **Release wiring** for `libgit4j-lfs`: done in
+  [#107](https://github.com/marvinformatics/libgit4j/pull/107), merged as cff189b;
+  lfs joins the snapshot deploy and the release through a reusable
+  `release-artifact.yml`. Its follow-up is
+  [#109](https://github.com/marvinformatics/libgit4j/pull/109).
 
-Release wiring for `libgit4j-lfs` is a follow-up after
-[#66](https://github.com/marvinformatics/libgit4j/pull/66) (the snapshot phase).
+## Smudge downloads one file at a time
+
+Manager's decision, revising its earlier plan to batch downloads. Smudge
+downloads one file at a time through one shared HTTP client: every
+`LfsClient` uses the same static Feign `Http2Client`, one JDK `HttpClient`
+with its connections reused. There is no client cache: it would save only
+building the Feign proxy, and it would need credentials on every call and
+an end-of-operation point that libgit2 doesn't give a filter. No batched
+downloads either:
+
+- libgit2 runs the filter one file at a time and never gives it the
+  operation's file set;
+- git-lfs batches only through the filter-process delay capability, which
+  libgit2 lacks;
+- JGit also downloads per object;
+- guessing the set would download files the checkout doesn't need.
 
 ## Filter streaming, before 0.3.0
 

@@ -714,3 +714,63 @@ Append-only. One entry per ingest, newest last.
   downloads, the pre-push skip, `Index.entry`, and three should-fixes:
   `register()`'s Javadoc, no `href` in exceptions, the `ServiceLoader`
   class loader), and the release wiring.
+- The generator PR, at `2.0.0-rc.1-7-SNAPSHOT` after musl, is now a row in
+  the master plan's `libgit2/` order, next to the libssh2 and musl rows.
+- From #106's review: [LFS module](decisions/lfs-module.md)'s "Still open"
+  calls the first bullet "filter streaming", puts the #66 link in the
+  release-wiring bullet and drops the duplicate paragraph; #99 and the
+  manager's input on #76's round-5 review join its sources; one master-plan
+  line re-wrapped.
+- The generator PR is agent C's and carries #82's review fixes:
+  `mode_t`-style platform-width parameters widened even in single-family
+  builds, `group()` and `widest()` renamed to `widthErasedKey()` and
+  `widenInto()`, and a `Git2GeneratorTest` unit test.
+- [#102](https://github.com/marvinformatics/libgit4j/pull/102) merged as
+  c9e4a4a: ZIP64 byte for byte with git, blobs over 2 GiB in chunks,
+  `core.bigFileThreshold` streaming and `Config.getLong`. The archive
+  follow-up is done. Its should-fixes go into #105: only Windows
+  device-name errors count as unrepresentable, and other IO errors fail.
+- [#96](https://github.com/marvinformatics/libgit4j/pull/96) merged as
+  c9730d5: libssh2 1.11.1 on static OpenSSL 3.5.10 on all six platforms, and `main`
+  is on `2.0.0-rc.1-5-SNAPSHOT`. Windows now reports Negotiate (SSPI),
+  because the old flag that turned it off was removed. `main`'s api has no
+  working SSH until agent A's SSH key PR lands next, which was accepted.
+  Musl (`6-SNAPSHOT`) and then the generator (`7-SNAPSHOT`) follow.
+- Manager's decision, revising its earlier one: LFS smudge keeps per-file
+  downloads through one shared HTTP client, with no batching and no client
+  cache. Every `LfsClient` already shares one static Feign `Http2Client`
+  (one JDK `HttpClient`, connections reused), so a cache would save only
+  building the proxy, and would need credentials on every call and an
+  end-of-operation point libgit2 doesn't give a filter. libgit2 runs the
+  filter one file at a time and never gives it the operation's file set;
+  git-lfs batches only through the filter-process delay capability, which
+  libgit2 lacks; JGit also downloads per object; guessing the set would
+  download files the checkout doesn't need.
+- Open: [#107](https://github.com/marvinformatics/libgit4j/pull/107), LFS
+  release wiring (lfs joins the snapshot deploy and release through a
+  reusable `release-artifact.yml`), and
+  [#108](https://github.com/marvinformatics/libgit4j/pull/108), the LFS
+  follow-up (`Index.entry` for `.lfsconfig`, the pre-push skip when no
+  `filter=lfs` exists anywhere, the round-5 should-fixes, `href`s restricted
+  to absolute `http(s)`).
+- #96's snapshot deployed: libgit4j-libgit2 `2.0.0-rc.1-5-SNAPSHOT` is on
+  GitHub Packages (build `2.0.0-rc.1-5-20261212.165923-1`, Main run
+  48993098998).
+- [#107](https://github.com/marvinformatics/libgit4j/pull/107) merged as
+  cff189b: libgit4j-lfs joins the snapshot deploy and the release through
+  `release-artifact.yml`. Its follow-up is
+  [#109](https://github.com/marvinformatics/libgit4j/pull/109).
+- [#103](https://github.com/marvinformatics/libgit4j/pull/103) merged as
+  f81135b: commit signing. `commitCreateBuffer`, `commitSigned` with the
+  `gpgsig` or `gpgsig-sha256` header by object format, and
+  `extractSignature`; no keys in the library. Its should-fixes go to agent
+  B's follow-up PR.
+- Agent A opened [#110](https://github.com/marvinformatics/libgit4j/pull/110)
+  (the SSH key API) and
+  [#111](https://github.com/marvinformatics/libgit4j/pull/111) (musl at
+  `6-SNAPSHOT`).
+- #99 and #108 came back with changes requested again. #99 must close after
+  a failed write. #108's pre-push skip missed the work tree's and the
+  index's `.gitattributes`, and deduplicated blobs before the name check.
+  Manager's decision: if the fix is not modest, drop the skip and always
+  walk.

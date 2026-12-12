@@ -35,7 +35,8 @@ Linux CA certificates also stay as they are. The static OpenSSL looks only in
 
 - **Negotiate on macOS.** Follows pygit2, Rugged and LibGit2Sharp, which get
   GSS.framework by default. Linux stays off, which avoids a libgssapi
-  dependency. On Windows the flag does nothing: WinHTTP handles Negotiate.
+  dependency. Windows reports Negotiate through SSPI, since #96 removed the
+  old flag that turned it off.
 - **OpenSSL built with `no-autoload-config`** on macOS and Windows. Departs
   from the four, which use the OS's TLS there and ship no OpenSSL to
   configure. Reason: a static OpenSSL would otherwise read `openssl.cnf`
