@@ -683,3 +683,34 @@ Append-only. One entry per ingest, newest last.
   calls; no reorder, drop or exec. Agent B is on it.
 - #76's round-4 fixes (the pointer-size overflow and two small fixes) are
   pushed, re-review pending.
+- From #104's review: the tree-name entry says libgit4j archives a name the
+  host filesystem can't hold without creating a directory for it, rather
+  than skipping it; one line re-wrapped.
+- [#100](https://github.com/marvinformatics/libgit4j/pull/100) merged as
+  f930d6f, #95's follow-ups: hidden tags peeled, `insertWalk` refusing
+  path-limited walks, index stage checks, and the glob guard tests. Its
+  should-fixes go into agent B's interactive-rebase PR.
+- [#101](https://github.com/marvinformatics/libgit4j/pull/101) merged as
+  01c592a, apply a patch: `Repository.diffFromBuffer`, `apply(WORK_TREE|INDEX|BOTH)`,
+  `applyToTree` and `ApplyOptions.check`, tested against `git apply`,
+  `--cached`, `--index` and `--check` on SHA-1 and SHA-256. No `--reject`,
+  `--3way` or hunk callbacks. Apply is done.
+- #76's round-4 fixes are pushed (0c9faf3), now in round-5 review. Agent
+  C's macOS CI also found that pre-push offered pointers the remote already
+  had; it now marks the remote tips' trees and blobs as seen, as
+  `git rev-list --objects new ^old` does.
+- [#99](https://github.com/marvinformatics/libgit4j/pull/99) is open,
+  stacked on #76: the filter moves to libgit2's `stream` callback. Input
+  spills to a temp file past 1 MiB, output goes out in 64 KiB chunks, the
+  deprecated `apply` callback and `git_buf_grow` are gone, and the public
+  API is unchanged.
+- [#105](https://github.com/marvinformatics/libgit4j/pull/105) is open:
+  interactive rebase (squash, fixup, reword, edit) plus the #100 and #101
+  follow-ups. The generator PR is prepared at `7-SNAPSHOT` and waits for
+  musl.
+- [#76](https://github.com/marvinformatics/libgit4j/pull/76), the LFS
+  module and the api's `Extension` SPI, passed its round-5 review and
+  merged as 9688938. Still open: #99 (the stream switch), the LFS follow-up (batched
+  downloads, the pre-push skip, `Index.entry`, and three should-fixes:
+  `register()`'s Javadoc, no `href` in exceptions, the `ServiceLoader`
+  class loader), and the release wiring.

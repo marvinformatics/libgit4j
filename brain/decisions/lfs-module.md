@@ -85,10 +85,11 @@ sources:
 - **When:** in 0.3.0, built after the other JGit-parity tasks, about 2 to 3
   PRs. 0.3.0 waits for it.
 
-## What #76 builds
+## What #76 built
 
-[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2: round-4
-fixes pushed, re-review pending. These passed review:
+[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, the
+LFS module and the api's `Extension` SPI, merged as 9688938 after five
+review rounds. Its reviewed safeguards:
 
 - the oid trust fix, the extension start rules and the size check above:
   `LocalStore` rejects anything but 64 lowercase hex, only batch answers
@@ -98,30 +99,31 @@ fixes pushed, re-review pending. These passed review:
 - uploads with no 60 s total timeout (batch, verify and download keep
   60 s), the store in the common dir (`.git/lfs/objects`), batch requests in
   chunks of 100, and `PushContext.credentialsFor`'s Javadoc matching its
-  behaviour, each with its ITs.
+  behaviour, each with its ITs;
+- a pointer whose size overflows `Long` (19 digits) is treated as a
+  non-pointer, as git-lfs does.
 
-It builds:
+It built:
 
 - the opt-in `libgit4j-lfs` module: Feign 13.19 on the JDK HttpClient,
   Gson 2.15.0, extensions found through `ServiceLoader`;
 - a public `Extension` API with `beforePush`;
 - credentials scoped to the operation and handed only to same-origin URLs;
 - git-lfs endpoint discovery;
+- pre-push offers only objects the remote lacks: the remote tips' trees and
+  blobs are marked as seen, as `git rev-list --objects new ^old` does;
 - not supported: ssh `git-lfs-authenticate`, transfer adapters other than
   `basic`, locking, prune.
 
-Pushed for round 4, pending re-review:
+## Still open, before 0.3.0
 
-- **Pointer size:** a 19-digit size would overflow `Long` and break every
-  clean, smudge and pre-push, so such a file is treated as a non-pointer,
-  as git-lfs does.
-- Two small fixes from the same review.
-
-## LFS follow-up, before 0.3.0
-
-Manager's decision: a follow-up PR after #76 batches downloads with a
-cached client per operation, and skips the pre-push walk when no pushed
-`.gitattributes` mentions `filter=lfs`.
+- **The stream switch**, below.
+- **The LFS follow-up PR** (manager's decision): batched downloads with a
+  cached client per operation; the pre-push walk skipped when no pushed
+  `.gitattributes` mentions `filter=lfs`; `Index.entry`; and three
+  should-fixes from #76: `register()`'s Javadoc, no `href` in exceptions,
+  and the `ServiceLoader` class loader.
+- **Release wiring** for `libgit4j-lfs`, below.
 
 Release wiring for `libgit4j-lfs` is a follow-up after
 [#66](https://github.com/marvinformatics/libgit4j/pull/66) (the snapshot phase).
@@ -138,7 +140,11 @@ That is interim. Agent C's `libgit2/` bindings PR,
 struct-field function types the generator skipped, `git_writestream`'s among
 them. Now the filter moves to the `stream` callback, which drops the
 deprecated calls and the full-file buffering that large LFS files can't
-afford. The move lands before 0.3.0.
+afford. The move lands before 0.3.0, in
+[#99](https://github.com/marvinformatics/libgit4j/pull/99), stacked on #76: input
+spills to a temp file past 1 MiB, output goes out in 64 KiB chunks, the
+deprecated `apply` callback and `git_buf_grow` are gone, and the public API
+is unchanged.
 
 LFS was first listed as something libgit2 cannot do; that was wrong. See the
 [master plan](../plan/master-plan.md) and
