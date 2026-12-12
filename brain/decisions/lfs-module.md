@@ -133,8 +133,12 @@ It built:
 ## Smudge downloads one file at a time
 
 Manager's decision, revising its earlier plan to batch downloads. Smudge
-keeps per-file downloads and caches only the client per (common dir,
-endpoint), with credentials passed on each call:
+downloads one file at a time through one shared HTTP client: every
+`LfsClient` uses the same static Feign `Http2Client`, one JDK `HttpClient`
+with its connections reused. There is no client cache: it would save only
+building the Feign proxy, and it would need credentials on every call and
+an end-of-operation point that libgit2 doesn't give a filter. No batched
+downloads either:
 
 - libgit2 runs the filter one file at a time and never gives it the
   operation's file set;

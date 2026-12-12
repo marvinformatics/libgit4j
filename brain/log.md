@@ -737,8 +737,11 @@ Append-only. One entry per ingest, newest last.
   working SSH until agent A's SSH key PR lands next, which was accepted.
   Musl (`6-SNAPSHOT`) and then the generator (`7-SNAPSHOT`) follow.
 - Manager's decision, revising its earlier one: LFS smudge keeps per-file
-  downloads and caches only the client per (common dir, endpoint), with
-  credentials passed on each call; no batched downloads. libgit2 runs the
+  downloads through one shared HTTP client, with no batching and no client
+  cache. Every `LfsClient` already shares one static Feign `Http2Client`
+  (one JDK `HttpClient`, connections reused), so a cache would save only
+  building the proxy, and would need credentials on every call and an
+  end-of-operation point libgit2 doesn't give a filter. libgit2 runs the
   filter one file at a time and never gives it the operation's file set;
   git-lfs batches only through the filter-process delay capability, which
   libgit2 lacks; JGit also downloads per object; guessing the set would
