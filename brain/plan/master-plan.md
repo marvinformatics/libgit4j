@@ -10,6 +10,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/29
   - https://github.com/marvinformatics/libgit4j/pull/31
   - owner dialog 2026-12-12 "After the next PR (Recommended)"
+  - owner dialog 2026-12-12 "Full JGit parity first (Recommended)"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
 ---
@@ -89,15 +90,15 @@ The per-area counts below are from #26.
 | Reflog: read and edit | done in 0.3.0 | [#47](https://github.com/marvinformatics/libgit4j/pull/47) |
 | ls-remote and push options | done in 0.3.0 | [#48](https://github.com/marvinformatics/libgit4j/pull/48) |
 | A credentials request with no credentials given is `AUTH` on every platform | done in 0.3.0 | [#49](https://github.com/marvinformatics/libgit4j/pull/49) |
-| Only authentication failures after a refused credentials request become `AUTH`, with libgit2's error as the cause | in progress, the last PR before 0.3.0 | [#50](https://github.com/marvinformatics/libgit4j/pull/50) |
+| Only authentication failures after a refused credentials request become `AUTH`, with libgit2's error as the cause | in progress | [#50](https://github.com/marvinformatics/libgit4j/pull/50) |
 
 ### API still to wrap
 
 Grouped by libgit2 area, with the functions left. "JGit tasks" names the
 tasks from `docs/coming-from-jgit.md` ("Not supported yet") that need the
-area. They were the 0.3.0 bar; whether 0.3.0 waits for the ones still open
-is an open question in [conflicts.md](../conflicts.md). The mapping is a
-first cut, to refine as each area is wrapped.
+area; those libgit2 can do make the 0.3.0 bar
+([still needed for 0.3.0](#still-needed-for-030)). The mapping is a first
+cut, to refine as each area is wrapped.
 
 | Area | Left | JGit tasks | Status |
 |:-----|-----:|:-----------|:-------|
@@ -121,6 +122,36 @@ first cut, to refine as each area is wrapped.
 
 Areas with no JGit task are not needed for 0.3.0. They are the longer-term
 direction and stay on the tracking list.
+
+### Still needed for 0.3.0
+
+"Full JGit parity first": 0.3.0 waits until every JGit task libgit2 can do
+works, one PR at a time
+([one big release](../decisions/one-big-release.md)). From
+`docs/coming-from-jgit.md` "Not supported yet" on `main` (43a12ae), the tasks
+the owner's question named:
+
+| JGit task | Status |
+|:----------|:-------|
+| Read trees and walk them; file modes of tree entries | planned |
+| A file's contents at a commit | planned |
+| List the files of a commit or tag | planned |
+| List remotes, remove a remote, change its URL | planned |
+| Fetch with prune | planned |
+| Pull (fetch then merge; libgit2 has no single call) | planned |
+| Amend a commit | planned |
+| Inspect or update index entries | planned |
+| Log limited to paths | planned |
+| Apply a patch | planned |
+| Signed commits and signature verification | planned |
+
+The rest of that list, each to check against the headers: tags reachable
+from a branch, children of a commit and history graphs, show an object, diff
+hunks and lines and diffs of blobs or buffers, submodule sync, pack-refs,
+clone into memory, and SSH keys through the API (libgit2's `exec` SSH uses
+the system `ssh`). Interactive rebase is deferred past 0.3.0. Tasks libgit2
+cannot do are listed under
+[what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
 
 ### Delivery
 
@@ -147,7 +178,7 @@ direction and stay on the tracking list.
 | libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): exposes everything libgit2 offers, the first release that binds every exported symbol | published 2026-12-12 by Main run 48909307494 (on 71196cc, #29's merge) under the flow before #31, with the `libgit2-v2.0.0-rc.1-3` release: signed on Central, and on GitHub Packages without `.asc`. Main run 48912947131 added the `.asc` files to GitHub Packages; its compare passed and all eight files are identical on both registries |
 | libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. Its `.asc` files are to be added there, and it is to be published to Central for the first time, with the same single signing |
 | libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | GitHub release `v0.2.0`, cut at 3b5dd1a against rc.1-2. Published to Central and GitHub Packages by release run 48912961281: all eight files byte-identical, compare passed. The first publish run failed when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip` failed; #31 restores the wrapper from the cache instead. See [one big release](../decisions/one-big-release.md) |
-| libgit4j 0.3.0: JGit parity, interactive rebase deferred, against libgit4j-libgit2 rc.1-3 ([#32](https://github.com/marvinformatics/libgit4j/pull/32)) | #40 to #49 merged; to be cut as `v0.3.0` to Central and GitHub Packages, signatures checked on both, once [#50](https://github.com/marvinformatics/libgit4j/pull/50) merges. `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
+| libgit4j 0.3.0: JGit parity, interactive rebase deferred, against libgit4j-libgit2 rc.1-3 ([#32](https://github.com/marvinformatics/libgit4j/pull/32)) | #40 to #49 merged. To be cut as `v0.3.0` to Central and GitHub Packages, signatures checked on both, once every JGit task libgit2 can do works ([still needed for 0.3.0](#still-needed-for-030)). `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 
 ## What libgit2 itself cannot do
 
@@ -205,8 +236,9 @@ Found while wrapping the 0.3.0 areas:
   [#50](https://github.com/marvinformatics/libgit4j/pull/50)).
 
 JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
-closes: garbage collection, `git clean`, pull as one call, submodule deinit,
-archive, LFS, and serving repositories. `docs/coming-from-jgit.md` lists the
+closes: garbage collection, pull as one call, submodule deinit, archive,
+external diff and merge tools, name-rev, LFS, and serving repositories.
+`git clean` turned out to be a checkout with `removeUntracked` (#42). `docs/coming-from-jgit.md` lists the
 JGit tasks libgit4j does not cover yet.
 
 ### Worth reporting upstream

@@ -13,29 +13,31 @@ they came from; typed messages carry their time (UTC).
 
 ## Open, needs the owner
 
-### 0.3.0 is JGit parity, but JGit tasks libgit2 can do are still open
+None.
+
+## Resolved
+
+### 0.3.0 after #50, or once every JGit task libgit2 can do works
 
 - Dialog, 2026-12-11: "for libgit4j if it is feature compatible with jgit
   examples that is fine", recorded as: every JGit example libgit2 can do
-  works ([feature complete](decisions/feature-complete.md)), and 0.3.0
-  "ships once every JGit example libgit2 can do works"
-  ([one big release](decisions/one-big-release.md)).
-- Dialog, 2026-12-12, told "Every item on the JGit-parity list for libgit4j
-  0.3.0 is merged" (branches, tags, checkout and reset, merge, cherry-pick,
-  revert, rebase, stash, reflog, ls-remote and push options; interactive
-  rebase not included): "After the next PR (Recommended)", that is, cut
-  v0.3.0 once #50 merges.
-- `docs/coming-from-jgit.md` on `main` (43a12ae) still lists, under "Not
-  supported yet", JGit tasks libgit2 has functions for, among them: read
-  trees and walk them, a file's contents at a commit, list remotes, remove a
-  remote or change its URL, fetch with prune, amend a commit, inspect or
-  update index entries, apply a patch, and signed commits.
+  works ([feature complete](decisions/feature-complete.md)).
+- Dialog, 2026-12-12: "After the next PR (Recommended)", to a question from
+  the manager that called the merged areas (branches, tags, checkout and
+  reset, merge, cherry-pick, revert, rebase, stash, reflog, ls-remote, push
+  options) "the JGit-parity list". That wording, the manager's, narrowed the
+  owner's order: `docs/coming-from-jgit.md` on `main` still listed JGit tasks
+  libgit2 can do as "Not supported yet".
+- Dialog, 2026-12-12, asked which wins: "Full JGit parity first
+  (Recommended)". The option read: "0.3.0 waits until every JGit example
+  libgit2 can do works. The coding agent works through that list, one PR at
+  a time, before the release. That's more PRs and some hours."
 
-Not resolved here. The release order is recorded as given; whether 0.3.0
-means the list in the question or every JGit task libgit2 can do needs the
-owner.
-
-## Resolved
+**Resolution (owner, 2026-12-12):** the 2026-12-11 order wins. 0.3.0 is cut
+once every JGit task libgit2 can do works, not after #50; the "after the
+next PR" release order is superseded. See
+[one big release](decisions/one-big-release.md) and the
+[master plan](plan/master-plan.md).
 
 ### Brain changes straight to main, or through PRs
 

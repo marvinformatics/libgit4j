@@ -165,3 +165,11 @@ Append-only. One entry per ingest, newest last.
 - Two review nits on
   [identical artifacts and signatures](decisions/identical-artifacts-and-signatures.md):
   the 0.1.0 bullet says "for the first time", and a long line is rewrapped.
+- Owner dialog, asked which wins: "Full JGit parity first (Recommended)".
+  0.3.0 waits until every JGit task libgit2 can do works, one PR at a time.
+  This supersedes the "After the next PR" release order above. The conflict
+  is moved to resolved in [conflicts.md](conflicts.md); the master plan gets
+  a "Still needed for 0.3.0" list.
+- Correction to the "After the next PR" entry above: "the JGit-parity list"
+  in that question was the manager's wording. It narrowed the owner's
+  2026-12-11 order, and the owner corrected it.

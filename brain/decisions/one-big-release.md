@@ -7,6 +7,7 @@ sources:
   - owner dialog 2026-12-11 "One big release"
   - owner dialog 2026-12-11 "Release 0.2.0 now (Recommended)"
   - owner dialog 2026-12-12 "After the next PR (Recommended)"
+  - owner dialog 2026-12-12 "Full JGit parity first (Recommended)"
   - https://github.com/marvinformatics/libgit4j/pull/20
   - https://github.com/marvinformatics/libgit4j/pull/29
 ---
@@ -31,7 +32,14 @@ sources:
   error-mapping PR is still coming: "After the next PR (Recommended)". The
   chosen option read: "Wait for the last error-mapping PR, about an hour,
   then cut v0.3.0 to Central and GitHub Packages with signatures checked on
-  both."
+  both." The question's "JGit-parity list" was the manager's wording and
+  narrower than the owner's order.
+- Dialog, 2026-12-12, asked which wins, since `docs/coming-from-jgit.md`
+  still listed JGit tasks libgit2 can do as "Not supported yet": "Full JGit
+  parity first (Recommended)". The option read: "0.3.0 waits until every
+  JGit example libgit2 can do works. The coding agent works through that
+  list, one PR at a time, before the release. That's more PRs and some
+  hours."
 
 ## How it is applied
 
@@ -43,16 +51,18 @@ sources:
   then moved to `0.3.0-SNAPSHOT` (#29).
 - 0.3.0 is now the one big release, with no intermediate API releases
   before it: JGit parity ([feature complete](feature-complete.md)), with
-  interactive rebase deferred. #40 to #49 are merged; `v0.3.0` is cut once
-  #50 merges, against libgit4j-libgit2 rc.1-3 (#32), and goes to Central and
-  GitHub Packages with signatures checked on both. `docs/coming-from-jgit.md`
-  still lists other JGit tasks as not supported; see
-  [conflicts.md](../conflicts.md). The
-  [master plan](../plan/master-plan.md) maps the areas.
+  interactive rebase deferred. `v0.3.0` is cut once every JGit task libgit2
+  can do works, against libgit4j-libgit2 rc.1-3 (#32), and goes to Central
+  and GitHub Packages with signatures checked on both. #40 to #49 are
+  merged; the remaining tasks from `docs/coming-from-jgit.md` follow one PR
+  at a time. The master plan's
+  [0.3.0 work list](../plan/master-plan.md#still-needed-for-030) tracks them.
 - libgit4j-libgit2 keeps its own cycle; see
   [libgit2 versioning](libgit2-versioning.md).
 
 ## Replaced
 
-"One big release" as 0.2.0; it now applies to 0.3.0 (see
-[conflicts.md](../conflicts.md)).
+- "One big release" as 0.2.0; it now applies to 0.3.0 (see
+  [conflicts.md](../conflicts.md)).
+- "After the next PR": cutting 0.3.0 once #50 merges. "Full JGit parity
+  first" supersedes it (see [conflicts.md](../conflicts.md)).
