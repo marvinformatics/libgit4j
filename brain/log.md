@@ -425,3 +425,14 @@ Append-only. One entry per ingest, newest last.
   [upstream fixes](decisions/upstream-libgit2-fixes.md); `packRefs()` moves
   to the references and refdb row, leaving `PackBuilder` (#72) on the
   object database and packing row.
+- Upstream regrouping done, confirmed by the manager:
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568) is "SHA-256
+  fixes: push object-format, commit-graph, pack index and multi-pack-index"
+  (four commits, the `midx.c` fix included) and
+  [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569) is "remote
+  rename: several fetch refspecs and escaped config values" (two commits);
+  #7570, #7571 and #7572 are closed, each pointing at its group. Links in
+  the master plan and [upstream fixes](decisions/upstream-libgit2-fixes.md)
+  move to the two groups, and the grouping rule is marked applied. Upstream
+  CI shows `action_required`, held until a maintainer approves a first-time
+  contributor's workflows; no maintainer was contacted.

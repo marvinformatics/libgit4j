@@ -278,7 +278,7 @@ Found by the tests, with libgit4j's answer:
 - **No protocol v2.** libgit2 never sends `Git-Protocol`; SHA-256 is negotiated
   over protocol v0.
 - **SHA-256 push over HTTP or SSH: libgit2 doesn't send `object-format` on
-  push; upstream PR pending
+  push; upstream fix pending in the SHA-256 group
   ([libgit2#7568](https://github.com/libgit2/libgit2/pull/7568)).**
   `gen_pktline` in `smart_protocol.c` never
   sends the capability, and `git receive-pack` requires it for SHA-256.
@@ -328,11 +328,11 @@ Found while wrapping the 0.3.0 areas:
   ([#42](https://github.com/marvinformatics/libgit4j/pull/42)).
 - **`git_remote_rename` in 2.0.0-rc.1 has two bugs.** A remote with several
   fetch refspecs ends up half renamed: only the old default refspec is
-  replaced ([libgit2#7569](https://github.com/libgit2/libgit2/pull/7569)).
+  replaced.
   Config values are written back unescaped, so a backslash, quote or control
   character corrupts `.git/config`; the root cause is
-  `git_config_set_multivar` in `config_file.c`, not rename
-  ([libgit2#7570](https://github.com/libgit2/libgit2/pull/7570)). libgit4j
+  `git_config_set_multivar` in `config_file.c`, not rename. Both are fixed
+  in [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569). libgit4j
   refuses both cases with `NOT_SUPPORTED`
   ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) until a
   libgit2 release contains the fixes.
@@ -340,15 +340,13 @@ Found while wrapping the 0.3.0 areas:
   which git rejects. libgit4j's `commitGraphWriter()` refuses SHA-256
   repositories with `NOT_SUPPORTED`
   ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) until a
-  libgit2 release has
-  [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571)
-  (the header's hash version and a 20-byte checksum overflow when opening
-  one) and
-  [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572)
-  (the SHA-256 pack index stride in `pack.c`, which also breaks
-  `git_odb_foreach` on packed SHA-256 repositories; libgit4j doesn't wrap it
-  yet, and will need the same refusal when it does). The multi-pack-index
-  (`midx.c`) hard-codes hash version 1 too; that fix is being prepared.
+  libgit2 release has the SHA-256 group,
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568): the
+  header's hash version and a 20-byte checksum overflow when opening one;
+  the SHA-256 pack index stride in `pack.c`, which also breaks
+  `git_odb_foreach` on packed SHA-256 repositories (libgit4j doesn't wrap it
+  yet, and will need the same refusal when it does); and the
+  multi-pack-index (`midx.c`), which hard-coded hash version 1 too.
 - **libgit2 has no submodule deinit**, so libgit4j builds it by hand to
   match git. It refuses a submodule with an embedded `.git` directory with
   `NOT_SUPPORTED`, even with force, since deleting it would destroy history
@@ -383,22 +381,23 @@ to [still needed for 0.3.0](#still-needed-for-030).
 
 The owner asked whether to raise libgit2 issues upstream (dialog on PR #2).
 libgit2 bugs are fixed upstream and never patched locally
-([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Pending:
-[libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), which sends
-`object-format` on push, fails early when the object formats differ, and adds
-tests over `git://` (not HTTP or SSH). Also pending, from the
-`git_remote_rename` bugs (#56):
-[libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), renaming a
-remote with several fetch refspecs, and
-[libgit2#7570](https://github.com/libgit2/libgit2/pull/7570),
-`git_config_set_multivar` writing values unescaped. And from
-[#69](https://github.com/marvinformatics/libgit4j/pull/69):
-[libgit2#7571](https://github.com/libgit2/libgit2/pull/7571), the SHA-256
-commit-graph header and checksum, and
-[libgit2#7572](https://github.com/libgit2/libgit2/pull/7572), the SHA-256 pack
-index stride; the multi-pack-index fix is being prepared.
-Upstream CI has not run on any of these yet; it probably waits for a
-maintainer's approval.
+([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Related fixes
+are grouped into as few PRs as possible, one commit and test per fix,
+extending an open PR rather than opening a new one. Pending, two PRs:
+
+- [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), "SHA-256
+  fixes": `object-format` on push (tested over `git://`, not HTTP or SSH),
+  the commit-graph header and checksum and the pack index stride
+  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)), and the
+  multi-pack-index header; four commits.
+- [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), "remote
+  rename": several fetch refspecs and escaped config values
+  ([#56](https://github.com/marvinformatics/libgit4j/pull/56)); two commits.
+
+#7570, #7571 and #7572 are closed into these. Upstream CI shows
+`action_required` on both: GitHub holds a first-time contributor's workflows
+until a maintainer approves them. No maintainer was contacted.
+
 Other candidates: the shallow SHA-256 grafts bug and the local transport
 ignoring the push URL.
 
