@@ -76,7 +76,12 @@ published version again.
 `.github/workflows/copy-published.yml`, run by hand with an artifact and a
 version one registry already has, gives the other registry that version's
 files and signatures through `publish.yml`, then compares them. Only files
-without a signature anywhere are signed.
+without a signature anywhere are signed. It fails at once while a run of the
+workflow that publishes the artifact (`main.yml` for libgit4j-libgit2,
+`release.yml` for libgit4j-api) is queued or running, so it never publishes
+alongside one; run it again once that run has finished. It does not share
+their concurrency group, because GitHub keeps one pending run per group, and
+a copy waiting there would cancel a pending Main or Release run.
 
 GitHub Packages computes its own `.md5`, `.sha1` and `.sha256` for every file:
 lowercase hex with no trailing newline. It ignores uploaded checksum files.
