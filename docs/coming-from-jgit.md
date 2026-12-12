@@ -80,6 +80,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Merge | `git.merge().include(ref).call()`, then `getMergeStatus()` | `repository.mergeAnalysis(List.of(theirs))`; on `NORMAL`, `repository.merge(List.of(theirs), new MergeOptions(), new CheckoutOptions())`, then commit with both parents and `stateCleanup()`; on `FASTFORWARD`, `checkoutTree` and move the branch |
 | Merge strategy options | `.setStrategy(MergeStrategy.RECURSIVE)`, `.setContentMergeStrategy(ContentMergeStrategy.OURS)` | `new MergeOptions().fileFavor(FileFavor.OURS)`, `findRenames(false)`, `failOnConflict(true)` |
 | Merge without a work tree | `MergeStrategy.RECURSIVE.newMerger(repository, true).merge(a, b)` | `repository.mergeCommits(ours, theirs, options)` or `mergeTrees(...)`, an in-memory `Index` |
+| Apply a patch | `git.apply().setPatch(in).call()` | `try (Diff diff = repository.diffFromBuffer(bytes))`, then `repository.apply(diff, ApplyLocation.WORK_TREE)`; `INDEX` or `BOTH` for `--cached` or `--index`, `applyToTree(tree, diff, options)` in memory ([example]({{ site.baseurl }}{% link examples.md %}#status-and-history)) |
 | Cherry-pick | `git.cherryPick().include(id).call()` | `repository.cherrypick(id, new CherrypickOptions())`, then commit with `message()` and `stateCleanup()`; `mainline(1)` for a merge commit; `cherrypickCommit(id, onto, 0, options)` in memory |
 | Revert | `git.revert().include(id).call()` | `repository.revert(id, new RevertOptions())`, then commit with `message()` and `stateCleanup()`; `revertCommit(id, onto, 0, options)` in memory |
 | Rebase | `git.rebase().setUpstream("main").call()`, `RebaseResult.Status` | `try (Rebase rebase = repository.rebase(null, upstream, null))`, then `while (rebase.next().isPresent()) rebase.commit(null, committer, null);` and `rebase.finish(null)`; on a conflict resolve and `commit`, or `abort()`; `openRebase()` resumes; `RebaseOptions.inMemory(true)` without a work tree |
@@ -182,7 +183,6 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 - SSH keys and credentials through the API. `ssh://` and scp-style URLs run
   the system `ssh`, which uses its own keys, agent and `known_hosts`
 - Interactive rebase: squash, fixup, reword and edit
-- Apply a patch
 - Signed commits and signature verification
 - LFS, as the opt-in `libgit4j-lfs` module
 

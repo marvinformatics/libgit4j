@@ -704,6 +704,32 @@ try (ZipInputStream entries = new ZipInputStream(new ByteArrayInputStream(zip.to
 assertThat(names).containsExactly("project/", "project/one", "project/three", "project/two");
 ```
 
+`Repository.diffFromBuffer` reads a patch as `git diff` or `git format-patch`
+writes it, and `apply` is `git apply`: `WORK_TREE`, `INDEX` (`--cached`) or
+`BOTH` (`--index`). Nothing changes unless every hunk applies.
+
+<!-- DocsExamplesIT#applyAPatch -->
+```java
+byte[] patch =
+    """
+    diff --git a/two b/two
+    --- a/two
+    +++ b/two
+    @@ -1 +1 @@
+    -two
+    +2
+    """
+        .getBytes(StandardCharsets.UTF_8);
+
+try (Repository repository = Repository.clone(url, directory);
+    Diff diff = repository.diffFromBuffer(patch)) {
+  repository.apply(diff, ApplyLocation.BOTH);
+
+  assertThat(Files.readString(directory.resolve("two"))).isEqualTo("2\n");
+  assertThat(repository.statusFile("two")).containsExactly(Status.INDEX_MODIFIED);
+}
+```
+
 ## Push
 
 A push destination is a full reference name. Until a libgit2 release sends

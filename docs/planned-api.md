@@ -116,6 +116,9 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `mergeAnalysis(theirs)`, `mergeAnalysisForRef(ref, theirs)` | | A `MergeAnalysisResult`: `UP_TO_DATE`, `FASTFORWARD`, `NORMAL` or `UNBORN`, and the `merge.ff` `MergePreference` |
 | `merge(theirs, MergeOptions, CheckoutOptions)` | `git merge --no-commit --no-ff` | Merge into the index and work tree, writing `MERGE_HEAD` and `MERGE_MSG`; conflicts stay in the index |
 | `mergeCommits(ours, theirs, MergeOptions)`, `mergeTrees(base, ours, theirs, MergeOptions)` | `git merge-tree --write-tree` | Merge in memory into a new `Index`; `index.writeTreeTo(repository)` writes the result. A `null` base merges unrelated trees |
+| `diffFromBuffer(bytes)` | | Read a patch, as `git diff` or `git format-patch` writes it, into a `Diff`; ids are read in the repository's object format |
+| `apply(diff, ApplyLocation)`, `apply(diff, ApplyLocation, ApplyOptions)` | `git apply`, `--cached`, `--index` | Apply a patch to the work tree, the index or both; nothing changes unless every hunk applies, else `APPLY_FAIL` |
+| `applyToTree(tree, diff, ApplyOptions)` | | Apply a patch to a tree in memory into a new `Index` |
 | `cherrypick(commit, CherrypickOptions)`, `revert(commit, RevertOptions)` | `git cherry-pick --no-commit`, `git revert --no-commit` | Apply a commit, or its reverse, to the index and work tree, writing `CHERRY_PICK_HEAD` or `REVERT_HEAD` and `MERGE_MSG`; conflicts stay in the index |
 | `cherrypickCommit(commit, ours, mainline, MergeOptions)`, `revertCommit(commit, ours, mainline, MergeOptions)` | | The same in memory, onto the commit `ours`, into a new `Index` |
 | `rebase(branch, upstream, onto[, RebaseOptions])`, `openRebase([RebaseOptions])` | `git rebase --merge --onto <onto> <upstream> <branch>` | Start a `Rebase`, or resume the one in progress; `null` branch is HEAD, `null` onto is upstream |
@@ -254,6 +257,13 @@ Like `git merge` by default: renames are detected and conflicts recorded.
 `findRenames(false)` is `-X no-renames`; `failOnConflict(true)` stops at the
 first conflict with `MERGE_CONFLICT`; `fileFavor(FileFavor.OURS)`, `THEIRS`
 or `UNION` settles overlapping changes instead of recording a conflict.
+
+## ApplyOptions
+
+Like `git apply` by default. `check(true)` is `--check`: it fails as the
+apply would, with `APPLY_FAIL`, but changes nothing. Applying is all or
+nothing, as in git; `--reject`, `--3way` and filtering hunks or files are not
+offered.
 
 ## CherrypickOptions and RevertOptions
 

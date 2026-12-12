@@ -862,6 +862,68 @@ public final class Repository extends NativeHandle {
   }
 
   /**
+   * Reads a patch, as {@code git diff} or {@code git format-patch} writes it, into a {@link Diff}
+   * to {@link #apply} ({@code git_diff_from_buffer_ext}, git2-rs {@code Diff::from_buffer}). Its ids
+   * are read as this repository's object format. A patch holds abbreviated ids, so the deltas' ids
+   * are abbreviated too.
+   *
+   * @throws GitException of {@link ErrorClass#PATCH} if the text is not a patch libgit2 can read
+   */
+  public Diff diffFromBuffer(byte[] patch) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment options = git2().git_diff_parse_options$allocate(arena);
+      git2().git_diff_parse_options$version(options, git2().GIT_DIFF_PARSE_OPTIONS_VERSION());
+      git2().git_diff_parse_options$oid_type(options, objectFormat().toOidType());
+      MemorySegment content = arena.allocateFrom(ValueLayout.JAVA_BYTE, patch);
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_diff_from_buffer_ext(out, content, patch.length, options));
+      return new Diff(Native.readPointer(out), this);
+    }
+  }
+
+  /** {@link #apply(Diff, ApplyLocation, ApplyOptions)} with default options. */
+  public void apply(Diff diff, ApplyLocation location) {
+    apply(diff, location, new ApplyOptions());
+  }
+
+  /**
+   * {@code git apply}, {@code --cached} or {@code --index}: applies the patch to the work tree, the
+   * index or both ({@code git_apply}, git2-rs {@code Repository::apply}). Nothing changes unless
+   * every hunk applies.
+   *
+   * @throws GitException {@link ErrorCode#APPLY_FAIL} if a hunk does not apply or a file it changes
+   *     is missing, {@link ErrorCode#BARE_REPO} for the work tree of a bare repository
+   */
+  public void apply(Diff diff, ApplyLocation location, ApplyOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_apply(
+              requireOpenPointer(), diff.requireOpenPointer(), location.libgit2Value(), options.toNative(arena)));
+    }
+  }
+
+  /**
+   * Applies the patch to {@code tree} in memory, touching neither the index nor the work tree, and
+   * returns the result as a new {@link Index} ({@code git_apply_to_tree}, git2-rs {@code
+   * Repository::apply_to_tree}); {@link Index#writeTreeTo} this repository writes its tree.
+   *
+   * @throws GitException {@link ErrorCode#APPLY_FAIL} if a hunk does not apply to {@code tree}
+   */
+  public Index applyToTree(Oid tree, Diff diff, ApplyOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_apply_to_tree(
+              out,
+              requireOpenPointer(),
+              lookupFreedWith(arena, tree, ObjectType.TREE.libgit2Value()),
+              diff.requireOpenPointer(),
+              options.toNative(arena)));
+      return new Index(Native.readPointer(out), this);
+    }
+  }
+
+  /**
    * {@code git merge-tree --write-tree <ours> <theirs>}: merges two commits in memory, touching
    * neither HEAD, the index nor the work tree. Check {@link Index#hasConflicts}, then {@link
    * Index#writeTreeTo} this repository to commit the result.
