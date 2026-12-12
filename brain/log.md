@@ -418,3 +418,21 @@ Append-only. One entry per ingest, newest last.
   destroy history. gc goes under "Not supported": libgit2 can't delete loose
   objects, old packs or unreachable objects; `packRefs` and `PackBuilder`
   cover `pack-refs --all` and `repack -a` without `-d`.
+- Correction to the #62 line above ("approved and merging after a rebase,
+  not yet merged"): that was true when the line was written; #62 merged
+  later in the same batch, as the statuses entry after it says.
+- From #73's review: long prose lines re-wrapped in the master plan and
+  [upstream fixes](decisions/upstream-libgit2-fixes.md); `packRefs()` moves
+  to the references and refdb row, leaving `PackBuilder` (#72) on the
+  object database and packing row.
+- Upstream regrouping done, confirmed by the manager:
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568) is "SHA-256
+  fixes: push object-format, commit-graph, pack index and multi-pack-index"
+  (four commits, the `midx.c` fix included) and
+  [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569) is "remote
+  rename: several fetch refspecs and escaped config values" (two commits);
+  #7570, #7571 and #7572 are closed, each pointing at its group. Links in
+  the master plan and [upstream fixes](decisions/upstream-libgit2-fixes.md)
+  move to the two groups, and the grouping rule is marked applied. Upstream
+  CI shows `action_required`, held until a maintainer approves a first-time
+  contributor's workflows; no maintainer was contacted.
