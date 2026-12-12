@@ -16,8 +16,8 @@ import java.util.Set;
  * A git repository opened through libgit2 ({@code git_repository}, git2-rs {@code Repository}).
  *
  * <p>Closing it also frees every handle created from it that is still open ({@link Remote}, {@link
- * GitObject}, {@link Commit}, {@link Reference}, {@link Config}, {@link Index}, {@link
- * TreeBuilder}); close handles yourself to free memory sooner. Use a repository and its handles
+ * GitObject}, {@link Commit}, {@link Tag}, {@link Reference}, {@link Branch}, {@link Config}, {@link
+ * Index}, {@link TreeBuilder}); close handles yourself to free memory sooner. Use a repository and its handles
  * from one thread at a time. The object format is detected on open and clone; only {@link
  * InitOptions#objectFormat} chooses it.
  */
@@ -230,8 +230,9 @@ public final class Repository extends NativeHandle {
           branches.add(new Branch(new Reference(Native.readPointer(reference), this)));
         }
         if (result != ErrorCode.ITERATION_OVER.libgit2Value()) {
+          GitException error = Native.lastError(result);
           branches.forEach(Branch::close);
-          Native.check(result);
+          throw error;
         }
         return List.copyOf(branches);
       } finally {
@@ -243,6 +244,7 @@ public final class Repository extends NativeHandle {
   /**
    * The branch with this short name, such as {@code main} or {@code origin/main}.
    *
+   * @param type must not be null
    * @throws GitException {@link ErrorCode#NOT_FOUND} if there is none, {@link ErrorCode#INVALID_SPEC}
    *     if the name is not valid
    */
@@ -943,6 +945,69 @@ public final class Repository extends NativeHandle {
               lookupFreedWith(arena, target, git2().GIT_OBJECT_ANY()),
               force ? 1 : 0));
       return Native.toOidOrNull(id);
+    }
+  }
+
+  /**
+   * {@code git mktag}: writes an annotated tag object without creating {@code refs/tags/<name>}.
+   *
+   * @return the id of the tag object
+   */
+  public Oid tagAnnotationCreate(String name, Oid target, Signature tagger, String message) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment id = git2().git_oid$allocate(arena);
+      Native.check(
+          git2().git_tag_annotation_create(
+              id,
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              lookupFreedWith(arena, target, git2().GIT_OBJECT_ANY()),
+              tagger.toNativeFreedWith(arena),
+              arena.allocateFrom(message)));
+      return Native.toOidOrNull(id);
+    }
+  }
+
+  /**
+   * The annotated tag object with this id, such as {@link Reference#target()} of an annotated tag's
+   * reference.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no tag object with this id
+   */
+  public Tag findTag(Oid id) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_tag_lookup(out, requireOpenPointer(), Native.allocateNativeOid(arena, id)));
+      return new Tag(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git tag -l [<pattern>]}: the names of lightweight and annotated tags, such as {@code v1.0},
+   * in no set order.
+   *
+   * @param pattern an {@code fnmatch} pattern such as {@code v1.*}, or {@code null} for all
+   */
+  public List<String> tagNames(String pattern) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment names = git2().git_strarray$allocate(arena);
+      Native.check(
+          pattern == null
+              ? git2().git_tag_list(names, requireOpenPointer())
+              : git2().git_tag_list_match(names, arena.allocateFrom(pattern), requireOpenPointer()));
+      return Native.readAndDisposeGitStrarray(names);
+    }
+  }
+
+  /**
+   * {@code git tag -d <name>}.
+   *
+   * @param name such as {@code v1.0}, without {@code refs/tags/}
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such tag
+   */
+  public void tagDelete(String name) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(git2().git_tag_delete(requireOpenPointer(), arena.allocateFrom(name)));
     }
   }
 

@@ -139,6 +139,7 @@ class BranchesIT {
       assertThat(repository.graphDescendantOf(d, b)).isFalse();
       assertThat(repository.graphDescendantOf(d, d)).isFalse();
       assertThat(repository.graphReachableFromAny(a, List.of(b, d))).isTrue();
+      assertThat(repository.graphReachableFromAny(d, List.of(d))).isTrue();
       assertThat(repository.graphReachableFromAny(c, List.of(b))).isFalse();
     }
   }

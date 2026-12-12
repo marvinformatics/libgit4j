@@ -77,6 +77,8 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `commit(updateRef, author, committer, message, tree, parents)` | `git commit-tree`, `git update-ref` | Write a commit, returning its `Oid`; no hooks, signing or `user.*` config |
 | `branch(name, commit, force)` | `git branch [--force]` | Create a branch at a commit |
 | `tag(name, target, tagger, message, force)`, `tagLightweight(name, target, force)` | `git tag -a`, `git tag` | Create an annotated or a lightweight tag |
+| `tagAnnotationCreate(name, target, tagger, message)` | `git mktag` | Write a tag object without a `refs/tags/` reference |
+| `findTag(oid)`, `tagNames(pattern)`, `tagDelete(name)` | `git cat-file tag`, `git tag -l`, `git tag -d` | Read an annotated tag; list tag names, `null` for all; delete a tag |
 | `reference(name, target, force, logMessage)` | `git update-ref` | Create or move a direct reference |
 | `referenceSymbolic(name, target, force, logMessage)`, `setHead(name)` | `git symbolic-ref` | Create a symbolic reference; point `HEAD` at a reference |
 | `findReference(name)`, `resolveReferenceFromShortName(name)`, `referenceNameToId(name)` | `git show-ref`, `git rev-parse --verify` | Look up a reference by full or short name, or just its id |
@@ -172,6 +174,13 @@ seconds. `Signature.now(name, email)` uses the current time.
 
 `message()`, `summary()`, `author()`, `committer()`, `parentIds()` (empty for
 a root commit) and `treeId()`, like `git log -1 --format=%B/%s/%an/%cn/%P/%T`.
+
+## Tag
+
+An annotated tag object; a lightweight tag is only a `Reference`. `id()`,
+`name()`, `message()` and `tagger()` (both `Optional`), `targetId()`,
+`targetType()` and `target()`; `peel()` is `<tag>^{}`, following tags of tags.
+`Tag.nameIsValid(name)` checks a tag name.
 
 ## Reference
 
