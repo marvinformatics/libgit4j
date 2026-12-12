@@ -177,7 +177,10 @@ the build, with the token in the `github` server of `settings.xml`:
 </repositories>
 ```
 
-The same registry holds libgit4j-libgit2.
+The same registry holds libgit4j-libgit2. With Maven 4, declare the
+repository in a `settings.xml` profile instead, as libgit4j's own
+`.mvn/settings.xml` does, so the token stays bound to that origin without a
+warning.
 
 ## Documentation
 
