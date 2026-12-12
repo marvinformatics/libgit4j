@@ -629,3 +629,22 @@ Append-only. One entry per ingest, newest last.
 - From #94's review: [vanilla runners](decisions/vanilla-runners.md) and
   [conflicts.md](conflicts.md) name the planned musllinux container next to
   manylinux; two long lines re-wrapped.
+- From #97's review: pages say "open" rather than "CI running", leaving
+  transient states to this log; #96 joins
+  [snapshot phase](decisions/snapshot-phase.md)'s sources. Manager's rule:
+  past log entries are never re-wrapped, only new ones wrapped; recorded in
+  [brain/AGENTS.md](AGENTS.md).
+- #76's round-4 review came back with changes requested. Must-fix: a
+  19-digit pointer size overflows `Long` and breaks every clean, smudge and
+  pre-push; it is treated as a non-pointer, as git-lfs does. Two small
+  fixes stay in #76. Manager's decision: an LFS follow-up PR before 0.3.0
+  batches downloads with a cached client per operation, and skips the
+  pre-push walk when no pushed `.gitattributes` mentions `filter=lfs`.
+- [#95](https://github.com/marvinformatics/libgit4j/pull/95) (group 3)
+  merged as d6ecac1: `Commit.amend`, inspecting and updating index entries,
+  and log limited to paths, a port of git's history simplification. Its
+  should-fixes go to an agent B follow-up PR.
+- Manager's reassignment: group 5 (apply a patch, signed commits and
+  verification) and interactive rebase move from agent A to agent B. Agent
+  A keeps libssh2 #96, SSH PR 2, musl and the OpenSSL and libssh2
+  auto-bump.
