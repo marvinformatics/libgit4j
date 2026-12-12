@@ -24,30 +24,43 @@ final class Native {
       Pattern.compile("repository path '(.*)' is not owned by current user");
   private static final Pattern SAFE_FOR_SHELL = Pattern.compile("[A-Za-z0-9+,\\-./:=@_^]+");
 
-  private static volatile Git2 initialized;
+  private static volatile Git2 ready;
+  private static Git2 started;
+  private static boolean startingExtensions;
 
   private Native() {}
 
-  /** The bindings, after libgit2 has started in this process, so no entry point can skip it. */
+  /**
+   * The bindings, after libgit2 and the discovered {@link Extension}s have started in this process,
+   * so no entry point can skip them.
+   */
   static Git2 git2() {
-    Git2 git2 = initialized;
+    Git2 git2 = ready;
     return git2 != null ? git2 : initialize();
   }
 
   private static synchronized Git2 initialize() {
-    if (initialized == null) {
+    if (started == null) {
       Git2 git2 = Git2Loader.git2();
       Libgit4j.start(git2);
-      initialized = git2;
+      started = git2;
     }
-    return initialized;
+    if (ready == null && !startingExtensions) {
+      startingExtensions = true;
+      try {
+        Extensions.startDiscovered();
+        ready = started;
+      } finally {
+        startingExtensions = false;
+      }
+    }
+    return started;
   }
 
   static int check(int returnCode) {
     if (returnCode < 0) {
       throw lastError(returnCode);
     }
-    FilterRegistration.forgetFailure();
     return returnCode;
   }
 

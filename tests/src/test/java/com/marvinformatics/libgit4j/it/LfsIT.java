@@ -1,0 +1,281 @@
+package com.marvinformatics.libgit4j.it;
+
+import static com.marvinformatics.libgit4j.it.GitCli.git;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.marvinformatics.libgit4j.CloneBuilder;
+import com.marvinformatics.libgit4j.ErrorCode;
+import com.marvinformatics.libgit4j.FetchOptions;
+import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.Index;
+import com.marvinformatics.libgit4j.InitOptions;
+import com.marvinformatics.libgit4j.ObjectFormat;
+import com.marvinformatics.libgit4j.Remote;
+import com.marvinformatics.libgit4j.Repository;
+import com.marvinformatics.libgit4j.Status;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Random;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.Parameter;
+
+/**
+ * Git LFS through libgit4j-lfs, found on the class path with no setup: add stores objects and stages
+ * pointers, push uploads the objects before the references go, and clone downloads them, against
+ * {@link LfsServer} under the repository's {@code /info/lfs} or at {@code lfs.url}, on SHA-1 and
+ * SHA-256.
+ */
+@BothFormats
+class LfsIT {
+
+  private static final String REPOSITORY = "lfs.git";
+  private static final String USERNAME = "x-access-token";
+  private static final String PASSWORD = "lfs-s3cret";
+
+  @TempDir Path directory;
+
+  @Parameter ObjectFormat format;
+
+  private final LfsServer lfs = new LfsServer();
+  private GitHttpBackend gitServer;
+  private Path workTree;
+  private Path bare;
+  private byte[] content;
+  private String oid;
+
+  @BeforeEach
+  void addAnLfsFileToANewRepository() throws IOException {
+    directory = directory.toRealPath();
+    Path served = Files.createDirectories(directory.resolve("served"));
+    bare = served.resolve(REPOSITORY);
+    Repository.init(bare, new InitOptions().objectFormat(format).bare(true).initialBranch("main")).close();
+    git(bare, "config", "http.receivepack", "true");
+    gitServer = new GitHttpBackend(served, directory.resolve("http-backend.log"));
+    gitServer.serveLfs(REPOSITORY, lfs);
+
+    workTree = directory.resolve("work");
+    Repository.init(workTree, new InitOptions().objectFormat(format).initialBranch("main")).close();
+    content = new byte[300 * 1024];
+    new Random(42).nextBytes(content);
+    oid = sha256(content);
+    Files.writeString(workTree.resolve(".gitattributes"), "*.bin filter=lfs diff=lfs merge=lfs -text\n");
+    Files.write(workTree.resolve("data.bin"), content);
+    Files.writeString(workTree.resolve("readme.txt"), "not in LFS\n");
+    try (Repository repository = Repository.open(workTree);
+        Index index = repository.index()) {
+      index.addPath(".gitattributes");
+      index.addPath("data.bin");
+      index.addPath("readme.txt");
+      index.write();
+    }
+    git(workTree, "commit", "-q", "-m", "add data");
+  }
+
+  @AfterEach
+  void stopServers() {
+    gitServer.close();
+    lfs.close();
+  }
+
+  @Test
+  void addStoresTheContentAndStagesItsPointer() throws IOException {
+    assertThat(git(workTree, "cat-file", "-p", "HEAD:data.bin") + "\n").isEqualTo(pointer());
+    assertThat(git(workTree, "cat-file", "-p", "HEAD:readme.txt")).isEqualTo("not in LFS");
+    assertThat(workTree.resolve(".git/lfs/objects/" + oid.substring(0, 2) + "/" + oid.substring(2, 4) + "/" + oid))
+        .hasBinaryContent(content);
+  }
+
+  @Test
+  void addingAPointerStagesItUnchanged() throws IOException {
+    Files.writeString(workTree.resolve("copy.bin"), pointer());
+    try (Repository repository = Repository.open(workTree);
+        Index index = repository.index()) {
+      index.addPath("copy.bin");
+      index.write();
+    }
+
+    assertThat(git(workTree, "cat-file", "-p", ":copy.bin") + "\n").isEqualTo(pointer());
+  }
+
+  @Test
+  void pushUploadsTheObjectsToLfsUrlAndCloneDownloadsThemFromTheRemotesInfoLfs() {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+
+    push(bare.toString(), new FetchOptions());
+
+    assertThat(lfs.objects()).containsOnlyKeys(oid);
+    assertThat(lfs.objects().get(oid)).isEqualTo(content);
+    assertThat(lfs.requests())
+        .containsExactly(
+            "POST /" + REPOSITORY + "/info/lfs/objects/batch upload",
+            "PUT /" + REPOSITORY + "/info/lfs/objects/" + oid,
+            "POST /" + REPOSITORY + "/info/lfs/objects/" + oid + "/verify");
+
+    Path clone = directory.resolve("clone");
+    try (Repository cloned = new CloneBuilder().clone(gitServer.url(REPOSITORY), clone)) {
+      assertThat(clone.resolve("data.bin")).hasBinaryContent(content);
+      assertThat(clone.resolve("readme.txt")).hasContent("not in LFS");
+      assertThat(cloned.statuses()).isEmpty();
+    }
+  }
+
+  @Test
+  void statusSeesAnEditedLfsFileAsModifiedAndAnUntouchedOneAsClean() throws IOException {
+    try (Repository repository = Repository.open(workTree)) {
+      Files.write(workTree.resolve("data.bin"), content);
+      assertThat(repository.statuses()).isEmpty();
+
+      Files.writeString(workTree.resolve("data.bin"), "edited\n");
+      assertThat(repository.statusFile("data.bin")).containsExactly(Status.WORKTREE_MODIFIED);
+    }
+  }
+
+  @Test
+  void aSecondPushUploadsNothingTheRemoteHas() throws IOException {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    push(bare.toString(), new FetchOptions());
+    Files.writeString(workTree.resolve("readme.txt"), "changed\n");
+    git(workTree, "commit", "-q", "-a", "-m", "change readme");
+
+    push(bare.toString(), new FetchOptions());
+
+    assertThat(lfs.requests()).hasSize(3);
+  }
+
+  @Test
+  void forcePushingAnUnrelatedHistoryUploadsItsObjects() throws IOException {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    Path other = directory.resolve("other");
+    Repository.init(other, new InitOptions().objectFormat(format).initialBranch("main")).close();
+    Files.writeString(other.resolve("other.txt"), "other\n");
+    git(other, "add", "other.txt");
+    git(other, "commit", "-q", "-m", "unrelated");
+    git(other, "push", "-q", bare.toString(), "main:main");
+
+    try (Repository repository = Repository.open(workTree);
+        Remote remote = repository.remoteAnonymous(bare.toString())) {
+      assertThatThrownBy(() -> remote.push(List.of("refs/heads/main:refs/heads/main"), new FetchOptions()))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FAST_FORWARD));
+      remote.push(List.of("+refs/heads/main:refs/heads/main"), new FetchOptions());
+    }
+
+    assertThat(lfs.objects()).containsOnlyKeys(oid);
+  }
+
+  @Test
+  void cloneSendsItsCredentialsToTheLfsServerOfTheSameOrigin() {
+    git(workTree, "push", "-q", bare.toString(), "main:main");
+    lfs.objects().put(oid, content);
+    gitServer.requireBasicAuth(REPOSITORY, USERNAME, PASSWORD);
+    lfs.requireBasicAuth(USERNAME, PASSWORD);
+
+    Path clone = directory.resolve("clone");
+    new CloneBuilder()
+        .fetchOptions(new FetchOptions().credentials(USERNAME, PASSWORD))
+        .clone(gitServer.url(REPOSITORY), clone)
+        .close();
+
+    assertThat(clone.resolve("data.bin")).hasBinaryContent(content);
+    assertThat(lfs.authorizedRequests())
+        .containsExactly(
+            "POST /" + REPOSITORY + "/info/lfs/objects/batch", "GET /" + REPOSITORY + "/info/lfs/objects/" + oid);
+  }
+
+  @Test
+  void pushSendsItsCredentialsToTheLfsServerOfTheSameOrigin() {
+    gitServer.requireBasicAuth(REPOSITORY, USERNAME, PASSWORD);
+    lfs.requireBasicAuth(USERNAME, PASSWORD);
+    FetchOptions options = new FetchOptions().credentials(USERNAME, PASSWORD);
+
+    if (format == ObjectFormat.SHA256) {
+      assertThatThrownBy(() -> push(gitServer.url(REPOSITORY), options))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
+      assertThat(lfs.requests()).isEmpty();
+      return;
+    }
+    push(gitServer.url(REPOSITORY), options);
+
+    assertThat(lfs.objects()).containsOnlyKeys(oid);
+    assertThat(lfs.authorizedRequests())
+        .containsExactly(
+            "POST /" + REPOSITORY + "/info/lfs/objects/batch",
+            "PUT /" + REPOSITORY + "/info/lfs/objects/" + oid,
+            "POST /" + REPOSITORY + "/info/lfs/objects/" + oid + "/verify");
+  }
+
+  @Test
+  void credentialsStayAwayFromAnLfsServerOfAnotherOrigin() throws IOException {
+    Files.writeString(workTree.resolve(".lfsconfig"), "[lfs]\n\turl = " + lfs.start() + "\n");
+    git(workTree, "add", ".lfsconfig");
+    git(workTree, "commit", "-q", "-m", "use another LFS server");
+    git(workTree, "push", "-q", bare.toString(), "main:main");
+    lfs.objects().put(oid, content);
+    gitServer.requireBasicAuth(REPOSITORY, USERNAME, PASSWORD);
+
+    Path clone = directory.resolve("clone");
+    new CloneBuilder()
+        .fetchOptions(new FetchOptions().credentials(USERNAME, PASSWORD))
+        .clone(gitServer.url(REPOSITORY), clone)
+        .close();
+
+    assertThat(clone.resolve("data.bin")).hasBinaryContent(content);
+    assertThat(lfs.requests()).containsExactly("POST /lfs/objects/batch download", "GET /lfs/objects/" + oid);
+    assertThat(lfs.authorizedRequests()).isEmpty();
+  }
+
+  @Test
+  void aFailedUploadStopsThePushBeforeItsReferencesMove() {
+    git(workTree, "config", "lfs.url", lfsEndpoint());
+    lfs.answerBatchRequestsWith(403);
+
+    assertThatThrownBy(() -> push(bare.toString(), new FetchOptions()))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.USER))
+        .cause()
+        .isInstanceOf(IOException.class)
+        .hasMessage("Git LFS server answered 403 to POST: batch refused by the test server");
+    assertThat(git(bare, "for-each-ref")).isEmpty();
+  }
+
+  @Test
+  void checkoutFailsWhenTheServerLacksTheObject() {
+    git(workTree, "push", "-q", bare.toString(), "main:main");
+
+    assertThatThrownBy(() -> new CloneBuilder().clone(gitServer.url(REPOSITORY), directory.resolve("clone")))
+        .isInstanceOf(GitException.class)
+        .hasMessageContaining("filter lfs failed to smudge data.bin")
+        .rootCause()
+        .hasMessage("Git LFS server cannot download object " + oid + ": 404 Object does not exist");
+  }
+
+  private String lfsEndpoint() {
+    return gitServer.url(REPOSITORY) + "/info/lfs";
+  }
+
+  private void push(String url, FetchOptions options) {
+    try (Repository repository = Repository.open(workTree);
+        Remote remote = repository.remoteAnonymous(url)) {
+      remote.push(List.of("refs/heads/main:refs/heads/main"), options);
+    }
+  }
+
+  private String pointer() {
+    return "version https://git-lfs.github.com/spec/v1\noid sha256:" + oid + "\nsize " + content.length + "\n";
+  }
+
+  private static String sha256(byte[] bytes) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+}

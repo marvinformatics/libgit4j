@@ -58,6 +58,28 @@ Windows' ProgramData config, so it has no level here.
 `registerFilter(String name, Filter filter)` registers a [filter](#filter) for
 the whole process and returns its `FilterRegistration`.
 
+`registerExtension(Extension extension)` starts an [extension](#extension)
+that `ServiceLoader` cannot find, such as one from another class loader.
+
+## Extension
+
+What an opt-in module such as `libgit4j-lfs` plugs in, for every repository of
+the process. libgit4j loads the implementations `ServiceLoader` finds when
+libgit2 starts: the api's module-info `uses` the interface and a module
+`provides` it, or a jar lists it in `META-INF/services`. Adding the jar is the
+whole setup. `Libgit4j.registerExtension` is the deviation, and starts an
+extension of a class only once.
+
+- `start()` runs once, for example to register filters.
+- `beforePush(PushContext)` runs on every `Remote.push`, on the pushing thread,
+  after `FetchOptions.pushNegotiation` and before any reference moves. Throwing
+  aborts the push, as `pushNegotiation` does.
+- `PushContext(repository, remoteName, url, updates)` is the push:
+  `remoteName` is empty for `remoteAnonymous`, `url` is where it goes, and
+  `credentialsFor(url)` gives the push's `FetchOptions.credentials` only for a
+  URL of the same origin (scheme, host and port), the rule libgit4j's own
+  requests follow.
+
 ## Filter
 
 git's `filter.<name>.clean` and `smudge`, written in Java: pygit2 `Filter` and
@@ -77,6 +99,9 @@ filters such as LFS run.
   returns.
 - `FilterSource` gives the `path` in the repository, the blob `id` being
   checked out (empty when cleaning), the `gitDir` and the `workTree`.
+  `credentialsFor(url)` gives the `FetchOptions.credentials` of the clone,
+  fetch, push or submodule update the filter runs in, for a URL of the same
+  origin only; it is empty outside one, such as in `checkoutHead`.
 - A filter that throws fails the operation, as git's `filter.<name>.required`
   does: a `GitException` of class `FILTER`, with the filter's exception as its
   cause.

@@ -16,6 +16,10 @@
       <artifactId>libgit4j-api</artifactId>
     </dependency>
     <dependency>
+      <groupId>com.marvinformatics.libgit4j</groupId>
+      <artifactId>libgit4j-lfs</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>

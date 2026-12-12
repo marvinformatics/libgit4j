@@ -12,7 +12,7 @@ nav_order: 3
 ---
 
 {: .planned }
-> `libgit2/` and `api/` exist; `jgit/` is planned.
+> `libgit2/`, `api/` and `lfs/` exist; `jgit/` is planned.
 
 ## Modules
 
@@ -23,6 +23,7 @@ libgit4j/
     libgit2/     git submodule pinned at a libgit2 release tag
     src/jextract the bound and deliberately unbound libgit2 symbols
   api/           libgit4j-api: the public git2-rs-shaped API
+  lfs/           libgit4j-lfs: opt-in Git LFS, an api Extension with a Feign client
   jgit/          libgit4j-jgit, a JGit-compatible porcelain subset
   tests/         integration tests against real SHA-1 and SHA-256 repositories
 ```
@@ -30,6 +31,7 @@ libgit4j/
 | Module | Package | Exported |
 |:-------|:--------|:---------|
 | `api` | `com.marvinformatics.libgit4j` (git2-rs's `build::RepoBuilder` is `CloneBuilder`, `build::CheckoutBuilder` is `CheckoutOptions`) | Yes |
+| `lfs` | `com.marvinformatics.libgit4j.lfs` (`Lfs`) | Yes |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi` (`Git2`, `Git2Loader`) | Only to `api` |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi.<linux\|macos\|windows>` (jextract output) | No |
 | `jgit` | `org.eclipse.jgit.*` | Yes |

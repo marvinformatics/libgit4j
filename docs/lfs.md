@@ -1,0 +1,102 @@
+---
+title: Git LFS
+nav_order: 2.7
+---
+
+# Git LFS
+{: .no_toc }
+
+1. TOC
+{:toc}
+
+---
+
+## Add the dependency
+
+Git LFS is the opt-in `libgit4j-lfs` module, released with `libgit4j-api` under
+the same version. Add it next to the API and there is nothing to call or
+configure:
+
+```xml
+<dependency>
+  <groupId>com.marvinformatics.libgit4j</groupId>
+  <artifactId>libgit4j-lfs</artifactId>
+  <version>${libgit4j.version}</version>
+</dependency>
+```
+
+libgit4j finds it with `ServiceLoader` when libgit2 starts, on the class path
+or the module path (module `com.marvinformatics.libgit4j.lfs`). Only when
+`ServiceLoader` cannot see it, as with some plugin class loaders, call
+`Lfs.register()` once.
+
+From then on, in every repository:
+
+| Operation | What happens to files whose gitattributes say `filter=lfs` |
+|:----------|:------------------------------------------------------------|
+| `Index.addPath`, `addAll` | The content goes to `.git/lfs/objects/<oid[0:2]>/<oid[2:4]>/<oid>` and the index stages its pointer |
+| Checkout, clone, pull | The pointer is replaced by the content, from `.git/lfs/objects` or downloaded |
+| Status, diff | The work tree file is compared through its pointer |
+| `Remote.push` | Objects the remote lacks are uploaded before any reference moves |
+
+Mark files for LFS as with git-lfs, in `.gitattributes`:
+
+```
+*.bin filter=lfs diff=lfs merge=lfs -text
+```
+
+Objects and pointers follow the
+[Git LFS specification](https://github.com/git-lfs/git-lfs/blob/main/docs/spec.md):
+SHA-256 object ids in repositories of either object format, and the same
+layout under `.git/lfs` as git-lfs, so git-lfs and libgit4j can work on the same
+clone. A file that is already a pointer is staged unchanged, and a blob that is
+not a pointer is checked out unchanged.
+
+## The server
+
+The LFS server is found as git-lfs finds it, first match wins:
+
+1. `lfs.url` in git config
+2. `remote.<name>.lfsurl` in git config
+3. the same two keys in the work tree's `.lfsconfig`
+4. derived from the remote's URL: `https://host/org/repo` gives
+   `https://host/org/repo.git/info/lfs`, and an SSH or scp-style URL the
+   `https://` URL of the same host and path
+
+Checkout uses the `origin` remote; a push uses the remote it pushes to. A
+remote that is a local path needs `lfs.url`.
+
+Requests use the batch API and the `basic` transfer adapter, with each
+action's `href` and headers as the server gives them.
+
+## Credentials
+
+An LFS request carries the operation's `FetchOptions.credentials` only when its
+URL has the same origin (scheme, host and port) as the Git remote, the rule
+libgit4j applies to its own requests. So a server under the remote's
+`/info/lfs`, as on GitHub, GitLab and Bitbucket, gets them, and a server
+elsewhere does not. A request that carries them follows no redirect.
+
+Checkouts outside a network operation, such as `Repository.checkoutHead`, have
+no operation credentials, so they download only from servers that need none.
+
+## Differences from git-lfs and JGit
+
+- No `git lfs install`, hooks or `filter.lfs.*` config: libgit2 runs no filter
+  commands or hooks, so the module registers the `lfs` filter in Java and
+  uploads from `Extension.beforePush`.
+- SSH remotes get no `git-lfs-authenticate`; their derived `https://` endpoint
+  is used, with the operation's credentials only if its origin matches.
+- Only the `basic` transfer adapter; no locking, `fetch --all`, `prune` or
+  `migrate`.
+- An upload is read into memory whole, as Feign sends request bodies from a
+  byte array, so objects over 2 GiB cannot be pushed yet; downloads stream.
+- JGit's `BuiltinLFS.register()` plus `lfs.install` or
+  `filter.lfs.useJGitBuiltin` becomes the dependency alone.
+
+## Dependencies
+
+`libgit4j-lfs` brings [Feign](https://github.com/OpenFeign/feign) `feign-core`,
+`feign-java11` (Feign on the JDK `HttpClient`) and `feign-gson`, with
+[Gson](https://github.com/google/gson) as the one JSON codec. All are JPMS
+modules. `libgit4j-api` itself has none of them.

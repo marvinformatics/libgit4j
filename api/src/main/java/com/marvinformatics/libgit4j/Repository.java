@@ -2064,6 +2064,7 @@ public final class Repository extends NativeHandle {
       try {
         NetworkOperationRunner.runWithRetriesAndLogging(
             new Operation.SubmoduleAdd(url, path, options.depth()),
+            credentialUrl,
             options,
             runner -> {
               NetworkCall.run(

@@ -3,6 +3,7 @@ package com.marvinformatics.libgit4j;
 import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.lang.foreign.MemorySegment;
+import java.net.PasswordAuthentication;
 import java.nio.file.Path;
 import java.util.Optional;
 
@@ -15,6 +16,16 @@ import java.util.Optional;
  * @param workTree the repository's work tree; empty if bare
  */
 public record FilterSource(String path, Optional<Oid> id, Path gitDir, Optional<Path> workTree) {
+
+  /**
+   * The {@link FetchOptions#credentials} of the clone, fetch, pull, push or submodule update this
+   * filter runs in, if it has any and {@code url} has the same origin (scheme, host and port) as the
+   * URL they are for, the rule libgit4j applies to its own requests; empty outside such an
+   * operation, such as in {@link Repository#checkoutHead}.
+   */
+  public Optional<PasswordAuthentication> credentialsFor(String url) {
+    return OperationCredentials.forUrl(url);
+  }
 
   static FilterSource fromNative(MemorySegment source) {
     MemorySegment repository = git2().git_filter_source_repo(source);
