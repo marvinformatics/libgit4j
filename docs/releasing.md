@@ -109,8 +109,13 @@ GitHub's runners share addresses, so CI asks Central only what it must:
   transient: it waits what the answer's `Retry-After` asks, else 1, 2, 4...
   seconds, and gives up on a request after five minutes, or at once when
   `Retry-After` asks for longer. Only then does the job fail, naming the
-  status. Maven's resolver honours `Retry-After` on 429 and 503 the same way
-  during builds.
+  status. During builds Maven's resolver retries 429 and 503 too: it waits
+  what `Retry-After` asks, else 5, 10, 15... seconds, and gives up at once
+  when `Retry-After` asks for more than five minutes. `.mvn/maven.config`
+  raises its retries from 3 to 10
+  (`aether.transport.http.retryHandler.count`), about four and a half minutes
+  without `Retry-After`; the default 30 seconds was too short for a Central
+  rate limit.
 
 `.github/workflows/copy-published.yml`, run by hand with an artifact and a
 version one registry already has, gives the other registry that version's

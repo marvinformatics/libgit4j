@@ -152,7 +152,8 @@ usually nothing. It then fills the rest with the go-offline plugin, with the
 `dev` and `release` profiles, plus an `install` that runs one unit test and
 one integration test, so the test plugins resolve too. That fill step is the
 only place a build talks to Maven Central, through the resolver's own
-429 and `Retry-After` handling; every build after it runs offline.
+429 and `Retry-After` handling, with the ten retries `.mvn/maven.config` sets;
+every build after it runs offline.
 
 Only pushes to `main` save caches. The wrapper and repository are saved by
 one job per key, so no two jobs race to save them: the x86_64 row of each OS
