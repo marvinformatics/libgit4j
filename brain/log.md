@@ -320,3 +320,8 @@ Append-only. One entry per ingest, newest last.
   [SSH through libssh2](decisions/ssh-libssh2.md) now says OpenSSL on all
   six platforms instead of the owner's option's WinCNG, raised with the
   manager.
+- From #64's review: [snapshot phase](decisions/snapshot-phase.md) lists
+  every root AGENTS.md line the phase replaces (compare-registries and
+  `libgit2-v` meaning "on Central", the api resolving from Central, the
+  warm-up talking to Central) and says agent A's CI PR updates AGENTS.md and
+  `docs/`. [SSH exec](decisions/ssh-exec.md) drops its superseded banner.

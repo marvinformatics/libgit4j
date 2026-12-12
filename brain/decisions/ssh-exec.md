@@ -11,9 +11,6 @@ sources:
 
 # SSH through the system ssh binary (USE_SSH=exec), superseded by libssh2
 
-**Superseded on 2026-12-12** by [SSH through libssh2](ssh-libssh2.md). The
-history below is kept.
-
 ## Order
 
 Dialog, 2026-12-11. Asked whether libgit4j should support SSH (exec mode or
