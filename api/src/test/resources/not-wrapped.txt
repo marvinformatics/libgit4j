@@ -1,10 +1,3 @@
-git_annotated_commit_free # not wrapped yet
-git_annotated_commit_from_fetchhead # not wrapped yet
-git_annotated_commit_from_ref # not wrapped yet
-git_annotated_commit_from_revspec # not wrapped yet
-git_annotated_commit_id # not wrapped yet
-git_annotated_commit_lookup # not wrapped yet
-git_annotated_commit_ref # not wrapped yet
 git_apply # not wrapped yet
 git_apply_options_init # not wrapped yet
 git_apply_to_tree # not wrapped yet
@@ -240,12 +233,6 @@ git_index_caps # not wrapped yet
 git_index_checksum # not wrapped yet
 git_index_clear # not wrapped yet
 git_index_conflict_add # not wrapped yet
-git_index_conflict_cleanup # not wrapped yet
-git_index_conflict_get # not wrapped yet
-git_index_conflict_iterator_free # not wrapped yet
-git_index_conflict_iterator_new # not wrapped yet
-git_index_conflict_next # not wrapped yet
-git_index_conflict_remove # not wrapped yet
 git_index_entry_is_conflict # not wrapped yet
 git_index_entry_stage # not wrapped yet
 git_index_entrycount # not wrapped yet
@@ -256,7 +243,6 @@ git_index_find # not wrapped yet
 git_index_find_prefix # not wrapped yet
 git_index_get_byindex # not wrapped yet
 git_index_get_bypath # not wrapped yet
-git_index_has_conflicts # not wrapped yet
 git_index_iterator_free # not wrapped yet
 git_index_iterator_new # not wrapped yet
 git_index_iterator_next # not wrapped yet
@@ -271,7 +257,6 @@ git_index_open_ext # not wrapped yet
 git_index_options_init # not wrapped yet
 git_index_owner # not wrapped yet
 git_index_path # not wrapped yet
-git_index_read # not wrapped yet
 git_index_read_tree # not wrapped yet
 git_index_remove # not wrapped yet
 git_index_remove_all # not wrapped yet
@@ -287,7 +272,6 @@ git_index_set_caps # not wrapped yet
 git_index_set_version # not wrapped yet
 git_index_update_all # not wrapped yet
 git_index_version # not wrapped yet
-git_index_write_tree_to # not wrapped yet
 git_indexer_append # not wrapped yet
 git_indexer_commit # not wrapped yet
 git_indexer_free # not wrapped yet
@@ -311,10 +295,6 @@ git_mempack_new # not wrapped yet
 git_mempack_object_count # not wrapped yet
 git_mempack_reset # not wrapped yet
 git_mempack_write_thin_pack # not wrapped yet
-git_merge # not wrapped yet
-git_merge_analysis # not wrapped yet
-git_merge_analysis_for_ref # not wrapped yet
-git_merge_commits # not wrapped yet
 git_merge_driver_lookup # not wrapped yet
 git_merge_driver_register # not wrapped yet
 git_merge_driver_source_ancestor # not wrapped yet
@@ -331,8 +311,6 @@ git_merge_file_input_init # not wrapped yet
 git_merge_file_options_init # not wrapped yet
 git_merge_file_result_free # not wrapped yet
 git_merge_init_options # deprecated in libgit2 (deprecated.h)
-git_merge_options_init # not wrapped yet
-git_merge_trees # not wrapped yet
 git_message_prettify # not wrapped yet
 git_message_trailer_array_free # not wrapped yet
 git_message_trailers # not wrapped yet
@@ -598,8 +576,6 @@ git_repository_is_empty # not wrapped yet
 git_repository_is_worktree # not wrapped yet
 git_repository_item_path # not wrapped yet
 git_repository_mergehead_foreach # not wrapped yet
-git_repository_message # not wrapped yet
-git_repository_message_remove # not wrapped yet
 git_repository_new # not wrapped yet
 git_repository_new_ext # not wrapped yet
 git_repository_new_options_init # not wrapped yet
@@ -617,8 +593,6 @@ git_repository_set_namespace # not wrapped yet
 git_repository_set_odb # not wrapped yet
 git_repository_set_refdb # not wrapped yet
 git_repository_set_workdir # not wrapped yet
-git_repository_state # not wrapped yet
-git_repository_state_cleanup # not wrapped yet
 git_repository_submodule_cache_all # not wrapped yet
 git_repository_submodule_cache_clear # not wrapped yet
 git_repository_wrap_odb # not wrapped yet

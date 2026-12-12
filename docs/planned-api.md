@@ -70,10 +70,15 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `revParse(spec)` | `git rev-parse` | Resolve ids, abbreviated ids, `origin/<branch>`, `<rev>^{commit}` |
 | `head()` | `git symbolic-ref HEAD` | The `HEAD` reference |
 | `checkoutTree(obj)`, `checkoutTree(obj, CheckoutOptions)` | `git checkout <rev> -- .` | Update the work tree without moving `HEAD` |
-| `checkoutHead(CheckoutOptions)`, `checkoutIndex(index, CheckoutOptions)` | `git checkout -- <path>`, `git checkout-index`, `git clean` | Discard local changes, restore from an index (`null` for the repository's), clean untracked files |
+| `checkoutHead()`, `checkoutHead(CheckoutOptions)`, `checkoutIndex(index, CheckoutOptions)` | `git checkout -- <path>`, `git checkout-index`, `git clean` | Discard local changes, restore from an index (`null` for the repository's), clean untracked files |
 | `reset(obj, ResetType)`, `reset(obj, ResetType, CheckoutOptions)` | `git reset --soft/--mixed/--hard` | Move HEAD's branch, and reset the index and work tree as the type says |
 | `resetDefault(obj, pathspecs)` | `git reset <obj> -- <path>` | Unstage paths; a `null` object removes them from the index |
 | `mergeBase(a, b)`, `mergeBases(a, b)`, `mergeBaseMany(ids)`, `mergeBasesMany(ids)`, `mergeBaseOctopus(ids)` | `git merge-base [--all] [--octopus]` | Common ancestors; empty when the histories share none |
+| `findAnnotatedCommit(oid)`, `annotatedCommitFromRef(ref)`, `annotatedCommitFromRevspec(spec)`, `annotatedCommitFromFetchHead(branch, url, oid)` | | An `AnnotatedCommit`: a commit plus how it was named, for merges |
+| `mergeAnalysis(theirs)`, `mergeAnalysisForRef(ref, theirs)` | | A `MergeAnalysisResult`: `UP_TO_DATE`, `FASTFORWARD`, `NORMAL` or `UNBORN`, and the `merge.ff` `MergePreference` |
+| `merge(theirs, MergeOptions, CheckoutOptions)` | `git merge --no-commit --no-ff` | Merge into the index and work tree, writing `MERGE_HEAD` and `MERGE_MSG`; conflicts stay in the index |
+| `mergeCommits(ours, theirs, MergeOptions)`, `mergeTrees(base, ours, theirs, MergeOptions)` | `git merge-tree --write-tree` | Merge in memory into a new `Index`; `index.writeTreeTo(repository)` writes the result |
+| `state()`, `stateCleanup()`, `message()`, `messageRemove()` | `git status`, `git merge --abort` minus the reset | The `RepositoryState`; remove `MERGE_HEAD` and friends; read or remove `MERGE_MSG` |
 | `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
 | `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
 | `workTree()` | `git rev-parse --show-toplevel` | The work tree; empty when bare |
@@ -168,6 +173,19 @@ empty list), `removePath(path)` (`git rm --cached`),
 which returns the root tree's `Oid` for `Repository.commit`. Symlinks are
 staged as links, mode `120000`, where `core.symlinks` is true. Like git, it
 refuses paths a checkout would refuse, such as a symlink named `.gitmodules`.
+After a merge, `hasConflicts()`, `conflicts()` and `conflict(path)` read the
+three stages of each conflicted file as an `IndexConflict` of optional
+`IndexEntry` values; `conflictRemove(path)` and `conflictCleanup()` drop them.
+`writeTreeTo(repository)` writes an in-memory index such as `mergeCommits`
+returns, and `read(force)` reloads `.git/index` after another process wrote
+it.
+
+## MergeOptions
+
+Like `git merge` by default: renames are detected and conflicts recorded.
+`findRenames(false)` is `-X no-renames`; `failOnConflict(true)` stops at the
+first conflict with `MERGE_CONFLICT`; `fileFavor(FileFavor.OURS)`, `THEIRS`
+or `UNION` settles overlapping changes instead of recording a conflict.
 
 ## Signature
 
@@ -213,8 +231,12 @@ or exact paths with `disablePathspecMatch(true)`. Without `force`,
 `removeUntracked(true)` is `git clean -f`, keeping changes to tracked files;
 `removeIgnored(true)` alone is `git clean -fX`, and both together are `git
 clean -fx`. `recreateMissing(true)` writes files deleted from the work tree
-in a safe checkout. A `HARD` reset always forces its checkout: libgit2 replaces the strategy
-flags, so of these options only `paths` applies there.
+in a safe checkout. `allowConflicts(true)` lets a safe checkout go ahead
+around local changes, keeping those files, instead of failing with
+`CONFLICT`. After a conflicted merge, `useOurs(true)` and `useTheirs(true)`
+write one side of each conflicted file instead of conflict markers, like
+`git checkout --ours` and `--theirs`. A `HARD` reset always forces its checkout: libgit2
+replaces the strategy flags, so of these options only `paths` applies there.
 
 ## StatusOptions
 

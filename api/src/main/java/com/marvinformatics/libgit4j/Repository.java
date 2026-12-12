@@ -421,6 +421,11 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** {@link #checkoutHead(CheckoutOptions)} with a safe checkout. */
+  public void checkoutHead() {
+    checkoutHead(new CheckoutOptions());
+  }
+
   /**
    * {@code git checkout -- .} against HEAD: updates the index and work tree to the commit HEAD points
    * at. With {@link CheckoutOptions#force} and {@link CheckoutOptions#paths} it discards local changes
@@ -563,6 +568,207 @@ public final class Repository extends NativeHandle {
       MemorySegment ids = allocateOidArray(arena, commits);
       return optionalOid(out, git2().git_merge_base_octopus(out, requireOpenPointer(), commits.size(), ids));
     }
+  }
+
+  /**
+   * The commit with this id, for {@link #merge} and {@link #mergeAnalysis}.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such commit
+   */
+  public AnnotatedCommit findAnnotatedCommit(Oid id) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_annotated_commit_lookup(out, requireOpenPointer(), Native.allocateNativeOid(arena, id)));
+      return new AnnotatedCommit(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * The commit a reference leads to, remembering the reference, as {@code git merge feature} names
+   * {@code feature} in its message.
+   */
+  public AnnotatedCommit annotatedCommitFromRef(Reference reference) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_annotated_commit_from_ref(out, requireOpenPointer(), reference.requireOpenPointer()));
+      return new AnnotatedCommit(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * The commit a revision such as {@code HEAD~2} or {@code origin/main} names.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if it names nothing
+   */
+  public AnnotatedCommit annotatedCommitFromRevspec(String revspec) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_annotated_commit_from_revspec(out, requireOpenPointer(), arena.allocateFrom(revspec)));
+      return new AnnotatedCommit(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * A commit as {@code FETCH_HEAD} records it, for {@code git pull}: the branch fetched and the remote
+   * it came from.
+   *
+   * @param branchName such as {@code main}
+   * @param remoteUrl the URL fetched from
+   */
+  public AnnotatedCommit annotatedCommitFromFetchHead(String branchName, String remoteUrl, Oid id) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_annotated_commit_from_fetchhead(
+              out,
+              requireOpenPointer(),
+              arena.allocateFrom(branchName),
+              arena.allocateFrom(remoteUrl),
+              Native.allocateNativeOid(arena, id)));
+      return new AnnotatedCommit(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * What merging {@code theirs} into HEAD would do, and what {@code merge.ff} prefers, before
+   * {@link #merge} changes anything.
+   */
+  public MergeAnalysisResult mergeAnalysis(List<AnnotatedCommit> theirs) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment analysis = arena.allocate(ValueLayout.JAVA_INT);
+      MemorySegment preference = arena.allocate(ValueLayout.JAVA_INT);
+      Native.check(
+          git2().git_merge_analysis(
+              analysis, preference, requireOpenPointer(), annotatedCommitArray(arena, theirs), theirs.size()));
+      return analysisResult(analysis, preference);
+    }
+  }
+
+  /** {@link #mergeAnalysis} for merging into the branch {@code ours} rather than HEAD. */
+  public MergeAnalysisResult mergeAnalysisForRef(Reference ours, List<AnnotatedCommit> theirs) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment analysis = arena.allocate(ValueLayout.JAVA_INT);
+      MemorySegment preference = arena.allocate(ValueLayout.JAVA_INT);
+      Native.check(
+          git2().git_merge_analysis_for_ref(
+              analysis,
+              preference,
+              requireOpenPointer(),
+              ours.requireOpenPointer(),
+              annotatedCommitArray(arena, theirs),
+              theirs.size()));
+      return analysisResult(analysis, preference);
+    }
+  }
+
+  /**
+   * {@code git merge --no-commit}: merges {@code theirs} into HEAD's index and work tree, leaving
+   * conflicts in the index, and records {@code MERGE_HEAD} and {@code MERGE_MSG} as git does. It
+   * never commits nor fast-forwards; check {@link #mergeAnalysis} first, commit the result with
+   * HEAD and {@code theirs} as parents, then call {@link #stateCleanup}.
+   *
+   * @throws GitException {@link ErrorCode#CONFLICT} if local changes are in the way, {@link
+   *     ErrorCode#MERGE_CONFLICT} with {@link MergeOptions#failOnConflict}
+   */
+  public void merge(List<AnnotatedCommit> theirs, MergeOptions mergeOptions, CheckoutOptions checkoutOptions) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_merge(
+              requireOpenPointer(),
+              annotatedCommitArray(arena, theirs),
+              theirs.size(),
+              mergeOptions.toNative(arena),
+              checkoutOptions.toNative(arena)));
+    }
+  }
+
+  /**
+   * {@code git merge-tree --write-tree <ours> <theirs>}: merges two commits in memory, touching
+   * neither HEAD, the index nor the work tree. Check {@link Index#hasConflicts}, then {@link
+   * Index#writeTreeTo} this repository to commit the result.
+   *
+   * @throws GitException {@link ErrorCode#MERGE_CONFLICT} with {@link MergeOptions#failOnConflict}
+   */
+  public Index mergeCommits(Oid ours, Oid theirs, MergeOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_merge_commits(
+              out,
+              requireOpenPointer(),
+              lookupFreedWith(arena, ours, ObjectType.COMMIT.libgit2Value()),
+              lookupFreedWith(arena, theirs, ObjectType.COMMIT.libgit2Value()),
+              options.toNative(arena)));
+      return new Index(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * A three-way merge of trees in memory, like {@link #mergeCommits} with the base given rather than
+   * computed.
+   *
+   * @param ancestor the base tree, or {@code null} for none, as for unrelated histories
+   */
+  public Index mergeTrees(Oid ancestor, Oid ours, Oid theirs, MergeOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_merge_trees(
+              out,
+              requireOpenPointer(),
+              ancestor == null ? MemorySegment.NULL : lookupFreedWith(arena, ancestor, ObjectType.TREE.libgit2Value()),
+              lookupFreedWith(arena, ours, ObjectType.TREE.libgit2Value()),
+              lookupFreedWith(arena, theirs, ObjectType.TREE.libgit2Value()),
+              options.toNative(arena)));
+      return new Index(Native.readPointer(out), this);
+    }
+  }
+
+  /** The operation in progress, such as {@link RepositoryState#MERGE} after a conflicted merge. */
+  public RepositoryState state() {
+    return RepositoryState.fromLibgit2(Native.check(git2().git_repository_state(requireOpenPointer())));
+  }
+
+  /**
+   * Ends a merge, revert or cherry-pick by removing {@code MERGE_HEAD}, {@code MERGE_MSG} and the like,
+   * as committing or {@code git merge --abort} does; the index and work tree are untouched.
+   */
+  public void stateCleanup() {
+    Native.check(git2().git_repository_state_cleanup(requireOpenPointer()));
+  }
+
+  /** {@code .git/MERGE_MSG}: the message git prepared for the commit that ends a merge; empty if none. */
+  public Optional<String> message() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buf = git2().git_buf$allocate(arena);
+      int result = git2().git_repository_message(buf, requireOpenPointer());
+      if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
+        return Optional.empty();
+      }
+      Native.check(result);
+      return Optional.of(Native.readAndDisposeGitBuf(buf));
+    }
+  }
+
+  /** Deletes {@code .git/MERGE_MSG}. */
+  public void messageRemove() {
+    Native.check(git2().git_repository_message_remove(requireOpenPointer()));
+  }
+
+  private static MemorySegment annotatedCommitArray(Arena arena, List<AnnotatedCommit> commits) {
+    MemorySegment pointers = arena.allocate(ValueLayout.ADDRESS, Math.max(1, commits.size()));
+    for (int i = 0; i < commits.size(); i++) {
+      pointers.setAtIndex(ValueLayout.ADDRESS, i, commits.get(i).requireOpenPointer());
+    }
+    return pointers;
+  }
+
+  private static MergeAnalysisResult analysisResult(MemorySegment analysis, MemorySegment preference) {
+    return new MergeAnalysisResult(
+        MergeAnalysis.fromLibgit2(analysis.get(ValueLayout.JAVA_INT, 0)),
+        MergePreference.fromLibgit2(preference.get(ValueLayout.JAVA_INT, 0)));
   }
 
   private static MemorySegment allocateOidArray(Arena arena, List<Oid> commits) {

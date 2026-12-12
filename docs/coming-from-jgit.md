@@ -61,6 +61,11 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Reset | `git.reset().setMode(ResetType.HARD).setRef("HEAD~1").call()` | `repository.reset(repository.revParse("HEAD~1"), ResetType.HARD)`, closing the `GitObject` |
 | Unstage changes to a path | `git.reset().addPath(path).call()` | `repository.resetDefault(headCommit, List.of(path))` |
 | Merge base | `RevFilter.MERGE_BASE` on a `RevWalk` | `repository.mergeBase(a, b)`, `mergeBases(a, b)`, `mergeBaseMany(ids)`, `mergeBaseOctopus(ids)` |
+| Merge | `git.merge().include(ref).call()`, then `getMergeStatus()` | `repository.mergeAnalysis(List.of(theirs))`; on `NORMAL`, `repository.merge(List.of(theirs), new MergeOptions(), new CheckoutOptions())`, then commit with both parents and `stateCleanup()`; on `FASTFORWARD`, `checkoutTree` and move the branch |
+| Merge strategy options | `.setStrategy(MergeStrategy.RECURSIVE)`, `.setContentMergeStrategy(ContentMergeStrategy.OURS)` | `new MergeOptions().fileFavor(FileFavor.OURS)`, `findRenames(false)`, `failOnConflict(true)` |
+| Merge without a work tree | `MergeStrategy.RECURSIVE.newMerger(repository, true).merge(a, b)` | `repository.mergeCommits(ours, theirs, options)` or `mergeTrees(...)`, an in-memory `Index` |
+| Conflicts | `MergeResult.getConflicts()`, `DirCache` stages | `index.hasConflicts()`, `index.conflicts()`, `index.conflict(path)`; resolve with `index.addPath(path)` |
+| Repository state | `repository.getRepositoryState()` | `repository.state()`, `repository.message()` for `MERGE_MSG` |
 | List submodules | `git.submoduleStatus().call()` | `repository.submodules()` |
 | Update submodules | `git.submoduleInit().call()`, then `git.submoduleUpdate().call()` | `submodule.update()` for each |
 | Shallow submodule update | not supported | `submodule.update(new FetchOptions().depth(1))` |
@@ -142,7 +147,6 @@ The JGit tasks below have no libgit4j API yet:
 - Fetch with prune
 - Pull
 - Push a SHA-256 repository over HTTP or SSH
-- Merge
 - Rebase
 - Revert
 - Cherry-pick

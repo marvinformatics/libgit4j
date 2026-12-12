@@ -56,6 +56,24 @@ public final class CheckoutOptions {
     return flag(git2().GIT_CHECKOUT_RECREATE_MISSING(), on);
   }
 
+  /**
+   * Lets a safe checkout go ahead when local changes are in the way, keeping those files as they are
+   * instead of failing with {@link ErrorCode#CONFLICT}.
+   */
+  public CheckoutOptions allowConflicts(boolean on) {
+    return flag(git2().GIT_CHECKOUT_ALLOW_CONFLICTS(), on);
+  }
+
+  /** {@code git checkout --ours}: writes our side of conflicted files rather than conflict markers. */
+  public CheckoutOptions useOurs(boolean on) {
+    return flag(git2().GIT_CHECKOUT_USE_OURS(), on);
+  }
+
+  /** {@code git checkout --theirs}: writes their side of conflicted files rather than conflict markers. */
+  public CheckoutOptions useTheirs(boolean on) {
+    return flag(git2().GIT_CHECKOUT_USE_THEIRS(), on);
+  }
+
   private CheckoutOptions flag(int flag, boolean on) {
     strategy = on ? strategy | flag : strategy & ~flag;
     return this;

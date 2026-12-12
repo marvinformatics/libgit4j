@@ -60,7 +60,7 @@ final class GitCli {
       if (exit != 0) {
         throw new IllegalStateException(command + " failed with " + exit + ":\n" + output);
       }
-      return output.strip();
+      return output.stripTrailing();
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot run " + command, e);
     } catch (InterruptedException e) {
