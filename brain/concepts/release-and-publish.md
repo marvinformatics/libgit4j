@@ -48,6 +48,9 @@ asking Central, which rate-limits runners.
 - So a version reaches its second registry as the first one's bytes, never as
   a rebuild ([Central and GitHub Packages](../decisions/central-and-github-packages.md)).
 - Reading GitHub Packages needs a `read:packages` token.
+- Planned: every registry also gets the same `.asc` signatures and checksum
+  files, from one signing, checked across registries
+  ([identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md)).
 
 ## State on 2026-12-12
 

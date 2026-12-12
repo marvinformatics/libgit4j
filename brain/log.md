@@ -84,3 +84,9 @@ Append-only. One entry per ingest, newest last.
   every release goes to both registries: rc.1-3, 0.2.0, and v0.1.0
   re-published to Central. The statements that Central refused uploads until
   2027-01-01 are gone.
+- Owner: "Release on central been identical is not enough. Must have same
+  checksum and signatures". Every registry holds byte-identical artifacts,
+  `.asc` signatures and checksum files, each version signed once, with a
+  cross-registry check. New page:
+  [identical artifacts and signatures](decisions/identical-artifacts-and-signatures.md);
+  planned.

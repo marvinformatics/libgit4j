@@ -117,6 +117,7 @@ direction and stay on the tracking list.
 | Automatic re-runs of macOS jobs GitHub never gives a runner (`macos-runner-retry.yml`) | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [macOS runner capacity](../decisions/macos-runner-capacity.md) |
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
 | Publish to GitHub Packages in parallel with Central, every registry taking a version's files from whichever registry has it | done; first run after merge in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
+| Same artifacts, `.asc` signatures and checksums on every registry: sign each version once, verify across registries | planned | [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
 | JGit drop-in replacement module | won't do | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
 
 ## Milestones
