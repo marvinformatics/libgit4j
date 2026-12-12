@@ -843,3 +843,8 @@ Append-only. One entry per ingest, newest last.
   git2-rs layer kept and reached through `session.repo()`. Agent B adds
   the matching line to the root AGENTS.md API rules in facade PR 1; the
   master-plan row says so.
+- From #117's review: the master-plan facade row labels "each command
+  returns its own `GitResult` record" as the manager's choice. The
+  `Git.of` reversal stays out of [conflicts.md](conflicts.md) by the
+  manager's decision: "Maybe constructor methods." was tentative, and the
+  `Git.of` shape was the manager's reading of it.
