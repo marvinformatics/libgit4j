@@ -29,6 +29,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  * Names every object of a generated history with {@link Repository#nameRev} and compares each name
  * with {@code git name-rev --name-only}. The history has branches, merges of two and three parents,
  * clock skew, lightweight, annotated and nested tags, tags of a tree and remote-tracking branches.
+ * No two references reaching the same commits share a date: git sorts them with the platform's
+ * {@code qsort}, which breaks such ties differently on macOS and Linux.
  */
 @BothFormats
 class NameRevIT {
@@ -75,13 +77,13 @@ class NameRevIT {
     branches.put("refs/tags/v0", commits.get(5));
     branches.put("refs/tags/old-tree", tag("old-tree", tree, "tree", EPOCH));
     branches.put("refs/tags/v1", tag("v1", commits.get(17), "commit", EPOCH + 50 * 7_200L));
-    branches.put("refs/tags/v2", tag("v2", commits.get(35), "commit", EPOCH + 50 * 7_200L));
+    branches.put("refs/tags/v2", tag("v2", commits.get(35), "commit", EPOCH + 52 * 7_200L));
     branches.put("refs/tags/v2-again", tag("v2-again", commits.get(35), "commit", EPOCH + 51 * 7_200L));
     String v3 = tag("v3", commits.get(48), "commit", EPOCH + 10 * 7_200L);
     branches.put("refs/tags/v3", v3);
-    branches.put("refs/tags/v3-nested", tag("v3-nested", v3, "tag", EPOCH + 9 * 7_200L));
+    String v4 = tag("v4", commits.get(44), "commit", EPOCH + 11 * 7_200L);
+    branches.put("refs/tags/v4-nested", tag("v4-nested", v4, "tag", EPOCH + 9 * 7_200L));
     branches.forEach((name, target) -> git(repository, "update-ref", name, target));
-    git(repository, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
     objects.addAll(commits);
     objects.addAll(List.of(tree, v3, branches.get("refs/tags/old-tree")));
   }
@@ -95,7 +97,7 @@ class NameRevIT {
         List.of("--refs=*", "--refs=origin/*"),
         List.of("--refs=refs/tags/v*", "--refs=light"),
         List.of("--exclude=tags/*"),
-        List.of("--tags", "--exclude=v2*"),
+        List.of("--tags", "--exclude=v2-*"),
         List.of("--refs=*", "--exclude=*main"));
   }
 
