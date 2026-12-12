@@ -194,7 +194,7 @@ runs:
         path: ~/.m2/wrapper
         key: ${{ steps.keys.outputs.wrapper-key }}
 
-    - name: Download every dependency and plugin the api test jobs use
+    - name: Download every dependency and plugin the api test, snapshot and release jobs use
       if: inputs.cache == 'warm-up' && inputs.module == 'api' && steps.deps-lookup.outputs.cache-hit != 'true'
       shell: bash
       env:
@@ -203,7 +203,7 @@ runs:
         UNPUBLISHED_LIBGIT2_VERSION: ${{ inputs.unpublished-libgit2-version }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
-        "${MVNW}" -B -ntp -Pdev de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" -B -ntp -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
         "${MVNW}" -B -ntp -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
         case "${PLATFORM}" in
           linux) jextract_profiles=("linux-x86_64,!linux-aarch64" "linux-aarch64,!linux-x86_64") ;;

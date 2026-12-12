@@ -149,17 +149,20 @@ later than the restore. Their modification time cannot be used, because Maven
 sets it to the server's `Last-Modified`. On `main` the warm-up saves the new
 cache instead.
 
-The repository cache is filled by the go-offline plugin plus an `install`
-that runs one unit test and one integration test, so the test plugins resolve
-too, and the project's own SNAPSHOTs, except a published libgit4j-libgit2
+The repository cache is filled by the go-offline plugin, with the `dev` and
+`release` profiles, plus an `install` that runs one unit test and one
+integration test, so the test plugins resolve too, and the project's own
+SNAPSHOTs, except a published libgit4j-libgit2
 snapshot, are dropped before saving or packing. A `main` run that assembles
 the libgit4j-libgit2 the api depends on, snapshot or release, packs instead of
 saving, as that version is published only after the build and the cache must
 hold only published files. A
 failed warm-up saves and packs nothing. Test rows restore the JDK, and the
 wrapper and repository with `cache: require`, so a miss that the pack does not
-cover fails rather than downloading, and build with `-o`. Only the warm-up can
-meet a 429 from Maven Central, and only for what changed. The `ci` job needs
+cover fails rather than downloading, and build with `-o`. The jobs that build
+the api and lfs snapshots on `main` and the release jars do the same, as the
+`release` profile's source and Javadoc plugins are in the cache. Only the
+warm-up can meet a 429 from Maven Central, and only for what changed. The `ci` job needs
 the warm-up and every test row, and is the one required check.
 
 A macOS job that GitHub cancels because no hosted runner ever picked it up is

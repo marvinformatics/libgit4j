@@ -70,13 +70,12 @@ jobs:
         if: needs.registries.outputs.source == 'build'
         uses: ./.github/actions/setup-build
         with:
-          cache: restore
           platform: linux
 
-      - name: Build the jar, its sources and Javadoc, and its consumer POM
+      - name: Build the jar, its sources and Javadoc, and its consumer POM offline
         if: needs.registries.outputs.source == 'build'
         run: |
-          ./mvnw -B -ntp install -Prelease -DskipTests -Drevision="${VERSION}" -pl "${MODULE}" -am
+          ./mvnw -B -ntp -o install -Prelease -DskipTests -Drevision="${VERSION}" -pl "${MODULE}" -am
           files="${RUNNER_TEMP}/${ARTIFACT}"
           mkdir -p "${files}"
           cp "${MODULE}/target/${ARTIFACT}-${VERSION}"{.jar,-sources.jar,-javadoc.jar} "${files}/"
