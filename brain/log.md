@@ -860,3 +860,21 @@ Append-only. One entry per ingest, newest last.
   manager's choices: that object is named `Git`, `clone` takes a
   `CloneOptions` parameter, and `GitBuilder` is reusable. The context shape
   moves to the page's Replaced section; the master-plan row follows.
+- From #119's review: [Git facade](decisions/git-facade.md) and the
+  master-plan row label `init(path)` as a third terminal method, and
+  `builder()` starting empty, as the manager's choices; the owner named
+  only `open` and `clone`. A code span split across lines in the Replaced
+  section is joined.
+- Dropping `build()` stays out of [conflicts.md](conflicts.md): the owner
+  refined their own sketch in a follow-up thought, so no order conflicts.
+- Owner: "Push is a tricky command for us, it shouldn't need arguments",
+  then "push(), fetch() and pull() all like addAll()".
+  [Git facade](decisions/git-facade.md): `git.push()`, `git.fetch()` and
+  `git.pull()` run at once with no arguments, the owner's exceptions to
+  no-argument builders like `addAll()`; advanced settings go through
+  argument forms such as `push(options)`. The manager's choices:
+  `withCredentials` on `GitBuilder`; credentials remembered from the clone
+  and used by every network command; held only in memory, never written to
+  config, dropped on `close()`; SSH defaults and no HTTPS credentials for
+  an `open(path)` without them; `push.default=simple` targeting. The
+  master-plan row follows.
