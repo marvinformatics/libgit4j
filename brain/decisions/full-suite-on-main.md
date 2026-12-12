@@ -1,6 +1,6 @@
 ---
 type: decision
-title: Full suite on main, one Ubuntu row on PRs, red main gates PRs through every row
+title: Full suite on main, one Ubuntu row on PRs, red main fails every PR
 updated: 2026-12-12
 sources:
   - owner dialog 2026-12-12 "Full suite on main only"
@@ -9,9 +9,11 @@ sources:
   - owner 2026-12-12 "Ok, 2 minutes it's your goal on PRs."
   - owner 2026-12-12 "Can we run warm up and build in the same runner?"
   - owner 2026-12-12 "On PRs that don't change the libgit2 library, build one Ubuntu only"
+  - owner dialog 2026-12-12 "Fail, admin bypass"
+  - owner dialog 2026-12-12 "Full suite (Recommended)"
 ---
 
-# Full suite on main, one Ubuntu row on PRs, red main gates PRs through every row
+# Full suite on main, one Ubuntu row on PRs, red main fails every PR
 
 ## Order
 
@@ -52,6 +54,30 @@ Answer: "Yes, same runner (Recommended)".
 2026-12-12: "On PRs that don't change the libgit2 library, build one Ubuntu
 only".
 
+2026-12-12, owner dialog. Q1: "PRs that don't touch libgit2 will run only
+linux-x86_64. When main is red (e.g. a Windows-only bug that slipped
+through), what should a PR do?"
+
+- "Run every row (Recommended)": "While main's latest run is red, PRs run
+  all platforms with the full suite. The fix PR proves itself on
+  Windows/macOS and merges normally; other PRs are slow but not blocked."
+- "Fail, admin bypass": "While main is red, the required ci check fails on
+  every PR. Only the fix PR gets merged, with admin bypass, without having
+  proven itself on the broken platform first."
+
+Answer: "Fail, admin bypass".
+
+Q2: "PRs that touch libgit2/ run every platform. Which tests should those
+rows run?"
+
+- "Full suite (Recommended)": "A new native library is exactly what
+  platform bugs come from, and these PRs are rare."
+- "Binding tests only": "Load the library and run the binding tests on
+  each platform; the full suite only on linux-x86_64. Faster, but misses
+  behaviour differences."
+
+Answer: "Full suite (Recommended)".
+
 ## Decision
 
 The target, the owner's: "2 minutes it's your goal on PRs". Reading it as
@@ -63,41 +89,43 @@ library, build one Ubuntu only"):
 
 - A PR that changes nothing under `libgit2/` runs only the linux-x86_64
   row (`ubuntu-24.04`), with the full suite.
-- A PR touching `libgit2/` runs every row.
+- A PR touching `libgit2/` runs every row with the full suite ("Full suite
+  (Recommended)").
 - `main` runs the full suite on every row.
 
-The manager's design around it, open to the owner's override:
+The red-main gate, the owner's ("Fail, admin bypass"): while `main` is
+red, the required `ci` check fails on every PR, so only the fix PR merges,
+with admin bypass; see [conflicts.md](../conflicts.md). The detection is
+the manager's reading, open to the owner's override: a required job
+checks the latest completed Main run, and cancelled runs are ignored. A PR
+that takes the light path (only `.md` files, not `docs/examples.md`,
+nothing under `libgit2/`;
+[light build for markdown-only PRs](light-ci-for-docs-only.md)) skips the
+gate, since it can neither break nor fix `main`; that is also the
+manager's reading.
 
-- A required PR job checks the latest completed Main run, ignoring
-  cancelled ones. While `main` is red, a PR runs every row with the full
-  suite, so only a PR that passes everything can merge, a fix included.
-  Keeping this gate under the one-Ubuntu rule is the manager's reading: it
-  carries "broken main should reject merges".
-  This departs from a literal reading of "broken main should reject
-  merges", which would also block the PR that fixes `main`; with the full
-  suite on every row, a deterministic break fails every PR, so in practice
-  only a fix can merge. That is the manager's reading, open to the owner's
-  override. The manager explained it to the owner on 2026-12-12: a literal
-  block would also stop the fix PR, and the owner could ask for a strict
-  block with admin bypass instead. That the owner did not override it is
-  the manager's reading: their next message set the 2-minute goal.
+Warm-up and build in the same runner, the owner's decision ("Yes, same
+runner (Recommended)"): the separate warm-up jobs are dropped. Each test
+row, and each deploy and release job, restores the cache and fetches only
+what is missing as its first step, then builds offline. On `main`, one job
+per cache key saves the cache. The root AGENTS.md's rule becomes "only a
+job's cache-fill step talks to Maven Central and GitHub Packages", and the
+"less then 10 seconds on a follow up" order now applies to that step on a
+warm cache. The reason: a macOS row today waits for a runner twice. Agent
+A does it in [#125](https://github.com/marvinformatics/libgit4j/pull/125),
+the first speed-up PR.
+
+The rest of the design, the manager's, open to the owner's override:
+
 - Maven builds modules in parallel, with `-T` in `.mvn/maven.config`.
 - JUnit runs tests concurrently in every module. Shared state is fixed
   with per-test resources or `@ResourceLock`/`@Isolated`, never with
   retries or disabled tests.
-- Warm-up and build in the same runner, the owner's decision ("Yes, same
-  runner (Recommended)"): the separate warm-up jobs are dropped. Each test
-  row, and each deploy and release job, restores the cache and fetches
-  only what is missing as its first step, then builds offline. On `main`,
-  one job per cache key saves the cache. The root AGENTS.md's rule becomes
-  "only a job's cache-fill step talks to Maven Central and GitHub
-  Packages", and the "less then 10 seconds on a follow up" order now
-  applies to that step on a warm cache. The reason: a macOS row today
-  waits for a runner twice. Agent A does it in
-  [#125](https://github.com/marvinformatics/libgit4j/pull/125), the first
-  speed-up PR.
 - Who and when: agent A, all parts together, as the top priority before
   anything else ("Make faster build top priority."); #110 and #111 wait.
+  The rows and the gate go in
+  [#127](https://github.com/marvinformatics/libgit4j/pull/127), with the
+  root AGENTS.md's merge exception updated for the gate's admin bypass.
 
 ## Replaced
 
@@ -106,6 +134,10 @@ ran the full suite, and Windows and macOS PR rows ran only the tests tagged
 platform-sensitive. Agent A reworks
 [#127](https://github.com/marvinformatics/libgit4j/pull/127) to the new
 rule.
+
+The owner's strict gate replaces the manager's reading that, while `main`
+is red, a PR runs every row with the full suite, so in practice only a
+fix can merge.
 
 The same-runner change replaces these:
 
