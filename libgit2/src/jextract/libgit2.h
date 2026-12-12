@@ -31,3 +31,15 @@ typedef ptrdiff_t ssize_t;
 #include <git2/sys/transport.h>
 
 GIT_EXTERN(int) git_config_unlock(git_config *config, void *data, int commit);
+
+/* libssh2.h's layouts, which src/build/libssh2-check/check.c holds the built libssh2 to */
+struct _LIBSSH2_USERAUTH_KBDINT_PROMPT {
+	unsigned char *text;
+	size_t length;
+	unsigned char echo;
+};
+
+struct _LIBSSH2_USERAUTH_KBDINT_RESPONSE {
+	char *text;
+	unsigned int length;
+};
