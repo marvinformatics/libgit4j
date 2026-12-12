@@ -80,6 +80,14 @@ A push looks for LFS objects only when `filter=lfs` appears in a
 `.gitattributes` of a pushed commit, in `info/attributes` or in the user's
 attributes file; otherwise it sends no LFS request.
 
+Checkout downloads each missing object on its own, with one batch request per
+file, as JGit's smudge does. libgit2 hands a filter one file at a time and never
+the set a checkout will touch. git-lfs batches only through the filter-process
+`delay` capability, which libgit2 lacks. Guessing the set, such as every
+pointer in `HEAD`, would download files a sparse or path-limited checkout never
+writes. Every request shares one HTTP client, so connections are reused across
+files.
+
 Batch requests, verifications and the response headers of downloads time out
 after `lfs.activitytimeout` seconds, 60 unless set; git-lfs's own default is
 30. An upload gets that much plus one second for every 64 KiB of the object,
