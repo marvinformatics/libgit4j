@@ -49,8 +49,9 @@ sources:
 - JGit examples libgit2 cannot do (such as gc) are out of scope; the
   [master plan](../plan/master-plan.md) lists them.
 - LFS is in 0.3.0, built last: libgit2 has no LFS, but libgit4j builds it in
-  Java on libgit2's filter API, as JGit's `org.eclipse.jgit.lfs` does. It was
-  first listed as out of scope by mistake.
+  Java on libgit2's filter API, as JGit's `org.eclipse.jgit.lfs` does, in the
+  opt-in `libgit4j-lfs` module ([LFS module](lfs-module.md)). It was first
+  listed as out of scope by mistake.
 
 The rule is in the root AGENTS.md, API rules.
 

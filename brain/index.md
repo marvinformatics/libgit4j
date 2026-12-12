@@ -19,6 +19,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [git2-rs-shaped core with LibGit2Sharp sugar on top](decisions/git2-rs-core.md)
 - [Follow the consensus of git2-rs, LibGit2Sharp, pygit2 and Rugged](decisions/follow-other-bindings.md)
 - [No JGit-compatible module](decisions/jgit-compat-dropped.md)
+- [LFS is an opt-in module with a Feign client](decisions/lfs-module.md)
 - [Server timeouts are process-wide only](decisions/global-timeouts.md)
 - [Config search paths are public API](decisions/config-search-path.md)
 - [Handles are strong references, scoped with try-with-resources](decisions/strong-handles.md)

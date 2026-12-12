@@ -12,6 +12,7 @@ sources:
   - owner dialog 2026-12-12 "After the next PR (Recommended)"
   - owner dialog 2026-12-12 "Full JGit parity first (Recommended)"
   - owner dialog 2026-12-12 "In 0.3.0, last (Recommended)"
+  - owner 2026-12-12 "If you need to write a LFS client, use feign"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
 ---
@@ -45,6 +46,15 @@ and pages.
   see [the libgit2 module](../concepts/libgit2-module.md).
 - **Documented by tested examples**; see
   [docs by tested examples](../decisions/docs-by-tested-examples.md).
+
+## Modules
+
+| Module | Artifact and JPMS name | Status |
+|:-------|:-----------------------|:-------|
+| `libgit2/` | `libgit4j-libgit2`, `com.marvinformatics.libgit4j.libgit2`: libgit2 for six platforms and the per-OS bindings | done; see [the libgit2 module](../concepts/libgit2-module.md) |
+| `api/` | `libgit4j-api`, `com.marvinformatics.libgit4j`: the public API | done; public filter and pre-push hooks for LFS planned |
+| `lfs/` | `libgit4j-lfs`, `com.marvinformatics.libgit4j.lfs`: opt-in LFS, a Feign LFS client, active through `ServiceLoader` once on the classpath; the api takes no Feign dependency | planned for 0.3.0, last; see [LFS module](../decisions/lfs-module.md) |
+| `tests/` | `libgit4j-tests`: integration tests, never published | done |
 
 ## Feature areas
 
@@ -145,7 +155,7 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
-| LFS, built last, in Java on libgit2's filter API (`git_filter_register` and friends, already bound), as JGit's `org.eclipse.jgit.lfs` does: smudge downloads through the LFS batch API, clean stores the object and stages a pointer, push uploads objects first. About 2 to 3 PRs | planned |
+| LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 
 The rest of that list, each to check against the headers: tags reachable
 from a branch, children of a commit and history graphs, show an object, diff

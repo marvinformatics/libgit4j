@@ -196,3 +196,9 @@ Append-only. One entry per ingest, newest last.
   LFS moves from the master plan's "cannot do" list, where it was wrongly
   listed as impossible, to the last row of "Still needed for 0.3.0";
   [feature complete](decisions/feature-complete.md) says the same.
+- Owner: "If you need to write a LFS client, use feign and consider doing LFS
+  on its own module, so opt in". New [LFS module](decisions/lfs-module.md):
+  `libgit4j-lfs` (`com.marvinformatics.libgit4j.lfs`), opt-in, its LFS HTTP
+  client written with Feign, active through `ServiceLoader` once on the
+  classpath. `libgit4j-api` takes no Feign dependency and grows public filter
+  and pre-push hooks for it. The master plan gets a Modules section.
