@@ -498,6 +498,72 @@ try (Repository bare = Repository.init(origin, new InitOptions().bare(true).obje
 }
 ```
 
+A push negotiation runs once the push knows which references it updates and
+before it sends anything, like git's `pre-push` hook. Throwing from it aborts
+the push.
+
+<!-- DocsExamplesIT#runWorkBeforeAPushSendsItsReferences -->
+```java
+Path origin = directory.resolve("origin.git");
+List<PushUpdate> updates = new ArrayList<>();
+
+try (Repository bare = Repository.init(origin, new InitOptions().bare(true).objectFormat(format));
+    Repository repository = Repository.clone(url, directory.resolve("work"));
+    Remote remote = repository.remoteAnonymous(origin.toString());
+    GitObject main = repository.revParse("main")) {
+  remote.push(
+      List.of("refs/heads/main:refs/heads/main"),
+      new FetchOptions().pushNegotiation(updates::addAll));
+
+  assertThat(updates)
+      .singleElement()
+      .satisfies(
+          update -> {
+            assertThat(update.destinationRefname()).isEqualTo("refs/heads/main");
+            assertThat(update.oldId().isZero()).isTrue();
+            assertThat(update.newId()).isEqualTo(main.id());
+          });
+}
+```
+
+## Filters
+
+A filter is git's `filter.<name>.clean` and `smudge` written in Java. It runs,
+in every repository of the process, on the files whose gitattributes say
+`filter=<name>`, until its registration is closed. libgit2 never runs the
+commands of `filter.<name>.*` config.
+
+<!-- DocsExamplesIT#filterFilesOnAddAndCheckout -->
+```java
+Filter shout =
+    new Filter() {
+      @Override
+      public void clean(FilterSource source, InputStream input, OutputStream output)
+          throws IOException {
+        output.write(new String(input.readAllBytes(), UTF_8).toLowerCase(ROOT).getBytes(UTF_8));
+      }
+
+      @Override
+      public void smudge(FilterSource source, InputStream input, OutputStream output)
+          throws IOException {
+        output.write(new String(input.readAllBytes(), UTF_8).toUpperCase(ROOT).getBytes(UTF_8));
+      }
+    };
+Files.writeString(directory.resolve(".gitattributes"), "*.txt filter=shout\n");
+Files.writeString(directory.resolve("a.txt"), "Hello\n");
+
+try (FilterRegistration registration = Libgit4j.registerFilter("shout", shout);
+    Repository repository = Repository.init(directory, new InitOptions().objectFormat(format));
+    Index index = repository.index()) {
+  index.addPath("a.txt");
+  index.write();
+  Files.delete(directory.resolve("a.txt"));
+  repository.checkoutIndex(index, new CheckoutOptions().force(true));
+
+  assertThat(Files.readString(directory.resolve("a.txt"))).isEqualTo("HELLO\n");
+}
+```
+
 ## Submodules
 
 <!-- DocsExamplesIT#updateSubmodules -->

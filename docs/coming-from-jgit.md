@@ -107,6 +107,8 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Read an annotated tag | `revWalk.parseTag(id).getFullMessage()`, `getTaggerIdent()`, `getObject()` | `try (Tag tag = repository.findTag(id))`, then `tag.message()`, `tagger()`, `targetId()`, `peel()` |
 | Push | `git.push().setRemote(url).setRefSpecs(new RefSpec("+main:main")).call()` | `repository.remoteAnonymous(url).push(List.of("+refs/heads/main:refs/heads/main"))` |
 | Push options | `.setPushOptions(List.of("ci.skip"))` | `remote.push(refspecs, new FetchOptions().pushOptions(List.of("ci.skip")))` |
+| Pre-push hook | `PrePushHook`, run from `.git/hooks/pre-push` | `remote.push(refspecs, new FetchOptions().pushNegotiation(updates -> ...))`, in Java; no hook script runs |
+| Clean and smudge filters | `filter.<name>.clean` commands, or Java ones registered with `FilterCommandRegistry.register` and named `jgit://builtin/...` in that config | `Libgit4j.registerFilter(name, filter)` with a `Filter` in Java; no filter command runs |
 | ls-remote | `git.lsRemote().setRemote(url).call()`, `Ref.getObjectId()` | `repository.remoteAnonymous(url).list()`, each a `RemoteHead(name, id, symrefTarget)` |
 | Errors | `RepositoryNotFoundException`, `TransportException`, `RefNotFoundException`, ... | `GitException` with `code()`, `errorClass()`, `isTransientNetworkFailure()` |
 

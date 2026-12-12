@@ -1,5 +1,7 @@
 package com.marvinformatics.libgit4j.it;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.Locale.ROOT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -18,6 +20,9 @@ import com.marvinformatics.libgit4j.DiffStats;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.FileMode;
+import com.marvinformatics.libgit4j.Filter;
+import com.marvinformatics.libgit4j.FilterRegistration;
+import com.marvinformatics.libgit4j.FilterSource;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.GitObject;
 import com.marvinformatics.libgit4j.Index;
@@ -31,6 +36,7 @@ import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.ObjectType;
 import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Operation;
+import com.marvinformatics.libgit4j.PushUpdate;
 import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
@@ -47,6 +53,8 @@ import com.marvinformatics.libgit4j.Tree;
 import com.marvinformatics.libgit4j.TreeBuilder;
 import com.marvinformatics.libgit4j.TreeEntry;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -539,6 +547,61 @@ class DocsExamplesIT {
           GitObject local = repository.revParse("main")) {
         assertThat(pushed.id()).isEqualTo(local.id());
       }
+    }
+  }
+
+  @Test
+  void runWorkBeforeAPushSendsItsReferences() {
+    Path origin = directory.resolve("origin.git");
+    List<PushUpdate> updates = new ArrayList<>();
+
+    try (Repository bare = Repository.init(origin, new InitOptions().bare(true).objectFormat(format));
+        Repository repository = Repository.clone(url, directory.resolve("work"));
+        Remote remote = repository.remoteAnonymous(origin.toString());
+        GitObject main = repository.revParse("main")) {
+      remote.push(
+          List.of("refs/heads/main:refs/heads/main"),
+          new FetchOptions().pushNegotiation(updates::addAll));
+
+      assertThat(updates)
+          .singleElement()
+          .satisfies(
+              update -> {
+                assertThat(update.destinationRefname()).isEqualTo("refs/heads/main");
+                assertThat(update.oldId().isZero()).isTrue();
+                assertThat(update.newId()).isEqualTo(main.id());
+              });
+    }
+  }
+
+  @Test
+  void filterFilesOnAddAndCheckout() throws IOException {
+    Filter shout =
+        new Filter() {
+          @Override
+          public void clean(FilterSource source, InputStream input, OutputStream output)
+              throws IOException {
+            output.write(new String(input.readAllBytes(), UTF_8).toLowerCase(ROOT).getBytes(UTF_8));
+          }
+
+          @Override
+          public void smudge(FilterSource source, InputStream input, OutputStream output)
+              throws IOException {
+            output.write(new String(input.readAllBytes(), UTF_8).toUpperCase(ROOT).getBytes(UTF_8));
+          }
+        };
+    Files.writeString(directory.resolve(".gitattributes"), "*.txt filter=shout\n");
+    Files.writeString(directory.resolve("a.txt"), "Hello\n");
+
+    try (FilterRegistration registration = Libgit4j.registerFilter("shout", shout);
+        Repository repository = Repository.init(directory, new InitOptions().objectFormat(format));
+        Index index = repository.index()) {
+      index.addPath("a.txt");
+      index.write();
+      Files.delete(directory.resolve("a.txt"));
+      repository.checkoutIndex(index, new CheckoutOptions().force(true));
+
+      assertThat(Files.readString(directory.resolve("a.txt"))).isEqualTo("HELLO\n");
     }
   }
 

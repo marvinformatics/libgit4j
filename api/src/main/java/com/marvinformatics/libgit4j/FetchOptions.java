@@ -34,6 +34,7 @@ public final class FetchOptions {
   private Logger.Level logLevel = DEFAULT_LOG_LEVEL;
   private boolean allowFileProtocol;
   private List<String> pushOptions = List.of();
+  private PushNegotiation pushNegotiation;
 
   /**
    * {@code git fetch --depth <depth>}; {@code 0}, the default, fetches full history.
@@ -121,6 +122,16 @@ public final class FetchOptions {
     return this;
   }
 
+  /**
+   * Runs {@code pushNegotiation} in {@link Remote#push} once the push knows which references it
+   * updates and before it sends anything; it can abort the push by throwing. Only push calls it;
+   * none is set by default.
+   */
+  public FetchOptions pushNegotiation(PushNegotiation pushNegotiation) {
+    this.pushNegotiation = Objects.requireNonNull(pushNegotiation, "pushNegotiation");
+    return this;
+  }
+
   /** Whether failed attempts run again; {@link Retryer#NEVER} by default. */
   public FetchOptions retryer(Retryer retryer) {
     this.retryer = Objects.requireNonNull(retryer, "retryer");
@@ -154,11 +165,16 @@ public final class FetchOptions {
     copy.logLevel = logLevel;
     copy.allowFileProtocol = allowFileProtocol;
     copy.pushOptions = pushOptions;
+    copy.pushNegotiation = pushNegotiation;
     return copy;
   }
 
   List<String> pushOptions() {
     return pushOptions;
+  }
+
+  PushNegotiation pushNegotiation() {
+    return pushNegotiation;
   }
 
   int downloadTagsLibgit2Value() {

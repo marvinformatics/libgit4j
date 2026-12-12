@@ -138,6 +138,20 @@ public final class Libgit4j {
     setConfigSearchPath(ConfigLevel.SYSTEM, List.of());
   }
 
+  /**
+   * Runs {@code filter} on the files whose gitattributes say {@code filter=<name>}, in every
+   * repository of the process, until the returned registration is closed ({@code
+   * git_filter_register} at {@code GIT_FILTER_DRIVER_PRIORITY}, pygit2 {@code filter_register},
+   * LibGit2Sharp {@code GlobalSettings.RegisterFilter}). Like git's {@code filter.<name>.required},
+   * a filter that throws fails the checkout or add.
+   *
+   * @throws IllegalArgumentException if {@code name} is empty or holds whitespace or {@code =}
+   * @throws GitException {@link ErrorCode#EXISTS} if a filter of that name is registered
+   */
+  public static FilterRegistration registerFilter(String name, Filter filter) {
+    return FilterRegistration.register(name, filter);
+  }
+
   /** {@code GIT_OPT_GET_SEARCH_PATH}: where {@code level}'s config file is searched for now. */
   public static List<Path> configSearchPath(ConfigLevel level) {
     try (Arena arena = Arena.ofConfined()) {

@@ -55,6 +55,41 @@ process-wide too, like git2-rs `opts::set_search_path`:
 The levels are git's: `SYSTEM`, `XDG` and `GLOBAL`. libgit2 2.0 no longer reads
 Windows' ProgramData config, so it has no level here.
 
+`registerFilter(String name, Filter filter)` registers a [filter](#filter) for
+the whole process and returns its `FilterRegistration`.
+
+## Filter
+
+git's `filter.<name>.clean` and `smudge`, written in Java: pygit2 `Filter` and
+`filter_register`, LibGit2Sharp `Filter` and `GlobalSettings.RegisterFilter`;
+git2-rs has none. libgit2 runs no external filter commands, so this is how
+filters such as LFS run.
+
+- `Libgit4j.registerFilter(name, filter)` runs the filter on the files whose
+  gitattributes say `filter=<name>`, in every repository, at libgit2's
+  `GIT_FILTER_DRIVER_PRIORITY`. A second filter of the same name fails with
+  `EXISTS`; a name that is empty or holds whitespace or `=` throws
+  `IllegalArgumentException`.
+- `Filter.clean(FilterSource, InputStream, OutputStream)` and `smudge(...)`
+  run on every operation that converts between the work tree and the
+  repository: add, checkout, clone, status and diff against the work tree.
+  Both may run on any thread. The streams throw `IOException` once the call
+  returns.
+- `FilterSource` gives the `path` in the repository, the blob `id` being
+  checked out (empty when cleaning), the `gitDir` and the `workTree`.
+- A filter that throws fails the operation, as git's `filter.<name>.required`
+  does: a `GitException` of class `FILTER`, with the filter's exception as its
+  cause.
+- `FilterRegistration.close()` unregisters the filter and frees its upcalls.
+  Until then they stay alive, even if the registration is no longer
+  referenced. As in libgit2, close it only when no operation that may run the
+  filter is running.
+
+Filters use libgit2's buffered `apply` callback, not its `stream` one:
+libgit4j-libgit2 binds no function type for `git_writestream`'s `write`,
+`close` and `free`, which the stream callback needs. So each filtered file is
+held in memory, its input and its output.
+
 ## Repository
 
 `AutoCloseable`. One `Repository` per thread. Closing it closes every handle it
@@ -397,6 +432,17 @@ Push and ls-remote ignore `depth`, `tags` and `prune`; only push sends
 | `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |
 | `allowFileProtocol(boolean)` | `false`; see [Submodule](#submodule) |
 | `pushOptions(List<String>)` | none; `git push -o`, needs `receive.advertisePushOptions` on the server; refuses an option with a newline or NUL, or over 65516 UTF-8 bytes (one pkt-line) |
+| `pushNegotiation(PushNegotiation)` | none; see below |
+
+`pushNegotiation` is libgit2's `push_negotiation` callback (git2-rs
+`RemoteCallbacks::push_negotiation`, LibGit2Sharp
+`OnNegotiationCompletedBeforePush`), git's `pre-push` hook in Java. Push calls
+it once per attempt, after it knows which references it updates and before it
+sends any object or reference. It gets one `PushUpdate` per reference: the
+`sourceRefname` (empty for a deletion), the `destinationRefname`, the `oldId`
+the remote has (zero when created) and the `newId` (zero when deleted).
+Throwing aborts the push with a `GitException` of code `USER` and class
+`CALLBACK`, with the exception as its cause.
 
 libgit2's local transport cannot fetch shallow. A depth on a `file://` URL
 fails with `NOT_SUPPORTED` ("shallow fetch is not supported by the local

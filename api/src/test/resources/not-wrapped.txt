@@ -35,7 +35,6 @@ git_blob_owner # not wrapped yet
 git_branch_create_from_annotated # not wrapped yet
 git_buf_contains_nul # deprecated in libgit2 (deprecated.h)
 git_buf_free # deprecated in libgit2 (deprecated.h)
-git_buf_grow # deprecated in libgit2 (deprecated.h)
 git_buf_is_binary # deprecated in libgit2 (deprecated.h)
 git_buf_set # deprecated in libgit2 (deprecated.h)
 git_checkout_init_options # deprecated in libgit2 (deprecated.h)
@@ -179,9 +178,7 @@ git_email_create_options_init # not wrapped yet
 git_error_clear # not wrapped yet
 git_error_set # not wrapped yet
 git_error_set_oom # not wrapped yet
-git_error_set_str # not wrapped yet
 git_fetch_init_options # deprecated in libgit2 (deprecated.h)
-git_filter_init # not wrapped yet
 git_filter_list_apply_to_blob # not wrapped yet
 git_filter_list_apply_to_buffer # not wrapped yet
 git_filter_list_apply_to_data # deprecated in libgit2 (deprecated.h)
@@ -199,14 +196,8 @@ git_filter_list_stream_data # deprecated in libgit2 (deprecated.h)
 git_filter_list_stream_file # not wrapped yet
 git_filter_lookup # not wrapped yet
 git_filter_options_init # not wrapped yet
-git_filter_register # not wrapped yet
-git_filter_source_filemode # not wrapped yet
+git_filter_source_filemode # not wrapped: libgit2 leaves it 0 on checkout and add, where filters run
 git_filter_source_flags # not wrapped yet
-git_filter_source_id # not wrapped yet
-git_filter_source_mode # not wrapped yet
-git_filter_source_path # not wrapped yet
-git_filter_source_repo # not wrapped yet
-git_filter_unregister # not wrapped yet
 git_hashsig_compare # not wrapped yet
 git_hashsig_create # not wrapped yet
 git_hashsig_create_fromfile # not wrapped yet
