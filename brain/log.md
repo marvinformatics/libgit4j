@@ -615,3 +615,8 @@ Append-only. One entry per ingest, newest last.
   makes the first deploy to GitHub Packages. The libssh2 PR is next, at
   `2.0.0-rc.1-5-SNAPSHOT`. Agent C's next work: #76's changes and the
   filter's move to the `stream` callback.
+- From #93's review: the Alpine rows are the owner's one exception for test
+  rows, since the native builds' manylinux and musllinux containers are an
+  earlier exception; the dialog is in the sources of
+  [libgit2 build options](decisions/libgit2-build-options.md) and the master
+  plan.

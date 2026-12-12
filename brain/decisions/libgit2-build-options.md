@@ -7,6 +7,7 @@ sources:
   - owner dialog 2026-12-12 "Add musl in 0.3.0 (Recommended)"
   - owner dialog 2026-12-12 "Keep static + auto-bump (Recommended)"
   - owner dialog 2026-12-12 "OpenSSL everywhere (Recommended)"
+  - owner dialog 2026-12-12 "Allow Alpine for musl only (Recommended)"
   - git2-rs libgit2-sys-0.19.0-rc.1+2.0.0-rc.1, pygit2 v1.21.0, Rugged v1.9.6, LibGit2Sharp.NativeBinaries 2.0.324
 ---
 
@@ -88,7 +89,8 @@ All of these, and libssh2 on OpenSSL below, go in agent A's libssh2
 - linux-musl on x86_64 and aarch64 joins the jar, making eight platforms, with
   musl detection in the loader and a CI test row pair. It is a 0.3.0 item.
   The pair runs the full test suite in a pinned Alpine container, the
-  owner's one exception to vanilla runners
+  owner's one exception for test rows to vanilla runners; the native builds'
+  manylinux and musllinux containers are an earlier exception
   ([vanilla runners](vanilla-runners.md)).
 - The daily libgit2 release workflow also opens bump PRs for OpenSSL and
   libssh2. It is a 0.3.0 item.

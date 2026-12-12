@@ -20,6 +20,7 @@ sources:
   - owner dialog 2026-12-12 "Both as snapshots"
   - owner dialog 2026-12-12 "Add musl in 0.3.0 (Recommended)"
   - owner dialog 2026-12-12 "Keep static + auto-bump (Recommended)"
+  - owner dialog 2026-12-12 "Allow Alpine for musl only (Recommended)"
   - owner 2026-12-12 "One extra agent to LFS"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
@@ -94,7 +95,7 @@ The per-area counts below are from #26.
 | HTTPS: OpenSSL on Linux, SecureTransport on macOS, WinHTTP on Windows | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [follow the other bindings](../decisions/follow-other-bindings.md) |
 | SSH through the system `ssh` (`USE_SSH=exec`) | done in rc.1-3; superseded by libssh2 | [#22](https://github.com/marvinformatics/libgit4j/pull/22), [SSH exec](../decisions/ssh-exec.md) |
 | Review every libgit2 build option against the consensus of git2-rs, pygit2, Rugged and LibGit2Sharp (owner, 2026-12-12) | done; the changes (Negotiate on macOS, libssh2 on static OpenSSL everywhere, OpenSSL `no-autoload-config` on macOS and Windows, no DSA or SHA-1 `ssh-rsa`, strict `known_hosts`, keyboard-interactive layouts bound) go in the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
-| linux-musl on x86_64 and aarch64: two more builds in a pinned musllinux container, musl detection in the loader, a CI test row pair running the full suite in a pinned Alpine container (the owner's one exception to vanilla runners, "Allow Alpine for musl only (Recommended)") | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
+| linux-musl on x86_64 and aarch64: two more builds in a pinned musllinux container, musl detection in the loader, a CI test row pair running the full suite in a pinned Alpine container (the owner's one exception for test rows to vanilla runners, "Allow Alpine for musl only (Recommended)"; the native builds' containers are an earlier exception) | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
 | Daily bump PRs for OpenSSL and libssh2, alongside libgit2's | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
 | SSH through libssh2 on static OpenSSL on all six platforms (not WinCNG, which lacks ed25519; owner-confirmed, "OpenSSL everywhere (Recommended)"), one `libgit2/` PR publishing `2.0.0-rc.1-5-SNAPSHOT` to GitHub Packages, after agent C's bindings PR ([#82](https://github.com/marvinformatics/libgit4j/pull/82), merged) took `rc.1-4-SNAPSHOT`; it is the next `libgit2/` PR | planned for 0.3.0, agent A | [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | `java.io.File` removed from api and tests, rule in AGENTS.md | done | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
