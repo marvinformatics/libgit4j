@@ -157,7 +157,7 @@ the network commands run at once.
 | `Git` method | git | Result |
 |--------------|-----|--------|
 | `add()`, `add(pathspecs...)`, `addAll()` | `git add`, `git add -A` | `AddResult` |
-| `rm()`, `rm(paths...)` | `git rm` | `RmResult`: `removed()` |
+| `rm()`, `rm(paths...)` | `git rm`; `rm().recursive()` is `-r`, needed for a directory | `RmResult`: `removed()` |
 | `commit()`, `commit(message[, CommitOptions])` | `git commit` | `CommitResult`: `id()`, `branch()`, `summary()`, `filesChanged()`; `all()`, `signed()`, `signOff()`, `amend()`, `allowEmpty()`, `author(signature)` |
 | `push()`, `push(PushOptions)` | `git push` | `PushResult`: `url()`, `updates()`; `PushOptions`: `remote(name)`, `refspecs(...)`, `force()`, `fetchOptions(options)` |
 | `fetch()` | `git fetch` | `FetchResult`: `url()`, `updates()` |

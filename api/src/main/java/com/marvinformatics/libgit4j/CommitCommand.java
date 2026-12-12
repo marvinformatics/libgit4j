@@ -125,7 +125,7 @@ public final class CommitCommand {
       Oid commit = write(author, committer, full, tree, parents, signer);
       String target = git.headTarget();
       String summary = full.lines().findFirst().orElseThrow();
-      repository.reference(target, commit, true, reflog + summary).close();
+      repository.updateReference(target, commit, head, reflog + summary);
       if (merging) {
         repository.stateCleanup();
       }

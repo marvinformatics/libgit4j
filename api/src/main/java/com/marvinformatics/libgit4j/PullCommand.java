@@ -37,20 +37,27 @@ final class PullCommand {
       Optional<String> rebase;
       Optional<String> fastForward;
       try (Config config = repository.config()) {
-        rebase = config.get("pull.rebase");
-        fastForward = config.get("pull.ff");
+        rebase = config.get("pull.rebase").map(value -> asBoolUnless(value, "merges", "interactive"));
+        fastForward = config.get("pull.ff").map(value -> asBoolUnless(value, "only"));
       }
       boolean canFastForward = analysis.contains(MergeAnalysis.FASTFORWARD) || analysis.contains(MergeAnalysis.UNBORN);
       if (canFastForward && !fastForward.equals(Optional.of("false"))) {
         try (GitObject commit = repository.revParse(theirs.toString())) {
           repository.checkoutTree(commit);
         }
-        repository.reference(branch, theirs, true, "pull: Fast-forward").close();
+        repository.updateReference(branch, theirs, before, "pull: Fast-forward");
         return new PullResult("git pull", fetch, PullResult.Outcome.FAST_FORWARD, before, theirs);
       }
       merge(fetched, rebase, fastForward);
       return new PullResult("git pull", fetch, PullResult.Outcome.MERGE, before, git.head());
     }
+  }
+
+  private static String asBoolUnless(String value, String... specialValues) {
+    if (List.of(specialValues).contains(value)) {
+      return value;
+    }
+    return Boolean.toString(Config.parseBool(value));
   }
 
   private void merge(AnnotatedCommit fetched, Optional<String> rebase, Optional<String> fastForward) {

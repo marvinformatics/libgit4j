@@ -79,7 +79,6 @@ git_config_new # not wrapped yet
 git_config_open_default # not wrapped yet
 git_config_open_global # not wrapped yet
 git_config_open_level # not wrapped yet
-git_config_parse_bool # not wrapped yet
 git_config_parse_int32 # not wrapped yet
 git_config_parse_int64 # not wrapped yet
 git_config_parse_path # not wrapped yet
@@ -365,7 +364,6 @@ git_refdb_set_backend # not wrapped yet
 git_reference__alloc # not wrapped yet
 git_reference__alloc_symbolic # not wrapped yet
 git_reference_cmp # not wrapped yet
-git_reference_create_matching # not wrapped yet
 git_reference_dup # not wrapped yet
 git_reference_ensure_log # not wrapped yet
 git_reference_foreach # not wrapped yet

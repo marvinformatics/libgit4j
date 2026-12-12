@@ -41,7 +41,9 @@ final class PushCommand {
       }
       refspecs.forEach(refspec -> pushed.add(fullRefspec(refspec)));
     }
-    List<String> forced = pushed.stream().map(refspec -> options.isForce() ? "+" + refspec : refspec).toList();
+    List<String> forced = pushed.stream()
+        .map(refspec -> options.isForce() && !refspec.startsWith("+") ? "+" + refspec : refspec)
+        .toList();
     List<PushUpdate> updates = new ArrayList<>();
     String url;
     try (Remote destination = git.repo().findRemote(remoteName)) {
@@ -61,6 +63,9 @@ final class PushCommand {
   }
 
   private static String fullRefspec(String refspec) {
+    if (refspec.startsWith("+")) {
+      return "+" + fullRefspec(refspec.substring(1));
+    }
     int colon = refspec.indexOf(':');
     if (colon < 0) {
       String name = fullName(refspec);

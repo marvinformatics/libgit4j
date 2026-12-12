@@ -20,6 +20,7 @@ import com.marvinformatics.libgit4j.PullResult;
 import com.marvinformatics.libgit4j.PushOptions;
 import com.marvinformatics.libgit4j.PushResult;
 import com.marvinformatics.libgit4j.Repository;
+import com.marvinformatics.libgit4j.RmResult;
 import com.marvinformatics.libgit4j.Signature;
 import com.marvinformatics.libgit4j.Signer;
 import com.marvinformatics.libgit4j.StatusResult;
@@ -305,6 +306,47 @@ class GitIT {
   }
 
   @Test
+  void removesAFileAlreadyDeletedAndADirectoryOnlyWhenRecursiveLikeGitRm() throws IOException {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      Files.createDirectories(work.resolve("dir"));
+      Files.writeString(work.resolve("dir").resolve("a.txt"), "a\n");
+      Files.writeString(work.resolve("dir").resolve("b.txt"), "b\n");
+      git.addAll();
+      git.commit("dir");
+      Files.delete(work.resolve("README"));
+
+      assertThat(git.rm("README").removed()).containsExactly("README");
+      assertThatThrownBy(() -> git.rm("dir"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+          .hasMessageStartingWith("not removing 'dir' recursively without -r");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo("D  README");
+
+      RmResult removed = git.rm().recursive().paths("dir").call();
+
+      assertThat(removed.command()).isEqualTo("git rm -r -- dir");
+      assertThat(removed.removed()).containsExactly("dir/a.txt", "dir/b.txt");
+    }
+    assertThat(work.resolve("dir")).doesNotExist();
+    assertThat(git(work, "status", "--porcelain")).isEqualTo("D  README\nD  dir/a.txt\nD  dir/b.txt");
+  }
+
+  @Test
+  void refusesToMoveABranchThatMovedWhileCommittingLikeGit() {
+    Path work = scratch.resolve("work");
+    Signer movesMainWhileSigning = content -> {
+      git(work, "commit", "-q", "--allow-empty", "-m", "meanwhile");
+      return Signer.ssh(signer.key()).sign(content);
+    };
+    try (Git git = Git.builder().withIdentity(JANE).withSigner(movesMainWhileSigning)
+        .clone(server.url("origin.git"), work)) {
+      assertThatThrownBy(() -> git.commit().allowEmpty().signed().message("lost").call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.MODIFIED));
+    }
+    assertThat(git(work, "log", "-1", "--format=%s")).isEqualTo("meanwhile");
+  }
+
+  @Test
   void fetchesAndPullsByFastForwardAndMergesDivergedBranchesOnlyWhenConfiguredLikeGitPull() throws IOException {
     Path work = scratch.resolve("work");
     Path other = scratch.resolve("other");
@@ -337,7 +379,7 @@ class GitIT {
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FAST_FORWARD));
       assertThat(git.head()).isEqualTo(ours);
       git(work, "config", "--unset", "pull.ff");
-      git(work, "config", "pull.rebase", "false");
+      git(work, "config", "pull.rebase", "no");
 
       assertThat(git.pull().outcome()).isEqualTo(PullResult.Outcome.MERGE);
       git.push();
@@ -362,6 +404,8 @@ class GitIT {
       git.commit().amend().message("topic, amended").call();
       assertThatThrownBy(git::push)
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FAST_FORWARD));
+      assertThat(git.push(new PushOptions().refspecs("+topic")).command()).isEqualTo("git push origin +topic");
+      git.commit().amend().message("topic, amended again").call();
       PushResult forced = git.push(new PushOptions().force().refspecs("topic", "topic:renamed"));
       assertThat(forced.command()).isEqualTo("git push --force origin topic topic:renamed");
       git(work, "checkout", "-q", "--detach");

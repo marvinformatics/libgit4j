@@ -99,8 +99,8 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Pack references | `git.packRefs().setAll(true).call()` | `repository.packRefs()` |
 | Write a pack | `PackWriter.preparePack(...)`, `writePack(...)` | `try (PackBuilder pack = repository.packBuilder(); Revwalk walk = repository.revwalk().pushGlob("*"))`, then `pack.insertWalk(walk).write()` |
 | Stage files | `git.add().addFilepattern(".").call()` | `git.add(".")`, or `index.addAll(pathspecs)`, then `index.write()` |
-| Remove files | `git.rm().addFilepattern(path).call()` | `git.remove(path)`, from the index and the work tree |
-| Unstage a file | `git.rm().setCached(true).addFilepattern(path).call()` | `index.removePath(path)` |
+| Remove files | `git.rm().addFilepattern(path).call()` | `git.rm(path)`, from the index and the work tree; `git.rm().recursive().paths(dir).call()` for a directory |
+| Unstage a file | `git.rm().setCached(true).addFilepattern(path).call()` | `git.rm().cached().paths(path).call()`, or `index.removePath(path)` |
 | Stage tracked changes | `git.add().setUpdate(true).addFilepattern(".").call()` | `index.updateAll(List.of())`, then `index.write()` |
 | Index entries | `DirCache.getEntryCount()`, `getEntry(path)`, `DirCacheEditor` with a `PathEdit` | `index.entries()`, `entry(path)`, `entry(path, stage)`; `add(new IndexEntry(path, id, mode))`, `remove(path, stage)`, then `index.write()` ([example]({{ site.baseurl }}{% link examples.md %}#commit-branch-and-tag)) |
 | Identity | `new PersonIdent(name, email, instant, zone)` | `new Signature(name, email, offsetDateTime)`, `Signature.now(name, email)` |

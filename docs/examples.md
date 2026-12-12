@@ -386,8 +386,9 @@ try (Repository repository = Repository.init(directory, new InitOptions().object
 
 ### Pull
 
-libgit2 has no pull, and neither has libgit4j: like git2-rs's `pull` example,
-fetch, then fast-forward or merge as `mergeAnalysis` says. Here the clone is
+`git.pull()` pulls in one call. By hand with the `Repository` API, as in
+git2-rs's `pull` example, fetch, then fast-forward or merge as `mergeAnalysis`
+says. Here the clone is
 first reset one commit behind, so the pull fast-forwards. A merge with
 conflicts is not committed and stays in progress, as with `git pull`: resolve
 the conflicts in the index, then commit with both parents and call

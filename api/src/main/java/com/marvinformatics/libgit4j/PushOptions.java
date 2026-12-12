@@ -23,7 +23,8 @@ public final class PushOptions {
 
   /**
    * {@code <refspec>...}, such as {@code main}, {@code main:release} or {@code refs/tags/v1}; a
-   * name without {@code refs/} is a branch.
+   * name without {@code refs/} is a branch, and a leading {@code +}, as in {@code +main:release},
+   * forces that refspec alone.
    */
   public PushOptions refspecs(String... refspecs) {
     this.refspecs.addAll(List.of(refspecs));

@@ -16,6 +16,7 @@ public final class RmCommand {
   private final Git git;
   private final List<String> pathspecs = new ArrayList<>();
   private boolean cached;
+  private boolean recursive;
 
   RmCommand(Git git) {
     this.git = git;
@@ -33,15 +34,23 @@ public final class RmCommand {
     return this;
   }
 
+  /** {@code -r}: lets a pathspec that names a directory remove the files under it. */
+  public RmCommand recursive() {
+    recursive = true;
+    return this;
+  }
+
   /**
    * Removes the matching files from the index and, unless {@link #cached()}, from the working tree
-   * with the directories that leaves empty.
+   * with the directories that leaves empty. A file already deleted from the working tree is removed
+   * from the index, as {@code rm f; git rm f} does.
    *
    * @throws IllegalArgumentException if no paths are given
    * @throws GitException {@link ErrorCode#NOT_FOUND} if they match no tracked file; {@link
    *     ErrorCode#MODIFIED} if, without {@link #cached()}, a matching file differs from HEAD in the
-   *     index or the working tree; either way nothing is removed. {@link ErrorCode#BARE_REPO} in a
-   *     bare repository
+   *     index or the working tree; {@link ErrorCode#INVALID} if, without {@link #recursive()}, a
+   *     pathspec names a directory, as {@code git rm} refuses one without {@code -r}; in each case
+   *     nothing is removed. {@link ErrorCode#BARE_REPO} in a bare repository
    */
   public RmResult call() {
     if (pathspecs.isEmpty()) {
@@ -53,6 +62,7 @@ public final class RmCommand {
             ErrorCode.BARE_REPO, ErrorClass.REPOSITORY, "this operation must be run in a work tree"));
     if (!cached) {
       repository.statuses(new StatusOptions().pathspecs(pathspecs).includeUntracked(false)).stream()
+          .filter(entry -> !entry.status().equals(Set.of(Status.WORKTREE_DELETED)))
           .findFirst()
           .ifPresent(changed -> {
             throw Git.error(
@@ -70,6 +80,15 @@ public final class RmCommand {
         throw Git.error(
             ErrorCode.NOT_FOUND, ErrorClass.INDEX, "pathspec '" + pathspecs.getFirst() + "' did not match any files");
       }
+      if (!recursive) {
+        for (String pathspec : pathspecs) {
+          if (namesADirectory(pathspec, removed)) {
+            index.read(true);
+            throw Git.error(
+                ErrorCode.INVALID, ErrorClass.INDEX, "not removing '" + pathspec + "' recursively without -r");
+          }
+        }
+      }
       index.write();
     }
     if (!cached) {
@@ -79,9 +98,20 @@ public final class RmCommand {
     if (cached) {
       arguments.add("--cached");
     }
+    if (recursive) {
+      arguments.add("-r");
+    }
     arguments.add("--");
     arguments.addAll(pathspecs);
     return new RmResult(GitCommandLine.git(arguments), List.copyOf(removed));
+  }
+
+  private static boolean namesADirectory(String pathspec, Set<String> removed) {
+    String directory = pathspec.endsWith("/") ? pathspec.substring(0, pathspec.length() - 1) : pathspec;
+    if (directory.isEmpty() || directory.equals(".")) {
+      return true;
+    }
+    return !removed.contains(directory) && removed.stream().anyMatch(path -> path.startsWith(directory + "/"));
   }
 
   private static void deleteWithEmptyParents(Path workTree, Path file) {

@@ -1390,7 +1390,8 @@ public final class Repository extends NativeHandle {
    * memory, for as long as this repository is open; nothing is written.
    */
   void overrideConfig(List<String> keyValues) {
-    try (Arena arena = Arena.ofConfined()) {
+    try (Arena arena = Arena.ofConfined();
+        Config config = config()) {
       MemorySegment options = git2().git_config_backend_memory_options$allocate(arena);
       Native.check(git2().git_config_backend_memory_options_init(
           options, git2().GIT_CONFIG_BACKEND_MEMORY_OPTIONS_VERSION()));
@@ -1402,14 +1403,12 @@ public final class Repository extends NativeHandle {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(git2().git_config_backend_from_values(out, values, keyValues.size(), options));
       MemorySegment backend = Native.readPointer(out).reinterpret(git2().git_config_backend$sizeof());
-      try (Config config = config()) {
-        int added = git2().git_config_add_backend(
-            config.requireOpenPointer(), backend, git2().GIT_CONFIG_LEVEL_APP(), requireOpenPointer(), 1);
-        if (added < 0) {
-          GitException failure = Native.lastError(added);
-          git2().git_config_backend$free$invoke(git2().git_config_backend$free(backend), backend);
-          throw failure;
-        }
+      int added = git2().git_config_add_backend(
+          config.requireOpenPointer(), backend, git2().GIT_CONFIG_LEVEL_APP(), requireOpenPointer(), 1);
+      if (added < 0) {
+        GitException failure = Native.lastError(added);
+        git2().git_config_backend$free$invoke(git2().git_config_backend$free(backend), backend);
+        throw failure;
       }
     }
   }
@@ -2219,6 +2218,34 @@ public final class Repository extends NativeHandle {
               force ? 1 : 0,
               Native.allocateOrNull(arena, logMessage)));
       return new Reference(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * {@code git update-ref <name> <target> <current>}: moves {@code name} to {@code target} only if
+   * it still points at {@code current}; with no {@code current}, creates it only if it does not
+   * exist.
+   *
+   * @throws GitException {@link ErrorCode#MODIFIED} if the reference moved since {@code current}
+   *     was read, {@link ErrorCode#EXISTS} if it was created meanwhile
+   */
+  void updateReference(String name, Oid target, Optional<Oid> current, String logMessage) {
+    if (current.isEmpty()) {
+      reference(name, target, false, logMessage).close();
+      return;
+    }
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_reference_create_matching(
+              out,
+              requireOpenPointer(),
+              arena.allocateFrom(name),
+              Native.allocateNativeOid(arena, target),
+              1,
+              Native.allocateNativeOid(arena, current.orElseThrow()),
+              Native.allocateOrNull(arena, logMessage)));
+      new Reference(Native.readPointer(out), this).close();
     }
   }
 
