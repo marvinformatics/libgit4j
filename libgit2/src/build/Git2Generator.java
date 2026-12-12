@@ -29,6 +29,10 @@ public final class Git2Generator {
       Pattern.compile("^        public static (.+?) ([A-Za-z_][A-Za-z0-9_]*)\\((.*)\\) \\{");
   private static final Pattern FIELD_CALLBACK_APPLY = Pattern.compile("^            (\\S.*?) apply\\((.*)\\);");
   private static final Pattern FUNCTION_INTERFACE = Pattern.compile("^\\s+public interface Function \\{");
+  private static final Pattern FIELD_C_SIGNATURE =
+      Pattern.compile("^     \\* .*\\(\\*([A-Za-z_][A-Za-z0-9_]*)\\)\\((.*)\\)$");
+  private static final Map<Pattern, String> PLATFORM_WIDTH_TYPES =
+      Map.of(Pattern.compile("(?:const\\s+)?mode_t(?:\\s+[A-Za-z_][A-Za-z0-9_]*)?"), "int");
   private static final Predicate<String> ALIAS =
       Pattern.compile("^public (?:final )?class \\w+ extends \\w+ \\{").asMatchPredicate();
   private static final String IMPORTS =
@@ -55,7 +59,7 @@ public final class Git2Generator {
       return owner.equals("git2_h") ? method : owner + "$" + method;
     }
 
-    String group() {
+    String widthErasedKey() {
       return facadeName()
           + params.stream().map(p -> INTEGER_WIDTHS.contains(p.type) ? "integer" : p.type).toList();
     }
@@ -73,6 +77,16 @@ public final class Git2Generator {
 
     String key() {
       return facadeName() + params.stream().map(Param::type).toList();
+    }
+
+    Member withParamsOf(Member callback) {
+      Map<String, Param> widened = new HashMap<>();
+      callback.params.stream().filter(p -> !p.type.equals(p.nativeType)).forEach(p -> widened.put(p.name, p));
+      List<Param> own =
+          params.stream()
+              .map(p -> widened.containsKey(p.name) ? new Param(widened.get(p.name).type, p.name, p.type) : p)
+              .toList();
+      return new Member(owner, method, returnType, own, variadic);
     }
   }
 
@@ -138,22 +152,22 @@ public final class Git2Generator {
   private static void widenIntegersThatDifferBetweenFamilies(List<Bindings> families) {
     Map<String, List<Param>> facadeParams = new HashMap<>();
     for (Bindings family : families) {
-      family.members.values().forEach(member -> widest(facadeParams, member.group(), member));
-      family.callbacks.forEach((name, apply) -> widest(facadeParams, "callback " + name, apply));
+      family.members.values().forEach(member -> widenInto(facadeParams, member.widthErasedKey(), member));
+      family.callbacks.forEach((name, apply) -> widenInto(facadeParams, "callback " + name, apply));
     }
     for (Bindings family : families) {
       List<Member> widened =
-          family.members.values().stream().map(m -> m.widenedTo(facadeParams.get(m.group()))).toList();
+          family.members.values().stream().map(m -> m.widenedTo(facadeParams.get(m.widthErasedKey()))).toList();
       family.members.clear();
       widened.forEach(member -> add(family.members, member));
       family.callbacks.replaceAll((name, apply) -> apply.widenedTo(facadeParams.get("callback " + name)));
     }
   }
 
-  private static void widest(Map<String, List<Param>> facadeParams, String group, Member member) {
-    List<Param> seen = facadeParams.get(group);
+  private static void widenInto(Map<String, List<Param>> facadeParams, String key, Member member) {
+    List<Param> seen = facadeParams.get(key);
     if (seen == null || seen.size() != member.params.size()) {
-      facadeParams.putIfAbsent(group, member.params);
+      facadeParams.putIfAbsent(key, member.params);
       return;
     }
     List<Param> widest = new ArrayList<>(seen);
@@ -162,7 +176,7 @@ public final class Git2Generator {
         widest.set(i, member.params.get(i));
       }
     }
-    facadeParams.put(group, widest);
+    facadeParams.put(key, widest);
   }
 
   private static boolean isWider(String type, String than) {
@@ -226,6 +240,8 @@ public final class Git2Generator {
       String owner, List<String> lines, Map<String, Member> members, Map<String, Member> callbacks) {
     String nested = null;
     String field = null;
+    Matcher cSignature = null;
+    List<String> fieldCParams = List.of();
     Member fieldCallback = null;
     List<Member> fieldMembers = new ArrayList<>();
     for (String line : lines) {
@@ -234,9 +250,15 @@ public final class Git2Generator {
         add(members, new Member(owner, method.group(2), method.group(1), params(method.group(3)), false));
         continue;
       }
+      Matcher signature = FIELD_C_SIGNATURE.matcher(line);
+      if (field == null && signature.matches()) {
+        cSignature = signature;
+        continue;
+      }
       Matcher fieldClass = FIELD_CALLBACK_CLASS.matcher(line);
       if (fieldClass.matches() && !owner.equals("git2_h")) {
         field = fieldClass.group(1);
+        fieldCParams = cSignature != null && cSignature.group(1).equals(field) ? cParams(cSignature.group(2)) : List.of();
         continue;
       }
       if (field != null) {
@@ -251,11 +273,13 @@ public final class Git2Generator {
                   .toList();
           fieldMembers.add(new Member(owner, field + "$" + fieldMethod.group(2), fieldMethod.group(1), params, false));
         } else if (fieldApply.matches()) {
-          fieldCallback = new Member(owner, "apply", fieldApply.group(1), params(fieldApply.group(2)), false);
+          List<Param> params = atPlatformWidth(params(fieldApply.group(2)), fieldCParams);
+          fieldCallback = new Member(owner, "apply", fieldApply.group(1), params, false);
         } else if (line.equals("    }")) {
           if (fieldCallback != null) {
             callbacks.put(qualified, fieldCallback);
-            fieldMembers.forEach(member -> add(members, member));
+            Member callback = fieldCallback;
+            fieldMembers.forEach(member -> add(members, member.withParamsOf(callback)));
           }
           field = null;
           fieldCallback = null;
@@ -288,6 +312,40 @@ public final class Git2Generator {
         callbacks.put(owner, callback);
       }
     }
+  }
+
+  private static List<Param> atPlatformWidth(List<Param> params, List<String> cParams) {
+    if (cParams.size() != params.size()) {
+      return params;
+    }
+    List<Param> widened = new ArrayList<>(params);
+    for (int i = 0; i < params.size(); i++) {
+      Param param = params.get(i);
+      for (Map.Entry<Pattern, String> platformWidth : PLATFORM_WIDTH_TYPES.entrySet()) {
+        if (platformWidth.getKey().matcher(cParams.get(i)).matches() && isWider(platformWidth.getValue(), param.type)) {
+          widened.set(i, new Param(platformWidth.getValue(), param.name, param.type));
+        }
+      }
+    }
+    return widened;
+  }
+
+  private static List<String> cParams(String list) {
+    List<String> params = new ArrayList<>();
+    int depth = 0;
+    int start = 0;
+    for (int i = 0; i <= list.length(); i++) {
+      char c = i == list.length() ? ',' : list.charAt(i);
+      if (c == '(') {
+        depth++;
+      } else if (c == ')') {
+        depth--;
+      } else if (c == ',' && depth == 0) {
+        params.add(list.substring(start, i).trim());
+        start = i + 1;
+      }
+    }
+    return params;
   }
 
   private static void add(Map<String, Member> members, Member member) {
