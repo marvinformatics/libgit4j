@@ -63,7 +63,10 @@ snapshots declares the same repository and server in its own build.
 In CI, `setup-java` writes that `github` server with the job's
 `GITHUB_TOKEN`, and the warm-up resolves the snapshot with `packages: read`,
 while test rows stay offline. Pull requests from forks get a read-only
-`GITHUB_TOKEN`, which still reads this repository's packages.
+`GITHUB_TOKEN`, which should still read this repository's packages. If
+GitHub Packages refuses it (401 or 403), the fork's pull request treats the
+snapshot as unpublished, with a warning, and builds libgit4j-libgit2 itself;
+any other run fails on such a refusal. No real fork has tried this yet.
 
 The phase ends with one pull request that drops `-SNAPSHOT` from
 `<libgit2.build>` and `<libgit4j-libgit2.version>`. Merging it releases

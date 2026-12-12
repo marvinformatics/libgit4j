@@ -30,6 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
+          FORK_PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           version="$(.github/scripts/pom-property.sh libgit2.version)-$(.github/scripts/pom-property.sh libgit2.build)"
           dependency="$(.github/scripts/pom-property.sh libgit4j-libgit2.version)"
@@ -127,10 +128,8 @@ jobs:
           submodules: true
 
       - name: Check the submodule matches libgit2.version
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          expected="v${VERSION%-*}"
+          expected="v$(.github/scripts/pom-property.sh libgit2.version)"
           git -C libgit2/libgit2 fetch -q --depth 1 origin tag "${expected}"
           tagged="$(git -C libgit2/libgit2 rev-parse "${expected}^{commit}")"
           actual="$(git -C libgit2/libgit2 rev-parse HEAD)"

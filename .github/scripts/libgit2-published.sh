@@ -5,7 +5,7 @@ if [[ $# -ne 1 ]]; then
   echo "usage: $0 <libgit4j-libgit2 version>" >&2
   echo "  prints true if the version is published, false otherwise. A -SNAPSHOT version is published once" >&2
   echo "  this repository's GitHub Packages serves its maven-metadata.xml, which needs GITHUB_TOKEN and" >&2
-  echo "  GITHUB_REPOSITORY. Any other version is published once its libgit2-v<version> GitHub release exists:" >&2
+  echo "  GITHUB_REPOSITORY; with FORK_PULL_REQUEST=true, a refused token counts as unpublished. Any other version is published once its libgit2-v<version> GitHub release exists:" >&2
   echo "  main creates that release only once Maven Central has the version, so it proves the version is" >&2
   echo "  published without asking Maven Central, which rate-limits CI runners" >&2
   exit 2
@@ -19,6 +19,14 @@ if [[ "${version}" == *-SNAPSHOT ]]; then
   case "${status}" in
     200 | 302) echo true ;;
     404) echo false ;;
+    401 | 403)
+      if [[ "${FORK_PULL_REQUEST:-false}" != true ]]; then
+        echo "::error::GitHub Packages refused this run's token (HTTP ${status}) for libgit4j-libgit2 ${version}." >&2
+        exit 1
+      fi
+      echo "::warning::GitHub Packages refused this fork pull request's token (HTTP ${status}), so it builds libgit4j-libgit2 ${version} itself." >&2
+      echo false
+      ;;
     *)
       echo "::error::GitHub Packages answered HTTP ${status} for libgit4j-libgit2 ${version}, so whether it is published is unknown." >&2
       exit 1
