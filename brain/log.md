@@ -686,3 +686,7 @@ Append-only. One entry per ingest, newest last.
 - From #104's review: the tree-name entry says libgit4j archives a name the
   host filesystem can't hold without creating a directory for it, rather
   than skipping it; one line re-wrapped.
+- [#100](https://github.com/marvinformatics/libgit4j/pull/100) merged as
+  f930d6f, #95's follow-ups: hidden tags peeled, `insertWalk` refusing
+  path-limited walks, index stage checks, and the glob guard tests. Its
+  should-fixes go into agent B's interactive-rebase PR.
