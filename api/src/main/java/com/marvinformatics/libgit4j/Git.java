@@ -342,6 +342,21 @@ public final class Git implements AutoCloseable {
     return revert().commits(revision).call();
   }
 
+  /** {@code git stash}, to set up and {@link StashCommand#call()}; without a mode it pushes. */
+  public StashCommand stash() {
+    return new StashCommand(this);
+  }
+
+  /** {@code git mv}, to set up and {@link MvCommand#call()}. */
+  public MvCommand mv() {
+    return new MvCommand(this);
+  }
+
+  /** {@code git mv <source> <destination>}. */
+  public MvResult mv(String source, String destination) {
+    return mv().paths(source).to(destination).call();
+  }
+
   /** {@code git tag}, to set up and {@link TagCommand#call()}. */
   public TagCommand tag() {
     return new TagCommand(this);

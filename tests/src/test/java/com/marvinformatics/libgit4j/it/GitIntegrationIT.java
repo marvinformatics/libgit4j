@@ -8,9 +8,11 @@ import com.marvinformatics.libgit4j.CherryPickResult;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.Git;
 import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.MvResult;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.RemoteResult;
 import com.marvinformatics.libgit4j.RevertResult;
+import com.marvinformatics.libgit4j.StashResult;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -246,6 +248,144 @@ class GitIntegrationIT {
           .isEqualTo(git(twin, "log", "-1", "--format=%B").replace(git(twin, "rev-parse", "HEAD~1"),
               git(work, "rev-parse", "HEAD~1")));
       assertThat(git(work, "log", "-1", "--format=%T")).isEqualTo(git(twin, "log", "-1", "--format=%T"));
+    }
+  }
+
+  @Test
+  void movesFilesAndDirectoriesAndRefusesWhatGitMvRefuses() throws IOException {
+    for (Path clone : new Path[] {work, twin}) {
+      Files.createDirectories(clone.resolve("dir"));
+      Files.createDirectories(clone.resolve("sub"));
+      Files.writeString(clone.resolve("dir/x.txt"), "x\n");
+      Files.writeString(clone.resolve("sub/keep.txt"), "keep\n");
+      commit(clone, "c.txt", "c\n", "more files");
+      commit(clone, "d.txt", "d\n", "and more");
+      git(clone, "add", "-A");
+      git(clone, "commit", "-q", "-m", "directories");
+    }
+
+    try (Git git = Git.local().open(work)) {
+      MvResult renamed = git.mv("a.txt", "renamed.txt");
+      git.mv("dir", "moved");
+      MvResult into = git.mv().paths("c.txt", "d.txt").to("sub").call();
+
+      git(twin, "mv", "a.txt", "renamed.txt");
+      git(twin, "mv", "dir", "moved");
+      git(twin, "mv", "c.txt", "d.txt", "sub");
+      assertThat(renamed.command()).isEqualTo("git mv a.txt renamed.txt");
+      assertThat(renamed.output()).isEmpty();
+      assertThat(into.moves()).containsExactly(
+          new MvResult.Move("c.txt", "sub/c.txt"), new MvResult.Move("d.txt", "sub/d.txt"));
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+      assertThat(work.resolve("moved/x.txt")).hasContent("x");
+      assertThat(work.resolve("dir")).doesNotExist();
+
+      Files.writeString(work.resolve("untracked.txt"), "u\n");
+      String before = git(work, "status", "--porcelain");
+      assertThatThrownBy(() -> git.mv("untracked.txt", "elsewhere.txt"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+      assertThatThrownBy(() -> git.mv("renamed.txt", "sub/keep.txt"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.EXISTS));
+      assertThatThrownBy(() -> git.mv("renamed.txt", "missing/renamed.txt"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+      assertThatInvalid(() -> git.mv().paths("renamed.txt", "sub/c.txt").to("renamed2.txt").call());
+      assertThatInvalid(() -> git.mv().paths("renamed.txt").call());
+      assertThatThrownBy(() -> git(twin, "mv", "renamed.txt", "sub/keep.txt"))
+          .isInstanceOf(IllegalStateException.class);
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(before);
+
+      git.mv().paths("renamed.txt").to("sub/keep.txt").force().call();
+      git(twin, "mv", "-f", "renamed.txt", "sub/keep.txt");
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+      assertThat(work.resolve("sub/keep.txt")).hasContent("main");
+    }
+  }
+
+  @Test
+  void pushesListsAppliesPopsAndDropsStashesLikeGitStash() throws IOException {
+    boolean cliStashes = cliCanStashIn(format);
+    try (Git git = Git.local().open(work)) {
+      assertThat(git.stash().call().output()).isEqualTo("No local changes to save");
+      if (cliStashes) {
+        assertThat(git(twin, "stash", "push")).isEqualTo("No local changes to save");
+      }
+
+      for (Path clone : new Path[] {work, twin}) {
+        Files.writeString(clone.resolve("a.txt"), "changed\n");
+        Files.writeString(clone.resolve("new.txt"), "new\n");
+        git(clone, "add", "new.txt");
+      }
+      StashResult saved = git.stash().message("wip").call();
+
+      assertThat(saved.outcome()).isEqualTo(StashResult.Outcome.SAVED);
+      assertThat(saved.command()).isEqualTo("git stash push -m wip");
+      assertThat(saved.output()).isEqualTo("Saved working directory and index state On main: wip");
+      assertThat(git(work, "status", "--porcelain")).isEmpty();
+      assertThat(git.stash().list().call().output()).isEqualTo(git(work, "stash", "list"))
+          .isEqualTo("stash@{0}: On main: wip");
+      if (cliStashes) {
+        assertThat(git(twin, "stash", "push", "-m", "wip")).isEqualTo(saved.output());
+      }
+
+      StashResult popped = git.stash().pop().call();
+      assertThat(popped.outcome()).isEqualTo(StashResult.Outcome.DROPPED);
+      assertThat(popped.output()).isEqualTo("Dropped refs/stash@{0} (" + saved.id().orElseThrow() + ")");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(" M a.txt\nA  new.txt");
+      assertThat(git(work, "stash", "list")).isEmpty();
+      if (cliStashes) {
+        git(twin, "stash", "pop");
+        assertThat(git(twin, "status", "--porcelain")).isEqualTo(git(work, "status", "--porcelain"));
+      }
+
+      Files.writeString(work.resolve("untracked.txt"), "untracked\n");
+      assertThat(git.stash().includeUntracked().call().command()).isEqualTo("git stash push -u");
+      assertThat(work.resolve("untracked.txt")).doesNotExist();
+      assertThat(git(work, "status", "--porcelain")).isEmpty();
+      git.stash().pop().call();
+      assertThat(work.resolve("untracked.txt")).hasContent("untracked");
+      Files.delete(work.resolve("untracked.txt"));
+
+      git.stash().call();
+      commit(work, "a.txt", "committed\n", "conflicting");
+      StashResult conflicted = git.stash().pop().call();
+
+      assertThat(conflicted.outcome()).isEqualTo(StashResult.Outcome.CONFLICTS);
+      assertThat(conflicted.conflicts()).containsExactly("a.txt");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo("UU a.txt\nA  new.txt");
+      assertThat(git(work, "stash", "list").lines()).hasSize(1);
+      if (cliStashes) {
+        git(twin, "stash", "push");
+        commit(twin, "a.txt", "committed\n", "conflicting");
+        assertThatThrownBy(() -> git(twin, "stash", "pop")).isInstanceOf(IllegalStateException.class);
+        assertThat(git(twin, "status", "--porcelain")).isEqualTo(git(work, "status", "--porcelain"));
+      }
+      git(work, "reset", "-q", "--hard");
+      StashResult dropped = git.stash().drop().index(0).call();
+      assertThat(dropped.command()).isEqualTo("git stash drop 'stash@{0}'");
+      assertThat(git(work, "stash", "list")).isEmpty();
+
+      assertThatInvalid(() -> git.stash().pop().apply().call());
+      assertThatInvalid(() -> git.stash().pop().message("m").call());
+      assertThatInvalid(() -> git.stash().index(1).call());
+      assertThatInvalid(() -> git.stash().list().index(0).call());
+      assertThatInvalid(() -> git.stash().drop().restoreIndex().call());
+      assertThatInvalid(() -> git.stash().drop().index(-1).call());
+      assertThatThrownBy(() -> git.stash().drop().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+  }
+
+  private boolean cliCanStashIn(ObjectFormat objectFormat) {
+    Path probe = scratch.resolve("stash-probe");
+    git(scratch, "init", "-q", "--object-format=" + objectFormat.name().toLowerCase(Locale.ROOT), probe.toString());
+    try {
+      commit(probe, "probe.txt", "1\n", "probe");
+      Files.writeString(probe.resolve("probe.txt"), "2\n");
+      git(probe, "stash", "push");
+      return true;
+    } catch (IOException | IllegalStateException gitCannotStashInThisFormat) {
+      return false;
     }
   }
 
