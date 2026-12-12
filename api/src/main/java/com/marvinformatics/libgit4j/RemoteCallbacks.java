@@ -54,6 +54,10 @@ final class RemoteCallbacks {
     installCallbacks(callbacks);
     git2().git_remote_callbacks$push_update_reference(
         callbacks, git2().git_push_update_reference_cb$allocate(this::recordRejectedReference, arena));
+    if (!options.pushOptions().isEmpty()) {
+      git2().git_push_options$remote_push_options(
+          pushOptions, Native.allocateGitStrarrayOrNull(arena, options.pushOptions()));
+    }
     if (options.username() != null) {
       git2().git_push_options$follow_redirects(pushOptions, git2().GIT_REMOTE_REDIRECT_NONE());
     }

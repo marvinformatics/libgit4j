@@ -508,7 +508,6 @@ git_remote_get_refspec # not wrapped yet
 git_remote_init_callbacks # not wrapped yet
 git_remote_is_valid_name # deprecated in libgit2 (deprecated.h)
 git_remote_list # not wrapped yet
-git_remote_ls # not wrapped yet
 git_remote_name_is_valid # not wrapped yet
 git_remote_owner # not wrapped yet
 git_remote_prune # not wrapped yet

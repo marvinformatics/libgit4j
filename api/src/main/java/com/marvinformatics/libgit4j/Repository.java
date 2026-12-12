@@ -902,6 +902,8 @@ public final class Repository extends NativeHandle {
   /**
    * The reflog of a reference, such as {@code HEAD} or {@code refs/heads/main}. A reference without
    * one gets an empty reflog file, as libgit2 creates it on reading.
+   *
+   * @param name the full reference name
    */
   public Reflog reflog(String name) {
     try (Arena arena = Arena.ofConfined()) {
@@ -914,6 +916,8 @@ public final class Repository extends NativeHandle {
   /**
    * Moves a reference's reflog to a new name, as renaming a branch does.
    *
+   * @param oldName the full name of the reference whose reflog moves
+   * @param newName the full reference name it moves to
    * @throws GitException {@link ErrorCode#INVALID_SPEC} if {@code newName} is not a valid reference
    *     name
    */
@@ -925,7 +929,11 @@ public final class Repository extends NativeHandle {
     }
   }
 
-  /** Deletes a reference's reflog; a reference without one is left alone. */
+  /**
+   * Deletes a reference's reflog; a reference without one is left alone.
+   *
+   * @param name the full reference name
+   */
   public void reflogDelete(String name) {
     try (Arena arena = Arena.ofConfined()) {
       Native.check(git2().git_reflog_delete(requireOpenPointer(), arena.allocateFrom(name)));
@@ -946,7 +954,8 @@ public final class Repository extends NativeHandle {
    * @return the stash commit; empty when there is nothing to stash, as {@code git stash} reports "No
    *     local changes to save"
    * @throws GitException {@link ErrorCode#UNBORN_BRANCH} before the first commit; if resetting
-   *     {@link StashSaveOptions#paths} fails, the stash is already saved and the message names it
+   *     {@link StashSaveOptions#paths} fails, the stash is already saved, the message names it, and
+   *     the work tree may be partly reset
    */
   public Optional<Oid> stashSave(Signature stasher, StashSaveOptions options) {
     Objects.requireNonNull(stasher, "stasher");
