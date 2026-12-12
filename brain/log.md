@@ -547,3 +547,12 @@ Append-only. One entry per ingest, newest last.
   bindings PR, came back with changes requested: an implementation Javadoc
   on a private generator method, and a possible silent overload drop when
   widening. Agent C is fixing both.
+- #76's re-review came back with changes requested; the security fixes
+  passed. Must-fix: Feign's 60 s read timeout covers the whole upload, so
+  any upload over 60 s fails; uploads get no total timeout or one scaled to
+  size, while batch, verify and download keep 60 s. Should-fix: the LFS
+  store goes in the common dir (`.git/lfs/objects`, as git-lfs), batch
+  requests in chunks of 100 (git-lfs's `lfs.transfer.batchSize`), and
+  `PushContext.credentialsFor`'s Javadoc must match its behaviour. Agent C
+  does #82 first, then these. Recorded in
+  [LFS module](decisions/lfs-module.md).
