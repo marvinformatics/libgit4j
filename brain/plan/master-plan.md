@@ -14,6 +14,7 @@ sources:
   - owner dialog 2026-12-12 "In 0.3.0, last (Recommended)"
   - owner 2026-12-12 "If you need to write a LFS client, use feign"
   - owner dialog 2026-12-12 "Two agents (Recommended)"
+  - owner 2026-12-12 "One extra agent to LFS"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
 ---
@@ -182,9 +183,9 @@ cannot do are listed under
 | Publish to GitHub Packages in parallel with Central, every registry taking a version's files from whichever registry has it | done; first run after merge in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
 | Same artifacts and `.asc` signatures on every registry, checksums equal by value: sign each version once, verify across registries | done in [#31](https://github.com/marvinformatics/libgit4j/pull/31); adding the missing GitHub Packages files for rc.1-1, rc.1-2 and 0.1.0 is planned | [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
 | JGit drop-in replacement module | won't do | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
-| The remaining 0.3.0 work, about 9 to 11 PRs, by two coding agents in parallel | in progress | see below |
+| The remaining 0.3.0 work, about 9 to 11 PRs, by three coding agents in parallel | in progress | see below |
 
-#### Two coding agents in parallel
+#### Three coding agents in parallel
 
 Owner, 2026-12-12: "How many agents working in parallel on examples?"
 Dialog, asked whether to run several agents on the remaining JGit-parity
@@ -195,12 +196,14 @@ its own worktree, Maven repository and ports. Each rebases on main before
 review, and I merge in order. Merge conflicts on shared files are expected
 but small."
 
-The split as the manager runs it (the option text was loose: diffs are in
-group 4):
+The option text was loose: diffs are in group 4. Then, 2026-12-12: "One
+extra agent to LFS". The split as the manager runs it:
 
 - **Agent A:** groups 1, 3 and 5, and interactive rebase.
-- **Agent B:** groups 2, 4 and 6, the LFS filter and pre-push hooks, and the
-  SSH design note.
+- **Agent B:** groups 2, 4 and 6, and the SSH design note.
+- **Agent C:** LFS end to end: the api's filter and pre-push hooks, then the
+  `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks
+  moved here from agent B.
 
 Each agent has its own worktree, Maven repository and ports. Each rebases on
 `main` before review, and the manager merges in order.

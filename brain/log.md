@@ -221,3 +221,8 @@ Append-only. One entry per ingest, newest last.
   the [master plan](plan/master-plan.md)'s Delivery section. Raised with the
   manager: the plan's question counted interactive rebase in the 0.3.0 work,
   while the brain records it as deferred past 0.3.0.
+- Owner: "One extra agent to LFS". Three coding agents now: A keeps groups
+  1, 3 and 5 and interactive rebase; B keeps groups 2, 4 and 6 and the SSH
+  design note; C does LFS end to end, the api's filter and pre-push hooks
+  (moved from B) and then the `libgit4j-lfs` module. Master plan Delivery
+  section updated.
