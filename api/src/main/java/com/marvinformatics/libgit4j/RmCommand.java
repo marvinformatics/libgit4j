@@ -67,6 +67,7 @@ public final class RmCommand {
     if (!cached) {
       repository.statuses(new StatusOptions().pathspecs(pathspecs).includeUntracked(false)).stream()
           .filter(entry -> !entry.status().contains(Status.WORKTREE_DELETED))
+          .filter(entry -> !entry.status().equals(Set.of(Status.INDEX_DELETED)))
           .findFirst()
           .ifPresent(changed -> {
             throw Git.error(

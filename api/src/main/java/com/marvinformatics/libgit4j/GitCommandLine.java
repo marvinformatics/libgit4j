@@ -7,18 +7,20 @@ import java.util.stream.Stream;
 
 /**
  * The git command lines and text a {@link GitResult} shows: each argument quoted only if a POSIX
- * shell needs it, as git quotes them, URLs without their passwords or tokens, and {@code describe}
+ * shell needs it, as git quotes them, arguments that are URLs without their passwords or tokens,
+ * other arguments such as commit messages as written, and {@code describe}
  * as {@code $ <command>} with any output below.
  */
 final class GitCommandLine {
 
   private static final Pattern SAFE_FOR_SHELL = Pattern.compile("[A-Za-z0-9+,\\-./:=@_^]+");
+  private static final Pattern URL = Pattern.compile("[A-Za-z][A-Za-z0-9+.\\-]*://\\S*");
 
   private GitCommandLine() {}
 
   static String git(List<String> arguments) {
     return Stream.concat(Stream.of("git"), arguments.stream())
-        .map(argument -> quote(Urls.redact(argument)))
+        .map(argument -> quote(URL.matcher(argument).matches() ? Urls.redact(argument) : argument))
         .collect(Collectors.joining(" "));
   }
 
