@@ -59,16 +59,25 @@ class RemoteCallbacksTest {
   }
 
   @Test
-  void leavesARefusedRequestThatDefaultCredentialsMayAnswerToLibgit2() {
+  void reportsA401AfterARefusedRequestThatAlsoOfferedWindowsCredentialsAsAuth() {
     GitException error =
-        refusal(
-            userpass() | git2().GIT_CREDENTIAL_DEFAULT(),
-            git2().GIT_ERROR_HTTP(),
-            "too many redirects or authentication replays",
-            -1);
+        refusal(withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
 
-    assertThat(error.code()).isEqualTo(ErrorCode.GENERIC);
-    assertThat(error).hasMessageStartingWith("too many redirects or authentication replays");
+    assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+    assertThat(error).hasMessageStartingWith(OTHER_ORIGIN_URL + " asked for credentials");
+  }
+
+  @Test
+  void reportsRejectedWindowsCredentialsAsAuth() {
+    GitException unanswered =
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "too many redirects or authentication replays", -1);
+    GitException refused =
+        refusal(withDefault(), git2().GIT_ERROR_HTTP(), "too many redirects or authentication replays", -1);
+
+    for (GitException error : List.of(unanswered, refused)) {
+      assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+      assertThat(error.getCause()).hasMessageStartingWith("too many redirects or authentication replays");
+    }
   }
 
   @Test
@@ -105,17 +114,12 @@ class RemoteCallbacksTest {
   }
 
   @Test
-  void leavesARequestThatDefaultCredentialsMayAnswerToLibgit2() {
+  void reportsA401AfterAnUnansweredRequestThatAlsoOfferedWindowsCredentialsAsAuth() {
     GitException error =
-        failure(
-            URL,
-            userpass() | git2().GIT_CREDENTIAL_DEFAULT(),
-            git2().GIT_ERROR_HTTP(),
-            "request failed with status code: 500",
-            -1);
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
 
-    assertThat(error.code()).isEqualTo(ErrorCode.GENERIC);
-    assertThat(error).hasMessageStartingWith("request failed with status code: 500");
+    assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+    assertThat(error).hasMessageStartingWith(URL + " asked for credentials and none were given");
   }
 
   @Test
@@ -131,6 +135,10 @@ class RemoteCallbacksTest {
 
   private static int userpass() {
     return git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT();
+  }
+
+  private static int withDefault() {
+    return userpass() | git2().GIT_CREDENTIAL_DEFAULT();
   }
 
   private static GitException failure(String url, int allowedTypes, int errorClass, String message, int result) {

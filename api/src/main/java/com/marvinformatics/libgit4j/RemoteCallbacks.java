@@ -216,18 +216,13 @@ final class RemoteCallbacks {
         return git2().GIT_EUSER();
       }
       String challengeUrl = Native.readCStringOrNull(url);
-      boolean mayUseDefaultCredentials = (allowedCredentialTypes & git2().GIT_CREDENTIAL_DEFAULT()) != 0;
       if (options.username() == null) {
-        if (!mayUseDefaultCredentials) {
-          unansweredUrl = Urls.redact(challengeUrl);
-          urlHasPassword = Urls.hasPassword(challengeUrl);
-        }
+        unansweredUrl = Urls.redact(challengeUrl);
+        urlHasPassword = Urls.hasPassword(challengeUrl);
         return git2().GIT_PASSTHROUGH();
       }
       if (!Urls.sameOrigin(credentialUrl, challengeUrl)) {
-        if (!mayUseDefaultCredentials) {
-          refusedUrl = Urls.redact(challengeUrl);
-        }
+        refusedUrl = Urls.redact(challengeUrl);
         return git2().GIT_PASSTHROUGH();
       }
       if ((allowedCredentialTypes & git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT()) == 0) {

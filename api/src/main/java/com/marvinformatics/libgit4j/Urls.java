@@ -55,24 +55,23 @@ final class Urls {
   }
 
   static boolean hasPassword(String url) {
-    String authority = authorityOrNull(url);
-    int at = authority == null ? -1 : authority.lastIndexOf('@');
-    return at > 0 && authority.substring(0, at).indexOf(':') >= 0;
+    SplitUrl split = splitOrNull(url);
+    int at = split == null ? -1 : split.authority().lastIndexOf('@');
+    return at > 0 && split.authority().substring(0, at).indexOf(':') >= 0;
   }
 
   static String origin(String url) {
-    String authority = authorityOrNull(url);
-    int scheme = authority == null ? -1 : url.indexOf(SCHEME_END);
-    if (scheme <= 0) {
+    SplitUrl split = splitOrNull(url);
+    if (split == null || split.scheme().isEmpty()) {
       return null;
     }
-    String name = url.substring(0, scheme).toLowerCase(Locale.ROOT);
-    String rest = url.substring(scheme + SCHEME_END.length());
+    String name = split.scheme().toLowerCase(Locale.ROOT);
+    String rest = split.afterScheme();
     int at = rest.indexOf('@');
-    if (at != rest.lastIndexOf('@') || at > authority.length()) {
+    if (at != rest.lastIndexOf('@') || at > split.authority().length()) {
       return null;
     }
-    String hostPort = authority.substring(at + 1).toLowerCase(Locale.ROOT);
+    String hostPort = split.authority().substring(at + 1).toLowerCase(Locale.ROOT);
     int portColon = hostPort.lastIndexOf(':');
     boolean explicitPort = portColon > hostPort.lastIndexOf(']');
     String host = explicitPort ? hostPort.substring(0, portColon) : hostPort;
@@ -80,7 +79,9 @@ final class Urls {
     return host.isEmpty() || port < 0 ? null : name + SCHEME_END + host + ":" + port;
   }
 
-  private static String authorityOrNull(String url) {
+  private record SplitUrl(String scheme, String afterScheme, String authority) {}
+
+  private static SplitUrl splitOrNull(String url) {
     int scheme = url == null ? -1 : url.indexOf(SCHEME_END);
     if (scheme < 0) {
       return null;
@@ -90,7 +91,7 @@ final class Urls {
     while (end < rest.length() && AUTHORITY_END.indexOf(rest.charAt(end)) < 0) {
       end++;
     }
-    return rest.substring(0, end);
+    return new SplitUrl(url.substring(0, scheme), rest, rest.substring(0, end));
   }
 
   private static int parsePort(String port) {

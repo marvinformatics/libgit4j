@@ -10,6 +10,11 @@ import org.junit.jupiter.api.Test;
 class FetchOptionsTest {
 
   @Test
+  void limitsPushOptionsToTheBytesTheJavadocStates() {
+    assertThat(FetchOptions.MAX_PUSH_OPTION_BYTES).isEqualTo(65516);
+  }
+
+  @Test
   void keepsPushOptionsThatFitAPktLine() {
     String longest = "é".repeat(FetchOptions.MAX_PUSH_OPTION_BYTES / 2);
 
