@@ -569,3 +569,19 @@ Append-only. One entry per ingest, newest last.
   [#87](https://github.com/marvinformatics/libgit4j/pull/87) (name-rev, a
   port of git's `name_rev`) are in review. Agent B took over group 3
   (amend, index entries, log by path) from agent A.
+- #77's re-review came back with changes requested: tree entry names reach
+  `Files.createDirectories` unchecked, so a `..` entry escapes the temp dir,
+  and Windows-invalid names throw. Manager's decision: a tree with a `.`,
+  `..` or separator-containing component is refused with `INVALID`; a name
+  the host filesystem can't represent is skipped, so directory patterns
+  don't match under it, and this is documented. Should-fixes: a cleanup
+  failure is suppressed, never hiding the real error; a pathspec under an
+  export-ignored directory succeeds as in git. Recorded in the master plan.
+- [#87](https://github.com/marvinformatics/libgit4j/pull/87) merged as
+  014f3e5: name-rev, a port of git 2.43's `builtin/name-rev.c`, verified
+  against git across 63 objects × 9 option sets × SHA-1 and SHA-256, plus
+  the six #69 follow-ups. Name-rev is done; its should-fixes move to agent
+  B's group 3 PR.
+- From #90's review: [snapshot phase](decisions/snapshot-phase.md) cites #85
+  and #86, and [LFS module](decisions/lfs-module.md) cites the manager's
+  input on #76's re-review and #88; one stub line re-wrapped.

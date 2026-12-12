@@ -13,6 +13,8 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/78
   - https://github.com/marvinformatics/libgit4j/pull/57
   - https://github.com/OpenFeign/feign/issues/2734
+  - manager 2026-12-12 on #76's re-review
+  - https://github.com/marvinformatics/libgit4j/pull/88
 ---
 
 # LFS is an opt-in module with a Feign client, active through ServiceLoader
@@ -49,8 +51,7 @@ sources:
   [OpenFeign/feign#2734](https://github.com/OpenFeign/feign/issues/2734)
   (with [feign#220](https://github.com/OpenFeign/feign/issues/220)); Feign
   PRs #3360 and #3396 in 14.x make `Request.Body` streaming-ready.
-  `docs/lfs.md` and the over-limit error
-  link #2734.
+  `docs/lfs.md` and the over-limit error link #2734.
 - **Upload size limit** (the manager's addition): #76 checks the size, so an
   object over 2,147,483,639 bytes fails the push before any reference moves,
   with an error naming the object, its size, the limit and #2734. The limit
