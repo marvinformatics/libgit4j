@@ -65,3 +65,8 @@ Append-only. One entry per ingest, newest last.
   library's minimum macOS is pinned in the build. New page:
   [macos-latest](decisions/macos-latest.md). Also noted that aarch64 and
   arm64 are the same architecture.
+- Owner dialog: "Release 0.2.0 now (Recommended)", choosing "Cut 0.2.0 from
+  main today (write and read sides, NIO, publishing) and publish it to GitHub
+  Packages. JGit parity moves to 0.3.0." 0.2.0 is cut from `main` as it
+  stands; the JGit-parity bar and the one big release now apply to 0.3.0.
+  Listed in [conflicts.md](conflicts.md) as an amendment.

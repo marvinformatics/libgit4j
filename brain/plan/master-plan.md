@@ -74,11 +74,11 @@ wrapped yet" after #26), which `ApiCoverageTest` keeps honest.
 | Read side: `Revwalk` and `findCommit` with commit fields, status, diff (tree, index, work tree, stats, text, renames), blame, describe, notes | done | [#26](https://github.com/marvinformatics/libgit4j/pull/26) |
 | Push to a local push URL through a duplicate remote, so tracking refs update | done | [#26](https://github.com/marvinformatics/libgit4j/pull/26) |
 
-### API still to wrap (0.2.0)
+### API still to wrap (0.3.0)
 
 Grouped by libgit2 area, with the functions left. "JGit tasks" names the
 tasks from `docs/coming-from-jgit.md` ("Not supported yet") that need the
-area; those make the 0.2.0 bar. The mapping is a first cut, to refine as
+area; those make the 0.3.0 bar. The mapping is a first cut, to refine as
 each area is wrapped.
 
 | Area | Left | JGit tasks | Status |
@@ -101,7 +101,7 @@ each area is wrapped.
 | Messages, email, signatures, tree builder, rev-parse, tracing, errors, options, arrays | 28 | signed commits, amend | planned |
 | libgit2's deprecated aliases (`deprecated.h`, 67) | | | won't do |
 
-Areas with no JGit task are not needed for 0.2.0. They are the longer-term
+Areas with no JGit task are not needed for 0.3.0. They are the longer-term
 direction and stay on the tracking list.
 
 ### Delivery
@@ -127,7 +127,8 @@ direction and stay on the tracking list.
 | libgit4j-libgit2 2.0.0-rc.1-2 (native loading fallback, [#7](https://github.com/marvinformatics/libgit4j/pull/7)) | on Central, 2026-12-11 |
 | libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): must expose everything libgit2 offers; meant to be the first release that truly binds every exported symbol | open PR; Central refuses uploads until 2027-01-01 (org release size limit), so it goes to GitHub Packages first ([#19](https://github.com/marvinformatics/libgit4j/pull/19)) |
 | libgit4j 0.1.0: clone-and-checkout API | done: GitHub release `v0.1.0` on 2026-12-11, on GitHub Packages. Not on Central (usage limit until 2027-01-01) |
-| libgit4j 0.2.0: every JGit example libgit2 can do | in progress on `main` (`0.2.0-SNAPSHOT`); one big release, see [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
+| libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | being cut from `main` on 2026-12-11, to GitHub Packages; see [one big release](../decisions/one-big-release.md) |
+| libgit4j 0.3.0: every JGit example libgit2 can do | planned; the one big release, see [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 
 ## What libgit2 itself cannot do
 
@@ -153,7 +154,7 @@ Found by the tests, with libgit4j's answer:
   [redirects](../decisions/redirects-follow-libgit2.md).
 - **No ProgramData config level** in libgit2 2.0.
 
-JGit tasks with no libgit2 API, to confirm against the headers before 0.2.0
+JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
 closes: garbage collection, `git clean`, pull as one call, submodule deinit,
 archive, LFS, and serving repositories. `docs/coming-from-jgit.md` lists the
 JGit tasks libgit4j does not cover yet.

@@ -47,7 +47,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [macOS jobs may wait longer, re-run, or be merged past when GitHub has no runner](decisions/macos-runner-capacity.md)
 - [Apple Silicon CI rows run on macos-latest](decisions/macos-latest.md)
 - [Publish to Maven Central and GitHub Packages in parallel](decisions/central-and-github-packages.md)
-- [0.1.0, then the full API as one big 0.2.0](decisions/one-big-release.md)
+- [0.1.0, 0.2.0 from main, then JGit parity as one big 0.3.0](decisions/one-big-release.md)
 - [Bump PRs come from the marvinformatics GitHub App](decisions/org-bot.md)
 - [Squash-only merges, and no rewrite of main](decisions/squash-only.md)
 - [Protect main](decisions/protect-main.md)

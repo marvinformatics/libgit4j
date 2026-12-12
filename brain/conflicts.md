@@ -147,6 +147,10 @@ These extend or adjust an earlier order without contradicting it.
   now, feel free to merge if Mac failed due to lack of runners". This is a
   narrow, temporary exception the owner set on their own rule; see
   [macOS runner capacity](decisions/macos-runner-capacity.md).
+- **One big 0.2.0, then 0.2.0 now and one big 0.3.0.** Dialog, 2026-12-11:
+  "One big release", then "Release 0.2.0 now (Recommended)" ("Cut 0.2.0 from
+  main today ... JGit parity moves to 0.3.0"). The one big release still
+  holds; it moves to 0.3.0. See [one big release](decisions/one-big-release.md).
 - **Org ruleset, then per repo.** Dialog: "Try the ruleset (Recommended)";
   the free plan refused it, then 2026-12-10T14:51: "per repo it is".
 - **Document what exists, then feature complete.** Dialog, 2026-12-10:
