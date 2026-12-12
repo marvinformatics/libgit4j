@@ -43,6 +43,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Log | `git.log().add(id).not(other).call()` | `repository.revwalk().push(id).hide(other)`, then iterate |
 | Status | `git.status().call().getModified()`, `getUntracked()`, ... | `repository.statuses()`, a `Set<Status>` per path |
 | Describe a commit | `git.describe().setTarget(id).setTags(true).call()` | `repository.describe(id, new DescribeOptions().tags(true))` |
+| Name a commit | `git.nameRev().add(id).addPrefix("refs/tags/").call().get(id)` | `repository.nameRev(id, new NameRevOptions().tags(true))`, an `Optional` |
 | Notes | `git.notesAdd().setObjectId(commit).setMessage(m).call()`, `notesShow()`, `notesList()`, `notesRemove()` | `repository.note(null, author, committer, id, m, false)`, `findNote`, `notes`, `noteDelete` |
 | Diff two commits | `git.diff().setOldTree(oldIter).setNewTree(newIter).call()`, `DiffFormatter` | `repository.diffTreeToTree(old.treeId(), new.treeId(), options).deltas()`, `toText(DiffFormat.PATCH)` |
 | Diff the work tree | `git.diff().call()`, `.setCached(true)` | `repository.diffIndexToWorkTree(options)`, `diffTreeToIndex(tree, options)` |
@@ -177,7 +178,6 @@ The JGit tasks below have no libgit4j API yet; each is planned:
 - Apply a patch
 - Archive
 - Signed commits and signature verification
-- name-rev
 - LFS, as the opt-in `libgit4j-lfs` module
 
 ## Not supported

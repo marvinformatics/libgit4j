@@ -1,6 +1,7 @@
 package com.marvinformatics.libgit4j.it;
 
 import static com.marvinformatics.libgit4j.it.GitCli.git;
+import static com.marvinformatics.libgit4j.it.GitCli.gitWithInput;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -68,6 +69,41 @@ class HistoryIT {
     two = git(workTree, "rev-parse", "HEAD");
     git(workTree, "merge", "-q", "--no-ff", "-m", "merge side", "side");
     merge = git(workTree, "rev-parse", "HEAD");
+  }
+
+  @Test
+  void readsAMultiLineHeaderLikeGitCatFile() {
+    String tree = git(workTree, "rev-parse", two + "^{tree}");
+    String signed =
+        gitWithInput(
+            workTree,
+            "tree " + tree + "\nparent " + two + "\n"
+                + "author A <a@example.com> 1700000000 +0000\ncommitter C <c@example.com> 1700000000 +0000\n"
+                + "gpgsig -----BEGIN PGP SIGNATURE-----\n \n iQEz\n -----END PGP SIGNATURE-----\n"
+                + "x-custom first\n second\n\nsigned\n",
+            "hash-object", "-t", "commit", "-w", "--stdin");
+    List<String> catFile = git(workTree, "cat-file", "commit", signed).lines().toList();
+
+    try (Repository repository = Repository.open(workTree);
+        Commit commit = repository.findCommit(Oid.fromString(signed))) {
+      assertThat(commit.headerField("gpgsig")).contains(headerFromCatFile(catFile, "gpgsig"));
+      assertThat(commit.headerField("x-custom")).contains(headerFromCatFile(catFile, "x-custom"));
+      assertThat(commit.headerField("x-custom")).contains("first\nsecond");
+    }
+  }
+
+  private static String headerFromCatFile(List<String> lines, String field) {
+    List<String> value = new ArrayList<>();
+    for (String line : lines) {
+      if (line.startsWith(field + " ")) {
+        value.add(line.substring(field.length() + 1));
+      } else if (!value.isEmpty() && line.startsWith(" ")) {
+        value.add(line.substring(1));
+      } else if (!value.isEmpty()) {
+        break;
+      }
+    }
+    return String.join("\n", value);
   }
 
   @Test

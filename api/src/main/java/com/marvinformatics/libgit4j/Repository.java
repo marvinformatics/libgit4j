@@ -1448,6 +1448,25 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** {@link #nameRev(Oid, NameRevOptions)} with every reference. */
+  public Optional<String> nameRev(Oid id) {
+    return nameRev(id, new NameRevOptions());
+  }
+
+  /**
+   * {@code git name-rev <id>}: a name for a commit relative to the references that reach it, such as
+   * {@code main~2}, {@code tags/v1.0^0} or {@code feature~1^2}; empty where git prints {@code
+   * undefined}. It follows git's rules: a tag wins over any other reference, and otherwise the nearer
+   * name wins, a step to a merge's second or later parent counting as 65535 steps, with the older
+   * reference breaking a tie. libgit2 has no name-rev, so this is a port of git's walk; for an object
+   * other than a commit, it is the name of a reference that points straight at it.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no object with this id
+   */
+  public Optional<String> nameRev(Oid id, NameRevOptions options) {
+    return NameRev.name(this, id, options);
+  }
+
   private static String formatAndFree(Arena arena, MemorySegment result, DescribeOptions options) {
     MemorySegment buffer = git2().git_buf$allocate(arena);
     try {
@@ -1706,14 +1725,9 @@ public final class Repository extends NativeHandle {
     }
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
-      Path objects;
-      try {
-        Native.check(
-            git2().git_repository_item_path(buffer, requireOpenPointer(), git2().GIT_REPOSITORY_ITEM_OBJECTS()));
-        objects = Path.of(Native.readCStringOrNull(git2().git_buf$ptr(buffer)));
-      } finally {
-        git2().git_buf_dispose(buffer);
-      }
+      Native.check(
+          git2().git_repository_item_path(buffer, requireOpenPointer(), git2().GIT_REPOSITORY_ITEM_OBJECTS()));
+      Path objects = Path.of(Native.readAndDisposeGitBuf(buffer));
       MemorySegment options = git2().git_commit_graph_writer_options$allocate(arena);
       Native.check(
           git2().git_commit_graph_writer_options_init(options, git2().GIT_COMMIT_GRAPH_WRITER_OPTIONS_VERSION()));

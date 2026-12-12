@@ -1,0 +1,163 @@
+package com.marvinformatics.libgit4j.it;
+
+import static com.marvinformatics.libgit4j.it.GitCli.git;
+import static com.marvinformatics.libgit4j.it.GitCli.gitWithInput;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.marvinformatics.libgit4j.ErrorCode;
+import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.NameRevOptions;
+import com.marvinformatics.libgit4j.ObjectFormat;
+import com.marvinformatics.libgit4j.Oid;
+import com.marvinformatics.libgit4j.Repository;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+/**
+ * Names every object of a generated history with {@link Repository#nameRev} and compares each name
+ * with {@code git name-rev --name-only}. The history has branches, merges of two and three parents,
+ * clock skew, lightweight, annotated and nested tags, tags of a tree and remote-tracking branches.
+ * No two references reaching the same commits share a date: git sorts them with the platform's
+ * {@code qsort}, which breaks such ties differently on macOS and Linux.
+ */
+@BothFormats
+class NameRevIT {
+
+  private static final long EPOCH = 1_700_000_000L;
+
+  @TempDir Path scratch;
+
+  @Parameter ObjectFormat format;
+
+  private Path repository;
+  private final List<String> objects = new ArrayList<>();
+
+  @BeforeEach
+  void generateAHistory() {
+    repository = scratch.resolve("history");
+    String objectFormat = "--object-format=" + format.name().toLowerCase(Locale.ROOT);
+    git(scratch, "init", "-q", "--bare", objectFormat, repository.toString());
+    String tree = gitWithInput(repository, "", "mktree");
+    Random random = new Random(7);
+    List<String> commits = new ArrayList<>();
+    for (int i = 0; i < 60; i++) {
+      List<String> parents = new ArrayList<>();
+      if (!commits.isEmpty()) {
+        parents.add(commits.get(commits.size() - 1 - random.nextInt(Math.min(commits.size(), 4))));
+      }
+      int merged = random.nextInt(10) < 2 ? 1 + random.nextInt(2) : 0;
+      for (int j = 0; j < merged && commits.size() > 1; j++) {
+        String other = commits.get(random.nextInt(commits.size()));
+        if (!parents.contains(other)) {
+          parents.add(other);
+        }
+      }
+      long skew = random.nextInt(10) == 0 ? -2 * 86_400 : random.nextInt(3) * 3_600;
+      commits.add(commit(tree, parents, EPOCH + i * 7_200L + skew, i));
+    }
+    Map<String, String> branches = new LinkedHashMap<>();
+    branches.put("refs/heads/main", commits.getLast());
+    branches.put("refs/heads/side", commits.get(41));
+    branches.put("refs/heads/topic/a", commits.get(23));
+    branches.put("refs/remotes/origin/main", commits.get(55));
+    branches.put("refs/remotes/origin/v1", commits.get(12));
+    branches.put("refs/tags/light", commits.get(30));
+    branches.put("refs/tags/v0", commits.get(5));
+    branches.put("refs/tags/old-tree", tag("old-tree", tree, "tree", EPOCH));
+    branches.put("refs/tags/v1", tag("v1", commits.get(17), "commit", EPOCH + 50 * 7_200L));
+    branches.put("refs/tags/v2", tag("v2", commits.get(35), "commit", EPOCH + 52 * 7_200L));
+    branches.put("refs/tags/v2-again", tag("v2-again", commits.get(35), "commit", EPOCH + 51 * 7_200L));
+    String v3 = tag("v3", commits.get(48), "commit", EPOCH + 10 * 7_200L);
+    branches.put("refs/tags/v3", v3);
+    String v4 = tag("v4", commits.get(44), "commit", EPOCH + 11 * 7_200L);
+    branches.put("refs/tags/v4-nested", tag("v4-nested", v4, "tag", EPOCH + 9 * 7_200L));
+    branches.forEach((name, target) -> git(repository, "update-ref", name, target));
+    objects.addAll(commits);
+    objects.addAll(List.of(tree, v3, branches.get("refs/tags/old-tree")));
+  }
+
+  static List<List<String>> optionSets() {
+    return List.of(
+        List.of(),
+        List.of("--tags"),
+        List.of("--refs=v*"),
+        List.of("--refs=refs/heads/*"),
+        List.of("--refs=*", "--refs=origin/*"),
+        List.of("--refs=refs/tags/v*", "--refs=light"),
+        List.of("--exclude=tags/*"),
+        List.of("--tags", "--exclude=v2-*"),
+        List.of("--refs=*", "--exclude=*main"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("optionSets")
+  void namesEveryObjectLikeGitNameRev(List<String> arguments) {
+    NameRevOptions options = new NameRevOptions();
+    List<String> refs = new ArrayList<>();
+    List<String> exclude = new ArrayList<>();
+    for (String argument : arguments) {
+      if (argument.equals("--tags")) {
+        options.tags(true);
+      } else if (argument.startsWith("--refs=")) {
+        refs.add(argument.substring("--refs=".length()));
+      } else {
+        exclude.add(argument.substring("--exclude=".length()));
+      }
+    }
+    options.refs(refs).exclude(exclude);
+    List<String> expected = new ArrayList<>();
+    for (String object : objects) {
+      List<String> command = new ArrayList<>(List.of("name-rev", "--name-only"));
+      command.addAll(arguments);
+      command.add(object);
+      expected.add(git(repository, command.toArray(String[]::new)));
+    }
+
+    List<String> ours = new ArrayList<>();
+    try (Repository opened = Repository.open(repository)) {
+      for (String object : objects) {
+        ours.add(opened.nameRev(Oid.fromString(object), options).orElse("undefined"));
+      }
+    }
+
+    assertThat(ours).isEqualTo(expected).anyMatch(name -> name.contains("~"));
+  }
+
+  @Test
+  void refusesAnIdThatNamesNoObject() {
+    String missing = "1".repeat(format == ObjectFormat.SHA1 ? 40 : 64);
+
+    try (Repository opened = Repository.open(repository)) {
+      assertThatThrownBy(() -> opened.nameRev(Oid.fromString(missing)))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+  }
+
+  private String commit(String tree, List<String> parents, long time, int number) {
+    StringBuilder content = new StringBuilder("tree " + tree + "\n");
+    parents.forEach(parent -> content.append("parent ").append(parent).append('\n'));
+    content.append("author A <a@example.com> ").append(time).append(" +0000\n");
+    content.append("committer C <c@example.com> ").append(time).append(" +0000\n\n");
+    content.append("commit ").append(number).append('\n');
+    return gitWithInput(repository, content.toString(), "hash-object", "-t", "commit", "-w", "--stdin");
+  }
+
+  private String tag(String name, String object, String type, long time) {
+    String content =
+        "object " + object + "\ntype " + type + "\ntag " + name + "\ntagger T <t@example.com> " + time + " +0000\n\n"
+            + name + "\n";
+    return gitWithInput(repository, content, "hash-object", "-t", "tag", "-w", "--stdin");
+  }
+}

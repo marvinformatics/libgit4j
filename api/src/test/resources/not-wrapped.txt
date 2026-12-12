@@ -63,8 +63,8 @@ git_commit_graph_open # not wrapped yet
 git_commit_graph_open_options_init # not wrapped yet
 git_commit_lookup_prefix # not wrapped yet
 git_commit_owner # not wrapped yet
-git_commit_time # not wrapped yet; Commit.committer().when() holds the time and its offset
-git_commit_time_offset # not wrapped yet; Commit.committer().when() holds the time and its offset
+git_commit_time # Commit.committer().when() holds the time and its offset
+git_commit_time_offset # Commit.committer().when() holds the time and its offset
 git_commitarray_dispose # not wrapped yet
 git_commitbuilder_add_header # not wrapped yet
 git_config_add_backend # not wrapped yet
