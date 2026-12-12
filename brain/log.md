@@ -1,6 +1,6 @@
 # Log
 
-Append-only. One entry per ingest, newest last.
+Append-only.  One entry per ingest, newest last.
 
 ## 2026-12-11
 
