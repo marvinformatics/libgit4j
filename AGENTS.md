@@ -38,7 +38,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Unit tests: `mvnw test`. Run it before every commit.
 - Integration tests are named `*IT` and run only with `mvnw clean install -Pdev`, never with `mvnw test`.
 - Every image, download and action is pinned by version and sha256, digest or commit SHA; no `latest`, no `curl | sh`. The one exception, by the owner's decision: the Apple Silicon macOS rows run on `macos-latest`, while `libgit2/build.sh` pins the dylib's minimum macOS with `CMAKE_OSX_DEPLOYMENT_TARGET`.
-- CI test rows build offline (`-o`) from the Maven wrapper and repository caches that the `warm-up` job fills through `.github/actions/setup-build`; of the build and test jobs, only the warm-up talks to Maven Central and GitHub Packages (with the job's `GITHUB_TOKEN`), and only for what the saved caches lack; the publish and snapshot deploy jobs resolve online. Only `main` saves caches; elsewhere the warm-up packs what it fetched into a run artifact for the test rows.
+- CI test rows, the snapshot deploys and the release build run Maven offline (`-o`) from the Maven wrapper and repository caches that the `warm-up` job fills through `.github/actions/setup-build`, `-Prelease` plugins included; only the warm-up resolves from Maven Central and GitHub Packages (with the job's `GITHUB_TOKEN`), and only for what the saved caches lack. A `deploy:deploy-file` step is online only to upload. Only `main` saves caches; elsewhere the warm-up packs what it fetched into a run artifact for the other jobs.
 
 ## API rules
 

@@ -99,9 +99,10 @@ GitHub's runners share addresses, so CI asks Central only what it must:
   files at most, and nothing it saves helps any other run.
 - After an upload, `publish-to-central.sh` checks once a minute whether
   Central serves the version.
-- Test rows build offline. The warm-up reaches Central only when the saved
-  dependency cache misses: it restores the nearest saved repository and
-  fetches the difference.
+- Test rows, the snapshot deploys and the release build run Maven offline;
+  `deploy:deploy-file` goes online only to upload. The warm-up reaches Central
+  only when the saved dependency cache misses: it restores the nearest saved
+  repository and fetches the difference.
 - A 429 is not a failure yet. Every request to Central or GitHub Packages goes
   through `registry_curl` (`.github/scripts/registry-curl.sh`), curl with
   `--retry 8 --retry-max-time 300`. curl treats 429, 408 and 5xx as

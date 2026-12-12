@@ -8,6 +8,8 @@ on:
         value: ${{ jobs.libgit2.outputs.version }}
       published:
         value: ${{ jobs.libgit2.outputs.published }}
+      dependency-assembled:
+        value: ${{ jobs.libgit2.outputs.dependency-assembled }}
 
 permissions:
   contents: read
