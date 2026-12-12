@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -128,7 +129,7 @@ public final class RmCommand {
       for (Path directory = file.getParent(); !directory.equals(workTree); directory = directory.getParent()) {
         Files.delete(directory);
       }
-    } catch (DirectoryNotEmptyException stillHoldsOtherFiles) {
+    } catch (DirectoryNotEmptyException | NoSuchFileException stillHoldsOtherFilesOrAlreadyGone) {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

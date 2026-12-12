@@ -1,5 +1,10 @@
 package com.marvinformatics.libgit4j;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -71,7 +76,11 @@ public final class CommitCommand {
    * @throws GitException {@link ErrorCode#UNCHANGED} if the commit would change nothing and {@link
    *     #allowEmpty()} is not set; {@link ErrorCode#INVALID} if the message is empty after clean-up;
    *     {@link ErrorCode#UNBORN_BRANCH} to amend a branch with no commits; {@link ErrorCode#NOT_FOUND}
-   *     if no identity is set or configured
+   *     if no identity is set or configured; {@link ErrorCode#LOCKED} if {@code index.lock} exists,
+   *     before any commit is made, as {@code git commit} refuses. If {@link #all()} still cannot
+   *     write the index once the commit is made, such as when another process takes the lock in
+   *     between, the exception says {@code commit <id> was made but the index was not updated}, and
+   *     the index on disk stays as it was
    */
   public CommitResult call() {
     Repository repository = git.repo();
@@ -94,6 +103,7 @@ public final class CommitCommand {
       throw Git.error(ErrorCode.INVALID, ErrorClass.MERGE, "You are in the middle of a merge -- cannot amend.");
     }
     List<Signature> authorAndCommitter = git.authorAndCommitter();
+    requireIndexUnlocked(repository);
     try (Index index = repository.index()) {
       if (!options.isAll()) {
         return commit(repository, index, head, signer, cleaned, merging, authorAndCommitter);
@@ -101,12 +111,36 @@ public final class CommitCommand {
       try {
         index.updateAll(List.of());
         CommitResult result = commit(repository, index, head, signer, cleaned, merging, authorAndCommitter);
-        index.write();
+        writeAfterCommitting(index, result);
         return result;
       } catch (RuntimeException | Error failure) {
         Failures.cleanUpAfter(failure, () -> index.read(true));
         throw failure;
       }
+    }
+  }
+
+  private static void requireIndexUnlocked(Repository repository) {
+    Path lock = repository.gitDir().resolve("index.lock");
+    try {
+      Files.delete(Files.createFile(lock));
+    } catch (FileAlreadyExistsException locked) {
+      throw Git.error(
+          ErrorCode.LOCKED,
+          ErrorClass.INDEX,
+          "Unable to create '" + lock + "': File exists. Another git process seems to be running in this repository");
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void writeAfterCommitting(Index index, CommitResult result) {
+    try {
+      index.write();
+    } catch (GitException e) {
+      throw Git.error(
+          e.code(), ErrorClass.INDEX, "commit " + result.id() + " was made but the index was not updated: "
+              + e.getMessage());
     }
   }
 

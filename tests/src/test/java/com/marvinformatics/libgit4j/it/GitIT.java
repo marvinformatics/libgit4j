@@ -437,6 +437,70 @@ class GitIT {
   }
 
   @Test
+  void refusesToCommitAllWhileTheIndexIsLockedLikeGit() throws IOException {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      Oid before = git.head();
+      Files.writeString(work.resolve("README"), "changed\n");
+      Path lock = Files.writeString(work.resolve(".git").resolve("index.lock"), "");
+
+      assertThatThrownBy(() -> git.commit().all().message("locked").call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.LOCKED))
+          .hasMessageContaining("index.lock': File exists.");
+      assertThatThrownBy(() -> git.commit().allowEmpty().message("locked").call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.LOCKED));
+
+      assertThat(git.head()).isEqualTo(before);
+      assertThat(lock).exists();
+      Files.delete(lock);
+    }
+    assertThat(git(work, "status", "--porcelain")).isEqualTo(" M README");
+  }
+
+  @Test
+  void removesFilesWhoseDirectoriesAreAlreadyGoneLikeGitRm() throws IOException {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      Files.createDirectories(work.resolve("dir"));
+      Files.writeString(work.resolve("dir").resolve("a.txt"), "a\n");
+      Files.createDirectories(work.resolve("sub"));
+      Files.writeString(work.resolve("sub").resolve("f"), "f\n");
+      git.addAll();
+      git.commit("dir and sub");
+      for (Path file : List.of(work.resolve("dir").resolve("a.txt"), work.resolve("dir"),
+          work.resolve("sub").resolve("f"), work.resolve("sub"))) {
+        Files.delete(file);
+      }
+
+      assertThat(git.rm().recursive().paths("dir").call().removed()).containsExactly("dir/a.txt");
+      assertThat(git.rm().paths("sub/f").call().removed()).containsExactly("sub/f");
+    }
+    assertThat(git(work, "status", "--porcelain")).isEqualTo("D  dir/a.txt\nD  sub/f");
+  }
+
+  @Test
+  void pushesATagByItsShortNameAndRefusesACommitIdLikeGitPushWithReferencesOnly() {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).withConfigs(pushUrl()).clone(server.url("origin.git"), work)) {
+      git.commit().allowEmpty().message("release").call();
+      git(work, "tag", "v1.0");
+
+      PushResult pushed = git.push(new PushOptions().refspecs("v1.0"));
+
+      assertThat(pushed.updates()).singleElement()
+          .satisfies(update -> assertThat(update.destinationRefname()).isEqualTo("refs/tags/v1.0"));
+      assertThat(git(origin, "rev-parse", "refs/tags/v1.0")).isEqualTo(git.head().toString());
+      assertThat(git(origin, "rev-parse", "main")).isNotEqualTo(git.head().toString());
+      assertThatThrownBy(() -> git.push(new PushOptions().refspecs(git.head() + ":main")))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+          .hasMessageStartingWith("src refspec '" + git.head() + "' does not match any");
+      assertThatThrownBy(() -> git.push(new PushOptions().refspecs("origin/main:copy")))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+          .hasMessageStartingWith("The destination you provided is not a full refname");
+    }
+  }
+
+  @Test
   void refusesToPullFromALocalBranchUpstream() {
     Path work = scratch.resolve("work");
     try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {

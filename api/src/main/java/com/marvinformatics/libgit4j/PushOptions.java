@@ -22,10 +22,15 @@ public final class PushOptions {
   }
 
   /**
-   * {@code <refspec>...}, such as {@code main}, {@code main:release} or {@code refs/tags/v1}; a
-   * name without {@code refs/} is a branch, and a leading {@code +}, as in {@code +main:release},
-   * forces that refspec alone. {@code HEAD} pushes the current branch under its own name, and
-   * {@code HEAD:main} pushes the commit HEAD points to, detached or not.
+   * {@code <refspec>...}, such as {@code main}, {@code main:release}, {@code v1.0} or {@code
+   * refs/tags/v1}. A source without {@code refs/} is found as git finds it: {@code refs/<name>},
+   * then a tag, then a branch, then a remote-tracking branch. A destination without {@code refs/} is
+   * a tag when the source is a tag and a branch when it is a branch or {@code HEAD}; for any other
+   * source it must be a full name, as git requires. A leading {@code +}, as in {@code
+   * +main:release}, forces that refspec alone. {@code HEAD} pushes the current branch under its own
+   * name, and {@code HEAD:main} pushes the commit HEAD points to, detached or not. Unlike git, a
+   * source must be a reference: a commit id or a revision expression such as {@code main~1} fails
+   * with {@link ErrorCode#INVALID}.
    */
   public PushOptions refspecs(String... refspecs) {
     this.refspecs.addAll(List.of(refspecs));

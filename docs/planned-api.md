@@ -159,7 +159,7 @@ the network commands run at once.
 | `add()`, `add(pathspecs...)`, `addAll()` | `git add`, `git add -A` | `AddResult` |
 | `rm()`, `rm(paths...)` | `git rm`; `rm().recursive()` is `-r`, needed for a directory | `RmResult`: `removed()` |
 | `commit()`, `commit(message[, CommitOptions])` | `git commit` | `CommitResult`: `id()`, `branch()`, `summary()`, `filesChanged()`; `all()`, `signed()`, `signOff()`, `amend()`, `allowEmpty()`, `author(signature)` |
-| `push()`, `push(PushOptions)` | `git push` | `PushResult`: `url()`, `updates()`; `PushOptions`: `remote(name)`, `refspecs(...)`, `force()`, `fetchOptions(options)` |
+| `push()`, `push(PushOptions)` | `git push` | `PushResult`: `url()`, `updates()`; `PushOptions`: `remote(name)`, `refspecs(...)`, `force()`, `fetchOptions(options)`; short names resolve as git resolves them (tags, then branches); a commit id or revision expression as the source fails with `INVALID` |
 | `fetch()` | `git fetch` | `FetchResult`: `url()`, `updates()` |
 | `pull()` | `git pull` | `PullResult`: `outcome()`, `fetch()`, `head()` |
 | `status()` | `git status` | `StatusResult`: `staged()`, `unstaged()`, `untracked()`, `conflicted()` |

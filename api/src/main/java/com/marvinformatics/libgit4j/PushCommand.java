@@ -70,14 +70,43 @@ final class PushCommand {
     if (colon < 0 && refspec.equals("HEAD")) {
       return "HEAD:" + git.currentBranch("push");
     }
+    String source = colon < 0 ? refspec : refspec.substring(0, colon);
+    String fullSource = source.isEmpty() || source.equals("HEAD") ? source : referenceNamed(source);
     if (colon < 0) {
-      String name = fullName(refspec);
-      return name + ":" + name;
+      return fullSource + ":" + fullSource;
     }
-    return fullName(refspec.substring(0, colon)) + ":" + fullName(refspec.substring(colon + 1));
+    return fullSource + ":" + fullDestination(refspec.substring(colon + 1), fullSource);
   }
 
-  private static String fullName(String name) {
-    return name.isEmpty() || name.equals("HEAD") || name.startsWith("refs/") ? name : "refs/heads/" + name;
+  private String referenceNamed(String source) {
+    try (Reference reference = git.repo().resolveReferenceFromShortName(source)) {
+      return reference.name();
+    } catch (GitException notAReference) {
+      if (notAReference.code() != ErrorCode.NOT_FOUND && notAReference.code() != ErrorCode.INVALID_SPEC) {
+        throw notAReference;
+      }
+      throw Git.error(
+          ErrorCode.INVALID,
+          ErrorClass.REFERENCE,
+          "src refspec '" + source + "' does not match any branch, tag or other reference; push takes"
+              + " reference names, not commit ids or revision expressions");
+    }
+  }
+
+  private static String fullDestination(String destination, String source) {
+    if (destination.isEmpty() || destination.equals("HEAD") || destination.startsWith("refs/")) {
+      return destination;
+    }
+    if (source.startsWith("refs/tags/")) {
+      return "refs/tags/" + destination;
+    }
+    if (source.isEmpty() || source.equals("HEAD") || source.startsWith("refs/heads/")) {
+      return "refs/heads/" + destination;
+    }
+    throw Git.error(
+        ErrorCode.INVALID,
+        ErrorClass.REFERENCE,
+        "The destination you provided is not a full refname (i.e., starting with \"refs/\"): '" + destination
+            + "' for the source '" + source + "'");
   }
 }
