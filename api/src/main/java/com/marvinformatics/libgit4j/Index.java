@@ -163,8 +163,9 @@ public final class Index extends NativeHandle {
   }
 
   /**
-   * Drops the conflict stages of one path, as resolving it does; stage the resolved file with {@link
-   * #addPath} too. A path without conflict stages is left alone.
+   * Drops the conflict stages of one path without staging anything, so the path leaves the index. To
+   * resolve a conflict with the work tree's file, {@link #addPath} alone is enough: it replaces the
+   * stages. A path without conflict stages is left alone.
    *
    * @throws GitException {@link ErrorCode#NOT_FOUND} if the index has no entry for the path at all
    */

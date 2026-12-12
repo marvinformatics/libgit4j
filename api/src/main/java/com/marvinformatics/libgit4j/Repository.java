@@ -733,6 +733,97 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** {@link #cherrypick(Oid, CherrypickOptions)} with default options. */
+  public void cherrypick(Oid commit) {
+    cherrypick(commit, new CherrypickOptions());
+  }
+
+  /**
+   * {@code git cherry-pick --no-commit <commit>}: applies the changes {@code commit} made to HEAD's
+   * index and work tree, leaving conflicts in the index, and records {@code CHERRY_PICK_HEAD} and the
+   * commit's message in {@code MERGE_MSG}. Commit the result, then call {@link #stateCleanup}.
+   *
+   * @throws GitException {@link ErrorCode#CONFLICT} if local changes are in the way, {@link
+   *     ErrorCode#GENERIC} for a merge commit without {@link CherrypickOptions#mainline}
+   */
+  public void cherrypick(Oid commit, CherrypickOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_cherrypick(
+              requireOpenPointer(),
+              lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value()),
+              options.toNative(arena)));
+    }
+  }
+
+  /**
+   * Cherry-picks {@code commit} onto {@code ours} in memory, touching neither HEAD, the index nor the
+   * work tree; {@link Index#writeTreeTo} writes the result.
+   *
+   * @param mainline for a merge commit, the 1-based parent whose side to keep; else {@code 0}
+   * @throws IllegalArgumentException if {@code mainline} is negative
+   */
+  public Index cherrypickCommit(Oid commit, Oid ours, int mainline, MergeOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_cherrypick_commit(
+              out,
+              requireOpenPointer(),
+              lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value()),
+              lookupFreedWith(arena, ours, ObjectType.COMMIT.libgit2Value()),
+              Mainline.check(mainline),
+              options.toNative(arena)));
+      return new Index(Native.readPointer(out), this);
+    }
+  }
+
+  /** {@link #revert(Oid, RevertOptions)} with default options. */
+  public void revert(Oid commit) {
+    revert(commit, new RevertOptions());
+  }
+
+  /**
+   * {@code git revert --no-commit <commit>}: applies the reverse of {@code commit}'s changes to
+   * HEAD's index and work tree, leaving conflicts in the index, and records {@code REVERT_HEAD} and a
+   * {@code Revert "<summary>"} message in {@code MERGE_MSG}. Commit the result, then call {@link
+   * #stateCleanup}.
+   *
+   * @throws GitException {@link ErrorCode#CONFLICT} if local changes are in the way, {@link
+   *     ErrorCode#GENERIC} for a merge commit without {@link RevertOptions#mainline}
+   */
+  public void revert(Oid commit, RevertOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_revert(
+              requireOpenPointer(),
+              lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value()),
+              options.toNative(arena)));
+    }
+  }
+
+  /**
+   * Reverts {@code commit} on top of {@code ours} in memory, touching neither HEAD, the index nor the
+   * work tree; {@link Index#writeTreeTo} writes the result.
+   *
+   * @param mainline for a merge commit, the 1-based parent to go back to; else {@code 0}
+   * @throws IllegalArgumentException if {@code mainline} is negative
+   */
+  public Index revertCommit(Oid commit, Oid ours, int mainline, MergeOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_revert_commit(
+              out,
+              requireOpenPointer(),
+              lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value()),
+              lookupFreedWith(arena, ours, ObjectType.COMMIT.libgit2Value()),
+              Mainline.check(mainline),
+              options.toNative(arena)));
+      return new Index(Native.readPointer(out), this);
+    }
+  }
+
   /** The operation in progress, such as {@link RepositoryState#MERGE} after a conflicted merge. */
   public RepositoryState state() {
     return RepositoryState.fromLibgit2(Native.check(git2().git_repository_state(requireOpenPointer())));

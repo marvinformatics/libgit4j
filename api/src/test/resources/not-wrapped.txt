@@ -44,10 +44,7 @@ git_buf_grow # deprecated in libgit2 (deprecated.h)
 git_buf_is_binary # deprecated in libgit2 (deprecated.h)
 git_buf_set # deprecated in libgit2 (deprecated.h)
 git_checkout_init_options # deprecated in libgit2 (deprecated.h)
-git_cherrypick # not wrapped yet
-git_cherrypick_commit # not wrapped yet
 git_cherrypick_init_options # deprecated in libgit2 (deprecated.h)
-git_cherrypick_options_init # not wrapped yet
 git_clone_init_options # deprecated in libgit2 (deprecated.h)
 git_commit_amend # not wrapped yet
 git_commit_amend_from_stage # not wrapped yet
@@ -597,10 +594,7 @@ git_repository_submodule_cache_all # not wrapped yet
 git_repository_submodule_cache_clear # not wrapped yet
 git_repository_wrap_odb # not wrapped yet
 git_reset_from_annotated # not wrapped yet
-git_revert # not wrapped yet
-git_revert_commit # not wrapped yet
 git_revert_init_options # deprecated in libgit2 (deprecated.h)
-git_revert_options_init # not wrapped yet
 git_revparse # not wrapped yet
 git_revparse_ext # not wrapped yet
 git_revwalk_add_hide_cb # not wrapped yet
