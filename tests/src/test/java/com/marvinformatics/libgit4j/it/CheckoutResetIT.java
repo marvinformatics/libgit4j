@@ -72,7 +72,7 @@ class CheckoutResetIT {
     }
 
     assertThat(workTree.resolve("a.txt")).hasContent("two");
-    assertThat(git(workTree, "status", "--porcelain")).isEqualTo("M b.txt");
+    assertThat(git(workTree, "status", "--porcelain")).isEqualTo(" M b.txt");
   }
 
   @Test
@@ -86,7 +86,7 @@ class CheckoutResetIT {
     }
 
     assertThat(workTree.resolve("untracked.txt")).doesNotExist();
-    assertThat(git(workTree, "status", "--porcelain", "--ignored").lines()).containsExactly("M b.txt", "!! build.log");
+    assertThat(git(workTree, "status", "--porcelain", "--ignored").lines()).containsExactly(" M b.txt", "!! build.log");
   }
 
   @Test
@@ -107,7 +107,7 @@ class CheckoutResetIT {
     Files.delete(workTree.resolve("b.txt"));
 
     try (Repository repository = Repository.open(workTree)) {
-      repository.checkoutHead(new CheckoutOptions());
+      repository.checkoutHead();
       assertThat(workTree.resolve("b.txt")).doesNotExist();
 
       repository.checkoutHead(new CheckoutOptions().recreateMissing(true));
@@ -123,7 +123,7 @@ class CheckoutResetIT {
 
     try (Repository repository = Repository.open(workTree)) {
       repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of("*.txt")).disablePathspecMatch(true));
-      assertThat(git(workTree, "status", "--porcelain").lines()).containsExactly("M a.txt", " M b.txt");
+      assertThat(git(workTree, "status", "--porcelain").lines()).containsExactly(" M a.txt", " M b.txt");
 
       repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of("*.txt")));
     }
@@ -187,7 +187,7 @@ class CheckoutResetIT {
     reset(ResetType.MIXED);
 
     assertThat(git(workTree, "rev-parse", "HEAD")).isEqualTo(first.toString());
-    assertThat(git(workTree, "status", "--porcelain")).isEqualTo("M a.txt");
+    assertThat(git(workTree, "status", "--porcelain")).isEqualTo(" M a.txt");
   }
 
   @Test
@@ -209,7 +209,7 @@ class CheckoutResetIT {
       repository.resetDefault(head, List.of("a.txt"));
     }
 
-    assertThat(git(workTree, "status", "--porcelain")).isEqualTo("M a.txt");
+    assertThat(git(workTree, "status", "--porcelain")).isEqualTo(" M a.txt");
     assertThat(workTree.resolve("a.txt")).hasContent("staged");
   }
 

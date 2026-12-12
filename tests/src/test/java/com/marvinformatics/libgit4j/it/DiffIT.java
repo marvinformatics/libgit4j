@@ -92,7 +92,7 @@ class DiffIT {
       assertThat(diff.stats()).isEqualTo(new DiffStats(5, 23, 22));
     }
     assertThat(git(workTree, "diff", "--shortstat", "--no-renames", first, second))
-        .isEqualTo("5 files changed, 23 insertions(+), 22 deletions(-)");
+        .isEqualTo(" 5 files changed, 23 insertions(+), 22 deletions(-)");
   }
 
   @Test
