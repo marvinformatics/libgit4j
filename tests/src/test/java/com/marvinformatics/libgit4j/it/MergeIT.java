@@ -92,6 +92,8 @@ class MergeIT {
       git(workTree, "reset", "-q", "--hard", base.toString());
       assertThat(repository.mergeAnalysis(List.of(main)).analysis())
           .containsExactlyInAnyOrder(MergeAnalysis.FASTFORWARD, MergeAnalysis.NORMAL);
+      git(workTree, "config", "merge.ff", "false");
+      assertThat(repository.mergeAnalysis(List.of(main)).preference()).isEqualTo(MergePreference.NO_FASTFORWARD);
     }
   }
 
@@ -108,6 +110,7 @@ class MergeIT {
       assertThat(fromId.id()).isEqualTo(base);
       assertThat(fromId.refName()).isEmpty();
       assertThat(fromFetchHead.id()).isEqualTo(base);
+      assertThat(fromFetchHead.refName()).contains("main");
       assertThatThrownBy(() -> repository.annotatedCommitFromRevspec("missing"))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
     }
@@ -218,6 +221,9 @@ class MergeIT {
       assertThatThrownBy(() -> repository.mergeAnalysis(List.of()))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("A merge needs at least one commit to merge");
+      assertThatThrownBy(() -> repository.merge(List.of(), new MergeOptions(), new CheckoutOptions()))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("A merge needs at least one commit to merge");
     }
   }
 
@@ -289,6 +295,22 @@ class MergeIT {
             repository.mergeTrees(tree(base.toString()), tree("main"), tree("clean"), new MergeOptions())) {
       Oid tree = merged.writeTreeTo(repository);
       assertThat(git(workTree, "show", tree + ":file.txt")).isEqualTo("ours\ntwo\nTHREE");
+    }
+  }
+
+  @Test
+  void mergesUnrelatedTreesWithoutABase() throws IOException {
+    git(workTree, "switch", "-q", "--orphan", "unrelated");
+    write("new.txt", "new\n");
+    commitAll("unrelated");
+    git(workTree, "switch", "-q", "main");
+
+    try (Repository repository = Repository.open(workTree);
+        Index merged = repository.mergeTrees(null, tree("main"), tree("unrelated"), new MergeOptions())) {
+      assertThat(merged.hasConflicts()).isFalse();
+      assertThat(merged.writeTreeTo(repository))
+          .hasToString(
+              git(workTree, "merge-tree", "--write-tree", "--allow-unrelated-histories", "main", "unrelated"));
     }
   }
 

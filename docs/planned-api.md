@@ -77,7 +77,9 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `findAnnotatedCommit(oid)`, `annotatedCommitFromRef(ref)`, `annotatedCommitFromRevspec(spec)`, `annotatedCommitFromFetchHead(branch, url, oid)` | | An `AnnotatedCommit`: a commit plus how it was named, for merges |
 | `mergeAnalysis(theirs)`, `mergeAnalysisForRef(ref, theirs)` | | A `MergeAnalysisResult`: `UP_TO_DATE`, `FASTFORWARD`, `NORMAL` or `UNBORN`, and the `merge.ff` `MergePreference` |
 | `merge(theirs, MergeOptions, CheckoutOptions)` | `git merge --no-commit --no-ff` | Merge into the index and work tree, writing `MERGE_HEAD` and `MERGE_MSG`; conflicts stay in the index |
-| `mergeCommits(ours, theirs, MergeOptions)`, `mergeTrees(base, ours, theirs, MergeOptions)` | `git merge-tree --write-tree` | Merge in memory into a new `Index`; `index.writeTreeTo(repository)` writes the result |
+| `mergeCommits(ours, theirs, MergeOptions)`, `mergeTrees(base, ours, theirs, MergeOptions)` | `git merge-tree --write-tree` | Merge in memory into a new `Index`; `index.writeTreeTo(repository)` writes the result. A `null` base merges unrelated trees |
+| `cherrypick(commit, CherrypickOptions)`, `revert(commit, RevertOptions)` | `git cherry-pick --no-commit`, `git revert --no-commit` | Apply a commit, or its reverse, to the index and work tree, writing `CHERRY_PICK_HEAD` or `REVERT_HEAD` and `MERGE_MSG`; conflicts stay in the index |
+| `cherrypickCommit(commit, ours, mainline, MergeOptions)`, `revertCommit(commit, ours, mainline, MergeOptions)` | | The same in memory, onto the commit `ours`, into a new `Index` |
 | `state()`, `stateCleanup()`, `message()`, `messageRemove()` | `git status`, `git merge --abort` minus the reset | The `RepositoryState`; remove `MERGE_HEAD` and friends; read or remove `MERGE_MSG` |
 | `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
 | `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
@@ -186,6 +188,13 @@ Like `git merge` by default: renames are detected and conflicts recorded.
 `findRenames(false)` is `-X no-renames`; `failOnConflict(true)` stops at the
 first conflict with `MERGE_CONFLICT`; `fileFavor(FileFavor.OURS)`, `THEIRS`
 or `UNION` settles overlapping changes instead of recording a conflict.
+
+## CherrypickOptions and RevertOptions
+
+Like `git cherry-pick --no-commit` and `git revert --no-commit` by default.
+`mainline(n)` is `-m n`, needed for a merge commit; `mergeOptions` and
+`checkoutOptions` take the `MergeOptions` and `CheckoutOptions` above. Local
+changes to a file the commit touches fail with `CONFLICT`, as git refuses them.
 
 ## Signature
 
