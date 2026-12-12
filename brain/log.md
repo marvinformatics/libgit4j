@@ -518,3 +518,11 @@ Append-only. One entry per ingest, newest last.
 - [#69](https://github.com/marvinformatics/libgit4j/pull/69) merged as
   723c6a7: show a commit, children and the tags a branch reaches, and
   commit-graph file writing are done in the master plan. #72 is still open.
+- From #84's review: the master plan's "API wrapped so far" gains a #69 row,
+  and two long lines are re-wrapped.
+- Statuses: #72's re-review came back with changes requested: deinit can
+  crash the JVM on a value-less submodule config key (libgit2's regex on a
+  NULL value), and it empties an uncloned submodule folder where git
+  refuses. [#77](https://github.com/marvinformatics/libgit4j/pull/77),
+  archive, came back with changes requested: attributes must come from the
+  archived tree only, not the index or work tree. Agent B is fixing both.
