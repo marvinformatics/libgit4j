@@ -8,8 +8,10 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
 
 /** Checks that the home directory, where SSH keys and known hosts are read, is set and reset. */
+@Isolated
 class HomeDirectoryTest {
 
   @TempDir Path directory;

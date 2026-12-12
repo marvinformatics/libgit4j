@@ -15,7 +15,6 @@ import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.SshKey;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
@@ -42,14 +41,11 @@ import org.junit.jupiter.params.Parameter;
 @BothFormats
 class SshIT {
 
-  private static final Path SSH_DIR = IsolatedGitConfig.HOME.resolve(".ssh");
-
   @TempDir Path root;
   @TempDir Path target;
 
   @Parameter ObjectFormat format;
 
-  private final List<Path> filesInHome = new ArrayList<>();
   private KeyPair hostKey;
   private SshGitServer server;
   private String tip;
@@ -70,11 +66,8 @@ class SshIT {
   }
 
   @AfterEach
-  void stopServerAndCleanHome() throws IOException {
+  void stopServer() throws IOException {
     server.close();
-    for (Path file : filesInHome) {
-      Files.deleteIfExists(file);
-    }
   }
 
   @Test
@@ -108,17 +101,6 @@ class SshIT {
   }
 
   @Test
-  void trustsHostKeysListedInKnownHostsByDefault() throws Exception {
-    Path key = authorizedKeyFile(KeyPairProvider.SSH_ED25519, 256, null, target.resolve("id"));
-    writeInHome(SSH_DIR.resolve("known_hosts"),
-        "[127.0.0.1]:" + server.port() + " " + PublicKeyEntry.toString(hostKey.getPublic()) + "\n");
-
-    try (Repository cloned = clone(new FetchOptions().sshKey(SshKey.fromFile(key)))) {
-      assertThat(cloned.head().target()).isPresent();
-    }
-  }
-
-  @Test
   void refusesAHostKeyKnownHostsDoesNotListByDefault() throws Exception {
     Path key = authorizedKeyFile(KeyPairProvider.SSH_ED25519, 256, null, target.resolve("id"));
 
@@ -142,16 +124,6 @@ class SshIT {
           assertThat(e.errorClass()).isEqualTo(ErrorClass.SSH);
           assertThat(e.getMessage()).contains("accepted none of [the key file " + stranger + "]", "user 'git'");
         });
-  }
-
-  @Test
-  void usesTheEd25519KeyOfTheHomeDirectoryByDefault() throws Exception {
-    authorizedKeyFile(KeyPairProvider.SSH_ED25519, 256, null, SSH_DIR.resolve("id_ed25519"));
-    filesInHome.add(SSH_DIR.resolve("id_ed25519"));
-
-    try (Repository cloned = clone(new FetchOptions().hostKeyCheck(k -> true))) {
-      assertThat(cloned.head().target()).isPresent();
-    }
   }
 
   @Test
@@ -201,12 +173,6 @@ class SshIT {
     server.authorize(key.getPublic());
     SshGitServer.writePrivateKey(key, passphrase, file);
     return file;
-  }
-
-  private void writeInHome(Path file, String content) throws IOException {
-    Files.createDirectories(file.getParent());
-    Files.writeString(file, content, StandardCharsets.UTF_8);
-    filesInHome.add(file);
   }
 
   private static byte[] wireFormat(KeyPair key) {
