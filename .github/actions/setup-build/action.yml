@@ -259,7 +259,7 @@ runs:
           parts+=(wrapper)
         fi
         printf '%s\n' "${parts[@]}" > "${PACK}/contents"
-        (cd ~/.m2 && find "${parts[@]}" -type f -newer "${PACK}/restored" -print0 | tar --null -T - -cf -) > "${PACK}/m2.tar"
+        (cd ~/.m2 && find "${parts[@]}" -type f -cnewer "${PACK}/restored" -print0 | tar --null -T - -cf -) > "${PACK}/m2.tar"
         rm "${PACK}/restored"
         echo "Packed $(tar -tf - < "${PACK}/m2.tar" | wc -l) files on top of ${DEPS_BASE_KEY:-no saved dependency cache}"
 
