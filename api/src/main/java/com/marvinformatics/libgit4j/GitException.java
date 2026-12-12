@@ -91,12 +91,16 @@ public class GitException extends RuntimeException {
     if (httpStatus.isPresent()) {
       return httpStatus.getAsInt() == TOO_MANY_REQUESTS || httpStatus.getAsInt() >= FIRST_SERVER_ERROR;
     }
-    String message = Objects.toString(detail, "");
+    String message = detail();
     return message.contains("EOF") || message.toLowerCase(Locale.ROOT).contains("connection");
   }
 
+  String detail() {
+    return Objects.toString(detail, "");
+  }
+
   OptionalInt httpStatus() {
-    Matcher status = HTTP_STATUS.matcher(Objects.toString(detail, ""));
+    Matcher status = HTTP_STATUS.matcher(detail());
     return status.find() ? OptionalInt.of(Integer.parseInt(status.group(1))) : OptionalInt.empty();
   }
 }

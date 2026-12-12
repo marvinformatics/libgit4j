@@ -1,6 +1,7 @@
 package com.marvinformatics.libgit4j.it;
 
 import static com.marvinformatics.libgit4j.it.GitCli.git;
+import static com.marvinformatics.libgit4j.it.GitCli.gitWithInput;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -217,10 +218,8 @@ class TreeIT {
     }
   }
 
-  private void cacheInfo(String mode, String content, String path) throws IOException {
-    Path staged = Files.createTempFile(workTree.getParent(), "blob", ".tmp");
-    Files.writeString(staged, content);
-    String id = git(workTree, "hash-object", "-w", staged.toString());
+  private void cacheInfo(String mode, String content, String path) {
+    String id = gitWithInput(workTree, content, "hash-object", "-w", "--stdin");
     git(workTree, "update-index", "--add", "--cacheinfo", mode + "," + id + "," + path);
   }
 

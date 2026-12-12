@@ -6,6 +6,8 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.stream.LongStream;
 
@@ -89,8 +91,8 @@ public final class Tree extends NativeHandle {
    *     throws one
    */
   public void walk(TreeWalkMode mode, BiFunction<String, TreeEntry, TreeWalkResult> visitor) {
-    Throwable[] failure = new Throwable[1];
-    boolean[] aborted = new boolean[1];
+    AtomicReference<Throwable> failure = new AtomicReference<>();
+    AtomicBoolean aborted = new AtomicBoolean();
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment callback =
           git2().git_treewalk_cb$allocate(
@@ -98,23 +100,24 @@ public final class Tree extends NativeHandle {
                 try {
                   TreeWalkResult result =
                       visitor.apply(Native.readCStringOrNull(root), TreeEntry.fromNative(entry));
-                  aborted[0] = result == TreeWalkResult.ABORT;
+                  aborted.set(result == TreeWalkResult.ABORT);
                   return switch (result) {
                     case OK -> 0;
                     case SKIP -> 1;
                     case ABORT -> git2().GIT_EUSER();
                   };
                 } catch (Throwable e) {
-                  failure[0] = e;
+                  failure.set(e);
                   return git2().GIT_EUSER();
                 }
               },
               arena);
       int result = git2().git_tree_walk(requireOpenPointer(), mode.libgit2Value(), callback, MemorySegment.NULL);
-      if (failure[0] != null) {
-        throw new GitException(ErrorCode.USER, ErrorClass.CALLBACK, "a callback failed: " + failure[0], failure[0]);
+      if (failure.get() != null) {
+        throw new GitException(
+            ErrorCode.USER, ErrorClass.CALLBACK, "a callback failed: " + failure.get(), failure.get());
       }
-      if (!aborted[0]) {
+      if (!aborted.get()) {
         Native.check(result);
       }
     }

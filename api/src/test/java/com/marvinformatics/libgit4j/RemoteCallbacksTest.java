@@ -25,16 +25,16 @@ class RemoteCallbacksTest {
   @Test
   void keepsLibgit2sErrorAsTheCauseOfAnAuthFailure() {
     GitException error =
-        failure(URL, userpass(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+        failure(URL, userpass(), git2().GIT_ERROR_HTTP(), UNAUTHORIZED, -1);
 
     assertThat(error.getCause())
         .isInstanceOf(GitException.class)
-        .hasMessageStartingWith("request failed with status code: 401");
+        .hasMessageStartingWith(UNAUTHORIZED);
   }
 
   @Test
   void reportsAnAuthenticationFailureAfterARefusedOriginAsAuth() {
-    GitException fromHttp = refusal(userpass(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+    GitException fromHttp = refusal(userpass(), git2().GIT_ERROR_HTTP(), UNAUTHORIZED, -1);
     GitException fromResult =
         refusal(userpass(), git2().GIT_ERROR_HTTP(), "remote authentication required", git2().GIT_EAUTH());
 
@@ -62,7 +62,7 @@ class RemoteCallbacksTest {
   @Test
   void reportsA401AfterARefusedRequestThatAlsoOfferedWindowsCredentialsAsAuth() {
     GitException error =
-        refusal(withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+        refusal(withDefault(), git2().GIT_ERROR_HTTP(), UNAUTHORIZED, -1);
 
     assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
     assertThat(error).hasMessageStartingWith(OTHER_ORIGIN_URL + " asked for credentials");
@@ -121,7 +121,7 @@ class RemoteCallbacksTest {
   @Test
   void reportsAnHttpFailureAfterAnUnansweredRequestAsAuth() {
     GitException error =
-        failure(URL, userpass(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+        failure(URL, userpass(), git2().GIT_ERROR_HTTP(), UNAUTHORIZED, -1);
 
     assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
     assertThat(error.errorClass()).isEqualTo(ErrorClass.HTTP);
@@ -154,7 +154,7 @@ class RemoteCallbacksTest {
   @Test
   void reportsA401AfterAnUnansweredRequestThatAlsoOfferedWindowsCredentialsAsAuth() {
     GitException error =
-        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), UNAUTHORIZED, -1);
 
     assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
     assertThat(error).hasMessageStartingWith(URL + " asked for credentials and none were given");
@@ -201,6 +201,16 @@ class RemoteCallbacksTest {
   }
 
   @Test
+  void reportsNtlmFailuresFromTheNetworkLayerAsAuth() {
+    for (String message :
+        List.of("ntlm authentication failed: invalid credentials", "ntlm challenge failed: bad challenge")) {
+      assertThat(failure(URL, withDefault(), git2().GIT_ERROR_NET(), message, -1).code())
+          .as(message)
+          .isEqualTo(ErrorCode.AUTH);
+    }
+  }
+
+  @Test
   void keepsLibgit2sErrorAsTheCauseOfRejectedCredentials() {
     GitException error =
         failure(
@@ -209,6 +219,7 @@ class RemoteCallbacksTest {
             URL,
             userpass(),
             2,
+            git2().GIT_EAUTH(),
             git2().GIT_ERROR_HTTP(),
             "unexpected authentication failure",
             git2().GIT_EAUTH());
@@ -229,12 +240,14 @@ class RemoteCallbacksTest {
   }
 
   private static GitException failure(String url, int allowedTypes, int errorClass, String message, int result) {
-    return failure(new FetchOptions(), url, url, allowedTypes, 1, errorClass, message, result);
+    return failure(
+        new FetchOptions(), url, url, allowedTypes, 1, git2().GIT_PASSTHROUGH(), errorClass, message, result);
   }
 
   private static GitException refusal(int allowedTypes, int errorClass, String message, int result) {
     FetchOptions credentials = new FetchOptions().credentials("user", "secret");
-    return failure(credentials, URL, OTHER_ORIGIN_URL, allowedTypes, 1, errorClass, message, result);
+    return failure(
+        credentials, URL, OTHER_ORIGIN_URL, allowedTypes, 1, git2().GIT_PASSTHROUGH(), errorClass, message, result);
   }
 
   private static GitException failure(
@@ -243,6 +256,7 @@ class RemoteCallbacksTest {
       String challengeUrl,
       int allowedTypes,
       int challenges,
+      int lastAnswer,
       int errorClass,
       String message,
       int result) {
@@ -268,7 +282,6 @@ class RemoteCallbacksTest {
                       if (answer == 0) {
                         git2().git_credential_free(credential.get(ADDRESS, 0));
                       }
-                      int lastAnswer = challenges == 1 ? git2().GIT_PASSTHROUGH() : git2().GIT_EAUTH();
                       assertThat(answer).isEqualTo(challenge < challenges ? 0 : lastAnswer);
                     }
                     git2().git_error_set_str(errorClass, arena.allocateFrom(message));

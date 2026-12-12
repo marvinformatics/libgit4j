@@ -1,6 +1,7 @@
 package com.marvinformatics.libgit4j.it;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -47,6 +48,10 @@ final class GitCli {
   }
 
   static String git(Path workDir, String... args) {
+    return gitWithInput(workDir, "", args);
+  }
+
+  static String gitWithInput(Path workDir, String input, String... args) {
     List<String> command = new ArrayList<>();
     command.add("git");
     command.addAll(List.of(args));
@@ -55,6 +60,9 @@ final class GitCli {
     builder.redirectErrorStream(true);
     try {
       Process process = builder.start();
+      try (OutputStream stdin = process.getOutputStream()) {
+        stdin.write(input.getBytes(StandardCharsets.UTF_8));
+      }
       String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
       int exit = process.waitFor();
       if (exit != 0) {

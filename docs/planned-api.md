@@ -462,11 +462,12 @@ with `AUTH` instead of asking again. Without credentials, a server that asks
 for them fails the operation with `AUTH` on every platform, naming the
 redacted URL; any later failure that is not about authentication keeps its own
 code. Here a failure is about authentication when libgit2 returns `GIT_EAUTH`,
-or when its error class is `HTTP` and its message either names status 401 or
-407, or is one of libgit2's authentication messages, such as "too many
-redirects or authentication replays" or "server requires authentication that
-we do not support". Any other HTTP failure, such as an unexpected content type
-or redirect, keeps its own code.
+or when its error class is `HTTP` and its message names status 401 or 407, or
+when its class is `HTTP` or `NET` and its message is one of libgit2's
+authentication messages, such as "too many redirects or authentication
+replays", "server requires authentication that we do not support" or "ntlm
+authentication failed". Any other HTTP failure, such as an unexpected content
+type or redirect, keeps its own code.
 
 On Windows, a server that offers NTLM or Negotiate may still accept the user's
 Windows credentials. libgit2 tries them on its own, for Local Machine, Intranet
