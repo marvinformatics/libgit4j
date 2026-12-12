@@ -127,15 +127,21 @@ per cache key saves the cache. The root AGENTS.md's rule becomes "only a
 job's cache-fill step talks to Maven Central and GitHub Packages", and the
 "less then 10 seconds on a follow up" order now applies to that step on a
 warm cache. The reason: a macOS row today waits for a runner twice. Agent
-A does it in [#125](https://github.com/marvinformatics/libgit4j/pull/125),
-the first speed-up PR.
+A did it in [#125](https://github.com/marvinformatics/libgit4j/pull/125),
+merged as 6759b43: on `main` the x86_64 row of each OS saves its cache,
+and each libgit2 native key is saved per classifier.
 
 The rest of the design, the manager's, open to the owner's override:
 
-- Maven builds modules in parallel, with `-T` in `.mvn/maven.config`.
-- JUnit runs tests concurrently in every module. Shared state is fixed
-  with per-test resources or `@ResourceLock`/`@Isolated`, never with
-  retries or disabled tests.
+- Maven modules: #125 runs Maven without `-T`, because the reactor is a
+  chain and parallel modules measured no gain. This departs from the
+  owner's "threads on maven modules", and the manager has been told.
+- JUnit runs tests concurrently in every module (#125). Tests that touch
+  process-wide state live in small `@Isolated` classes, and named locks
+  serialize the filter-temp and "shout" filter cases, never retries or
+  disabled tests.
+- [#126](https://github.com/marvinformatics/libgit4j/pull/126), merged as
+  71b7bb6, builds the test fixtures with `git fast-import`.
 - Who and when: agent A, all parts together, as the top priority before
   anything else ("Make faster build top priority.", then "Do PR speed up
   first"). The speed-up PRs merge in order, #125, #126, then #127, before

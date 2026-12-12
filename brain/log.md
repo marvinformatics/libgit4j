@@ -1049,3 +1049,15 @@ Append-only. One entry per ingest, newest last.
   #126, then #127, before #116, #110 and #111.
   [Full suite on main](decisions/full-suite-on-main.md) and the faster-build
   and facade master-plan rows say so.
+- Manager: #126 merged as 71b7bb6 (fast-import fixtures), then #125 as
+  6759b43: parallel JUnit with process-wide tests in small `@Isolated`
+  classes and named locks for the filter-temp and "shout" filter cases; no
+  warm-up jobs, `setup-build` restoring the cache and filling a miss as
+  each job's first step, then `-o`; on `main` the x86_64 row of each OS
+  saves, plus each libgit2 native key per classifier; `GitHttpBackend`
+  waits for every backend and refuses late requests with 503; no Maven
+  `-T`, since the reactor is a chain (measured). The last departs from the
+  owner's "threads on maven modules"; the manager is told.
+  [CI and caching](concepts/ci-and-caching.md) drops the warm-up jobs,
+  `cache: require`, the pack artifacts and "ci needs the warm-up". The
+  faster-build row has #125 and #126 done, #127 next.
