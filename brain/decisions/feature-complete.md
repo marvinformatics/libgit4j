@@ -1,8 +1,9 @@
 ---
 type: decision
 title: The API's bar is JGit feature parity for now; the bindings expose everything
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
+  - owner dialog 2026-12-12 "Full JGit parity first (Recommended)"
   - owner 2026-12-11T15:32
   - owner 2026-12-11T16:44
   - owner dialog 2026-12-11 on the feature-complete yardstick
@@ -24,6 +25,10 @@ sources:
 - Dialog, 2026-12-11, asked which order wins: "`libgit4j-libgit2
   2.0.0-rc.1-3` must expose everything libgit2 offers. libgit4j for now, is
   good enough with jgit feature parity"
+- Dialog, 2026-12-12, asked whether 0.3.0 ships after the areas the manager
+  had called "the JGit-parity list" or once every JGit task libgit2 can do
+  works: "Full JGit parity first (Recommended)". See
+  [conflicts.md](../conflicts.md).
 
 ## Decision
 
