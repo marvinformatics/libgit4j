@@ -665,3 +665,19 @@ Append-only. One entry per ingest, newest last.
   names as unrepresentable.
 - [#100](https://github.com/marvinformatics/libgit4j/pull/100), #95's
   follow-ups, is open. Agent B has started group 5 with apply.
+- Statuses: [#100](https://github.com/marvinformatics/libgit4j/pull/100)
+  (#95's follow-ups) is in review;
+  [#101](https://github.com/marvinformatics/libgit4j/pull/101) (apply),
+  [#102](https://github.com/marvinformatics/libgit4j/pull/102) (archive
+  follow-ups: ZIP64 byte for byte with git, blobs over 2 GiB in chunks,
+  `core.bigFileThreshold` streaming, `Config.getLong`) and
+  [#103](https://github.com/marvinformatics/libgit4j/pull/103) (signed
+  commits) are open.
+- Manager's decision on #103: the signature header defaults to the object
+  format, `gpgsig` or `gpgsig-sha256`, as git does. It departs from
+  libgit2's and git2-rs's `gpgsig` default, because with that a SHA-256
+  commit fails `git verify-commit`. No keys in the library; tests use
+  ed25519 SSH signing.
+- Manager's decision on interactive rebase: squash and fixup through
+  `git_rebase_options.commit_create_cb`, reword and edit through existing
+  calls; no reorder, drop or exec. Agent B is on it.
