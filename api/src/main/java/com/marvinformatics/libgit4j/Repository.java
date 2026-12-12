@@ -9,8 +9,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A git repository opened through libgit2 ({@code git_repository}, git2-rs {@code Repository}).
@@ -838,9 +840,8 @@ public final class Repository extends NativeHandle {
   /**
    * {@code git rebase --merge --onto <onto> <upstream> <branch>}: plans to replay the commits of
    * {@code branch} that {@code upstream} lacks onto {@code onto}, leaving merge commits out as git
-   * does, and, unless {@linkplain
-   * RebaseOptions#inMemory in memory}, checks out {@code onto} and writes {@code .git/rebase-merge}.
-   * Drive the returned {@link Rebase} to apply them.
+   * does, and, unless {@linkplain RebaseOptions#inMemory in memory}, checks out {@code onto} and
+   * writes {@code .git/rebase-merge}. Drive the returned {@link Rebase} to apply them.
    *
    * @param branch the branch to rebase, or {@code null} for HEAD
    * @param upstream the commits to leave out, or {@code null} to replay all of {@code branch}
@@ -896,6 +897,120 @@ public final class Repository extends NativeHandle {
 
   private static MemorySegment pointerOrNull(AnnotatedCommit commit) {
     return commit == null ? MemorySegment.NULL : commit.requireOpenPointer();
+  }
+
+  /** {@link #stashSave(Signature, StashSaveOptions)} with default options: {@code git stash}. */
+  public Optional<Oid> stashSave(Signature stasher) {
+    return stashSave(stasher, new StashSaveOptions());
+  }
+
+  /**
+   * {@code git stash push}: saves local changes as a stash commit, {@code stash@{0}}, and resets them
+   * away as the options say.
+   *
+   * @param stasher who stashed, recorded as the stash commit's author and committer
+   * @return the stash commit; empty when there is nothing to stash, as {@code git stash} reports "No
+   *     local changes to save"
+   * @throws GitException {@link ErrorCode#UNBORN_BRANCH} before the first commit
+   */
+  public Optional<Oid> stashSave(Signature stasher, StashSaveOptions options) {
+    Objects.requireNonNull(stasher, "stasher");
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment id = git2().git_oid$allocate(arena);
+      int result = git2().git_stash_save_with_opts(id, requireOpenPointer(), options.toNative(arena, stasher));
+      if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
+        return Optional.empty();
+      }
+      Native.check(result);
+      options.resetStashedPaths(this);
+      return Optional.of(Native.toOidOrNull(id));
+    }
+  }
+
+  /** {@link #stashApply(int, StashApplyOptions)} with default options: {@code git stash apply}. */
+  public void stashApply(int index) {
+    stashApply(index, new StashApplyOptions());
+  }
+
+  /**
+   * {@code git stash apply stash@{<index>}}: brings the stashed changes back, keeping the stash.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such stash, {@link
+   *     ErrorCode#UNCOMMITTED} if the index has staged changes, {@link ErrorCode#CONFLICT} if local
+   *     changes are in the way or, with {@link StashApplyOptions#reinstateIndex}, the index cannot be
+   *     restored; the index and work tree are then left as they were
+   */
+  public void stashApply(int index, StashApplyOptions options) {
+    applyStash(index, options, (repository, position, nativeOptions) ->
+        git2().git_stash_apply(repository, position, nativeOptions));
+  }
+
+  /** {@link #stashPop(int, StashApplyOptions)} with default options: {@code git stash pop}. */
+  public void stashPop(int index) {
+    stashPop(index, new StashApplyOptions());
+  }
+
+  /**
+   * {@code git stash pop stash@{<index>}}: {@link #stashApply}, then drops the stash if it applied
+   * cleanly.
+   *
+   * @throws GitException as {@link #stashApply(int, StashApplyOptions)}; the stash is then kept
+   */
+  public void stashPop(int index, StashApplyOptions options) {
+    applyStash(index, options, (repository, position, nativeOptions) ->
+        git2().git_stash_pop(repository, position, nativeOptions));
+  }
+
+  private interface StashApplyCall {
+    int apply(MemorySegment repository, long index, MemorySegment options);
+  }
+
+  private void applyStash(int index, StashApplyOptions options, StashApplyCall call) {
+    AtomicReference<Throwable> failure = new AtomicReference<>();
+    try (Arena arena = Arena.ofConfined()) {
+      int result = call.apply(requireOpenPointer(), stashIndex(index), options.toNative(arena, failure));
+      Throwable thrown = failure.get();
+      if (thrown instanceof RuntimeException runtime) {
+        throw runtime;
+      }
+      if (thrown instanceof Error error) {
+        throw error;
+      }
+      Native.check(result);
+    }
+  }
+
+  /**
+   * {@code git stash drop stash@{<index>}}: deletes the stash; the ones after it move up by one.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such stash
+   */
+  public void stashDrop(int index) {
+    Native.check(git2().git_stash_drop(requireOpenPointer(), stashIndex(index)));
+  }
+
+  /** {@code git stash list}: the stashes, newest first. */
+  public List<StashEntry> stashes() {
+    List<StashEntry> stashes = new ArrayList<>();
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment callback =
+          git2().git_stash_cb$allocate(
+              (index, message, id, payload) -> {
+                stashes.add(
+                    new StashEntry((int) index, Native.readCStringOrNull(message), Native.toOidOrNull(id)));
+                return 0;
+              },
+              arena);
+      Native.check(git2().git_stash_foreach(requireOpenPointer(), callback, MemorySegment.NULL));
+    }
+    return List.copyOf(stashes);
+  }
+
+  private static long stashIndex(int index) {
+    if (index < 0) {
+      throw new IllegalArgumentException("A stash index counts from 0, not " + index);
+    }
+    return index;
   }
 
   /** The operation in progress, such as {@link RepositoryState#MERGE} after a conflicted merge. */
