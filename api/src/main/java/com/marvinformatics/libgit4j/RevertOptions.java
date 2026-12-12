@@ -17,8 +17,8 @@ public final class RevertOptions {
   private CheckoutOptions checkoutOptions = new CheckoutOptions();
 
   /**
-   * {@code -m <parent>}: for a merge commit, the 1-based number of the parent to go back to; {@code
-   * 0}, the default, for a commit that is not a merge.
+   * {@code -m <parent>}: for a merge commit, the 1-based parent the change is reverted relative to;
+   * {@code 0}, the default, for a commit that is not a merge.
    *
    * @throws IllegalArgumentException if {@code parent} is negative
    */

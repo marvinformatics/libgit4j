@@ -135,6 +135,9 @@ class CherryPickRevertIT {
     try (Repository repository = Repository.open(workTree)) {
       assertThatThrownBy(() -> repository.cherrypick(changeOne, new CherrypickOptions()))
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT));
+      assertThatThrownBy(() -> repository.cherrypick(
+              changeOne, new CherrypickOptions().checkoutOptions(new CheckoutOptions().force(true))))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT));
 
       assertThat(repository.state()).isEqualTo(RepositoryState.CLEAN);
     }
@@ -152,6 +155,11 @@ class CherryPickRevertIT {
       assertThatThrownBy(() -> new CherrypickOptions().mainline(-1))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("mainline must be 0, or a 1-based parent number, not -1");
+      Oid missing = Oid.fromString("0".repeat(merge.toString().length()));
+      assertThatThrownBy(() -> repository.cherrypickCommit(missing, missing, -1, new MergeOptions()))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> repository.revertCommit(missing, missing, -1, new MergeOptions()))
+          .isInstanceOf(IllegalArgumentException.class);
 
       repository.cherrypick(merge, new CherrypickOptions().mainline(1));
     }
