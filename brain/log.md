@@ -577,3 +577,8 @@ Append-only. One entry per ingest, newest last.
   don't match under it, and this is documented. Should-fixes: a cleanup
   failure is suppressed, never hiding the real error; a pathspec under an
   export-ignored directory succeeds as in git. Recorded in the master plan.
+- [#87](https://github.com/marvinformatics/libgit4j/pull/87) merged as
+  014f3e5: name-rev, a port of git 2.43's `builtin/name-rev.c`, verified
+  against git across 63 objects × 9 option sets × SHA-1 and SHA-256, plus
+  the six #69 follow-ups. Name-rev is done; its should-fixes move to agent
+  B's group 3 PR.
