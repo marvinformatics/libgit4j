@@ -389,7 +389,8 @@ with `AUTH` instead of asking again. Without credentials, a server that asks
 for them fails the operation with `AUTH` on every platform, naming the
 redacted URL; any later failure that is not about authentication keeps its own
 code. Here a failure is about authentication when libgit2 returns `GIT_EAUTH`
-or its error class is `HTTP`.
+or its error class is `HTTP` and the failure is not transient (see
+`isTransientNetworkFailure()`).
 
 On Windows, a server that offers NTLM or Negotiate may still accept the user's
 Windows credentials. libgit2 tries them on its own, for Local Machine, Intranet
@@ -397,9 +398,8 @@ and Trusted zone hosts only. If the server rejects them, libgit2 replays the
 request until it gives up with "too many redirects or authentication replays",
 and the operation fails with `AUTH`; the cause carries libgit2's message. The
 same holds for a request from another origin. If the server accepts them and
-the operation later fails with another HTTP-class error, such as a 500, that
-failure is reported as `AUTH` too, again with libgit2's error as the cause.
-Also on Windows, a server that offers only authentication schemes libgit2 does
+the operation later fails with a transient HTTP status, such as a 429 or a 500,
+that failure keeps its own error and stays retryable. Also on Windows, a server that offers only authentication schemes libgit2 does
 not know fails with `GENERIC`, because libgit2 rejects it before asking
 libgit4j.
 

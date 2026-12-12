@@ -105,7 +105,9 @@ final class RemoteCallbacks {
           false);
     }
     GitException error = Native.lastError(result);
-    boolean authenticationFailed = result == git2().GIT_EAUTH() || error.errorClass() == ErrorClass.HTTP;
+    boolean authenticationFailed =
+        result == git2().GIT_EAUTH()
+            || (error.errorClass() == ErrorClass.HTTP && !error.isTransientNetworkFailure());
     if (refusedUrl != null && authenticationFailed) {
       String origin = Urls.origin(credentialUrl);
       throw new GitException(

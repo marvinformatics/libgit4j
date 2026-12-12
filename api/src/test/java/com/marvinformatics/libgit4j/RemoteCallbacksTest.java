@@ -68,6 +68,21 @@ class RemoteCallbacksTest {
   }
 
   @Test
+  void keepsATransientHttpFailureAfterAcceptedWindowsCredentialsRetryable() {
+    GitException unanswered =
+        failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 500", -1);
+    GitException refused =
+        refusal(withDefault(), git2().GIT_ERROR_HTTP(), "request failed with status code: 500", -1);
+
+    for (GitException error : List.of(unanswered, refused)) {
+      assertThat(error.code()).isEqualTo(ErrorCode.GENERIC);
+      assertThat(error.errorClass()).isEqualTo(ErrorClass.HTTP);
+      assertThat(error.isTransientNetworkFailure()).isTrue();
+      assertThat(error).hasMessageStartingWith("request failed with status code: 500");
+    }
+  }
+
+  @Test
   void reportsRejectedWindowsCredentialsAsAuth() {
     GitException unanswered =
         failure(URL, withDefault(), git2().GIT_ERROR_HTTP(), "too many redirects or authentication replays", -1);

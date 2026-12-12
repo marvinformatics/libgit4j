@@ -10,8 +10,13 @@ import org.junit.jupiter.api.Test;
 class FetchOptionsTest {
 
   @Test
-  void limitsPushOptionsToTheBytesTheJavadocStates() {
-    assertThat(FetchOptions.MAX_PUSH_OPTION_BYTES).isEqualTo(65516);
+  void acceptsAPushOptionOfExactlyTheDocumented65516Bytes() {
+    String longest = "x".repeat(65516);
+
+    assertThat(new FetchOptions().pushOptions(List.of(longest)).pushOptions()).containsExactly(longest);
+    assertThatThrownBy(() -> new FetchOptions().pushOptions(List.of(longest + "x")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("A push option is at most 65516 UTF-8 bytes, not 65517");
   }
 
   @Test
