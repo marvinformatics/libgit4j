@@ -36,6 +36,7 @@ final class PullCommand {
       url = Urls.anonymize(remote.url());
     }
     Oid theirs = repository.referenceNameToId(repository.branchUpstreamName(branch));
+    git.reloadIndex();
     try (AnnotatedCommit fetched = repository.annotatedCommitFromFetchHead(upstream, url, theirs)) {
       Set<MergeAnalysis> analysis = repository.mergeAnalysis(List.of(fetched)).analysis();
       if (analysis.contains(MergeAnalysis.UP_TO_DATE)) {

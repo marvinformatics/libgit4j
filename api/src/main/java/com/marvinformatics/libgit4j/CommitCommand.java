@@ -104,7 +104,7 @@ public final class CommitCommand {
     }
     List<Signature> authorAndCommitter = git.authorAndCommitter();
     requireIndexUnlocked(repository);
-    try (Index index = repository.index()) {
+    try (Index index = git.index()) {
       if (!options.isAll()) {
         return commit(repository, index, head, signer, cleaned, merging, authorAndCommitter);
       }

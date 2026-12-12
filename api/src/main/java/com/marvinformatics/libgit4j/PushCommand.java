@@ -21,7 +21,9 @@ final class PushCommand {
     if (refspecs.isEmpty()) {
       String branch = git.currentBranch("push");
       String destination = branch;
-      if (remoteName == null && git.hasUpstream(branch)) {
+      boolean toUpstreamRemote = git.hasUpstream(branch)
+          && (remoteName == null || remoteName.equals(git.upstreamRemote(branch)));
+      if (toUpstreamRemote) {
         remoteName = git.upstreamRemote(branch);
         destination = git.upstreamMerge(branch);
         if (!destination.equals(branch)) {

@@ -44,7 +44,7 @@ public final class AddCommand {
     if (pathspecs.isEmpty() && !all && !update) {
       throw new IllegalStateException("Nothing specified, nothing added.");
     }
-    try (Index index = git.repo().index()) {
+    try (Index index = git.index()) {
       if (update) {
         index.updateAll(pathspecs);
       } else {

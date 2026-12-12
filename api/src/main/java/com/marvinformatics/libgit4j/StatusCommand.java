@@ -35,6 +35,7 @@ public final class StatusCommand {
 
   /** Compares HEAD, the index and the working tree. */
   public StatusResult call() {
+    git.reloadIndex();
     List<StatusEntry> entries = git.repo().statuses(
         new StatusOptions().pathspecs(pathspecs).includeUntracked(untracked).includeIgnored(ignored));
     List<String> arguments = new ArrayList<>(List.of("status"));

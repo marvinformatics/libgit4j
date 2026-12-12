@@ -15,7 +15,11 @@ public final class PushOptions {
   private boolean force;
   private FetchOptions fetchOptions;
 
-  /** {@code <remote>}: pushes there, the current branch under its own name unless refspecs are given. */
+  /**
+   * {@code <remote>}: pushes there, the current branch under its own name unless refspecs are given.
+   * When it is the remote the branch tracks, the upstream must have the branch's name, as {@code
+   * push.default=simple} requires.
+   */
   public PushOptions remote(String remote) {
     this.remote = Objects.requireNonNull(remote, "remote");
     return this;

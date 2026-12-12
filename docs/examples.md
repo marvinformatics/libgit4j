@@ -117,6 +117,11 @@ try (Git git = Git.local().clone(url, directory, new CloneOptions().revision(com
 references, objects, remotes and every option libgit2 has. The `Git` owns it,
 so never close it yourself. The sections below use it directly.
 
+Like git, each `Git` command reads `.git/index` from disk first, so what
+another process such as the git CLI staged is kept. Changes made through
+`repo().index()` but not written with `write()` are dropped when the file
+changed on disk.
+
 ### Init and open
 
 <!-- DocsExamplesIT#initARepository -->

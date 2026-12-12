@@ -44,7 +44,7 @@ public final class RmCommand {
   /**
    * Removes the matching files from the index and, unless {@link #cached()}, from the working tree
    * with the directories that leaves empty. A file already deleted from the working tree is removed
-   * from the index, as {@code rm f; git rm f} does.
+   * from the index even with staged changes, as {@code rm f; git rm f} does.
    *
    * @throws IllegalArgumentException if no paths are given
    * @throws GitException {@link ErrorCode#NOT_FOUND} if they match no tracked file; {@link
@@ -63,9 +63,10 @@ public final class RmCommand {
     Path workTree = repository.workTree().orElseThrow(
         () -> Git.error(
             ErrorCode.BARE_REPO, ErrorClass.REPOSITORY, "this operation must be run in a work tree"));
+    git.reloadIndex();
     if (!cached) {
       repository.statuses(new StatusOptions().pathspecs(pathspecs).includeUntracked(false)).stream()
-          .filter(entry -> !entry.status().equals(Set.of(Status.WORKTREE_DELETED)))
+          .filter(entry -> !entry.status().contains(Status.WORKTREE_DELETED))
           .findFirst()
           .ifPresent(changed -> {
             throw Git.error(

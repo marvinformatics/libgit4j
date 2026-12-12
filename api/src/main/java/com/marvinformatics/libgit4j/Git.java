@@ -23,6 +23,10 @@ import java.util.function.Supplier;
  * until its {@code call()}; the forms with arguments, such as {@link #commit(String)}, run at once.
  * Every command returns a {@link GitResult} that tells what it did as git would. Use a {@code Git} on
  * one thread at a time.
+ *
+ * <p>Like git, each command reads {@code .git/index} from disk first, so what another process such
+ * as the git CLI staged is kept. Changes made through {@code repo().index()} but not written with
+ * {@link Index#write()} are dropped when the file changed on disk.
  */
 public final class Git implements AutoCloseable {
 
@@ -284,6 +288,19 @@ public final class Git implements AutoCloseable {
     }
     Signature configured = repository.signatureFromConfig();
     return List.of(configured, configured);
+  }
+
+  /** The repository's index as {@code .git/index} holds it now, as git reads it for each command. */
+  Index index() {
+    reloadIndex();
+    return repository.index();
+  }
+
+  /** Re-reads {@code .git/index} into the repository's shared index if another process changed it. */
+  void reloadIndex() {
+    try (Index index = repository.index()) {
+      index.read(false);
+    }
   }
 
   Optional<Oid> headCommit() {

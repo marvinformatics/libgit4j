@@ -17,6 +17,7 @@ final class SubmoduleUpdateCommand {
 
   SubmoduleUpdateResult call() {
     List<SubmoduleUpdateResult.Update> updates = new ArrayList<>();
+    git.reloadIndex();
     for (Submodule submodule : git.submodules()) {
       submodule.update(git.fetchOptions());
       Oid checkedOut = submodule.workTreeId().orElseThrow();

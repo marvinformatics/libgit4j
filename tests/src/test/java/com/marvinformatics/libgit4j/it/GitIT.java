@@ -477,6 +477,56 @@ class GitIT {
   }
 
   @Test
+  void keepsWhatAnotherProcessStagedBetweenCommandsLikeGit() throws IOException {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      Files.writeString(work.resolve("a.txt"), "a\n");
+      git.add("a.txt");
+      git.commit("a");
+      Files.writeString(work.resolve("b.txt"), "b\n");
+      git(work, "add", "b.txt");
+      Files.writeString(work.resolve("c.txt"), "c\n");
+      git.add("c.txt");
+      Files.writeString(work.resolve("d.txt"), "d\n");
+      git(work, "add", "d.txt");
+      git.commit("b, c and d");
+      Files.writeString(work.resolve("e.txt"), "e\n");
+      git(work, "add", "e.txt");
+
+      assertThat(git.status().call().staged()).containsExactly("e.txt");
+    }
+    assertThat(git(work, "ls-tree", "--name-only", "HEAD")).isEqualTo("README\na.txt\nb.txt\nc.txt\nd.txt");
+    assertThat(git(work, "status", "--porcelain")).isEqualTo("A  e.txt");
+  }
+
+  @Test
+  void removesAFileWithStagedChangesOnceDeletedFromTheWorkTreeLikeGitRm() throws IOException {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      Files.writeString(work.resolve("README"), "staged\n");
+      git.add("README");
+      Files.delete(work.resolve("README"));
+
+      assertThat(git.rm().paths("README").call().removed()).containsExactly("README");
+    }
+    assertThat(git(work, "status", "--porcelain")).isEqualTo("D  README");
+  }
+
+  @Test
+  void refusesToPushToTheNamedUpstreamRemoteUnderAnotherNameLikeGitPushSimple() {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).withConfigs(pushUrl()).clone(server.url("origin.git"), work)) {
+      git(work, "checkout", "-q", "-b", "topic", "--track", "origin/main");
+      git.commit().allowEmpty().message("on topic").call();
+
+      assertThatThrownBy(() -> git.push(new PushOptions().remote("origin")))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+          .hasMessageStartingWith("The upstream branch of your current branch does not match");
+    }
+    assertThat(git(origin, "branch", "--list", "topic")).isEmpty();
+  }
+
+  @Test
   void removesFilesWhoseDirectoriesAreAlreadyGoneLikeGitRm() throws IOException {
     Path work = scratch.resolve("work");
     try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
