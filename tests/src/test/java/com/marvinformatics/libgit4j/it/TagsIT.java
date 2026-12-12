@@ -17,7 +17,9 @@ import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Signature;
 import com.marvinformatics.libgit4j.Tag;
 import com.marvinformatics.libgit4j.TreeBuilder;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -81,8 +83,8 @@ class TagsIT {
       assertThat(tag.targetId()).isEqualTo(a);
       assertThat(tag.targetType()).isEqualTo(ObjectType.COMMIT);
       assertThat(target.id()).isEqualTo(a);
-      String format = "--format=%(objectname) %(object) %(taggername) %(contents)";
-      assertThat(git(directory, "for-each-ref", format, "refs/tags/v1.0"))
+      String fields = "--format=%(objectname) %(object) %(taggername) %(contents)";
+      assertThat(git(directory, "for-each-ref", fields, "refs/tags/v1.0"))
           .isEqualTo(annotated + " " + a + " Tagger First release");
     }
   }
@@ -109,6 +111,19 @@ class TagsIT {
         assertThat(tag.name()).isEqualTo("v2.0");
         assertThat(tag.targetId()).isEqualTo(b);
       }
+    }
+  }
+
+  @Test
+  void readsATagWithoutTaggerOrMessageAsEmpty(@TempDir Path scratch) throws IOException {
+    Path object = Files.writeString(scratch.resolve("tag"), "object " + a + "\ntype commit\ntag bare\n");
+    Oid id = Oid.fromString(git(directory, "hash-object", "-t", "tag", "--literally", "-w", object.toString()));
+
+    try (Repository repository = Repository.open(directory);
+        Tag tag = repository.findTag(id)) {
+      assertThat(tag.name()).isEqualTo("bare");
+      assertThat(tag.tagger()).isEmpty();
+      assertThat(tag.message()).isEmpty();
     }
   }
 

@@ -50,8 +50,6 @@ git_buf_free # deprecated in libgit2 (deprecated.h)
 git_buf_grow # deprecated in libgit2 (deprecated.h)
 git_buf_is_binary # deprecated in libgit2 (deprecated.h)
 git_buf_set # deprecated in libgit2 (deprecated.h)
-git_checkout_head # not wrapped yet
-git_checkout_index # not wrapped yet
 git_checkout_init_options # deprecated in libgit2 (deprecated.h)
 git_cherrypick # not wrapped yet
 git_cherrypick_commit # not wrapped yet
@@ -316,11 +314,6 @@ git_mempack_write_thin_pack # not wrapped yet
 git_merge # not wrapped yet
 git_merge_analysis # not wrapped yet
 git_merge_analysis_for_ref # not wrapped yet
-git_merge_base # not wrapped yet
-git_merge_base_many # not wrapped yet
-git_merge_base_octopus # not wrapped yet
-git_merge_bases # not wrapped yet
-git_merge_bases_many # not wrapped yet
 git_merge_commits # not wrapped yet
 git_merge_driver_lookup # not wrapped yet
 git_merge_driver_register # not wrapped yet
@@ -434,7 +427,6 @@ git_oid_shorten_new # not wrapped yet
 git_oid_strcmp # not wrapped yet
 git_oid_streq # not wrapped yet
 git_oid_tostr # not wrapped yet
-git_oidarray_dispose # not wrapped yet
 git_oidarray_free # deprecated in libgit2 (deprecated.h)
 git_openssl_set_locking # not wrapped yet
 git_packbuilder_foreach # not wrapped yet
@@ -630,8 +622,6 @@ git_repository_state_cleanup # not wrapped yet
 git_repository_submodule_cache_all # not wrapped yet
 git_repository_submodule_cache_clear # not wrapped yet
 git_repository_wrap_odb # not wrapped yet
-git_reset # not wrapped yet
-git_reset_default # not wrapped yet
 git_reset_from_annotated # not wrapped yet
 git_revert # not wrapped yet
 git_revert_commit # not wrapped yet

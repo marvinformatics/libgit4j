@@ -422,6 +422,187 @@ public final class Repository extends NativeHandle {
   }
 
   /**
+   * {@code git checkout -- .} against HEAD: updates the index and work tree to the commit HEAD points
+   * at. With {@link CheckoutOptions#force} and {@link CheckoutOptions#paths} it discards local changes
+   * to those paths. Without {@code force}, {@link CheckoutOptions#removeUntracked} is {@code git clean
+   * -f}: it removes untracked files and keeps changes to tracked ones.
+   *
+   * @throws GitException {@link ErrorCode#CONFLICT} if local changes are in the way and {@link
+   *     CheckoutOptions#force} is not set, {@link ErrorCode#UNBORN_BRANCH} if HEAD has no commit
+   */
+  public void checkoutHead(CheckoutOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(git2().git_checkout_head(requireOpenPointer(), options.toNative(arena)));
+    }
+  }
+
+  /**
+   * {@code git checkout-index}: writes the work tree from an index, such as one {@link #index()}
+   * returned after staging or a merge left.
+   *
+   * @param index {@code null} for this repository's index
+   * @throws GitException {@link ErrorCode#CONFLICT} if local changes are in the way and {@link
+   *     CheckoutOptions#force} is not set
+   */
+  public void checkoutIndex(Index index, CheckoutOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_checkout_index(
+              requireOpenPointer(),
+              index == null ? MemorySegment.NULL : index.requireOpenPointer(),
+              options.toNative(arena)));
+    }
+  }
+
+  /** {@link #reset(GitObject, ResetType, CheckoutOptions)} with default options. */
+  public void reset(GitObject target, ResetType type) {
+    reset(target, type, new CheckoutOptions());
+  }
+
+  /**
+   * {@code git reset --soft|--mixed|--hard <target>}: moves the branch HEAD names, or a detached HEAD,
+   * to {@code target}, then resets the index for {@code MIXED} and the index and work tree for {@code
+   * HARD}.
+   *
+   * @param target a commit, or a tag that leads to one
+   * @param options used only for {@code HARD}, whose checkout is always forced: libgit2 replaces the
+   *     strategy flags, so only {@link CheckoutOptions#paths} applies
+   * @throws GitException {@link ErrorCode#BARE_REPO} for {@code MIXED} or {@code HARD} in a bare
+   *     repository, {@link ErrorCode#UNMERGED} for {@code SOFT} during a merge
+   */
+  public void reset(GitObject target, ResetType type, CheckoutOptions options) {
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_reset(
+              requireOpenPointer(), target.requireOpenPointer(), type.libgit2Value(), options.toNative(arena)));
+    }
+  }
+
+  /**
+   * {@code git reset <target> -- <pathspec>...}: sets the index entries of these paths to {@code
+   * target}'s, unstaging them; the work tree is untouched.
+   *
+   * @param target a commit or tree, or {@code null} to remove the paths from the index, as on an
+   *     unborn branch
+   * @throws IllegalArgumentException if {@code pathspecs} is empty
+   */
+  public void resetDefault(GitObject target, List<String> pathspecs) {
+    if (pathspecs.isEmpty()) {
+      throw new IllegalArgumentException("resetDefault needs at least one pathspec");
+    }
+    try (Arena arena = Arena.ofConfined()) {
+      Native.check(
+          git2().git_reset_default(
+              requireOpenPointer(),
+              target == null ? MemorySegment.NULL : target.requireOpenPointer(),
+              Native.allocateGitStrarrayOrNull(arena, pathspecs)));
+    }
+  }
+
+  /**
+   * {@code git merge-base <one> <two>}: the best common ancestor; empty if the histories share none.
+   */
+  public Optional<Oid> mergeBase(Oid one, Oid two) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = git2().git_oid$allocate(arena);
+      return optionalOid(
+          out,
+          git2().git_merge_base(
+              out, requireOpenPointer(), Native.allocateNativeOid(arena, one), Native.allocateNativeOid(arena, two)));
+    }
+  }
+
+  /** {@code git merge-base --all <one> <two>}: every best common ancestor; empty if there is none. */
+  public List<Oid> mergeBases(Oid one, Oid two) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = git2().git_oidarray$allocate(arena);
+      return oids(
+          out,
+          git2().git_merge_bases(
+              out, requireOpenPointer(), Native.allocateNativeOid(arena, one), Native.allocateNativeOid(arena, two)));
+    }
+  }
+
+  /**
+   * {@code git merge-base <commit>...}: a best common ancestor of the first commit and a hypothetical
+   * merge of the others; empty if there is none.
+   *
+   * @throws IllegalArgumentException if fewer than two commits are given
+   */
+  public Optional<Oid> mergeBaseMany(List<Oid> commits) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = git2().git_oid$allocate(arena);
+      MemorySegment ids = allocateOidArray(arena, commits);
+      return optionalOid(out, git2().git_merge_base_many(out, requireOpenPointer(), commits.size(), ids));
+    }
+  }
+
+  /**
+   * {@code git merge-base --all <commit>...}: every best common ancestor of the first commit and a
+   * hypothetical merge of the others.
+   *
+   * @throws IllegalArgumentException if fewer than two commits are given
+   */
+  public List<Oid> mergeBasesMany(List<Oid> commits) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = git2().git_oidarray$allocate(arena);
+      MemorySegment ids = allocateOidArray(arena, commits);
+      return oids(out, git2().git_merge_bases_many(out, requireOpenPointer(), commits.size(), ids));
+    }
+  }
+
+  /**
+   * {@code git merge-base --octopus <commit>...}: the common ancestor of all the commits, for an
+   * octopus merge; empty if there is none.
+   *
+   * @throws IllegalArgumentException if fewer than two commits are given
+   */
+  public Optional<Oid> mergeBaseOctopus(List<Oid> commits) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = git2().git_oid$allocate(arena);
+      MemorySegment ids = allocateOidArray(arena, commits);
+      return optionalOid(out, git2().git_merge_base_octopus(out, requireOpenPointer(), commits.size(), ids));
+    }
+  }
+
+  private static MemorySegment allocateOidArray(Arena arena, List<Oid> commits) {
+    if (commits.size() < 2) {
+      throw new IllegalArgumentException("A merge base needs at least two commits, not " + commits.size());
+    }
+    MemorySegment ids = git2().git_oid$allocateArray(commits.size(), arena);
+    for (int i = 0; i < commits.size(); i++) {
+      git2().git_oid$asSlice(ids, i).copyFrom(Native.allocateNativeOid(arena, commits.get(i)));
+    }
+    return ids;
+  }
+
+  private static Optional<Oid> optionalOid(MemorySegment out, int result) {
+    if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
+      return Optional.empty();
+    }
+    Native.check(result);
+    return Optional.of(Native.toOidOrNull(out));
+  }
+
+  private static List<Oid> oids(MemorySegment oidArray, int result) {
+    if (result == ErrorCode.NOT_FOUND.libgit2Value()) {
+      return List.of();
+    }
+    Native.check(result);
+    try {
+      long count = git2().git_oidarray$count(oidArray);
+      MemorySegment ids = git2().git_oidarray$ids(oidArray).reinterpret(count * git2().git_oid$sizeof());
+      List<Oid> oids = new ArrayList<>();
+      for (long i = 0; i < count; i++) {
+        oids.add(Native.toOidOrNull(git2().git_oid$asSlice(ids, i)));
+      }
+      return List.copyOf(oids);
+    } finally {
+      git2().git_oidarray_dispose(oidArray);
+    }
+  }
+
+  /**
    * {@code git update-ref --no-deref HEAD <commit>}; the working tree is untouched.
    *
    * @throws GitException {@link ErrorCode#NOT_FOUND} if the commit is not in the repository
