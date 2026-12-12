@@ -898,3 +898,33 @@ Append-only. One entry per ingest, newest last.
   "Where applied" line. The master-plan row's status becomes open (#116),
   stacked on #105, agent B, in batches; "after the signing follow-up" is
   dropped.
+- From #121's review, the [Git facade](decisions/git-facade.md)'s
+  credential helper is read from the global (including XDG), system and
+  ProgramData config levels, never local or worktree. A `clone` through
+  `Git.local()` without credentials uses it too; `Git.builder()` opts in
+  with `withCredentialHelper()`, the manager's choice. The over-long line
+  in the #121 entry above stays as merged.
+- Owner: "Are documentation and examples oriented to new Git API? Must
+  also include advanced docs that exposes repo, index and all
+  complications/complexity". [Git facade](decisions/git-facade.md):
+  `docs/examples.md` is facade-only; a new `docs/advanced.md` covers the
+  Repository API through `git.repo()`, covering `Index` versus in-memory
+  indexes, handle ownership and `close()`, one `Repository` per thread,
+  `TreeBuilder`, low-level and signed commits, callbacks, SHA-256 limits
+  and errors. Agent B does it in #116 or a docs PR right after it; #116's
+  "Going deeper" sections in `docs/examples.md` move there.
+- Owner dialog, on the ~34-minute PR build: "Full suite on main only. But
+  broken main should reject merges." New
+  [full suite on main](decisions/full-suite-on-main.md) records the
+  manager's design: Linux PR rows stay full, Windows and macOS PR rows run
+  tagged platform-sensitive tests, `main` runs everything, and a required
+  PR job checks the latest completed Main run, ignoring cancelled ones;
+  while `main` is red, PRs run the full suite everywhere. Agent A, after
+  #110 and #111; a master-plan row and an index link follow.
+- Owner: "Enable parallel tests and threads on maven modules".
+  [Full suite on main](decisions/full-suite-on-main.md) adds: Maven builds
+  modules in parallel (`-T` in `.mvn/maven.config`), and JUnit runs tests
+  concurrently in every module, with shared state fixed through per-test
+  resources or `@ResourceLock`/`@Isolated`, never retries or disabling.
+  Agent A does it together with the CI speed-up; the master-plan row
+  follows.

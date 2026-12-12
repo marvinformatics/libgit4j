@@ -13,6 +13,7 @@ sources:
   - owner 2026-12-12 "both local() and builder() return a GitBuilder"
   - owner 2026-12-12 "Push is a tricky command for us"
   - owner 2026-12-12 "push(), fetch() and pull() all like addAll()"
+  - owner 2026-12-12 "Are documentation and examples oriented to new Git API?"
 ---
 
 # The Git facade is the main public API, over the git2-rs core
@@ -76,6 +77,9 @@ sources:
   arguments"
 - 2026-12-12, following up: "push(), fetch() and pull() all like
   addAll()"
+- 2026-12-12, on the docs: "Are documentation and examples oriented to new
+  Git API? Must also include advanced docs that exposes repo, index and
+  all complications/complexity"
 
 ## Decision
 
@@ -87,6 +91,12 @@ sources:
 - **Digging deeper:** the git2-rs-shaped layer stays and is reached from
   the bound `Git` through `repo()`, as in `git.repo().index()`. `docs/`
   presents it as the way into the internals.
+- **Docs:** `docs/examples.md` shows only the facade. A new
+  `docs/advanced.md` covers the Repository API reached through
+  `git.repo()`, with its complexity in the open: `Index` versus in-memory
+  indexes, handle ownership and `close()`, one `Repository` per thread,
+  `TreeBuilder`, low-level and signed commits, callbacks, SHA-256 limits
+  and errors. Agent B writes it in #116 or in a docs PR right after it.
 - **Root AGENTS.md:** the API rules gain a matching line, that the facade
   is the documented front door and the git2-rs core underneath is
   unchanged. Agent B adds it in facade PR 1, alongside the git2-rs rule,
@@ -132,13 +142,14 @@ sources:
   - a `Git` from `open(path)` without `withCredentials` uses the SSH
     defaults; for HTTPS, one built from `Git.local()` falls back to git's
     configured credential helper, as the git CLI does, so an opened HTTPS
-    clone pushes with zero config. That is a deliberate deviation:
+    clone pushes with zero config. A `clone` through `Git.local()` without
+    credentials uses the helper too. That is a deliberate deviation:
     git2-rs, LibGit2Sharp, pygit2 and Rugged offer a helper only as an
-    opt-in, which is what `Git.builder()` does, with no helper unless asked
-    for;
-  - the helper is read only from global and system config, never from a
-    repository's own `.git/config`, so an untrusted checkout can't run a
-    command through `credential.helper`;
+    opt-in, which is what `Git.builder()` does: no helper unless it opts
+    in with `withCredentialHelper()`;
+  - the helper is read only from the global (including XDG), system and
+    ProgramData config levels, never the local or worktree levels, so an
+    untrusted checkout can't run a command through `credential.helper`;
   - `pull()` follows `pull.rebase` and `pull.ff` from config; when they
     are unset it fast-forwards if it can, and otherwise fails clearly on
     divergent branches, as modern git does.
@@ -167,9 +178,10 @@ sources:
   [#116](https://github.com/marvinformatics/libgit4j/pull/116), stacked on
   #105. It adds the front-door line to the root AGENTS.md API
   rules, and updates the README, the `docs/index.md` quick start,
-  `docs/examples.md` (the facade first, the old sections under "Going
-  deeper: the Repository API"), `planned-api.md` and
-  `coming-from-jgit.md`.
+  `docs/examples.md`, `planned-api.md` and `coming-from-jgit.md`. Its
+  `docs/examples.md` keeps the old sections under "Going deeper: the
+  Repository API"; per the docs decision above they move to
+  `docs/advanced.md`.
 
 ## Replaced
 
