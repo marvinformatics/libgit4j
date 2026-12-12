@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 3 ]]; then
+  echo "usage: $0 <groupId> <artifactId> <version>" >&2
+  echo "  prints the name of every file Maven Central has for that version, one per line, read from the" >&2
+  echo "  version's directory page in a single request; prints nothing if Central answers 404; fails on any" >&2
+  echo "  other answer, such as a 429, rather than guessing" >&2
+  exit 2
+fi
+
+group="$1" artifact="$2" version="$3"
+page="$(mktemp)"
+status="$(curl -sL --retry 3 -o "${page}" -w '%{http_code}' "https://repo1.maven.org/maven2/${group//.//}/${artifact}/${version}/")"
+case "${status}" in
+  200) grep -o 'href="[^"/]*"' "${page}" | sed -e 's/^href="//' -e 's/"$//' ;;
+  404) ;;
+  *)
+    echo "::error::Maven Central answered HTTP ${status} for ${group}:${artifact}:${version}, so what it has is unknown." >&2
+    exit 1
+    ;;
+esac

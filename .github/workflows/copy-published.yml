@@ -30,17 +30,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Refuse to run beside the workflow that publishes the artifact
+      - name: Refuse to start while the workflow that publishes the artifact has a run that has not finished
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW: ${{ inputs.artifact == 'libgit4j-libgit2' && 'main.yml' || 'release.yml' }}
         run: |
-          for status in queued in_progress waiting pending requested; do
-            if [[ "$(gh run list --workflow "${WORKFLOW}" --status "${status}" --json databaseId --jq length)" != 0 ]]; then
-              echo "::error::A ${WORKFLOW} run is ${status}; run this again once it has finished."
-              exit 1
-            fi
-          done
+          unfinished="$(gh run list --workflow "${WORKFLOW}" --json status --jq '[.[] | select(.status != "completed")] | length')"
+          if [[ "${unfinished}" != 0 ]]; then
+            echo "::error::${unfinished} ${WORKFLOW} run(s) have not finished; run this again once they have."
+            exit 1
+          fi
 
       - name: Find which registries have it, and refuse a version neither has, as only its release builds it
         id: registries

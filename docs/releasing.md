@@ -24,7 +24,10 @@ it on every platform, and publishes the jar it tested through
 Maven Central has it does it create the `libgit2-v<version>` GitHub release
 and open a pull request that moves libgit4j to the new version and to its next
 patch version, because the api build resolves libgit4j-libgit2 from Central
-and that release marks it as there. A Central failure, such as the monthly
+and that release marks it as there. That job reads `main` as it is when the
+job runs, not the commit the run built. It opens nothing if `main` already
+depends on the version, as when a bump merged while the run was going. A
+Central failure, such as the monthly
 size limit, fails its own job and shows in the run, but does not block GitHub
 Packages; the next push to `main` retries Central.
 
@@ -73,15 +76,39 @@ from both registries and fails unless:
 The run's summary shows the table. Run the workflow by hand to compare any
 published version again.
 
+### Requests to Maven Central
+
+`repo.maven.apache.org` and `repo1.maven.org` rate-limit with HTTP 429, and
+GitHub's runners share addresses, so CI asks Central only what it must:
+
+- Whether Central has a version, and which files it has, comes from one
+  request for the version's directory page (`.github/scripts/central-files.sh`).
+  It replaces a probe per file. The comparison downloads only listed files,
+  so checksum files a version never had cost no request.
+- Central never changes a published file, so the comparison keeps the
+  Central files of a passing run in the Actions cache. A re-run or a later
+  comparison asks Central only for the file list.
+- After an upload, `publish-to-central.sh` checks once a minute whether
+  Central serves the version.
+- Test rows build offline. The warm-up reaches Central only when the saved
+  dependency cache misses: it restores the nearest saved repository and
+  fetches the difference.
+
 `.github/workflows/copy-published.yml`, run by hand with an artifact and a
 version one registry already has, gives the other registry that version's
 files and signatures through `publish.yml`, then compares them. Only files
-without a signature anywhere are signed. It fails at once while a run of the
-workflow that publishes the artifact (`main.yml` for libgit4j-libgit2,
-`release.yml` for libgit4j-api) is queued or running, so it never publishes
-alongside one; run it again once that run has finished. It does not share
-their concurrency group, because GitHub keeps one pending run per group, and
-a copy waiting there would cancel a pending Main or Release run.
+without a signature anywhere are signed.
+
+The copy refuses to start while a run of the workflow that publishes the
+artifact has not finished: `main.yml` for libgit4j-libgit2, `release.yml` for
+libgit4j-api. Run it again once that run is done. The check happens only when
+the copy starts. A Main or Release run that begins after that can still
+publish beside the copy, so hold merges to `main` and releases until the copy
+finishes.
+
+The copy does not join their concurrency group. GitHub keeps only one pending
+run per group, so a copy waiting there would cancel a pending Main or Release
+run.
 
 GitHub Packages computes its own `.md5`, `.sha1` and `.sha256` for every file:
 lowercase hex with no trailing newline. It ignores uploaded checksum files.
