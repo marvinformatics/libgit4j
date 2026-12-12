@@ -40,16 +40,28 @@ sources:
 - **Feign** carries all LFS HTTP, as the owner asked: the batch API,
   downloads and uploads. `libgit4j-api` takes no Feign dependency.
 - **Uploads are held in memory**, since Feign sends a request body as one
-  byte array; downloads stream. An object over 2 GiB fails with a clear
-  error, and the limit is documented. The owner chose this over sending
-  uploads through the JDK HttpClient, and asked for an upstream Feign issue
-  requesting streaming request bodies; its URL is to follow.
-- **Public hooks in the api:** `libgit4j-api` grows a public filter hook and
-  a pre-push hook for the module to build on.
+  byte array; downloads stream. The owner chose this over sending uploads
+  through the JDK HttpClient, and asked for an upstream Feign issue
+  requesting streaming request bodies; its URL is to follow. The manager
+  added that an object over 2 GiB must fail with a clear error and the limit
+  be documented. #76 still has to add that size check: today `readAllBytes`
+  throws `OutOfMemoryError`.
+- **Public hooks in the api:** `libgit4j-api` has a public filter hook and
+  a pre-push hook for the module to build on
+  ([#57](https://github.com/marvinformatics/libgit4j/pull/57)).
 - **Zero-config once present:** the module is found through `ServiceLoader`
   and is active as soon as it is on the classpath. This is the manager's
   design, not the owner's words. Under JPMS, `ServiceLoader` needs a `uses`
   clause in `libgit4j-api`'s `module-info`.
+- **Never trust server-supplied oids or paths** (manager's rule, from #76's
+  review). A hostile LFS server's batch response could name any local path
+  as an oid and get that file uploaded. The module acts only on the
+  (oid, size) pairs it requested, and validates every oid as 64 hex
+  characters.
+- **Extensions start fail-closed** (manager's decision): if an extension
+  fails to start, calls fail rather than run without LFS and commit files
+  raw. `start()` never runs under the class lock, and the first failure is
+  recorded and rethrown, not retried on every call.
 - **The other bindings agree:** git2-rs, LibGit2Sharp, pygit2 and Rugged ship
   no LFS in their core, and LibGit2Sharp users plug LFS in through its filter
   API. That supports an opt-in module on a filter hook
@@ -64,7 +76,9 @@ sources:
 
 ## What #76 builds
 
-[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, in review:
+[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, back
+with changes requested (the oid trust fix, the size check and the
+extension start rules above):
 
 - the opt-in `libgit4j-lfs` module: Feign 13.19 on the JDK HttpClient,
   Gson 2.15.0, extensions found through `ServiceLoader`;
@@ -81,7 +95,7 @@ Release wiring for `libgit4j-lfs` is a follow-up after
 
 Manager's decision, 2026-12-12.
 [#57](https://github.com/marvinformatics/libgit4j/pull/57) (filters and push
-negotiation, approved, merging after rebase) uses libgit2's deprecated
+negotiation, merged) uses libgit2's deprecated
 filter `apply` callback and `git_buf_grow`, against the master plan's
 "deprecated aliases: won't do".
 That is interim. Agent C's `libgit2/` bindings PR generates the 91
