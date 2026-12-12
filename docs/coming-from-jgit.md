@@ -106,7 +106,8 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 The JGit tasks below have no libgit4j API yet:
 
 - Clone into memory (an in-memory repository)
-- SSH transport and keys
+- SSH keys and credentials through the API. `ssh://` and scp-style URLs run
+  the system `ssh`, which uses its own keys, agent and `known_hosts`
 - Look up any ref by name, other than through `revParse`
 - List branches
 - Delete and rename branches
