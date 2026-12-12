@@ -384,3 +384,5 @@ Append-only. One entry per ingest, newest last.
   wait"; its URL is to follow. Recorded in the master plan and
   [upstream fixes](decisions/upstream-libgit2-fixes.md).
 - Re-wrapped long lines left from #70.
+- #62 is approved and merging after a rebase, not yet merged. Bare #69
+  references in the master plan are now links.

@@ -178,7 +178,7 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
-| Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | in review ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
+| Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | approved, merging after rebase ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
 | Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | in CI ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Children of a commit and tags a branch reaches, as documented compositions, since libgit2 has no API for either | in CI ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | in CI ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
@@ -297,7 +297,8 @@ Found by the tests, with libgit4j's answer:
 - **No ProgramData config level** in libgit2 2.0.
 - **No history graph layout**, so JGit's `PlotWalk` (lanes for drawing a
   commit graph) has no counterpart; libgit4j wraps only commit-graph file
-  writing, and `docs/` lists `PlotWalk` under "Not supported" (#69).
+  writing, and `docs/` lists `PlotWalk` under "Not supported"
+  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)).
 
 ### libgit2 behaviours worked around
 
@@ -367,7 +368,8 @@ tests over `git://` (not HTTP or SSH). Also pending, from the
 remote with several fetch refspecs, and
 [libgit2#7570](https://github.com/libgit2/libgit2/pull/7570),
 `git_config_set_multivar` writing values unescaped. Being prepared: the
-SHA-1 header in SHA-256 commit-graph files (#69).
+SHA-1 header in SHA-256 commit-graph files
+([#69](https://github.com/marvinformatics/libgit4j/pull/69)).
 Other candidates: the shallow SHA-256 grafts bug and the local transport
 ignoring the push URL.
 
