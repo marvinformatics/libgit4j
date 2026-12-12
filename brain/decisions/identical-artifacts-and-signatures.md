@@ -62,10 +62,14 @@ delete-and-re-upload plan:
 - **rc.1-1:** on Central only. It gets a GitHub Packages copy: Central's
   exact files plus `.asc`.
 - **rc.1-3:** published to both registries by Main run 48909307494, under the
-  flow before #31. Its jar, pom and their `.asc` are byte-identical on both
-  (sha256 prefixes: jar 5097117e5547, jar.asc 5d6a137211b2, pom e5e917ebbb20,
-  pom.asc bca6d3404b43).
-- **0.2.0:** on GitHub Packages with `.asc`; being published to Central.
+  flow before #31. Main run 48912947131 added its `.asc` files to GitHub
+  Packages, and its compare passed. Its jar, pom and their `.asc` are
+  byte-identical on both (sha256 prefixes: jar 5097117e5547, jar.asc
+  5d6a137211b2, pom e5e917ebbb20, pom.asc bca6d3404b43).
+- **0.2.0:** published to both registries by release run 48912961281, the
+  first release through the sign-once flow. All eight files (four artifacts,
+  four `.asc`) are byte-identical, and compare passed with every checksum
+  matching.
 
 ## Replaced
 

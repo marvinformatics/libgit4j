@@ -29,8 +29,8 @@ sources:
   run in parallel, if one break I can re-run the other"
 - 2026-12-12, asked how to handle #22 with Central blocked: "We got extra
   limits on central. Release central and ghrc". Central accepts uploads
-  again, and every release goes to both. rc.1-3 is on both; 0.2.0 is on
-  GitHub Packages and being published to Central. rc.1-1 gets a GitHub
+  again, and every release goes to both. rc.1-3 and 0.2.0 are on both,
+  identical. rc.1-1 gets a GitHub
   Packages copy and 0.1.0 is added to Central, through the sign-once flow of
   [identical artifacts and signatures](identical-artifacts-and-signatures.md)
   (#31).

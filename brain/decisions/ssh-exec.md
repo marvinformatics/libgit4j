@@ -25,7 +25,8 @@ dependency. LibGit2Sharp does the same; the others use libssh2 or exec.
 ## Status
 
 Done: #22 merged as 4a5beae (libgit4j-libgit2 `2.0.0-rc.1-3`), published to
-Central and GitHub Packages by Main run 48909307494, identical on both
+Central and GitHub Packages by Main run 48909307494; Main run 48912947131
+added its `.asc` files to GitHub Packages, so it is identical on both
 ([identical artifacts and signatures](identical-artifacts-and-signatures.md)).
 `BindingsLoadTest` checks that the SSH backend is
 `exec` on every platform. #22 also binds the exported `git2/sys/*.h`

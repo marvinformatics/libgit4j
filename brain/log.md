@@ -135,3 +135,8 @@ Append-only. One entry per ingest, newest last.
   [master plan](plan/master-plan.md),
   [one big release](decisions/one-big-release.md),
   [SSH exec](decisions/ssh-exec.md).
+- Manager-verified: release run 48912961281 published libgit4j-api 0.2.0 to
+  Central and GitHub Packages. All eight files (four artifacts, four `.asc`)
+  are byte-identical, and compare passed with every checksum matching. Main
+  run 48912947131 added rc.1-3's `.asc` files to GitHub Packages, and its
+  compare passed.
