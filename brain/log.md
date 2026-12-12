@@ -406,3 +406,15 @@ Append-only. One entry per ingest, newest last.
   fix, extending an open PR rather than opening new ones. libgit2#7568
   becomes the SHA-256 group and #7569 the remote rename group; #7570, #7571
   and #7572 close. Links are updated once the manager confirms.
+- Statuses: [#62](https://github.com/marvinformatics/libgit4j/pull/62)
+  (Patch, diff hunks and lines) merged; #69 in fresh review.
+  [#72](https://github.com/marvinformatics/libgit4j/pull/72), group 6 part 1,
+  in review: `Submodule.sync()`, `Submodule.deinit(force)` built by hand to
+  match git (libgit2 has none), update after deinit reusing `.git/modules`,
+  public `Config.remove` and `removeMultivar`, `Repository.packRefs()` and a
+  `PackBuilder`. Archive and name-rev come next.
+- Manager's decisions: deinit refuses a submodule with an embedded `.git`
+  directory with `NOT_SUPPORTED`, even with force, since deleting it would
+  destroy history. gc goes under "Not supported": libgit2 can't delete loose
+  objects, old packs or unreachable objects; `packRefs` and `PackBuilder`
+  cover `pack-refs --all` and `repack -a` without `-d`.
