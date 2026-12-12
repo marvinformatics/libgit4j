@@ -22,6 +22,12 @@ public final class Git2Generator {
   private static final Pattern NESTED_CLASS = Pattern.compile("^    public static class ([A-Za-z_][A-Za-z0-9_]*) \\{");
   private static final Pattern NESTED_APPLY = Pattern.compile("^        public (.+?) apply\\((.*)\\) \\{");
   private static final Pattern FUNCTION_APPLY = Pattern.compile("^        (.+?) apply\\((.*)\\);");
+  private static final Pattern FIELD_CALLBACK_CLASS =
+      Pattern.compile("^    public final static class ([A-Za-z_][A-Za-z0-9_]*) \\{");
+  private static final Pattern FIELD_CALLBACK_METHOD =
+      Pattern.compile("^        public static (.+?) ([A-Za-z_][A-Za-z0-9_]*)\\((.*)\\) \\{");
+  private static final Pattern FIELD_CALLBACK_APPLY = Pattern.compile("^            (\\S.*?) apply\\((.*)\\);");
+  private static final Pattern FUNCTION_INTERFACE = Pattern.compile("^\\s+public interface Function \\{");
   private static final Predicate<String> ALIAS =
       Pattern.compile("^public (?:final )?class \\w+ extends \\w+ \\{").asMatchPredicate();
   private static final String IMPORTS =
@@ -137,7 +143,14 @@ public final class Git2Generator {
         String owner = className.startsWith("git2_h") ? "git2_h" : className;
         List<String> lines = Files.readAllLines(file);
         int before = members.size() + callbacks.size();
+        int callbacksBefore = callbacks.size();
         parseClass(owner, lines, members, callbacks);
+        long functionTypes = lines.stream().filter(FUNCTION_INTERFACE.asMatchPredicate()).count();
+        if (callbacks.size() - callbacksBefore != functionTypes) {
+          throw new IllegalStateException(
+              file + " declares " + functionTypes + " function types but yields "
+                  + (callbacks.size() - callbacksBefore) + " callbacks; update Git2Generator");
+        }
         boolean alias = !owner.equals("git2_h") && lines.stream().anyMatch(ALIAS);
         if (members.size() + callbacks.size() == before && !alias) {
           throw new IllegalStateException(
@@ -151,10 +164,42 @@ public final class Git2Generator {
   private static void parseClass(
       String owner, List<String> lines, Map<String, Member> members, Map<String, Member> callbacks) {
     String nested = null;
+    String field = null;
+    Member fieldCallback = null;
+    List<Member> fieldMembers = new ArrayList<>();
     for (String line : lines) {
       Matcher method = METHOD.matcher(line);
       if (method.matches() && !method.group(2).contains("$")) {
         add(members, new Member(owner, method.group(2), method.group(1), params(method.group(3)), false));
+        continue;
+      }
+      Matcher fieldClass = FIELD_CALLBACK_CLASS.matcher(line);
+      if (fieldClass.matches() && !owner.equals("git2_h")) {
+        field = fieldClass.group(1);
+        continue;
+      }
+      if (field != null) {
+        String qualified = owner + "$" + field;
+        Matcher fieldMethod = FIELD_CALLBACK_METHOD.matcher(line);
+        Matcher fieldApply = FIELD_CALLBACK_APPLY.matcher(line);
+        if (fieldMethod.matches()) {
+          String fieldName = field;
+          List<Param> params =
+              params(fieldMethod.group(3)).stream()
+                  .map(p -> p.type.equals(fieldName + ".Function") ? new Param(qualified + ".Function", p.name) : p)
+                  .toList();
+          fieldMembers.add(new Member(owner, field + "$" + fieldMethod.group(2), fieldMethod.group(1), params, false));
+        } else if (fieldApply.matches()) {
+          fieldCallback = new Member(owner, "apply", fieldApply.group(1), params(fieldApply.group(2)), false);
+        } else if (line.equals("    }")) {
+          if (fieldCallback != null) {
+            callbacks.put(qualified, fieldCallback);
+            fieldMembers.forEach(member -> add(members, member));
+          }
+          field = null;
+          fieldCallback = null;
+          fieldMembers.clear();
+        }
         continue;
       }
       Matcher nestedClass = NESTED_CLASS.matcher(line);
@@ -270,7 +315,8 @@ public final class Git2Generator {
         out.append(arguments(member.params));
         out.append(member.params.isEmpty() ? "" : ", ").append("variadicArgs");
       } else {
-        out.append(member.owner).append('.').append(member.method).append('(').append(arguments(member.params));
+        out.append(member.owner).append('.').append(member.method.replace('$', '.')).append('(');
+        out.append(arguments(member.params));
       }
       out.append(");\n  }\n");
     }

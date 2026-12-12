@@ -118,6 +118,36 @@ class BindingsParityTest {
         .isEmpty();
   }
 
+  @Test
+  void git2MapsEveryFunctionPointerFieldOfEveryOsFamily() {
+    Set<String> mapped = Arrays.stream(Git2.class.getMethods()).map(Method::getName).collect(Collectors.toSet());
+    Set<String> callbackTypes =
+        Arrays.stream(Git2Callbacks.class.getClasses()).map(Class::getSimpleName).collect(Collectors.toSet());
+    List<String> problems = new ArrayList<>();
+    for (String os : OS_FAMILIES) {
+      for (String struct : structs) {
+        type(PACKAGE + "." + os + "." + struct).stream()
+            .flatMap(type -> Arrays.stream(type.getClasses()))
+            .filter(field -> Arrays.stream(field.getClasses()).anyMatch(c -> c.getSimpleName().equals("Function")))
+            .map(field -> struct + "$" + field.getSimpleName())
+            .forEach(
+                field -> {
+                  if (!callbackTypes.contains(field)) {
+                    problems.add("Git2Callbacks." + field + " of " + os + " is missing");
+                  }
+                  Stream.of("$allocate", "$invoke", "$descriptor")
+                      .map(suffix -> field + suffix)
+                      .filter(method -> !mapped.contains(method))
+                      .forEach(method -> problems.add(method + " of " + os + " is missing from Git2"));
+                });
+      }
+    }
+
+    assertThat(problems)
+        .withFailMessage("Function pointer fields are missing:%n%s", String.join(System.lineSeparator(), problems))
+        .isEmpty();
+  }
+
   private static Set<String> staticMethodNames(Class<?> type) {
     return Arrays.stream(type.getMethods())
         .filter(m -> Modifier.isStatic(m.getModifiers()))

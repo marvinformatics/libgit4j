@@ -190,9 +190,11 @@ from the `native-*` and `bindings-*` artifacts of a CI run, for example after
   so a symbol in a header `libgit2.h` misses still fails the build.
 - `BindingsParityTest`: every bound function, constant and struct exists in
   the bindings of each OS family in the build, and `Git2` maps every function,
-  constant and struct accessor of each family. `Git2Generator` also fails when
-  a jextract class yields no members, so a change in jextract's output format
-  cannot silently drop bindings.
+  constant and struct accessor of each family, and the function type of every
+  function pointer field, such as `git_writestream$write`. `Git2Generator`
+  also fails when a jextract class yields no members, or declares a function
+  type it does not turn into a callback, so a change in jextract's output
+  format cannot silently drop bindings.
 - `BindingsLoadTest`: the host's bindings load against the bundled libgit2
   and every bound function resolves to a symbol and a downcall handle.
 

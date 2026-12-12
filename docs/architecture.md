@@ -235,7 +235,11 @@ pinned version and verified against its sha256:
 - `Git2Generator` checks the families agree and generates `Git2`, an interface
   with one method per bound function, constant, struct accessor and callback
   allocator, and one `Git2Impl` per family that delegates to that family's
-  jextract classes. Callbacks are functional interfaces in `Git2Callbacks`.
+  jextract classes. Callbacks are functional interfaces in `Git2Callbacks`:
+  one per callback typedef, such as `git_filter_stream_fn`, and one per
+  function pointer field declared in a struct, named `<struct>$<field>`, such
+  as `git_writestream$write`, with `Git2` methods `git_writestream$write$allocate`,
+  `$invoke` and `$descriptor`.
 - Generated sources stay in `target/` and are never edited or committed.
 
 The api calls `Git2Loader.git2().git_repository_open(...)`. The `Git2`
