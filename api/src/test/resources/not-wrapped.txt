@@ -1,6 +1,3 @@
-git_apply # not wrapped yet
-git_apply_options_init # not wrapped yet
-git_apply_to_tree # not wrapped yet
 git_attr_add_macro # not wrapped yet
 git_attr_cache_flush # not wrapped yet
 git_attr_foreach # not wrapped yet
@@ -135,8 +132,7 @@ git_diff_foreach # not wrapped yet
 git_diff_format_email # deprecated in libgit2 (deprecated.h)
 git_diff_format_email_init_options # deprecated in libgit2 (deprecated.h)
 git_diff_format_email_options_init # deprecated in libgit2 (deprecated.h)
-git_diff_from_buffer # not wrapped yet
-git_diff_from_buffer_ext # not wrapped yet
+git_diff_from_buffer # Repository.diffFromBuffer uses git_diff_from_buffer_ext, which takes the object format
 git_diff_get_perfdata # not wrapped yet
 git_diff_index_to_index # not wrapped yet
 git_diff_init_options # deprecated in libgit2 (deprecated.h)

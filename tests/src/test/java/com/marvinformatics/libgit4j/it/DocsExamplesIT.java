@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.marvinformatics.libgit4j.AnnotatedCommit;
+import com.marvinformatics.libgit4j.ApplyLocation;
 import com.marvinformatics.libgit4j.ArchiveFormat;
 import com.marvinformatics.libgit4j.ArchiveOptions;
 import com.marvinformatics.libgit4j.Blob;
@@ -767,6 +768,28 @@ class DocsExamplesIT {
       }
       assertThat(lines).containsExactly(" one\n", "-two\n", "+2\n");
       assertThat(patch.lineStats()).isEqualTo(new DiffLineStats(1, 1, 1));
+    }
+  }
+
+  @Test
+  void applyAPatch() throws IOException {
+    byte[] patch =
+        """
+        diff --git a/two b/two
+        --- a/two
+        +++ b/two
+        @@ -1 +1 @@
+        -two
+        +2
+        """
+            .getBytes(StandardCharsets.UTF_8);
+
+    try (Repository repository = Repository.clone(url, directory);
+        Diff diff = repository.diffFromBuffer(patch)) {
+      repository.apply(diff, ApplyLocation.BOTH);
+
+      assertThat(Files.readString(directory.resolve("two"))).isEqualTo("2\n");
+      assertThat(repository.statusFile("two")).containsExactly(Status.INDEX_MODIFIED);
     }
   }
 
