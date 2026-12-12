@@ -835,3 +835,11 @@ Append-only. One entry per ingest, newest last.
   (`CommitResult`, `PushResult`, `StatusResult`, `LogResult`…), and no
   secrets in either. Recorded in [Git facade](decisions/git-facade.md) and
   the master-plan row.
+- Owner, on the Git facade: "awesome, that looks gold. Let's make that the
+  main public API we will present on the documentation, with possibility
+  to dig into internals using repo().index() and all the schenanigans you
+  did before." [Git facade](decisions/git-facade.md), retitled, records
+  the facade as the main public API that `docs/` presents first, with the
+  git2-rs layer kept and reached through `session.repo()`. Agent B adds
+  the matching line to the root AGENTS.md API rules in facade PR 1; the
+  master-plan row says so.

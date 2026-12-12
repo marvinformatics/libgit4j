@@ -1,6 +1,6 @@
 ---
 type: decision
-title: Git commands through a separate Git facade over the git2-rs core
+title: The Git facade is the main public API, over the git2-rs core
 updated: 2026-12-12
 sources:
   - owner 2026-12-12 "I would like to fold Index into  Reposity"
@@ -9,9 +9,10 @@ sources:
   - owner 2026-12-12 "Maybe constructor methods."
   - owner 2026-12-12 "I was thinking an api like this"
   - owner 2026-12-12 "for each command, return a result type"
+  - owner 2026-12-12 "Let's make that the main public API"
 ---
 
-# Git commands through a separate Git facade over the git2-rs core
+# The Git facade is the main public API, over the git2-rs core
 
 ## Orders
 
@@ -61,11 +62,24 @@ sources:
   I'm not sure if it's a single result, or each command holds it's own
   result type. the output don't need to match verbatin the git command
   output... just broad brushes"
+- 2026-12-12, on the facade as a whole: "awesome, that looks gold. Let's
+  make that the main public API we will present on the documentation,
+  with possibility to dig into internals using repo().index() and all the
+  schenanigans you did before."
 
 ## Decision
 
 - **A `Git` facade**, layered on top, JGit-porcelain style, so
   `Repository` does not grow.
+- **The main public API:** the facade (`Git.local()` or `Git.builder()`,
+  the repository-bound session, `call()` builders and `GitResult` types)
+  is what `docs/` presents first.
+- **Digging deeper:** the git2-rs-shaped layer stays and is reached from a
+  session through `repo()`, as in `session.repo().index()`. `docs/`
+  presents it as the way into the internals.
+- **Root AGENTS.md:** the API rules gain a matching line, that the facade
+  is the documented front door and the git2-rs core underneath is
+  unchanged. Agent B adds it in facade PR 1.
 - **`Index` stays a class**, and `Repository` keeps its git2-rs core. The
   owner chose the facade instead of folding `Index` in, so the root
   AGENTS.md rule ("The core is git2-rs-shaped… never replacing the git2-rs
