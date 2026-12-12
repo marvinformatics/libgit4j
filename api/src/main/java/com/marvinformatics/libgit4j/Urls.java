@@ -76,6 +76,11 @@ final class Urls {
     return !scpLike;
   }
 
+  static boolean isHttp(String url) {
+    String lowerCase = url.toLowerCase(Locale.ROOT);
+    return lowerCase.startsWith("http://") || lowerCase.startsWith("https://");
+  }
+
   static boolean isLocalPath(String url) {
     return isLocal(url) && !url.toLowerCase(Locale.ROOT).startsWith("file:");
   }

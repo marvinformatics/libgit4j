@@ -47,7 +47,10 @@ public final class PushOptions {
     return this;
   }
 
-  /** Credentials, retries, logging and push options for this push, instead of the {@link Git}'s. */
+  /**
+   * Credentials, retries, logging and push options for this push, instead of the {@link Git}'s; a
+   * {@link Git} that uses the credential helper still asks it when these set no credentials.
+   */
   public PushOptions fetchOptions(FetchOptions fetchOptions) {
     this.fetchOptions = Objects.requireNonNull(fetchOptions, "fetchOptions");
     return this;

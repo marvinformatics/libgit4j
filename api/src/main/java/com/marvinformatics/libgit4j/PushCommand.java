@@ -49,8 +49,7 @@ final class PushCommand {
     List<PushUpdate> updates = new ArrayList<>();
     String url;
     try (Remote destination = git.repo().findRemote(remoteName)) {
-      FetchOptions network = options.fetchOptions() != null ? options.fetchOptions() : git.fetchOptions();
-      destination.push(forced, network.recordingPushUpdates(updates));
+      destination.push(forced, network().recordingPushUpdates(updates));
       url = destination.pushUrl() != null ? destination.pushUrl() : destination.url();
     }
     List<String> arguments = new ArrayList<>(List.of("push"));
@@ -62,6 +61,16 @@ final class PushCommand {
       arguments.addAll(refspecs);
     }
     return new PushResult(GitCommandLine.git(arguments), Urls.redact(url), updates);
+  }
+
+  private FetchOptions network() {
+    if (options.fetchOptions() == null) {
+      return git.fetchOptions();
+    }
+    if (git.fetchOptions().usesCredentialHelper()) {
+      return options.fetchOptions().withCredentialHelper();
+    }
+    return options.fetchOptions();
   }
 
   private String fullRefspec(String refspec) {

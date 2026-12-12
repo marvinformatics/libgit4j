@@ -4,11 +4,15 @@ import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 
+import com.marvinformatics.libgit4j.CredentialHelper.Credential;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalInt;
 
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
@@ -35,7 +39,10 @@ final class RemoteCallbacks {
   private final String credentialUrl;
   private final StringBuilder remoteLine = new StringBuilder();
   private final List<String> rejectedReferences = new ArrayList<>();
-  private int credentialAttempts;
+  private final Map<String, Integer> credentialAttemptsByOrigin = new HashMap<>();
+  private String sentUsername;
+  private String helperUrl;
+  private Credential helperAnswer;
   private String rejectedUrl;
   private String refusedUrl;
   private String unansweredUrl;
@@ -141,7 +148,7 @@ final class RemoteCallbacks {
       throw new GitException(
           ErrorCode.AUTH,
           ErrorClass.HTTP,
-          rejectedUrl + " rejected the credentials for user '" + options.username() + "'",
+          rejectedUrl + " rejected the credentials for user '" + sentUsername + "'",
           error);
     }
     if (unansweredUrl != null && authenticationFailed) {
@@ -262,34 +269,60 @@ final class RemoteCallbacks {
         return git2().GIT_EUSER();
       }
       String challengeUrl = Native.readCStringOrNull(url);
+      boolean userPassword = (allowedCredentialTypes & git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT()) != 0;
       if (options.username() == null) {
-        unansweredUrl = Urls.redact(challengeUrl);
-        urlHasPassword = Urls.hasPassword(challengeUrl);
-        return git2().GIT_PASSTHROUGH();
+        Credential fromHelper = userPassword ? helperCredential(challengeUrl, usernameFromUrl) : null;
+        if (cancelIfInterrupted() != 0) {
+          return git2().GIT_EUSER();
+        }
+        if (fromHelper == null) {
+          unansweredUrl = Urls.redact(challengeUrl);
+          urlHasPassword = Urls.hasPassword(challengeUrl);
+          return git2().GIT_PASSTHROUGH();
+        }
+        return send(credentialOut, challengeUrl, fromHelper.username(), fromHelper.password());
       }
       if (!Urls.sameOrigin(credentialUrl, challengeUrl)) {
         refusedUrl = Urls.redact(challengeUrl);
         return git2().GIT_PASSTHROUGH();
       }
-      if ((allowedCredentialTypes & git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT()) == 0) {
+      if (!userPassword) {
         return git2().GIT_PASSTHROUGH();
       }
-      credentialAttempts++;
-      runner.logCredentialsSent(Urls.redact(challengeUrl), options.username(), credentialAttempts);
-      if (credentialAttempts > 1) {
-        rejectedUrl = Urls.redact(challengeUrl);
-        return git2().GIT_EAUTH();
-      }
-      MemorySegment password = arena.allocateFrom(options.password());
-      try {
-        return git2().git_credential_userpass_plaintext_new(
-            credentialOut, arena.allocateFrom(options.username()), password);
-      } finally {
-        password.fill((byte) 0);
-      }
+      return send(credentialOut, challengeUrl, options.username(), options.password());
     } catch (Throwable e) {
-      failure = e;
+      if (cancelIfInterrupted() == 0) {
+        failure = e;
+      }
       return git2().GIT_EUSER();
+    }
+  }
+
+  private Credential helperCredential(String challengeUrl, MemorySegment usernameFromUrl) {
+    if (!options.usesCredentialHelper() || !Urls.isHttp(challengeUrl)) {
+      return null;
+    }
+    if (helperUrl == null || !Urls.sameOrigin(helperUrl, challengeUrl)) {
+      helperUrl = challengeUrl;
+      helperAnswer = CredentialHelper.fill(challengeUrl, Native.readCStringOrNull(usernameFromUrl)).orElse(null);
+    }
+    return helperAnswer;
+  }
+
+  private int send(MemorySegment credentialOut, String challengeUrl, String username, String password) {
+    String origin = Objects.requireNonNullElse(Urls.origin(challengeUrl), Urls.redact(challengeUrl));
+    int credentialAttempts = credentialAttemptsByOrigin.merge(origin, 1, Integer::sum);
+    sentUsername = username;
+    runner.logCredentialsSent(Urls.redact(challengeUrl), username, credentialAttempts);
+    if (credentialAttempts > 1) {
+      rejectedUrl = Urls.redact(challengeUrl);
+      return git2().GIT_EAUTH();
+    }
+    MemorySegment secret = arena.allocateFrom(password);
+    try {
+      return git2().git_credential_userpass_plaintext_new(credentialOut, arena.allocateFrom(username), secret);
+    } finally {
+      secret.fill((byte) 0);
     }
   }
 }

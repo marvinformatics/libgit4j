@@ -18,6 +18,7 @@ import java.util.Objects;
 public final class GitBuilder {
 
   private final boolean environment;
+  private boolean credentialHelper;
   private Signature identity;
   private Signer signer;
   private FetchOptions fetchOptions = new FetchOptions();
@@ -25,6 +26,7 @@ public final class GitBuilder {
 
   GitBuilder(boolean environment) {
     this.environment = environment;
+    this.credentialHelper = environment;
   }
 
   /**
@@ -54,12 +56,36 @@ public final class GitBuilder {
   }
 
   /**
+   * Asks git's credential helpers for an HTTP(S) username and password when none are set, as {@code
+   * git credential fill} does, which {@link Git#local()} does by default. Only the global, XDG, system
+   * and ProgramData config levels choose the helpers ({@code credential.helper} and {@code
+   * credential.<url>.*}), never a repository's own config, so a cloned or opened repository cannot run
+   * a command through them. Each helper answers for the host that asks, so its credentials go only
+   * there. git itself never prompts on the terminal nor runs an {@code askpass} program, and Git
+   * Credential Manager is told never to interact; a helper's own UI, such as the macOS keychain's
+   * access dialog, may still appear. Interrupting the thread stops a helper that hangs and cancels
+   * the command. Without {@code git} on the {@code PATH} or a helper that answers there are no
+   * credentials. Credentials the server rejects fail with {@link ErrorCode#AUTH}; they are neither
+   * stored nor erased, as {@code git credential approve} and {@code reject} would.
+   */
+  public GitBuilder withCredentialHelper() {
+    credentialHelper = true;
+    return this;
+  }
+
+  /**
    * The credentials, retries, logging and {@code allowFileProtocol} of every network command of the
    * {@link Git} built from here: clone, fetch, pull, push and submodule update. A copy is kept, so
-   * later changes to {@code fetchOptions} do not reach it. Its depth applies to a clone only.
+   * later changes to {@code fetchOptions} do not reach it. Its depth applies to a clone only. Without
+   * credentials of its own, it keeps those {@link #withCredentials} gave, in whichever order they are
+   * called; {@link #withCredentialHelper()} stays on.
    */
   public GitBuilder withFetchOptions(FetchOptions fetchOptions) {
-    this.fetchOptions = Objects.requireNonNull(fetchOptions, "fetchOptions").copy();
+    FetchOptions copy = Objects.requireNonNull(fetchOptions, "fetchOptions").copy();
+    if (copy.username() == null && this.fetchOptions.username() != null) {
+      copy.credentials(this.fetchOptions.username(), this.fetchOptions.password());
+    }
+    this.fetchOptions = copy;
     return this;
   }
 
@@ -81,7 +107,7 @@ public final class GitBuilder {
    * @throws GitException {@link ErrorCode#NOT_FOUND} if {@code path} is not a repository
    */
   public Git open(Path path) {
-    return build(Repository.open(path), fetchOptions);
+    return build(Repository.open(path), network(fetchOptions));
   }
 
   /** {@code git init <path>}: an empty repository, as {@link Repository#init(Path)} makes it. */
@@ -91,7 +117,7 @@ public final class GitBuilder {
 
   /** {@code git init} with {@code options}' object format, initial branch or {@code --bare}. */
   public Git init(Path path, InitOptions options) {
-    return build(Repository.init(path, options), fetchOptions);
+    return build(Repository.init(path, options), network(fetchOptions));
   }
 
   /**
@@ -114,8 +140,12 @@ public final class GitBuilder {
    *     {@link CloneBuilder#clone} does
    */
   public Git clone(String url, Path directory, CloneOptions options) {
-    FetchOptions network = options.fetchOptions().orElse(fetchOptions);
+    FetchOptions network = network(options.fetchOptions().orElse(fetchOptions));
     return build(options.toCloneBuilder(network).clone(url, directory), network);
+  }
+
+  private FetchOptions network(FetchOptions options) {
+    return credentialHelper ? options.withCredentialHelper() : options;
   }
 
   private Git build(Repository repository, FetchOptions network) {
