@@ -441,7 +441,9 @@ public final class Repository extends NativeHandle {
    *     or a config value libgit2 would write unescaped
    */
   public List<String> remoteRename(String name, String newName) {
-    try (Remote remote = findRemote(name); Config config = config()) {
+    try (Remote remote = findRemote(name);
+        Config config = config();
+        Arena arena = Arena.ofConfined()) {
       List<String> fetchRefspecs = remote.fetchRefspecs();
       if (fetchRefspecs.size() > 1 && fetchRefspecs.contains("+refs/heads/*:refs/remotes/" + name + "/*")) {
         throw new GitException(
@@ -460,8 +462,6 @@ public final class Repository extends NativeHandle {
                 + " unescaped",
             false);
       }
-    }
-    try (Arena arena = Arena.ofConfined()) {
       MemorySegment problems = git2().git_strarray$allocate(arena);
       Native.check(
           git2().git_remote_rename(

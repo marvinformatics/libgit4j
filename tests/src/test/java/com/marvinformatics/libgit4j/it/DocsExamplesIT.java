@@ -341,11 +341,13 @@ class DocsExamplesIT {
         } else if (analysis.analysis().contains(MergeAnalysis.NORMAL)) {
           repository.merge(List.of(theirs), new MergeOptions(), new CheckoutOptions());
           try (Index index = repository.index()) {
-            Signature me = Signature.now("Jane Doe", "jane@example.com");
-            List<Oid> parents = List.of(head.target().orElseThrow(), theirs.id());
-            repository.commit("HEAD", me, me, "Merge origin/main", index.writeTree(), parents);
+            if (!index.hasConflicts()) {
+              Signature me = Signature.now("Jane Doe", "jane@example.com");
+              List<Oid> parents = List.of(head.target().orElseThrow(), theirs.id());
+              repository.commit("HEAD", me, me, "Merge origin/main", index.writeTree(), parents);
+              repository.stateCleanup();
+            }
           }
-          repository.stateCleanup();
         }
       }
     }

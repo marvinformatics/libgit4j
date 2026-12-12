@@ -285,8 +285,9 @@ try (Repository repository = Repository.init(directory, new InitOptions().object
 libgit2 has no pull, and neither has libgit4j: like git2-rs's `pull` example,
 fetch, then fast-forward or merge as `mergeAnalysis` says. Here the clone is
 first reset one commit behind, so the pull fast-forwards. A merge with
-conflicts leaves them in the index, as `git pull` does; resolve them before
-committing.
+conflicts is not committed and stays in progress, as with `git pull`: resolve
+the conflicts in the index, then commit with both parents and call
+`stateCleanup()`.
 
 <!-- DocsExamplesIT#pull -->
 ```java
@@ -309,11 +310,13 @@ try (Repository repository = Repository.clone(url, directory)) {
     } else if (analysis.analysis().contains(MergeAnalysis.NORMAL)) {
       repository.merge(List.of(theirs), new MergeOptions(), new CheckoutOptions());
       try (Index index = repository.index()) {
-        Signature me = Signature.now("Jane Doe", "jane@example.com");
-        List<Oid> parents = List.of(head.target().orElseThrow(), theirs.id());
-        repository.commit("HEAD", me, me, "Merge origin/main", index.writeTree(), parents);
+        if (!index.hasConflicts()) {
+          Signature me = Signature.now("Jane Doe", "jane@example.com");
+          List<Oid> parents = List.of(head.target().orElseThrow(), theirs.id());
+          repository.commit("HEAD", me, me, "Merge origin/main", index.writeTree(), parents);
+          repository.stateCleanup();
+        }
       }
-      repository.stateCleanup();
     }
   }
 }

@@ -213,6 +213,46 @@ class RemotesIT {
   }
 
   @Test
+  void fallsBackToFetchPruneLikeGitFetch() {
+    git(root, "clone", "-q", upstream.toString(), gitClone.toString());
+    try (Repository repository = Repository.clone(upstream.toString(), clone)) {
+      git(upstream, "branch", "-D", "gone");
+      git(clone, "config", "fetch.prune", "true");
+      git(gitClone, "config", "fetch.prune", "true");
+
+      try (Remote origin = repository.findRemote("origin")) {
+        origin.fetch();
+      }
+      git(gitClone, "fetch", "-q");
+
+      assertThat(remoteTrackingBranches(clone))
+          .doesNotContain("refs/remotes/origin/gone")
+          .isEqualTo(remoteTrackingBranches(gitClone));
+    }
+  }
+
+  @Test
+  void theRemotesPruneSettingWinsOverFetchPruneLikeGitFetch() {
+    git(root, "clone", "-q", upstream.toString(), gitClone.toString());
+    try (Repository repository = Repository.clone(upstream.toString(), clone)) {
+      git(upstream, "branch", "-D", "gone");
+      for (Path workTree : List.of(clone, gitClone)) {
+        git(workTree, "config", "fetch.prune", "true");
+        git(workTree, "config", "remote.origin.prune", "false");
+      }
+
+      try (Remote origin = repository.findRemote("origin")) {
+        origin.fetch();
+      }
+      git(gitClone, "fetch", "-q");
+
+      assertThat(remoteTrackingBranches(clone))
+          .contains("refs/remotes/origin/gone")
+          .isEqualTo(remoteTrackingBranches(gitClone));
+    }
+  }
+
+  @Test
   void followsTheRemoteTagOptionUnlessToldOtherwise() {
     try (Repository repository = Repository.clone(upstream.toString(), clone)) {
       repository.remoteSetAutotag("origin", Tags.NONE);
@@ -271,7 +311,7 @@ class RemotesIT {
         assertThat(merge.treeId().toString()).isEqualTo(git(gitClone, "rev-parse", "HEAD^{tree}"));
       }
       assertThat(git(clone, "status", "--porcelain")).isEmpty();
-      assertThat(Files.exists(clone.resolve(".git/MERGE_HEAD"))).isFalse();
+      assertThat(clone.resolve(".git/MERGE_HEAD")).doesNotExist();
     }
   }
 
