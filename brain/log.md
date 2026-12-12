@@ -145,3 +145,6 @@ Append-only. One entry per ingest, newest last.
   put it on GitHub Packages without `.asc`. The manager's hash check came
   after run 48912947131 had added the `.asc` files to GitHub Packages; that
   run's compare passed and all eight files are identical on both.
+- Correction to the "Release central and ghrc" entry above: v0.1.0 was never
+  on Central, so it is to be published to Central for the first time, not
+  re-published. The state pages say so.

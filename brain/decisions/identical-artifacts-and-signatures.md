@@ -90,5 +90,5 @@ Implemented in #31 (merged as f93d950):
   checksums by value, after every publish and by hand.
 
 Planned: adding the missing GitHub Packages files for rc.1-1, rc.1-2 and
-0.1.0, and 0.1.0 on Central. See the [master plan](../plan/master-plan.md) and
+0.1.0, and 0.1.0 on Central for the first time. See the [master plan](../plan/master-plan.md) and
 [release and publish](../concepts/release-and-publish.md).

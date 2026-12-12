@@ -93,6 +93,7 @@ asking Central, which rate-limits runners.
 - Planned, with no deletions:
   - rc.1-1 gets a GitHub Packages copy: Central's exact files plus `.asc`;
   - rc.1-2 and 0.1.0 get their `.asc` files on GitHub Packages;
-  - 0.1.0 goes to Central with the same single signing.
+  - 0.1.0 is published to Central for the first time, with the same single
+    signing.
 
 See the [master plan](../plan/master-plan.md) milestones.
