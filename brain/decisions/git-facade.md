@@ -192,9 +192,12 @@ sources:
     `docs/index.md` quick start, `planned-api.md` and
     `coming-from-jgit.md`.
 
-  The docs split follows in
-  [#122](https://github.com/marvinformatics/libgit4j/pull/122), with two
-  should-fixes from #116 folded in. PR 2 (log, diff, show, branch,
+  The docs split landed in
+  [#122](https://github.com/marvinformatics/libgit4j/pull/122), merged as
+  0c44e40, with two should-fixes from #116 folded in, and docs follow-ups
+  in [#137](https://github.com/marvinformatics/libgit4j/pull/137), merged
+  as e62c1e2 (a runnable introduction, local push examples, a pull
+  pointer, a handle-closing example). PR 2 (log, diff, show, branch,
   checkout/switch, restore, reset, tag) and PR 3 come next, after the
   credential-helper follow-up.
 

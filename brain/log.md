@@ -1122,3 +1122,17 @@ Append-only. One entry per ingest, newest last.
 - From #136's review: [CI and caching](concepts/ci-and-caching.md) says
   `ci` needs `changes` (which detects the light path), `brain`, `rows`
   (which picks the rows) and `test`.
+- Manager: #122, the docs split, merged as 0c44e40, with two should-fixes
+  from #116 folded in. #137 merged as e62c1e2: docs follow-ups (a runnable
+  introduction, local push examples, a pull pointer, a handle-closing
+  example), and `docs/introduction.md` and `docs/advanced.md` now take
+  the full build alongside `docs/examples.md`, because `DocsExamplesTest`
+  checks all three. The manager's reading: it keeps the owner's rule that
+  only pages that can't break the build skip it. The light-path
+  definition names the three pages in
+  [light build for markdown-only PRs](decisions/light-ci-for-docs-only.md),
+  [full suite on main](decisions/full-suite-on-main.md),
+  [conflicts.md](conflicts.md), the master plan,
+  [CI and caching](concepts/ci-and-caching.md),
+  [testing](concepts/testing.md) and the [brain schema](AGENTS.md).
+  [Git facade](decisions/git-facade.md) and the facade row record both.

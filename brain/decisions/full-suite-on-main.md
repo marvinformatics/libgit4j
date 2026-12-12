@@ -129,8 +129,9 @@ library, build one Ubuntu only"):
 The red-main gate, the owner's ("Fail, admin bypass"): while `main` is
 red, the required `ci` check fails on every PR; only the fix PR is
 merged, with admin bypass; see [conflicts.md](../conflicts.md). A PR that
-takes the light path (only `.md` files, not `docs/examples.md`, nothing
-under `libgit2/`; [light build for markdown-only PRs](light-ci-for-docs-only.md))
+takes the light path (only `.md` files, not `docs/examples.md`,
+`docs/introduction.md` or `docs/advanced.md`, nothing under `libgit2/`;
+[light build for markdown-only PRs](light-ci-for-docs-only.md))
 skips the gate and merges normally, the owner's decision ("Except docs and
 brain only prs"). The detection is the manager's reading, open to the
 owner's override: a required job checks the latest completed Main run,

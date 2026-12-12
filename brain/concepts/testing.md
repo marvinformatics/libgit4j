@@ -26,7 +26,8 @@ sources:
   page matches ([docs by tested examples](../decisions/docs-by-tested-examples.md)).
 - **Brain**: `.github/scripts/CheckBrain.java` validates `brain/`, run
   locally through `BrainTest` and in CI by the `brain` job. Markdown-only PRs
-  run only that job, except changes to `docs/examples.md` or under `libgit2/`
+  run only that job, except changes to `docs/examples.md`,
+  `docs/introduction.md`, `docs/advanced.md` or under `libgit2/`
   ([the schema](../AGENTS.md),
   [light CI for docs-only PRs](../decisions/light-ci-for-docs-only.md)).
 

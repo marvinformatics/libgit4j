@@ -83,8 +83,9 @@ whether the api's libgit4j-libgit2 version is already published: if it
 is, which in practice means the PR leaves `libgit2/` alone, the PR runs
 only the linux-x86_64 row; otherwise, and on `main`, every row runs
 (#127). While `main` is red, a step in `ci` fails it on every PR; a PR on
-the light path (only `.md` files, not `docs/examples.md`, nothing under
-`libgit2/`) is exempt; see
+the light path (only `.md` files, not `docs/examples.md`,
+`docs/introduction.md` or `docs/advanced.md`, nothing under `libgit2/`) is
+exempt; see
 [full suite on main](../decisions/full-suite-on-main.md). macOS jobs that
 GitHub never gives a runner are re-run by `macos-runner-retry.yml`
 ([macOS runner capacity](../decisions/macos-runner-capacity.md)).
