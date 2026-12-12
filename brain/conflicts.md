@@ -151,6 +151,14 @@ These extend or adjust an earlier order without contradicting it.
   "One big release", then "Release 0.2.0 now (Recommended)" ("Cut 0.2.0 from
   main today ... JGit parity moves to 0.3.0"). The one big release still
   holds; it moves to 0.3.0. See [one big release](decisions/one-big-release.md).
+- **Same checksum files, then same checksum values.** 2026-12-12: "Must have
+  same checksum and signatures", and "Fix rc.1-2 too" (re-upload it to match
+  Central byte for byte). Then, after a probe showed that GitHub Packages
+  computes its own checksums without a trailing newline: "Line ending on
+  checksum been different, I can live with that. The important bit is the
+  jars been exact copies". Artifacts and signatures stay byte-identical;
+  checksums must match by value. See
+  [identical artifacts and signatures](decisions/identical-artifacts-and-signatures.md).
 - **Org ruleset, then per repo.** Dialog: "Try the ruleset (Recommended)";
   the free plan refused it, then 2026-12-10T14:51: "per repo it is".
 - **Document what exists, then feature complete.** Dialog, 2026-12-10:

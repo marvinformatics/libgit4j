@@ -48,8 +48,8 @@ asking Central, which rate-limits runners.
 - So a version reaches its second registry as the first one's bytes, never as
   a rebuild ([Central and GitHub Packages](../decisions/central-and-github-packages.md)).
 - Reading GitHub Packages needs a `read:packages` token.
-- Planned: every registry also gets the same `.asc` signatures and checksum
-  files, from one signing, checked across registries
+- Planned: every registry also gets the same `.asc` signatures from one
+  signing, and checksums equal by value, checked across registries
   ([identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md)).
 
 ## State on 2026-12-12
@@ -60,11 +60,16 @@ asking Central, which rate-limits runners.
 - Central: libgit4j-libgit2 rc.1-1 and rc.1-2.
 - GitHub releases: `libgit2-v2.0.0-rc.1-1`, `libgit2-v2.0.0-rc.1-2`, `v0.1.0`.
 - GitHub Packages: libgit4j-api 0.1.0, with no `.asc`; rc.1-1 and rc.1-2
-  copied from Central after #19. rc.1-2 there has no `.asc`, and its checksum
-  files differ from Central's bytes.
+  copied from Central after #19. rc.1-2 there has no `.asc`. Its checksums
+  match Central by value; only Central's trailing newline differs, which the
+  owner accepted.
+- GitHub Packages computes its own `.md5`, `.sha1` and `.sha256` (lowercase,
+  no trailing newline), ignores uploaded ones, accepts new files on an
+  existing version, and refuses overwrites with 409.
 - Not published yet: rc.1-3 (its run was cancelled) and 0.2.0 (the v0.2.0
   run failed before building). Both wait for the sign-once flow of
-  [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md),
-  which also repairs 0.1.0 and rc.1-2.
+  [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md).
+  That flow also adds the missing `.asc` files to 0.1.0 and rc.1-2, with no
+  deletions, and puts 0.1.0 on Central.
 
 See the [master plan](../plan/master-plan.md) milestones.

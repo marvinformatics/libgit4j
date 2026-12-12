@@ -100,3 +100,18 @@ Append-only. One entry per ingest, newest last.
 - Corrected the earlier "being released" statements: rc.1-3 (run cancelled)
   and 0.2.0 (run failed before building) are not published yet, and both
   wait for the sign-once flow.
+- Probe result (CI run 48909321037; the probe package was deleted):
+  - GitHub Packages ignores uploaded checksum files and serves its own
+    `.md5`, `.sha1` and `.sha256`, lowercase with no trailing newline.
+  - It accepts new files on an existing version and refuses overwrites with
+    409.
+- Owner, on rc.1-2's newline-terminated Central checksums: "Line ending on
+  checksum been different, I can live with that. The important bit is the
+  jars been exact copies". This replaces the delete-and-re-upload plan:
+  - no deletions;
+  - `.asc` files are added to rc.1-2 and 0.1.0 on GitHub Packages, and 0.1.0
+    goes to Central signed once;
+  - new versions write Central checksums in GitHub's format;
+  - the cross-registry check compares artifacts and signatures byte for
+    byte, and checksums by value.
+  Listed in [conflicts.md](conflicts.md) as an amendment.

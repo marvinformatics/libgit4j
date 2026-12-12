@@ -117,7 +117,7 @@ direction and stay on the tracking list.
 | Automatic re-runs of macOS jobs GitHub never gives a runner (`macos-runner-retry.yml`) | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [macOS runner capacity](../decisions/macos-runner-capacity.md) |
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
 | Publish to GitHub Packages in parallel with Central, every registry taking a version's files from whichever registry has it | done; first run after merge in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
-| Same artifacts, `.asc` signatures and checksums on every registry: sign each version once, verify across registries | planned | [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
+| Same artifacts and `.asc` signatures on every registry, checksums equal by value: sign each version once, verify across registries | planned (GitHub Packages probe done) | [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
 | JGit drop-in replacement module | won't do | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
 
 ## Milestones
@@ -125,9 +125,9 @@ direction and stay on the tracking list.
 | Milestone | State |
 |:----------|:------|
 | libgit4j-libgit2 2.0.0-rc.1-1 | on Central, 2026-12-10 |
-| libgit4j-libgit2 2.0.0-rc.1-2 (native loading fallback, [#7](https://github.com/marvinformatics/libgit4j/pull/7)) | on Central, 2026-12-11. Its GitHub Packages copy has no `.asc` and different checksum bytes, so it is to be deleted there and re-uploaded to match Central byte for byte |
+| libgit4j-libgit2 2.0.0-rc.1-2 (native loading fallback, [#7](https://github.com/marvinformatics/libgit4j/pull/7)) | on Central, 2026-12-11. Its GitHub Packages copy has no `.asc` yet; the `.asc` files are to be added. Checksums match by value, and Central's trailing newline stays |
 | libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): exposes everything libgit2 offers, the first release that binds every exported symbol | merged 2026-12-12 as 4a5beae; not published yet (the run was cancelled), waiting for the sign-once flow. It is one of the first two releases under [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
-| libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. To be deleted there and published to both registries through the sign-once flow |
+| libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. Its `.asc` files are to be added there, and it goes to Central with the same single signing |
 | libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | not published yet (the v0.2.0 run failed before building), waiting for the sign-once flow; the other first release under the rule. See [one big release](../decisions/one-big-release.md) |
 | libgit4j 0.3.0: every JGit example libgit2 can do | planned; the one big release, see [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 

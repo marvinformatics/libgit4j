@@ -6,6 +6,7 @@ sources:
   - owner 2026-12-12 "Release on central been identical is not enough. Must have same checksum and signatures"
   - owner dialog 2026-12-12 "Probe, then delete it (Recommended)"
   - owner dialog 2026-12-12 "Fix rc.1-2 too"
+  - owner 2026-12-12 "Line ending on checksum been different, I can live with that. The important bit is the jars been exact copies"
   - https://github.com/marvinformatics/libgit4j/pull/19
 ---
 
@@ -19,32 +20,44 @@ checksum and signatures"
 ## Decision
 
 - For each version, every registry (Central and GitHub Packages) holds
-  byte-identical artifacts, `.asc` signatures and checksum files.
+  byte-identical artifacts and `.asc` signatures, and checksums with the same
+  values.
 - Each version is signed exactly once. The signatures travel with the
   artifacts to every registry; no registry gets a second signing.
-- A verification step compares every file of the version across registries,
-  artifacts, signatures and checksums alike.
+- A verification step compares artifacts and signatures byte for byte, and
+  checksums by value, across registries.
+- New versions write their Central checksum files in GitHub's format
+  (lowercase, no trailing newline), so those match byte for byte too.
 
-## Probe first
+## The probe
 
 Dialog, 2026-12-12, asked whether to find out from CI if GitHub Packages
 keeps uploaded checksum files or computes its own, and whether it accepts new
-files on an existing version: "Probe, then delete it (Recommended)". A
-throwaway version is published from CI to learn this, then deleted.
+files on an existing version: "Probe, then delete it (Recommended)".
+
+Result (CI run 48909321037; the probe package was deleted afterwards):
+
+- GitHub Packages ignores uploaded checksum files. It serves its own `.md5`,
+  `.sha1` and `.sha256` for every file, lowercase with no trailing newline.
+- It accepts new files on an existing version and refuses overwrites with
+  409.
 
 ## Versions already out
 
-Dialog, 2026-12-12, asked what to do with rc.1-2 (on both registries, but
-with no `.asc` and different checksum bytes on GitHub Packages) and 0.1.0
-(only on GitHub Packages, with no `.asc`), given that Central files can never
-change: "Fix rc.1-2 too". The chosen option read: "Also delete rc.1-2 from
-GitHub Packages and re-upload it so it matches Central byte for byte,
-newline-terminated checksums included."
+Dialog, 2026-12-12: "Fix rc.1-2 too", choosing to delete rc.1-2 from GitHub
+Packages and re-upload it to match Central byte for byte, newline-terminated
+checksums included.
 
-- **rc.1-2:** delete it from GitHub Packages and re-upload Central's files
-  byte for byte, newline-terminated checksums included.
-- **0.1.0:** delete it from GitHub Packages and publish it to both registries
-  through the sign-once flow.
+After the probe, asked about rc.1-2's Central checksum files, which end in a
+newline forever: "Line ending on checksum been different, I can live with
+that. The important bit is the jars been exact copies". That replaces the
+delete-and-re-upload plan:
+
+- **No deletions.**
+- **rc.1-2:** add its `.asc` files on GitHub Packages. Its checksums match
+  Central by value; only Central's trailing newline differs.
+- **0.1.0:** add its `.asc` files on GitHub Packages, and publish it to
+  Central with the same single signing.
 - **rc.1-3 and 0.2.0:** the first releases under the rule. Neither is
   published yet: the rc.1-3 run was cancelled and the v0.2.0 run failed
   before building. Both wait for the sign-once flow.
@@ -53,11 +66,11 @@ newline-terminated checksums included."
 
 [Central and GitHub Packages](central-and-github-packages.md) promised only
 "same bytes" for the artifacts, through #19's single source of files. This
-decision extends the promise to the signatures and checksum files and adds a
-check that proves it.
+decision extends the promise to the signatures and checksums and adds a check
+that proves it.
 
 ## Status
 
-Planned: no workflow implements the single signing, the cross-registry check
-or the GitHub Packages probe yet. See the [master plan](../plan/master-plan.md) and
+The probe is done. Planned: the single signing, the GitHub-format Central
+checksums, the cross-registry check, and adding the missing `.asc` files. See the [master plan](../plan/master-plan.md) and
 [release and publish](../concepts/release-and-publish.md).

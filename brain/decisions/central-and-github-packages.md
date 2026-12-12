@@ -45,8 +45,9 @@ sources:
   Packages), and from this run's build only when neither has it. So both
   registries hold the same bytes. Files from Central must carry a valid
   signature by the release key.
-- Same bytes is not enough: the signatures and checksum files must match too,
-  each version signed once, and a step verifies it across registries. See
+- Same bytes is not enough: the signatures must match too, and the checksums
+  must have the same values. Each version is signed once, and a step verifies
+  it across registries. See
   [identical artifacts and signatures](identical-artifacts-and-signatures.md).
 - The `libgit2-v<version>` GitHub release still means "on Central", because
   the api build resolves libgit4j-libgit2 from Central only.
