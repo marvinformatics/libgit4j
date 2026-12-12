@@ -1,0 +1,63 @@
+package com.marvinformatics.libgit4j;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Checks the SSH keys tried when none is given, and that keys and host keys never show secrets or
+ * mutable state.
+ */
+class SshKeyTest {
+
+  private static final Path HOME = Path.of("home");
+  private static final Path ED25519 = HOME.resolve(".ssh").resolve("id_ed25519");
+  private static final Path ECDSA = HOME.resolve(".ssh").resolve("id_ecdsa");
+  private static final Path RSA = HOME.resolve(".ssh").resolve("id_rsa");
+
+  @Test
+  void triesTheAgentThenEd25519ThenEcdsaButNeverRsa() {
+    List<SshKey> keys = RemoteCallbacks.defaultSshKeys(
+        "Linux", Map.of("SSH_AUTH_SOCK", "/run/agent"), HOME, Set.of(ED25519, ECDSA, RSA)::contains);
+
+    assertThat(keys).extracting(SshKey::toString).containsExactly(
+        "the ssh-agent's keys", "the key file " + ED25519, "the key file " + ECDSA);
+  }
+
+  @Test
+  void triesTheAgentOnWindowsWithoutASocketAndSkipsMissingFiles() {
+    assertThat(RemoteCallbacks.defaultSshKeys("Windows 11", Map.of(), HOME, Set.of(ECDSA)::contains))
+        .extracting(SshKey::toString)
+        .containsExactly("the ssh-agent's keys", "the key file " + ECDSA);
+    assertThat(RemoteCallbacks.defaultSshKeys("Mac OS X", Map.of(), HOME, Set.of(RSA)::contains)).isEmpty();
+  }
+
+  @Test
+  void neverShowsTheKeyOrThePassphrase() {
+    assertThat(SshKey.fromMemory("-----BEGIN OPENSSH PRIVATE KEY-----").passphrase("secret"))
+        .hasToString("a key from memory");
+  }
+
+  @Test
+  void refusesOptionsThatDoNotApplyToTheSource() {
+    assertThatThrownBy(() -> SshKey.fromAgent().passphrase("secret")).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> SshKey.fromMemory("key").publicKey(Path.of("id.pub")))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void showsHostKeyFingerprintsAsSshKeygenDoes() {
+    byte[] sha256 = new byte[32];
+    HostKey key = new HostKey("example.com", HostKey.Type.ED25519, new byte[] {1}, sha256, false);
+    sha256[0] = 1;
+
+    assertThat(key.fingerprint()).isEqualTo("SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    assertThat(key).hasToString("ED25519 host key " + key.fingerprint() + " of example.com");
+    assertThat(key).isEqualTo(new HostKey("example.com", HostKey.Type.ED25519, new byte[] {1}, new byte[32], false));
+  }
+}

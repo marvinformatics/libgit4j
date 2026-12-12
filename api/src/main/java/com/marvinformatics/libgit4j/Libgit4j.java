@@ -113,13 +113,7 @@ public final class Libgit4j {
    *     current search path
    */
   public static void setConfigSearchPath(ConfigLevel level, List<Path> directories) {
-    for (Path directory : directories) {
-      String text = directory.toString();
-      if (text.contains(PATH_SEPARATOR) || text.contains("$PATH")) {
-        throw new IllegalArgumentException(
-            "A config search directory cannot contain '" + PATH_SEPARATOR + "' or '$PATH': " + text);
-      }
-    }
+    directories.forEach(directory -> requireSearchPathEntry("config search", directory));
     String joined = directories.stream().map(Path::toString).collect(Collectors.joining(PATH_SEPARATOR));
     try (Arena arena = Arena.ofConfined()) {
       setSearchPath(level, arena.allocateFrom(joined));
@@ -177,14 +171,60 @@ public final class Libgit4j {
               new MemoryLayout[] {JAVA_INT, ADDRESS},
               level.libgit2Value(),
               buffer));
-      try {
-        String joined = Native.readCStringOrNull(git2().git_buf$ptr(buffer));
-        return joined == null || joined.isEmpty()
-            ? List.of()
-            : Arrays.stream(joined.split(Pattern.quote(PATH_SEPARATOR))).map(Path::of).toList();
-      } finally {
-        git2().git_buf_dispose(buffer);
-      }
+      String joined = readAndDispose(buffer);
+      return joined == null || joined.isEmpty()
+          ? List.of()
+          : Arrays.stream(joined.split(Pattern.quote(PATH_SEPARATOR))).map(Path::of).toList();
+    }
+  }
+
+  /**
+   * {@code GIT_OPT_SET_HOMEDIR}: the home directory, process-wide, whose {@code .ssh/known_hosts}
+   * SSH host keys are checked against and whose {@code .ssh/id_ed25519} and {@code .ssh/id_ecdsa}
+   * are the default SSH keys (pygit2 {@code settings.homedir}). By default libgit2 takes it from
+   * {@code HOME}, or {@code USERPROFILE} on Windows.
+   *
+   * @throws IllegalArgumentException if {@code directory} contains the path separator or {@code
+   *     $PATH}, like {@link #setConfigSearchPath}
+   */
+  public static void setHomeDirectory(Path directory) {
+    requireSearchPathEntry("home", directory);
+    try (Arena arena = Arena.ofConfined()) {
+      setHomeDirectory(arena.allocateFrom(directory.toString()));
+    }
+  }
+
+  /** Restores libgit2's default home directory, found from the environment. */
+  public static void resetHomeDirectory() {
+    setHomeDirectory(MemorySegment.NULL);
+  }
+
+  private static void setHomeDirectory(MemorySegment directory) {
+    Native.check(git2().git_libgit2_opts(git2().GIT_OPT_SET_HOMEDIR(), new MemoryLayout[] {ADDRESS}, directory));
+  }
+
+  private static void requireSearchPathEntry(String kind, Path directory) {
+    String text = directory.toString();
+    if (text.contains(PATH_SEPARATOR) || text.contains("$PATH")) {
+      throw new IllegalArgumentException(
+          "A " + kind + " directory cannot contain '" + PATH_SEPARATOR + "' or '$PATH': " + text);
+    }
+  }
+
+  /** {@code GIT_OPT_GET_HOMEDIR}: the home directory libgit2 uses now; see {@link #setHomeDirectory}. */
+  public static Path homeDirectory() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      Native.check(git2().git_libgit2_opts(git2().GIT_OPT_GET_HOMEDIR(), new MemoryLayout[] {ADDRESS}, buffer));
+      return Path.of(readAndDispose(buffer));
+    }
+  }
+
+  private static String readAndDispose(MemorySegment buffer) {
+    try {
+      return Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+    } finally {
+      git2().git_buf_dispose(buffer);
     }
   }
 

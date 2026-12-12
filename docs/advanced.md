@@ -360,6 +360,21 @@ try (Repository repository =
 }
 ```
 
+Over SSH, without `sshKey` libgit4j tries the ssh-agent, then
+`~/.ssh/id_ed25519` and `~/.ssh/id_ecdsa`; without `hostKeyCheck` it trusts
+only host keys `~/.ssh/known_hosts` lists. This one also trusts one pinned key.
+
+<!-- DocsExamplesIT#cloneOverSshWithAKeyFile -->
+```java
+FetchOptions options = new FetchOptions()
+    .sshKey(SshKey.fromFile(keyFile))
+    .hostKeyCheck(hostKey -> hostKey.knownHost() || hostKey.fingerprint().equals(pinnedFingerprint));
+
+try (Repository repository = new CloneBuilder().fetchOptions(options).clone(sshUrl, directory)) {
+  assertThat(repository.isShallow()).isFalse();
+}
+```
+
 A `Retryer` retries a clone or fetch that failed with a transient network
 error; see `GitException.isTransientNetworkFailure()`.
 

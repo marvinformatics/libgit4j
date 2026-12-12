@@ -8,9 +8,9 @@ import org.junit.platform.launcher.LauncherSession;
 import org.junit.platform.launcher.LauncherSessionListener;
 
 /**
- * Before any test runs, points libgit2's global and xdg config at {@code target/home} and makes it
- * ignore the system config, so neither the developer's nor the machine's git config reaches the
- * tests on any OS.
+ * Before any test runs, points libgit2's home directory and its global and xdg config at {@code
+ * target/home} and makes it ignore the system config, so neither the developer's nor the machine's
+ * git config, SSH keys or known hosts reach the tests on any OS.
  */
 public class IsolatedGitConfig implements LauncherSessionListener {
 
@@ -22,6 +22,7 @@ public class IsolatedGitConfig implements LauncherSessionListener {
   }
 
   static void isolate() {
+    Libgit4j.setHomeDirectory(HOME);
     Libgit4j.ignoreSystemConfig();
     Libgit4j.setConfigSearchPath(ConfigLevel.GLOBAL, List.of(HOME));
     Libgit4j.setConfigSearchPath(ConfigLevel.XDG, List.of(HOME.resolve(".config").resolve("git")));

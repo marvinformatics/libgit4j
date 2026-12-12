@@ -106,11 +106,7 @@ git_credential_free # not wrapped yet
 git_credential_get_username # not wrapped yet
 git_credential_has_username # not wrapped yet
 git_credential_ssh_custom_new # not wrapped yet
-git_credential_ssh_interactive_new # not wrapped yet
-git_credential_ssh_key_from_agent # not wrapped yet
-git_credential_ssh_key_memory_new # not wrapped yet
-git_credential_ssh_key_new # not wrapped yet
-git_credential_username_new # not wrapped yet
+git_credential_ssh_interactive_new # keyboard-interactive SSH prompts (LIBSSH2_USERAUTH_KBDINT_*): not wrapped yet
 git_credential_userpass # not wrapped yet
 git_describe_init_format_options # deprecated in libgit2 (deprecated.h)
 git_describe_init_options # deprecated in libgit2 (deprecated.h)

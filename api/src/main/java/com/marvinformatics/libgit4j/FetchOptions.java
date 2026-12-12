@@ -5,6 +5,7 @@ import static com.marvinformatics.libgit4j.Native.git2;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Options for {@link Remote#fetch}, {@link Remote#push}, {@link CloneBuilder#clone}, {@link
@@ -29,6 +30,9 @@ public final class FetchOptions {
   private Boolean prune;
   private String username;
   private String password;
+  private String sshUsername;
+  private SshKey sshKey;
+  private Predicate<HostKey> hostKeyCheck;
   private Retryer retryer = DEFAULT_RETRYER;
   private Logger logger = DEFAULT_LOGGER;
   private Logger.Level logLevel = DEFAULT_LOG_LEVEL;
@@ -86,6 +90,38 @@ public final class FetchOptions {
   public FetchOptions credentials(String username, String password) {
     this.username = Objects.requireNonNull(username, "username");
     this.password = Objects.requireNonNull(password, "password");
+    return this;
+  }
+
+  /**
+   * Authenticates {@code ssh://} and scp-style ({@code git@host:path}) URLs with this key, as the
+   * URL's user or, if it names none, the local user, as {@code ssh} does.
+   *
+   * <p>Without a key, libgit4j tries the ssh-agent's keys, then {@code ~/.ssh/id_ed25519} and {@code
+   * ~/.ssh/id_ecdsa} if they exist; it never picks an RSA key by itself. libssh2 reads neither {@code
+   * ~/.ssh/config} nor the system {@code ssh}'s settings, so host aliases, {@code ProxyJump} and FIDO
+   * keys do not apply. A server that accepts no key fails the operation with {@link ErrorCode#AUTH}.
+   */
+  public FetchOptions sshKey(SshKey key) {
+    this.sshKey = Objects.requireNonNull(key, "key");
+    return this;
+  }
+
+  /** {@link #sshKey(SshKey)} as this user, whatever user the URL names. */
+  public FetchOptions sshKey(String username, SshKey key) {
+    this.sshUsername = Objects.requireNonNull(username, "username");
+    return sshKey(key);
+  }
+
+  /**
+   * Decides whether to trust an SSH server's host key, instead of libgit2's default: trust it only if
+   * {@code ~/.ssh/known_hosts} lists it for that host, so an unknown or changed key fails the
+   * operation with {@link ErrorCode#CERTIFICATE}. {@link HostKey#knownHost()} carries that default
+   * verdict, so {@code key -> key.knownHost() || pinned.equals(key.fingerprint())} also trusts one
+   * pinned key. If the check throws, the operation fails with {@link ErrorCode#USER}.
+   */
+  public FetchOptions hostKeyCheck(Predicate<HostKey> hostKeyCheck) {
+    this.hostKeyCheck = Objects.requireNonNull(hostKeyCheck, "hostKeyCheck");
     return this;
   }
 
@@ -167,6 +203,9 @@ public final class FetchOptions {
     copy.prune = prune;
     copy.username = username;
     copy.password = password;
+    copy.sshUsername = sshUsername;
+    copy.sshKey = sshKey;
+    copy.hostKeyCheck = hostKeyCheck;
     copy.retryer = retryer;
     copy.logger = logger;
     copy.logLevel = logLevel;
@@ -215,6 +254,18 @@ public final class FetchOptions {
 
   String password() {
     return password;
+  }
+
+  String sshUsername() {
+    return sshUsername;
+  }
+
+  SshKey sshKey() {
+    return sshKey;
+  }
+
+  Predicate<HostKey> hostKeyCheck() {
+    return hostKeyCheck;
   }
 
   boolean allowFileProtocol() {
