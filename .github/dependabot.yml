@@ -15,7 +15,9 @@ updates:
       timezone: America/Sao_Paulo
 
   - package-ecosystem: docker
-    directory: /libgit2
+    directories:
+      - /libgit2
+      - /.github/alpine
     schedule:
       interval: daily
       time: "02:00"
