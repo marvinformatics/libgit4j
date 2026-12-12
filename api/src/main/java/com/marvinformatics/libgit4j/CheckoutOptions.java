@@ -38,12 +38,15 @@ public final class CheckoutOptions {
     return flag(git2().GIT_CHECKOUT_DISABLE_PATHSPEC_MATCH(), on);
   }
 
-  /** {@code git clean -f}: also removes untracked files that are not ignored. */
+  /**
+   * {@code git clean -f}: also removes untracked files that are not ignored. Leave {@link #force}
+   * unset to keep changes to tracked files, as {@code git clean} does.
+   */
   public CheckoutOptions removeUntracked(boolean on) {
     return flag(git2().GIT_CHECKOUT_REMOVE_UNTRACKED(), on);
   }
 
-  /** {@code git clean -fX}: also removes ignored files. */
+  /** {@code git clean -fX}: also removes ignored files; with {@link #removeUntracked}, {@code -fx}. */
   public CheckoutOptions removeIgnored(boolean on) {
     return flag(git2().GIT_CHECKOUT_REMOVE_IGNORED(), on);
   }
@@ -51,21 +54,6 @@ public final class CheckoutOptions {
   /** Writes files missing from the work tree even in a safe checkout. */
   public CheckoutOptions recreateMissing(boolean on) {
     return flag(git2().GIT_CHECKOUT_RECREATE_MISSING(), on);
-  }
-
-  /** Checks out even when the index has conflicts, skipping the conflicted files. */
-  public CheckoutOptions allowConflicts(boolean on) {
-    return flag(git2().GIT_CHECKOUT_ALLOW_CONFLICTS(), on);
-  }
-
-  /** {@code git checkout --ours}: writes our side of conflicted files. */
-  public CheckoutOptions useOurs(boolean on) {
-    return flag(git2().GIT_CHECKOUT_USE_OURS(), on);
-  }
-
-  /** {@code git checkout --theirs}: writes their side of conflicted files. */
-  public CheckoutOptions useTheirs(boolean on) {
-    return flag(git2().GIT_CHECKOUT_USE_THEIRS(), on);
   }
 
   private CheckoutOptions flag(int flag, boolean on) {

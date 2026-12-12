@@ -76,29 +76,89 @@ class CheckoutResetIT {
   }
 
   @Test
-  void cleansUntrackedFilesButKeepsIgnoredOnes() throws IOException {
+  void cleansUntrackedFilesButKeepsIgnoredOnesAndTrackedChanges() throws IOException {
+    Files.writeString(workTree.resolve("b.txt"), "changed\n");
     Files.writeString(workTree.resolve("untracked.txt"), "untracked\n");
     Files.writeString(workTree.resolve("build.log"), "ignored\n");
 
     try (Repository repository = Repository.open(workTree)) {
-      repository.checkoutHead(new CheckoutOptions().force(true).removeUntracked(true));
+      repository.checkoutHead(new CheckoutOptions().removeUntracked(true));
     }
 
     assertThat(workTree.resolve("untracked.txt")).doesNotExist();
-    assertThat(workTree.resolve("build.log")).exists();
-    assertThat(git(workTree, "status", "--porcelain", "--ignored")).isEqualTo("!! build.log");
+    assertThat(git(workTree, "status", "--porcelain", "--ignored").lines()).containsExactly("M b.txt", "!! build.log");
   }
 
   @Test
-  void restoresTheWorkTreeFromTheIndex() throws IOException {
+  void cleansIgnoredFilesOnlyLikeGitCleanCapitalX() throws IOException {
+    Files.writeString(workTree.resolve("untracked.txt"), "untracked\n");
+    Files.writeString(workTree.resolve("build.log"), "ignored\n");
+
+    try (Repository repository = Repository.open(workTree)) {
+      repository.checkoutHead(new CheckoutOptions().removeIgnored(true));
+    }
+
+    assertThat(workTree.resolve("build.log")).doesNotExist();
+    assertThat(git(workTree, "status", "--porcelain", "--ignored")).isEqualTo("?? untracked.txt");
+  }
+
+  @Test
+  void recreatesDeletedFilesInASafeCheckoutOnlyWhenAsked() throws IOException {
+    Files.delete(workTree.resolve("b.txt"));
+
+    try (Repository repository = Repository.open(workTree)) {
+      repository.checkoutHead(new CheckoutOptions());
+      assertThat(workTree.resolve("b.txt")).doesNotExist();
+
+      repository.checkoutHead(new CheckoutOptions().recreateMissing(true));
+    }
+
+    assertThat(workTree.resolve("b.txt")).hasContent("b");
+  }
+
+  @Test
+  void readsPathsLiterallyWithPathspecMatchingDisabled() throws IOException {
     Files.writeString(workTree.resolve("a.txt"), "changed\n");
+    Files.writeString(workTree.resolve("b.txt"), "changed\n");
+
+    try (Repository repository = Repository.open(workTree)) {
+      repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of("*.txt")).disablePathspecMatch(true));
+      assertThat(git(workTree, "status", "--porcelain").lines()).containsExactly("M a.txt", " M b.txt");
+
+      repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of("*.txt")));
+    }
+
+    assertThat(git(workTree, "status", "--porcelain")).isEmpty();
+  }
+
+  @Test
+  void restoresTheWorkTreeFromTheStagedContent() throws IOException {
+    stageAndThenChangeA();
 
     try (Repository repository = Repository.open(workTree)) {
       repository.checkoutIndex(null, new CheckoutOptions().force(true));
     }
 
-    assertThat(workTree.resolve("a.txt")).hasContent("two");
-    assertThat(git(workTree, "status", "--porcelain")).isEmpty();
+    assertThat(workTree.resolve("a.txt")).hasContent("staged");
+    assertThat(git(workTree, "status", "--porcelain")).isEqualTo("M  a.txt");
+  }
+
+  @Test
+  void restoresTheWorkTreeFromAnIndexPassedExplicitly() throws IOException {
+    stageAndThenChangeA();
+
+    try (Repository repository = Repository.open(workTree);
+        Index index = repository.index()) {
+      repository.checkoutIndex(index, new CheckoutOptions().force(true));
+    }
+
+    assertThat(workTree.resolve("a.txt")).hasContent("staged");
+  }
+
+  private void stageAndThenChangeA() throws IOException {
+    Files.writeString(workTree.resolve("a.txt"), "staged\n");
+    git(workTree, "add", "a.txt");
+    Files.writeString(workTree.resolve("a.txt"), "changed\n");
   }
 
   @Test
@@ -154,6 +214,22 @@ class CheckoutResetIT {
   }
 
   @Test
+  void removesAPathFromTheIndexWithoutATarget() throws IOException {
+    Files.writeString(workTree.resolve("new.txt"), "new\n");
+    git(workTree, "add", "new.txt");
+
+    try (Repository repository = Repository.open(workTree)) {
+      repository.resetDefault(null, List.of("new.txt"));
+
+      assertThatThrownBy(() -> repository.resetDefault(null, List.of()))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("resetDefault needs at least one pathspec");
+    }
+
+    assertThat(git(workTree, "status", "--porcelain")).isEqualTo("?? new.txt");
+  }
+
+  @Test
   void findsMergeBasesLikeGitMergeBase() {
     try (Repository repository = Repository.open(workTree)) {
       Oid side = commit(repository, "refs/heads/side", "side", List.of(first));
@@ -170,6 +246,7 @@ class CheckoutResetIT {
           .hasValueSatisfying(base -> assertThat(base).hasToString(octopus));
       assertThat(repository.mergeBase(second, orphan)).isEmpty();
       assertThat(repository.mergeBases(second, orphan)).isEmpty();
+      assertThat(repository.mergeBaseOctopus(List.of(second, side, orphan))).isEmpty();
       assertThatThrownBy(() -> repository.mergeBaseMany(List.of(second)))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("A merge base needs at least two commits, not 1");

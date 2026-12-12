@@ -116,7 +116,7 @@ class TagsIT {
 
   @Test
   void readsATagWithoutTaggerOrMessageAsEmpty(@TempDir Path scratch) throws IOException {
-    Path object = Files.writeString(scratch.resolve("tag"),"object " + a + "\ntype commit\ntag bare\n");
+    Path object = Files.writeString(scratch.resolve("tag"), "object " + a + "\ntype commit\ntag bare\n");
     Oid id = Oid.fromString(git(directory, "hash-object", "-t", "tag", "--literally", "-w", object.toString()));
 
     try (Repository repository = Repository.open(directory);

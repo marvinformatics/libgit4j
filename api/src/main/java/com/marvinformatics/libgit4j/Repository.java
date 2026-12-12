@@ -424,7 +424,8 @@ public final class Repository extends NativeHandle {
   /**
    * {@code git checkout -- .} against HEAD: updates the index and work tree to the commit HEAD points
    * at. With {@link CheckoutOptions#force} and {@link CheckoutOptions#paths} it discards local changes
-   * to those paths; with {@link CheckoutOptions#removeUntracked} it also cleans untracked files.
+   * to those paths. Without {@code force}, {@link CheckoutOptions#removeUntracked} is {@code git clean
+   * -f}: it removes untracked files and keeps changes to tracked ones.
    *
    * @throws GitException {@link ErrorCode#CONFLICT} if local changes are in the way and {@link
    *     CheckoutOptions#force} is not set, {@link ErrorCode#UNBORN_BRANCH} if HEAD has no commit

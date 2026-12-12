@@ -209,10 +209,11 @@ check-ref-format --branch`.
 
 Safe by default, like `git checkout`: it refuses to overwrite local changes.
 `force(true)` overwrites them; `paths(list)` limits the checkout to pathspecs,
-or exact paths with `disablePathspecMatch(true)`. `removeUntracked(true)` and
-`removeIgnored(true)` clean like `git clean -f` and `-fX`. `recreateMissing`,
-`allowConflicts`, `useOurs` and `useTheirs` follow libgit2's strategy flags.
-A `HARD` reset always forces its checkout: libgit2 replaces the strategy
+or exact paths with `disablePathspecMatch(true)`. Without `force`,
+`removeUntracked(true)` is `git clean -f`, keeping changes to tracked files;
+`removeIgnored(true)` alone is `git clean -fX`, and both together are `git
+clean -fx`. `recreateMissing(true)` writes files deleted from the work tree
+in a safe checkout. A `HARD` reset always forces its checkout: libgit2 replaces the strategy
 flags, so of these options only `paths` applies there.
 
 ## StatusOptions

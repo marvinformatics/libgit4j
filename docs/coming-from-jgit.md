@@ -57,7 +57,7 @@ tested example on the [Examples]({{ site.baseurl }}{% link examples.md %}) page.
 | Check out a commit, detached | `git.checkout().setName(id).call()` | `repository.checkoutTree(object)`, then `repository.setHeadDetached(object.id())` |
 | Check out a branch | `git.checkout().setName("feature").call()`, `.setCreateBranch(true)` | `repository.checkoutTree(object)`, then `repository.setHead("refs/heads/feature")`; `repository.branch(...)` first to create it |
 | Discard local changes | `git.checkout().addPath(path).call()` | `repository.checkoutHead(new CheckoutOptions().force(true).paths(List.of(path)))` |
-| Clean untracked files | `git.clean().call()` | `repository.checkoutHead(new CheckoutOptions().force(true).removeUntracked(true))`; `removeIgnored(true)` for `-x` |
+| Clean untracked files | `git.clean().call()` | `repository.checkoutHead(new CheckoutOptions().removeUntracked(true))`, without `force`, which would also discard changes to tracked files; add `removeIgnored(true)` for `setIgnore(false)` |
 | Reset | `git.reset().setMode(ResetType.HARD).setRef("HEAD~1").call()` | `repository.reset(repository.revParse("HEAD~1"), ResetType.HARD)`, closing the `GitObject` |
 | Unstage changes to a path | `git.reset().addPath(path).call()` | `repository.resetDefault(headCommit, List.of(path))` |
 | Merge base | `RevFilter.MERGE_BASE` on a `RevWalk` | `repository.mergeBase(a, b)`, `mergeBases(a, b)`, `mergeBaseMany(ids)`, `mergeBaseOctopus(ids)` |
