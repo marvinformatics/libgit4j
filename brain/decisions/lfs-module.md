@@ -87,9 +87,12 @@ sources:
 
 ## What #76 builds
 
-[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, back
-with changes requested (the oid trust fix and the extension start rules
-above; the size check is in):
+[#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2. The
+oid trust fix, the extension start rules and the size check above are fixed
+in #76, in re-review (head b689082): `LocalStore` rejects anything but 64
+lowercase hex, only batch answers matching the requested oid and size are
+acted on, an IT covers a hostile path, and the first extension failure is
+cached and rethrown without the class lock. It builds:
 
 - the opt-in `libgit4j-lfs` module: Feign 13.19 on the JDK HttpClient,
   Gson 2.15.0, extensions found through `ServiceLoader`;

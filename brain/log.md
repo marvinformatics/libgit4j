@@ -535,3 +535,8 @@ Append-only. One entry per ingest, newest last.
 - #76 now has the upload size check: an object over 2,147,483,639 bytes
   fails the push before any reference moves, with an error naming the
   object, its size, the limit and #2734.
+- Correction: #76's head b689082 already has the oid trust fix (`LocalStore`
+  rejects anything but 64 lowercase hex; only batch answers matching the
+  requested oid and size are acted on; an IT covers a hostile path) and the
+  fail-closed extension start (the first failure cached and rethrown,
+  without the class lock). #76 is fixed, in re-review, not outstanding.
