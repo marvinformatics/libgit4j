@@ -18,28 +18,6 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class FilterRegistrationTest {
 
-  @Test
-  void theWriteAndCloseUpcallsRefuseAStreamTheRegistrationNeverOpened() {
-    try (FilterRegistration registration = Libgit4j.registerFilter("unknown-stream-test", COPY);
-        Arena arena = Arena.ofConfined()) {
-      MemorySegment neverOpened = git2().git_writestream$allocate(arena);
-      MemorySegment content = arena.allocateFrom("content");
-
-      int written = git2().git_writestream$write$invoke(registration.writeUpcall, neverOpened, content, content.byteSize());
-      assertThat(written).isEqualTo(git2().GIT_ERROR());
-      assertThat(lastErrorMessage()).isEqualTo("filter unknown-stream-test got a write for a stream it never opened");
-
-      int closed = git2().git_writestream$close$invoke(registration.closeUpcall, neverOpened);
-      assertThat(closed).isEqualTo(git2().GIT_ERROR());
-      assertThat(lastErrorMessage()).isEqualTo("filter unknown-stream-test got a close for a stream it never opened");
-    }
-  }
-
-  private static String lastErrorMessage() {
-    MemorySegment lastError = git2().git_error_last().reinterpret(git2().git_error$sizeof());
-    return Native.readCStringOrNull(git2().git_error$message(lastError));
-  }
-
   private static final Filter COPY =
       new Filter() {
         @Override
@@ -72,5 +50,27 @@ class FilterRegistrationTest {
   void cannotRegisterOverLibgit2sOwnFilters() {
     assertThatThrownBy(() -> Libgit4j.registerFilter("crlf", COPY))
         .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.EXISTS));
+  }
+
+  @Test
+  void theWriteAndCloseUpcallsRefuseAStreamTheRegistrationNeverOpened() {
+    try (FilterRegistration registration = Libgit4j.registerFilter("unknown-stream-test", COPY);
+        Arena arena = Arena.ofConfined()) {
+      MemorySegment neverOpened = git2().git_writestream$allocate(arena);
+      MemorySegment content = arena.allocateFrom("content");
+
+      int written = git2().git_writestream$write$invoke(registration.writeUpcall, neverOpened, content, content.byteSize());
+      assertThat(written).isEqualTo(git2().GIT_ERROR());
+      assertThat(lastErrorMessage()).isEqualTo("filter unknown-stream-test got a write for a stream it never opened");
+
+      int closed = git2().git_writestream$close$invoke(registration.closeUpcall, neverOpened);
+      assertThat(closed).isEqualTo(git2().GIT_ERROR());
+      assertThat(lastErrorMessage()).isEqualTo("filter unknown-stream-test got a close for a stream it never opened");
+    }
+  }
+
+  private static String lastErrorMessage() {
+    MemorySegment lastError = git2().git_error_last().reinterpret(git2().git_error$sizeof());
+    return Native.readCStringOrNull(git2().git_error$message(lastError));
   }
 }
