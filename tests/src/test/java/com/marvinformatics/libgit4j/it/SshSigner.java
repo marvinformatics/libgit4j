@@ -16,7 +16,7 @@ import java.util.List;
  */
 final class SshSigner {
 
-  static final String IDENTITY = "libgit4j@example.invalid";
+  private static final String IDENTITY = "libgit4j@example.invalid";
 
   private final Path key;
   private final Path allowedSigners;
