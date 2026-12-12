@@ -50,7 +50,7 @@ check_digest() {
     return
   fi
   served="$(tr -d '[:space:]' < "${work}/${registry}/${artifact}-${version}${file}.${algorithm}")"
-  expected="$("${algorithm}sum" "${work}/central/${artifact}-${version}${file}" | cut -d' ' -f1)"
+  expected="$("${algorithm}sum" "${work}/${registry}/${artifact}-${version}${file}" | cut -d' ' -f1)"
   if [[ "${served}" != "${expected}" ]]; then
     problem "${registry}'s ${file}.${algorithm} holds ${served}, not ${expected}"
     echo "wrong"

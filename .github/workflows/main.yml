@@ -25,6 +25,7 @@ jobs:
       pull-requests: read
     outputs:
       on-central: ${{ steps.registries.outputs.on-central }}
+      complete: ${{ steps.registries.outputs.complete }}
       source: ${{ steps.registries.outputs.source }}
       released: ${{ steps.state.outputs.released }}
       bumped: ${{ steps.state.outputs.bumped }}
@@ -58,6 +59,7 @@ jobs:
 
   publish:
     needs: [build, state]
+    if: needs.state.outputs.complete == 'false'
     uses: ./.github/workflows/publish.yml
     permissions:
       contents: read
@@ -68,6 +70,17 @@ jobs:
       version: ${{ needs.build.outputs.version }}
       source: ${{ needs.state.outputs.source }}
       on-central: ${{ needs.state.outputs.on-central }}
+
+  compare:
+    needs: [build, publish]
+    if: ${{ !cancelled() && needs.publish.result != 'skipped' }}
+    uses: ./.github/workflows/compare-registries.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      artifact: libgit4j-libgit2
+      version: ${{ needs.build.outputs.version }}
 
   release:
     name: create the libgit4j-libgit2 GitHub release

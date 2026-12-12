@@ -28,6 +28,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       on-central: ${{ steps.registries.outputs.on-central }}
+      complete: ${{ steps.registries.outputs.complete }}
       source: ${{ steps.registries.outputs.source }}
     steps:
       - name: Accept only libgit4j versions
@@ -137,7 +138,7 @@ jobs:
 
   publish:
     needs: [version, package]
-    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    if: ${{ !cancelled() && needs.package.result == 'success' && needs.version.outputs.complete == 'false' }}
     uses: ./.github/workflows/publish.yml
     permissions:
       contents: read
@@ -148,6 +149,17 @@ jobs:
       version: ${{ needs.version.outputs.version }}
       source: ${{ needs.version.outputs.source }}
       on-central: ${{ needs.version.outputs.on-central }}
+
+  compare:
+    needs: [version, publish]
+    if: ${{ !cancelled() && needs.publish.result != 'skipped' }}
+    uses: ./.github/workflows/compare-registries.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      artifact: libgit4j-api
+      version: ${{ needs.version.outputs.version }}
 
   attach:
     needs: [version, package, publish]

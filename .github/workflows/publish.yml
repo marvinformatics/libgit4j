@@ -68,7 +68,7 @@ jobs:
           if-no-files-found: error
 
   central:
-    name: publish ${{ inputs.artifact }} to Maven Central
+    name: publish to Maven Central
     needs: sign
     if: inputs.on-central == 'false'
     runs-on: ubuntu-24.04
@@ -98,7 +98,7 @@ jobs:
           echo "published=true" >> "${GITHUB_OUTPUT}"
 
   github-packages:
-    name: publish ${{ inputs.artifact }} to GitHub Packages
+    name: publish to GitHub Packages
     needs: sign
     runs-on: ubuntu-24.04
     permissions:
@@ -136,14 +136,3 @@ jobs:
         run: |
           .github/scripts/publish-to-github-packages.sh "${RUNNER_TEMP}/files" com.marvinformatics.libgit4j "${ARTIFACT}" "${VERSION}"
           echo "published=true" >> "${GITHUB_OUTPUT}"
-
-  compare:
-    needs: [sign, central, github-packages]
-    if: ${{ !cancelled() && needs.sign.result == 'success' }}
-    uses: ./.github/workflows/compare-registries.yml
-    permissions:
-      contents: read
-      packages: read
-    with:
-      artifact: ${{ inputs.artifact }}
-      version: ${{ inputs.version }}
