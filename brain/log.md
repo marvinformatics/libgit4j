@@ -115,3 +115,23 @@ Append-only. One entry per ingest, newest last.
   - the cross-registry check compares artifacts and signatures byte for
     byte, and checksums by value.
   Listed in [conflicts.md](conflicts.md) as an amendment.
+- Correction: the earlier entry saying rc.1-3 was not published was wrong.
+  Main run 48909307494 (on 71196cc, #29's merge) published it under the flow
+  before #31 to Central and GitHub Packages, with the
+  `libgit2-v2.0.0-rc.1-3` release. Its jar, pom and their `.asc` are
+  byte-identical on both registries.
+- rc.1-1 is on Central only; under the rule it gets a GitHub Packages copy
+  (Central's files plus `.asc`), planned with the rc.1-2 and 0.1.0 repair.
+- #29 merged: `main` is on `0.3.0-SNAPSHOT`. v0.2.0 was cut at 3b5dd1a
+  against rc.1-2. Its first run failed when the package job's `wget` of
+  `apache-maven-4.0.0-rc-7-bin.zip` failed. 0.2.0 is on GitHub Packages with
+  `.asc` and being published to Central.
+- #31 merged as f93d950: each version is signed once, the `.asc` files travel
+  to both registries, Central gets checksums in GitHub's format, and a
+  compare-registries check runs after every publish. The package job restores
+  the Maven wrapper from the cache. Pages updated:
+  [identical artifacts and signatures](decisions/identical-artifacts-and-signatures.md),
+  [release and publish](concepts/release-and-publish.md),
+  [master plan](plan/master-plan.md),
+  [one big release](decisions/one-big-release.md),
+  [SSH exec](decisions/ssh-exec.md).

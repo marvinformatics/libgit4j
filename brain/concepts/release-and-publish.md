@@ -7,6 +7,8 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/6
   - https://github.com/marvinformatics/libgit4j/pull/17
   - https://github.com/marvinformatics/libgit4j/pull/19
+  - https://github.com/marvinformatics/libgit4j/pull/29
+  - https://github.com/marvinformatics/libgit4j/pull/31
   - docs/releasing.md
 ---
 
@@ -38,40 +40,56 @@ asking Central, which rate-limits runners.
 3. A run by hand with a tag publishes an existing release again, after
    checking the tag's release and `ci` check.
 
-## GitHub Packages (#19)
+## Both registries (#19, #31)
 
 - A state step probes both registries once and picks the files' source:
-  Central if it has the version, else GitHub Packages, else this run's build.
-- `central` and `github-packages` are sibling jobs. Each runs only when its
-  registry lacks the version, takes the files from that source, and can be
-  re-run alone. The GitHub release and `attach` use the same source.
-- So a version reaches its second registry as the first one's bytes, never as
-  a rebuild ([Central and GitHub Packages](../decisions/central-and-github-packages.md)).
+  Central if it has the version, else GitHub Packages, else this run's build
+  (#19).
+- `publish.yml`, called by `main.yml` and `release.yml`, signs once (#31):
+  - `sign` takes the files from that source with any `.asc` they have, signs
+    only what lacks a signature, verifies all four against the release key,
+    and hands the eight files to both registry jobs;
+  - `central` verifies but never signs, writes `.md5`, `.sha1` and `.sha256`
+    in GitHub's format, and waits until `repo1.maven.org` serves the version;
+  - `github-packages` deploys what the registry lacks, adds missing `.asc`
+    files, and fails unless it serves all eight files byte for byte;
+  - `compare` (`compare-registries.yml`, also runnable by hand) fails unless
+    files and signatures are byte-identical on both registries and every
+    checksum matches by value.
+- So a version reaches its second registry as the first one's bytes and
+  signatures, never as a rebuild or a second signing
+  ([Central and GitHub Packages](../decisions/central-and-github-packages.md),
+  [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md)).
 - Reading GitHub Packages needs a `read:packages` token.
-- Planned: every registry also gets the same `.asc` signatures from one
-  signing, and checksums equal by value, checked across registries
-  ([identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md)).
 
 ## State on 2026-12-12
 
 - Every release goes to both Central and GitHub Packages. Central accepts
   uploads again: the org got extra limits ("We got extra limits on central.
   Release central and ghrc").
-- Central: libgit4j-libgit2 rc.1-1 and rc.1-2.
-- GitHub releases: `libgit2-v2.0.0-rc.1-1`, `libgit2-v2.0.0-rc.1-2`, `v0.1.0`,
-  `v0.2.0`. The v0.2.0 publish run failed, so its artifacts are in no
-  registry yet.
-- GitHub Packages: libgit4j-api 0.1.0, with no `.asc`; rc.1-1 and rc.1-2
-  copied from Central after #19. rc.1-2 there has no `.asc`. Its checksums
-  match Central by value; only Central's trailing newline differs, which the
-  owner accepted.
+- libgit4j-libgit2:
+  - rc.1-1: on Central only.
+  - rc.1-2: on both registries; GitHub Packages lacks its `.asc` files. Its
+    checksums match Central by value; only Central's trailing newline
+    differs, which the owner accepted.
+  - rc.1-3: published to both by Main run 48909307494 (on 71196cc), under
+    the flow before #31, with the `libgit2-v2.0.0-rc.1-3` release. Its jar,
+    pom and their `.asc` are byte-identical on both.
+- libgit4j:
+  - 0.1.0: on GitHub Packages only, with no `.asc`.
+  - 0.2.0: cut from `main` at 3b5dd1a against rc.1-2. On GitHub Packages
+    with `.asc`; being published to Central. The first publish run failed
+    when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip`
+    failed; #31 makes the package job restore the wrapper from the cache.
+- GitHub releases: `libgit2-v2.0.0-rc.1-1`, `-rc.1-2`, `-rc.1-3`, `v0.1.0`,
+  `v0.2.0`.
+- `main` is on `0.3.0-SNAPSHOT` (#29).
 - GitHub Packages computes its own `.md5`, `.sha1` and `.sha256` (lowercase,
   no trailing newline), ignores uploaded ones, accepts new files on an
   existing version, and refuses overwrites with 409.
-- Not published yet: rc.1-3 (its run was cancelled) and 0.2.0 (the v0.2.0
-  run failed before building). Both wait for the sign-once flow of
-  [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md).
-  That flow also adds the missing `.asc` files to 0.1.0 and rc.1-2, with no
-  deletions, and puts 0.1.0 on Central.
+- Planned, with no deletions:
+  - rc.1-1 gets a GitHub Packages copy: Central's exact files plus `.asc`;
+  - rc.1-2 and 0.1.0 get their `.asc` files on GitHub Packages;
+  - 0.1.0 goes to Central with the same single signing.
 
 See the [master plan](../plan/master-plan.md) milestones.

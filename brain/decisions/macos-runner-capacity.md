@@ -1,7 +1,7 @@
 ---
 type: decision
 title: macOS jobs may wait longer, re-run, or be merged past when GitHub has no runner
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner dialog 2026-12-10 on macOS runner capacity
   - owner dialog 2026-12-11 "Allow longer mac waits"

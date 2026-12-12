@@ -8,6 +8,7 @@ sources:
   - owner dialog 2026-12-12 "Fix rc.1-2 too"
   - owner 2026-12-12 "Line ending on checksum been different, I can live with that. The important bit is the jars been exact copies"
   - https://github.com/marvinformatics/libgit4j/pull/19
+  - https://github.com/marvinformatics/libgit4j/pull/31
 ---
 
 # Every registry holds the same files, checksums and signatures
@@ -58,9 +59,13 @@ delete-and-re-upload plan:
   Central by value; only Central's trailing newline differs.
 - **0.1.0:** add its `.asc` files on GitHub Packages, and publish it to
   Central with the same single signing.
-- **rc.1-3 and 0.2.0:** the first releases under the rule. Neither is
-  published yet: the rc.1-3 run was cancelled and the v0.2.0 run failed
-  before building. Both wait for the sign-once flow.
+- **rc.1-1:** on Central only. It gets a GitHub Packages copy: Central's
+  exact files plus `.asc`.
+- **rc.1-3:** published to both registries by Main run 48909307494, under the
+  flow before #31. Its jar, pom and their `.asc` are byte-identical on both
+  (sha256 prefixes: jar 5097117e5547, jar.asc 5d6a137211b2, pom e5e917ebbb20,
+  pom.asc bca6d3404b43).
+- **0.2.0:** on GitHub Packages with `.asc`; being published to Central.
 
 ## Replaced
 
@@ -71,7 +76,14 @@ that proves it.
 
 ## Status
 
-The probe is done. Planned: the single signing, the GitHub-format Central
-checksums, the cross-registry check, and adding the missing `.asc` files.
-See the [master plan](../plan/master-plan.md) and
+Implemented in #31 (merged as f93d950):
+
+- `publish.yml` signs each version once, and the `.asc` files travel with the
+  artifacts;
+- Central gets checksums in GitHub's format;
+- `compare-registries.yml` checks files and signatures byte for byte and
+  checksums by value, after every publish and by hand.
+
+Planned: adding the missing GitHub Packages files for rc.1-1, rc.1-2 and
+0.1.0, and 0.1.0 on Central. See the [master plan](../plan/master-plan.md) and
 [release and publish](../concepts/release-and-publish.md).

@@ -34,7 +34,7 @@ Plain GitHub-hosted runners, no containers for api and tests; see
 `actions/setup-java` at the version in `.java-version` (Temurin; Microsoft's
 build on Windows arm64).
 
-Apple Silicon rows, tests and the libgit2 native build, run on
+Apple Silicon rows (tests and the libgit2 native build) run on
 `macos-latest`; Intel stays on `macos-15-intel`. The library's minimum macOS
 is pinned at 11.0 in the build, not taken from the runner
 ([macos-latest](../decisions/macos-latest.md), #22).

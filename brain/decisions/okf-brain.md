@@ -1,9 +1,10 @@
 ---
 type: decision
 title: libgit4j keeps an OKF brain, updated by a dedicated agent
-updated: 2026-12-11
+updated: 2026-12-12
 sources:
   - owner 2026-12-11 (brain request)
+  - owner dialog 2026-12-11 "Keep it as it is"
 ---
 
 # libgit4j keeps an OKF brain, updated by a dedicated agent
