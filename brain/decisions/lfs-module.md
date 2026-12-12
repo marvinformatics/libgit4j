@@ -88,7 +88,7 @@ sources:
 ## What #76 built
 
 [#76](https://github.com/marvinformatics/libgit4j/pull/76), LFS PR 2, the LFS module and
-the api's `Extension` SPI, merged after five review rounds. Its reviewed
+the api's `Extension` SPI, merged as 9688938 after five review rounds. Its reviewed
 safeguards:
 
 - the oid trust fix, the extension start rules and the size check above:

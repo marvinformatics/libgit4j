@@ -710,7 +710,7 @@ Append-only. One entry per ingest, newest last.
   musl.
 - [#76](https://github.com/marvinformatics/libgit4j/pull/76), the LFS
   module and the api's `Extension` SPI, passed its round-5 review and
-  merged. Still open: #99 (the stream switch), the LFS follow-up (batched
+  merged as 9688938. Still open: #99 (the stream switch), the LFS follow-up (batched
   downloads, the pre-push skip, `Index.entry`, and three should-fixes:
   `register()`'s Javadoc, no `href` in exceptions, the `ServiceLoader`
   class loader), and the release wiring.
