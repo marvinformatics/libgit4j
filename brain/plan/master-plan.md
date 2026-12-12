@@ -138,12 +138,12 @@ cut, to refine as each area is wrapped.
 |:-----|-----:|:-----------|:-------|
 | References, branches, reflog, refdb, transactions | 77 | look up refs, list, delete and rename branches, upstream, list and delete tags, reflog | in progress (branches, tags and reflog done in #40, #41, #47) |
 | Reading objects: commit, tree, blob and tag accessors, `git_object`, `git_oid` | 118 | read and walk trees, file at a commit, file modes, annotated tags, show (author, committer and parents done in #26) | in progress |
-| Object database and packing: `git_odb`, packbuilder, indexer | 62 | none directly (gc is not in libgit2) | planned |
+| Object database and packing: `git_odb`, packbuilder, indexer | 62 | none directly (gc is not in libgit2) | in progress (pack-refs and `PackBuilder` in #72) |
 | History: graph, the rest of revwalk | 6 | ahead/behind, children (log, ranges and describe done in #26) | in progress |
 | Index details | 43 | inspect or update index entries | planned |
 | Config details (iterate, multivars, levels) | 39 | none listed | planned |
 | Remotes: list, delete, rename, set URL, ls-remote, prune, refspecs | 41 | list, remove and change remotes, ls-remote, fetch with prune | in progress (ls-remote and push options done in #48) |
-| Submodule details (sync, status, set URL) | 18 | submodule sync | planned |
+| Submodule details (sync, status, set URL) | 18 | submodule sync | in progress (sync and deinit in #72) |
 | Patch and hunk iteration, buffer diffs, apply, pathspec | 45 | apply a patch (status, diff and blame done in #26) | in progress |
 | Checkout of branches and paths, reset | 5 | check out a branch, discard changes, reset | done in #42 |
 | Merge, rebase, cherry-pick, revert, annotated commits | 45 | merge, merge base, pull, rebase, revert, cherry-pick | done in #42 to #45, except pull and interactive rebase |
@@ -178,17 +178,19 @@ in the manager's question that libgit2 can do:
 | Log limited to paths | planned |
 | Apply a patch | planned |
 | Signed commits and signature verification | planned |
-| Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | in review ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
-| Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | in CI ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
-| Children of a commit and tags a branch reaches, as documented compositions, since libgit2 has no API for either | in CI ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
-| Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | in CI ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
+| Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | done ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
+| Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | in review ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
+| Children of a commit and tags a branch reaches, as documented compositions, since libgit2 has no API for either | in review ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
+| Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | in review ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
+| Submodule sync; submodule deinit, built by hand to match git since libgit2 has none, refusing a submodule with an embedded `.git` directory with `NOT_SUPPORTED` even with force (manager's decision: deleting it would destroy history); update after deinit reuses `.git/modules`; public `Config.remove` and `removeMultivar` | in review ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
+| `Repository.packRefs()` and a `PackBuilder`, covering `pack-refs --all` and `repack -a` without `-d`; gc goes under "Not supported" (manager's decision; see [below](#what-libgit2-itself-cannot-do)) | in review ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
+| Archive, name-rev | planned, next in group 6 |
 | SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the rc.1-4 PR | planned, agent A; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
 | LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 | Filter moves from libgit2's deprecated `apply` callback and `git_buf_grow` ([#57](https://github.com/marvinformatics/libgit4j/pull/57)) to the `stream` callback, once a `libgit2/` PR generates the 91 struct-field function types the generator skipped, `git_writestream`'s among them; this ends the full-file buffering that large LFS files can't afford (manager's decision; see [LFS module](../decisions/lfs-module.md)) | planned, agent C, before 0.3.0 |
 
-The rest of that list, each to check against the headers: submodule sync,
-pack-refs, and clone into memory. Tasks libgit2 cannot do are listed under
+The rest of that list, to check against the headers: clone into memory. Tasks libgit2 cannot do are listed under
 [what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
 
 ### Delivery
@@ -244,7 +246,8 @@ The groups:
 4. Diff hunks and lines, blob and buffer diffs, show an object, children of a
    commit, commit-graph file writing, tags reachable from a branch.
 5. Apply a patch, signed commits.
-6. Submodule deinit and sync, archive, pack-refs and gc, name-rev.
+6. Submodule deinit and sync, pack-refs and repack (gc is not supported),
+   archive, name-rev.
 
 The SSH design note asked whether a per-operation SSH identity and
 `known_hosts` are worth a generated wrapper program. libgit2's `exec`
@@ -297,7 +300,13 @@ Found by the tests, with libgit4j's answer:
 - **No ProgramData config level** in libgit2 2.0.
 - **No history graph layout**, so JGit's `PlotWalk` (lanes for drawing a
   commit graph) has no counterpart; libgit4j wraps only commit-graph file
-  writing, and `docs/` lists `PlotWalk` under "Not supported" (#69).
+  writing, and `docs/` lists `PlotWalk` under "Not supported"
+  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)).
+- **No garbage collection**: libgit2 can't delete loose objects, old packs or
+  unreachable objects, so gc goes under "Not supported" (manager's
+  decision). `Repository.packRefs()` and `PackBuilder` cover
+  `git pack-refs --all` and `git repack -a` without `-d`
+  ([#72](https://github.com/marvinformatics/libgit4j/pull/72)).
 
 ### libgit2 behaviours worked around
 
@@ -329,8 +338,18 @@ Found while wrapping the 0.3.0 areas:
 - **libgit2 2.0 writes SHA-256 commit-graph files with a SHA-1 header**,
   which git rejects. libgit4j's `commitGraphWriter()` refuses SHA-256
   repositories with `NOT_SUPPORTED`
-  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)); a libgit2
-  fix is being prepared under "Upstream only, wait".
+  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) until a
+  libgit2 release has [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571) (the header's hash version and a
+  20-byte checksum overflow when opening one) and [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572)
+  (the SHA-256 pack index stride in `pack.c`, which also breaks
+  `git_odb_foreach` on packed SHA-256 repositories; libgit4j doesn't wrap it
+  yet, and will need the same refusal when it does). The multi-pack-index
+  (`midx.c`) hard-codes hash version 1 too; that fix is being prepared.
+- **libgit2 has no submodule deinit**, so libgit4j builds it by hand to
+  match git. It refuses a submodule with an embedded `.git` directory with
+  `NOT_SUPPORTED`, even with force, since deleting it would destroy history
+  (manager's decision). Update after deinit reuses `.git/modules`
+  ([#72](https://github.com/marvinformatics/libgit4j/pull/72)).
 - **A rename or copy threshold of 0 means the default, 50**
   (`USE_DEFAULT` in `diff_tform.c`), so libgit4j accepts only 1 to 100
   ([#38](https://github.com/marvinformatics/libgit4j/pull/38)).
@@ -346,8 +365,9 @@ Found while wrapping the 0.3.0 areas:
   [#50](https://github.com/marvinformatics/libgit4j/pull/50)).
 
 JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
-closes: garbage collection, pull as one call, submodule deinit, archive,
-external diff and merge tools, name-rev, and serving repositories. LFS was
+closes: pull as one call, archive, external diff and merge tools, name-rev,
+and serving repositories. Garbage collection is confirmed and listed above;
+submodule deinit is built by hand ([#72](https://github.com/marvinformatics/libgit4j/pull/72)). LFS was
 listed here wrongly: libgit2 has no LFS and runs no external filter
 commands, but its filter API lets libgit4j build LFS in Java, so it moved
 to [still needed for 0.3.0](#still-needed-for-030).
@@ -366,8 +386,12 @@ tests over `git://` (not HTTP or SSH). Also pending, from the
 [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), renaming a
 remote with several fetch refspecs, and
 [libgit2#7570](https://github.com/libgit2/libgit2/pull/7570),
-`git_config_set_multivar` writing values unescaped. Being prepared: the
-SHA-1 header in SHA-256 commit-graph files (#69).
+`git_config_set_multivar` writing values unescaped. And from
+[#69](https://github.com/marvinformatics/libgit4j/pull/69): [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571), the
+SHA-256 commit-graph header and checksum, and [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572), the
+SHA-256 pack index stride; the multi-pack-index fix is being prepared.
+Upstream CI has not run on any of these yet; it probably waits for a
+maintainer's approval.
 Other candidates: the shallow SHA-256 grafts bug and the local transport
 ignoring the push URL.
 

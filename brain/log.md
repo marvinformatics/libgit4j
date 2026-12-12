@@ -384,3 +384,37 @@ Append-only. One entry per ingest, newest last.
   wait"; its URL is to follow. Recorded in the master plan and
   [upstream fixes](decisions/upstream-libgit2-fixes.md).
 - Re-wrapped long lines left from #70.
+- #62 is approved and merging after a rebase, not yet merged. Bare #69
+  references in the master plan are now links.
+- Commit-graph fixes sent upstream under "Upstream only, wait":
+  [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571) (SHA-256
+  commit-graph header hash version, and a 20-byte checksum overflow when
+  opening one) and [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572)
+  (SHA-256 pack index stride in `pack.c`, behind the `NOT_FOUND` from
+  `git_commit_graph_writer_add_index_file`, and also breaking
+  `git_odb_foreach` on packed SHA-256 repositories). A multi-pack-index
+  (`midx.c`) fix is being prepared. `commitGraphWriter()` keeps refusing
+  SHA-256. libgit4j doesn't wrap `git_odb_foreach` (it is in
+  `not-wrapped.txt` on `main` and on every open branch), so nothing else
+  needs a refusal now; wrapping it later needs one. Upstream CI hasn't run on
+  the five libgit2 PRs yet, likely awaiting a maintainer's approval.
+- Owner: "Five 5 prs on libgit2.... Damn", then dialogs "Can we group
+  them?" and "Two PRs, go. Prefer that you rename/update one of the existing
+  pr, less pressure in the maintainers on the other side". New rule in
+  [upstream fixes](decisions/upstream-libgit2-fixes.md): group related
+  upstream fixes into as few libgit2 PRs as possible, one commit and test per
+  fix, extending an open PR rather than opening new ones. libgit2#7568
+  becomes the SHA-256 group and #7569 the remote rename group; #7570, #7571
+  and #7572 close. Links are updated once the manager confirms.
+- Statuses: [#62](https://github.com/marvinformatics/libgit4j/pull/62)
+  (Patch, diff hunks and lines) merged; #69 in fresh review.
+  [#72](https://github.com/marvinformatics/libgit4j/pull/72), group 6 part 1,
+  in review: `Submodule.sync()`, `Submodule.deinit(force)` built by hand to
+  match git (libgit2 has none), update after deinit reusing `.git/modules`,
+  public `Config.remove` and `removeMultivar`, `Repository.packRefs()` and a
+  `PackBuilder`. Archive and name-rev come next.
+- Manager's decisions: deinit refuses a submodule with an embedded `.git`
+  directory with `NOT_SUPPORTED`, even with force, since deleting it would
+  destroy history. gc goes under "Not supported": libgit2 can't delete loose
+  objects, old packs or unreachable objects; `packRefs` and `PackBuilder`
+  cover `pack-refs --all` and `repack -a` without `-d`.
