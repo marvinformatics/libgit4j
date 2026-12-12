@@ -120,14 +120,28 @@ It built:
 ## Still open, before 0.3.0
 
 - **Filter streaming**, below.
-- **The LFS follow-up PR** (manager's decision): batched downloads with a
-  cached client per operation; the pre-push walk skipped when no pushed
-  `.gitattributes` mentions `filter=lfs`; `Index.entry`; and three
-  should-fixes from #76: `register()`'s Javadoc, no `href` in exceptions,
-  and the `ServiceLoader` class loader.
+- **The LFS follow-up PR**, [#108](https://github.com/marvinformatics/libgit4j/pull/108):
+  `Index.entry` for `.lfsconfig`; the pre-push walk skipped when no
+  `filter=lfs` exists anywhere; #76's round-5 should-fixes
+  (`register()`'s Javadoc, no `href` in exceptions, the `ServiceLoader`
+  class loader); and `href`s restricted to absolute `http(s)` URLs.
 - **Release wiring** for `libgit4j-lfs`, a follow-up after
   [#66](https://github.com/marvinformatics/libgit4j/pull/66) (the snapshot
-  phase).
+  phase), in [#107](https://github.com/marvinformatics/libgit4j/pull/107): lfs joins the
+  snapshot deploy and the release through a reusable `release-artifact.yml`.
+
+## Smudge downloads one file at a time
+
+Manager's decision, revising its earlier plan to batch downloads. Smudge
+keeps per-file downloads and caches only the client per (common dir,
+endpoint), with credentials passed on each call:
+
+- libgit2 runs the filter one file at a time and never gives it the
+  operation's file set;
+- git-lfs batches only through the filter-process delay capability, which
+  libgit2 lacks;
+- JGit also downloads per object;
+- guessing the set would download files the checkout doesn't need.
 
 ## Filter streaming, before 0.3.0
 

@@ -736,3 +736,17 @@ Append-only. One entry per ingest, newest last.
   because the old flag that turned it off was removed. `main`'s api has no
   working SSH until agent A's SSH key PR lands next, which was accepted.
   Musl (`6-SNAPSHOT`) and then the generator (`7-SNAPSHOT`) follow.
+- Manager's decision, revising its earlier one: LFS smudge keeps per-file
+  downloads and caches only the client per (common dir, endpoint), with
+  credentials passed on each call; no batched downloads. libgit2 runs the
+  filter one file at a time and never gives it the operation's file set;
+  git-lfs batches only through the filter-process delay capability, which
+  libgit2 lacks; JGit also downloads per object; guessing the set would
+  download files the checkout doesn't need.
+- Open: [#107](https://github.com/marvinformatics/libgit4j/pull/107), LFS
+  release wiring (lfs joins the snapshot deploy and release through a
+  reusable `release-artifact.yml`), and
+  [#108](https://github.com/marvinformatics/libgit4j/pull/108), the LFS
+  follow-up (`Index.entry` for `.lfsconfig`, the pre-push skip when no
+  `filter=lfs` exists anywhere, the round-5 should-fixes, `href`s restricted
+  to absolute `http(s)`).
