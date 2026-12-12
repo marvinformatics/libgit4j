@@ -457,6 +457,81 @@ try (Repository repository = Repository.clone(url, directory);
 assertThat(log).containsExactly("three by libgit4j, 1 parent(s)", "two by libgit4j, 1 parent(s)", "one by libgit4j, 0 parent(s)");
 ```
 
+`git show` is a commit's fields and its diff to the first parent; `shortId()`
+is `git rev-parse --short`, and `rawHeader()`, `messageRaw()` and
+`headerField(name)` read the commit as `git cat-file commit` prints it.
+
+<!-- DocsExamplesIT#showACommit -->
+```java
+try (Repository repository = Repository.clone(url, directory);
+    GitObject head = repository.revParse("HEAD");
+    Commit commit = head.peelToCommit();
+    Commit parent = commit.parent(0);
+    Diff diff = repository.diffTreeToTree(parent.treeId(), commit.treeId(), new DiffOptions())) {
+  String shown =
+      "commit " + head.shortId() + "\nAuthor: " + commit.author().name() + "\n\n    " + commit.summary()
+          + "\n\n" + diff.toText(DiffFormat.PATCH);
+
+  assertThat(shown).startsWith("commit " + commit.id().abbrev(7) + "\nAuthor: libgit4j\n\n    three\n");
+  assertThat(shown).contains("+three\n");
+  assertThat(commit.body()).isEmpty();
+  assertThat(commit.rawHeader()).startsWith("tree " + commit.treeId() + "\n");
+}
+```
+
+Git stores only parents, so finding a commit's children means walking every
+reference, as `git rev-list --all --children` does.
+
+<!-- DocsExamplesIT#findTheChildrenOfACommit -->
+```java
+Oid two = Oid.fromString(commitId);
+List<Oid> children = new ArrayList<>();
+
+try (Repository repository = Repository.clone(url, directory);
+    Revwalk everyReference = repository.revwalk().pushGlob("*")) {
+  for (Oid id : everyReference) {
+    try (Commit commit = repository.findCommit(id)) {
+      if (commit.parentIds().contains(two)) {
+        children.add(id);
+      }
+    }
+  }
+}
+
+assertThat(children).hasSize(2);
+```
+
+`git tag --merged main` keeps the tags whose commit `main` reaches.
+
+<!-- DocsExamplesIT#listTheTagsABranchReaches -->
+```java
+List<String> reachable = new ArrayList<>();
+
+try (Repository repository = Repository.clone(url, directory);
+    GitObject main = repository.revParse("refs/remotes/origin/main");
+    GitObject feature = repository.revParse("refs/remotes/origin/feature")) {
+  repository.tagLightweight("v2", Oid.fromString(commitId), false);
+  repository.tagLightweight("feature-1", feature.id(), false);
+
+  for (String tag : repository.tagNames(null)) {
+    try (GitObject tagged = repository.revParse("refs/tags/" + tag + "^{commit}")) {
+      if (repository.graphReachableFromAny(tagged.id(), List.of(main.id()))) {
+        reachable.add(tag);
+      }
+    }
+  }
+}
+
+assertThat(reachable).containsExactly("v2");
+```
+
+`repository.commitGraphWriter()` writes `objects/info/commit-graph`, like
+`git commit-graph write --reachable` when given a walk of every reference:
+`writer.addRevwalk(repository.revwalk().pushGlob("*"))`, then
+`writer.write()`. libgit2 marks every commit-graph it writes as SHA-1, so a
+SHA-256 repository fails with `NOT_SUPPORTED`; `CommitGraphIT` checks the
+file with `git commit-graph verify`.
+
 A `Diff` compares two trees, a tree and the index, or the index and the work
 tree. `findSimilar()` pairs renames as `git diff` does; `toText` prints it in
 any of `git diff`'s formats.

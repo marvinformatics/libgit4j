@@ -473,10 +473,12 @@ public final class Repository extends NativeHandle {
   /**
    * {@code git remote set-url <name> <url>}; a {@link Remote} opened before keeps the old URL.
    *
-   * @throws GitException {@link ErrorCode#INVALID_SPEC} if the name is not valid
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
+   *     ErrorCode#INVALID_SPEC} if the name is not valid
    */
   public void remoteSetUrl(String name, String url) {
-    try (Arena arena = Arena.ofConfined()) {
+    try (Remote _ = findRemote(name);
+        Arena arena = Arena.ofConfined()) {
       Native.check(
           git2().git_remote_set_url(
               requireOpenPointer(),
@@ -487,27 +489,34 @@ public final class Repository extends NativeHandle {
 
   /**
    * {@code git remote set-url --push <name> <url>}; {@code null} removes {@code remote.<name>.pushurl},
-   * so pushes go to the URL again.
+   * so pushes go to the URL again, and does nothing when it is not set.
    *
-   * @throws GitException {@link ErrorCode#INVALID_SPEC} if the name is not valid
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
+   *     ErrorCode#INVALID_SPEC} if the name is not valid
    */
   public void remoteSetPushUrl(String name, String url) {
-    try (Arena arena = Arena.ofConfined()) {
-      Native.check(
+    try (Remote _ = findRemote(name);
+        Arena arena = Arena.ofConfined()) {
+      int result =
           git2().git_remote_set_pushurl(
               requireOpenPointer(),
               arena.allocateFrom(name),
-              url == null ? MemorySegment.NULL : arena.allocateFrom(url)));
+              url == null ? MemorySegment.NULL : arena.allocateFrom(url));
+      if (url != null || result != ErrorCode.NOT_FOUND.libgit2Value()) {
+        Native.check(result);
+      }
     }
   }
 
   /**
    * Adds a {@code remote.<name>.fetch} refspec, as {@code git remote set-branches --add} does.
    *
-   * @throws GitException {@link ErrorCode#INVALID_SPEC} if the refspec is not valid
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
+   *     ErrorCode#INVALID_SPEC} if the name or the refspec is not valid
    */
   public void remoteAddFetch(String name, String refspec) {
-    try (Arena arena = Arena.ofConfined()) {
+    try (Remote _ = findRemote(name);
+        Arena arena = Arena.ofConfined()) {
       Native.check(
           git2().git_remote_add_fetch(requireOpenPointer(), arena.allocateFrom(name), arena.allocateFrom(refspec)));
     }
@@ -516,10 +525,12 @@ public final class Repository extends NativeHandle {
   /**
    * Adds a {@code remote.<name>.push} refspec, as {@code git config --add remote.<name>.push} does.
    *
-   * @throws GitException {@link ErrorCode#INVALID_SPEC} if the refspec is not valid
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
+   *     ErrorCode#INVALID_SPEC} if the name or the refspec is not valid
    */
   public void remoteAddPush(String name, String refspec) {
-    try (Arena arena = Arena.ofConfined()) {
+    try (Remote _ = findRemote(name);
+        Arena arena = Arena.ofConfined()) {
       Native.check(
           git2().git_remote_add_push(requireOpenPointer(), arena.allocateFrom(name), arena.allocateFrom(refspec)));
     }
@@ -529,9 +540,13 @@ public final class Repository extends NativeHandle {
    * Sets {@code remote.<name>.tagOpt}, which fetches follow unless {@link FetchOptions#tags} says
    * otherwise: {@link Tags#NONE} is {@code --no-tags}, {@link Tags#ALL} is {@code --tags}, and {@link
    * Tags#AUTO} removes the setting.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if there is no such remote, {@link
+   *     ErrorCode#INVALID_SPEC} if the name is not valid
    */
   public void remoteSetAutotag(String name, Tags tags) {
-    try (Arena arena = Arena.ofConfined()) {
+    try (Remote _ = findRemote(name);
+        Arena arena = Arena.ofConfined()) {
       Native.check(
           git2().git_remote_set_autotag(requireOpenPointer(), arena.allocateFrom(name), tags.libgit2Value()));
     }
@@ -1671,6 +1686,42 @@ public final class Repository extends NativeHandle {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(git2().git_revwalk_new(out, requireOpenPointer()));
       return new Revwalk(Native.readPointer(out), this);
+    }
+  }
+
+  /**
+   * A writer of this repository's {@code objects/info/commit-graph}, for {@code git commit-graph
+   * write}.
+   *
+   * @throws GitException {@link ErrorCode#NOT_SUPPORTED} for a SHA-256 repository: libgit2 marks every
+   *     commit-graph it writes as holding SHA-1 ids, so git would refuse the file
+   */
+  public CommitGraphWriter commitGraphWriter() {
+    if (objectFormat() == ObjectFormat.SHA256) {
+      throw new GitException(
+          ErrorCode.NOT_SUPPORTED,
+          ErrorClass.ODB,
+          "libgit2 cannot write a commit-graph for a SHA-256 repository: it would mark the ids as SHA-1",
+          false);
+    }
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      Path objects;
+      try {
+        Native.check(
+            git2().git_repository_item_path(buffer, requireOpenPointer(), git2().GIT_REPOSITORY_ITEM_OBJECTS()));
+        objects = Path.of(Native.readCStringOrNull(git2().git_buf$ptr(buffer)));
+      } finally {
+        git2().git_buf_dispose(buffer);
+      }
+      MemorySegment options = git2().git_commit_graph_writer_options$allocate(arena);
+      Native.check(
+          git2().git_commit_graph_writer_options_init(options, git2().GIT_COMMIT_GRAPH_WRITER_OPTIONS_VERSION()));
+      git2().git_commit_graph_writer_options$oid_type(options, objectFormat().toOidType());
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_commit_graph_writer_new(out, arena.allocateFrom(objects.resolve("info").toString()), options));
+      return new CommitGraphWriter(Native.readPointer(out), this);
     }
   }
 

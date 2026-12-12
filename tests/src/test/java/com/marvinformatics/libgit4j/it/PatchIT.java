@@ -148,7 +148,6 @@ class PatchIT {
       assertThat(patch.delta().oldFile().path()).isEqualTo("old.txt");
       assertThat(patch.delta().newFile().path()).isEqualTo("new.txt");
       assertThat(hunksAndLines(patch)).isEqualTo(fromFirstHunk(git(workTree, "diff", oldBlob, newBlob) + "\n"));
-      System.gc();
       assertThat(patch.lineInHunk(0, 3).content()).isEqualTo("line three\n");
     }
   }

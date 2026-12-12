@@ -526,6 +526,65 @@ class DocsExamplesIT {
   }
 
   @Test
+  void showACommit() {
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject head = repository.revParse("HEAD");
+        Commit commit = head.peelToCommit();
+        Commit parent = commit.parent(0);
+        Diff diff = repository.diffTreeToTree(parent.treeId(), commit.treeId(), new DiffOptions())) {
+      String shown =
+          "commit " + head.shortId() + "\nAuthor: " + commit.author().name() + "\n\n    " + commit.summary()
+              + "\n\n" + diff.toText(DiffFormat.PATCH);
+
+      assertThat(shown).startsWith("commit " + commit.id().abbrev(7) + "\nAuthor: libgit4j\n\n    three\n");
+      assertThat(shown).contains("+three\n");
+      assertThat(commit.body()).isEmpty();
+      assertThat(commit.rawHeader()).startsWith("tree " + commit.treeId() + "\n");
+    }
+  }
+
+  @Test
+  void findTheChildrenOfACommit() {
+    Oid two = Oid.fromString(commitId);
+    List<Oid> children = new ArrayList<>();
+
+    try (Repository repository = Repository.clone(url, directory);
+        Revwalk everyReference = repository.revwalk().pushGlob("*")) {
+      for (Oid id : everyReference) {
+        try (Commit commit = repository.findCommit(id)) {
+          if (commit.parentIds().contains(two)) {
+            children.add(id);
+          }
+        }
+      }
+    }
+
+    assertThat(children).hasSize(2);
+  }
+
+  @Test
+  void listTheTagsABranchReaches() {
+    List<String> reachable = new ArrayList<>();
+
+    try (Repository repository = Repository.clone(url, directory);
+        GitObject main = repository.revParse("refs/remotes/origin/main");
+        GitObject feature = repository.revParse("refs/remotes/origin/feature")) {
+      repository.tagLightweight("v2", Oid.fromString(commitId), false);
+      repository.tagLightweight("feature-1", feature.id(), false);
+
+      for (String tag : repository.tagNames(null)) {
+        try (GitObject tagged = repository.revParse("refs/tags/" + tag + "^{commit}")) {
+          if (repository.graphReachableFromAny(tagged.id(), List.of(main.id()))) {
+            reachable.add(tag);
+          }
+        }
+      }
+    }
+
+    assertThat(reachable).containsExactly("v2");
+  }
+
+  @Test
   void diffTwoCommits() {
     try (Repository repository = Repository.clone(url, directory);
         GitObject head = repository.revParse("HEAD");

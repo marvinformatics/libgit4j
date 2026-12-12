@@ -12,7 +12,7 @@ import java.util.Optional;
 /**
  * The text changes of one file, hunk by hunk and line by line ({@code git_patch}, git2-rs {@code
  * Patch}): one entry of {@code git diff}. Get one from {@link #fromDiff}, {@link #fromBlobs}, {@link
- * #fromBlobAndBuffer} or {@link #fromBuffers}.
+ * #fromBlobAndBuffer} or {@link #fromBuffers}; the caller must close the result.
  */
 public final class Patch extends NativeHandle {
 
@@ -47,8 +47,7 @@ public final class Patch extends NativeHandle {
   }
 
   /**
-   * {@code git diff --no-index} of two contents, without a repository; the caller must close the
-   * result.
+   * {@code git diff --no-index} of two contents, without a repository.
    *
    * @param oldContent {@code null} for a file that is added
    * @param oldPath the old file's name in the patch text, {@code null} for {@code newPath}
@@ -220,13 +219,8 @@ public final class Patch extends NativeHandle {
   public String toText() {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
-      try {
-        Native.check(git2().git_patch_to_buf(buffer, requireOpenPointer()));
-        MemorySegment text = git2().git_buf$ptr(buffer);
-        return text.equals(MemorySegment.NULL) ? "" : Native.readCStringOrNull(text);
-      } finally {
-        git2().git_buf_dispose(buffer);
-      }
+      Native.check(git2().git_patch_to_buf(buffer, requireOpenPointer()));
+      return Objects.requireNonNullElse(Native.readAndDisposeGitBuf(buffer), "");
     }
   }
 

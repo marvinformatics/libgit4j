@@ -21,6 +21,7 @@ abstract sealed class NativeHandle implements AutoCloseable
         Index,
         TreeBuilder,
         Revwalk,
+        CommitGraphWriter,
         Diff,
         Patch,
         Blame,
