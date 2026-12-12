@@ -653,3 +653,15 @@ Append-only. One entry per ingest, newest last.
   checked with their ITs in round 3, where they passed review.
   [LFS module](decisions/lfs-module.md) lists them as passed and leaves
   only round 4's still to fix.
+- [#77](https://github.com/marvinformatics/libgit4j/pull/77) merged as
+  c3841d3: archive (tar, tgz, zip) matching git byte for byte, attributes
+  from the archived tree only, unsafe tree names refused with `INVALID`,
+  and names the host can't hold given no directory. Correction to a
+  manager claim: Git for Windows does not archive an `a:b` tree, it
+  refuses it; libgit4j archives it on every platform.
+- Manager's decision: an agent B archive follow-up PR before 0.3.0 adds
+  ZIP64 (git parity since 2.8), streams blobs over 2 GiB, cleans up on
+  `Error` too, uses `git_attr_options_init`, and treats Windows reserved
+  names as unrepresentable.
+- [#100](https://github.com/marvinformatics/libgit4j/pull/100), #95's
+  follow-ups, is open. Agent B has started group 5 with apply.

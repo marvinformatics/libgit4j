@@ -130,6 +130,7 @@ The per-area counts below are from #26.
 | Remotes: list, remove, rename and re-URL, fetch with prune, pull by composition | done in 0.3.0 | [#56](https://github.com/marvinformatics/libgit4j/pull/56) |
 | Trees: read and walk them, files and their modes at a commit | done in 0.3.0 | [#59](https://github.com/marvinformatics/libgit4j/pull/59) |
 | Diffs hunk by hunk and line by line, blob and buffer diffs (`Patch`) | done in 0.3.0 | [#62](https://github.com/marvinformatics/libgit4j/pull/62) |
+| Archive: tar, tgz and zip, byte for byte as git | done in 0.3.0 | [#77](https://github.com/marvinformatics/libgit4j/pull/77) |
 | Amend, index entries, log limited to paths (a port of git's history simplification) | done in 0.3.0 | [#95](https://github.com/marvinformatics/libgit4j/pull/95) |
 | Submodule deinit and sync, pack references, `PackBuilder` | done in 0.3.0 | [#72](https://github.com/marvinformatics/libgit4j/pull/72) |
 | Name-rev, a port of git 2.43's `builtin/name-rev.c`, and six follow-ups from #69 | done in 0.3.0 | [#87](https://github.com/marvinformatics/libgit4j/pull/87) |
@@ -184,7 +185,7 @@ in the manager's question that libgit2 can do:
 | Amend a commit | done ([#95](https://github.com/marvinformatics/libgit4j/pull/95)) |
 | Inspect or update index entries | done ([#95](https://github.com/marvinformatics/libgit4j/pull/95)) |
 | Log limited to paths, a port of git's history simplification | done ([#95](https://github.com/marvinformatics/libgit4j/pull/95)) |
-| Apply a patch | planned; [#62](https://github.com/marvinformatics/libgit4j/pull/62)'s `Patch` only reads diffs, and `git_apply` and `git_apply_to_tree` are still in `not-wrapped.txt` |
+| Apply a patch, through `git_apply` and `git_apply_to_tree` ([#62](https://github.com/marvinformatics/libgit4j/pull/62)'s `Patch` only reads diffs) | in progress, agent B |
 | Signed commits and signature verification | planned |
 | Diff hunks and lines, and diffs of blobs or buffers, through `Patch`; libgit2's callback-based blob and buffer diff functions are not wrapped, since `Patch` gives the same result | done ([#62](https://github.com/marvinformatics/libgit4j/pull/62)) |
 | Show a commit, through new `Commit` accessors and a `git show` docs example; no `show()` method | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
@@ -192,7 +193,8 @@ in the manager's question that libgit2 can do:
 | Commit-graph file writing; SHA-256 refused with `NOT_SUPPORTED` (see [below](#libgit2-behaviours-worked-around)) | done ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) |
 | Submodule sync; submodule deinit, built by hand to match git since libgit2 has none, refusing a submodule with an embedded `.git` directory with `NOT_SUPPORTED` even with force (manager's decision: deleting it would destroy history); update after deinit reuses `.git/modules`; public `Config.remove` and `removeMultivar` | done ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
 | `Repository.packRefs()` and a `PackBuilder`, covering `pack-refs --all` and `repack -a` without `-d`; gc goes under "Not supported" (manager's decision; see [below](#what-libgit2-itself-cannot-do)) | done ([#72](https://github.com/marvinformatics/libgit4j/pull/72)) |
-| Archive, with attributes taken from the archived tree only, never the index or work tree; a tree with a `.`, `..` or separator-containing component is refused with `INVALID`, and a name the host filesystem can't represent is skipped, so directory patterns don't match under it, as documented (manager's decision); a cleanup failure is suppressed, never hiding the real error; a pathspec under an export-ignored directory succeeds, as in git | changes requested ([#77](https://github.com/marvinformatics/libgit4j/pull/77)) |
+| Archive (tar, tgz, zip), byte for byte as git, with attributes taken from the archived tree only; a tree with a `.`, `..` or separator-containing component is refused with `INVALID`, and a name the host can't hold gets no directory, so directory patterns don't match under it (manager's decision); an `a:b` tree is archived on every platform, where Git for Windows refuses it | done ([#77](https://github.com/marvinformatics/libgit4j/pull/77)) |
+| Archive follow-up: ZIP64 (git parity since 2.8), blobs over 2 GiB streamed, clean-up on `Error` too, `git_attr_options_init`, Windows reserved names treated as unrepresentable (manager's decision) | planned, agent B, before 0.3.0 |
 | Name-rev, a port of git 2.43's `builtin/name-rev.c`, checked against git across 63 objects, 9 option sets, SHA-1 and SHA-256 | done ([#87](https://github.com/marvinformatics/libgit4j/pull/87)) |
 | SSH keys (from a file or memory, ssh-agent) and host-key checks through the API, on libssh2 after the libssh2 `libgit2/` PR: default keys from the agent, then ed25519, then ECDSA, never RSA automatically; an explicit RSA key works, SHA-2 only (owner's decision, "Allow explicit RSA (Recommended)"); a `Predicate<HostKey>` host-key check instead of git2-rs's status enum, since `key -> key.knownHost()` keeps libgit2's default, `|| pinned.equals(key.fingerprint())` trusts a pinned key, and the caller sees libgit2's `known_hosts` verdict; SHA-256 fingerprints only: MD5 and SHA-1 fingerprints are left out; OpenSSH has shown SHA-256 by default since 6.8, replacing MD5; `Libgit4j` home-directory methods (manager's decisions) | planned, agent A's PR 2; see [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | Interactive rebase: squash, fixup, reword and edit, if libgit2's rebase API can do them; exec is out, since libgit2's rebase plan only creates pick steps and runs no commands, and running arbitrary shell commands is out of scope like external diff and merge tools (manager's decision, from "Full JGit parity first"; see [one big release](../decisions/one-big-release.md)) | planned |
@@ -367,9 +369,8 @@ Found while wrapping the 0.3.0 areas:
   it and Windows-invalid names throw. libgit4j refuses a tree with a `.`,
   `..` or separator-containing component with `INVALID`, and skips a name
   the host filesystem can't represent, so directory patterns don't match
-  under it (manager's decision). It is implemented in
-  [#77](https://github.com/marvinformatics/libgit4j/pull/77), still open, so
-  not yet on `main`.
+  under it (manager's decision;
+  [#77](https://github.com/marvinformatics/libgit4j/pull/77)).
 - **libgit2 has no submodule deinit**, so libgit4j builds it by hand to
   match git. It refuses a submodule with an embedded `.git` directory with
   `NOT_SUPPORTED`, even with force, since deleting it would destroy history
@@ -390,8 +391,9 @@ Found while wrapping the 0.3.0 areas:
   [#50](https://github.com/marvinformatics/libgit4j/pull/50)).
 
 JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
-closes: pull as one call, archive, external diff and merge tools, name-rev,
-and serving repositories. Garbage collection is confirmed and listed above;
+closes: pull as one call, external diff and merge tools, and serving
+repositories. Garbage collection is confirmed and listed above; archive
+([#77](https://github.com/marvinformatics/libgit4j/pull/77)) and name-rev ([#87](https://github.com/marvinformatics/libgit4j/pull/87)) are built in Java;
 submodule deinit is built by hand
 ([#72](https://github.com/marvinformatics/libgit4j/pull/72)). LFS was listed
 here wrongly: libgit2 has no LFS and runs no external filter
