@@ -1,0 +1,42 @@
+package com.marvinformatics.libgit4j;
+
+import java.util.List;
+
+/**
+ * What {@code git revert} committed, and where it stopped.
+ *
+ * @param command such as {@code git revert --no-edit HEAD}
+ * @param outcome whether every commit was reverted, a conflict stopped the sequence, or it was aborted
+ * @param commits the reverting commits made, in order; empty with {@code -n}
+ * @param conflicts the conflicted paths when a conflict stopped the sequence
+ */
+public record RevertResult(String command, Outcome outcome, List<CommitResult> commits, List<String> conflicts)
+    implements GitResult {
+
+  /** How the revert ended. */
+  public enum Outcome {
+    /** Every commit was reverted. */
+    REVERTED,
+    /** A content conflict stopped it; resolve, add and {@link RevertCommand#resume()}. */
+    CONFLICTS,
+    /** It was aborted. */
+    ABORTED
+  }
+
+  /** Copies the lists. */
+  public RevertResult {
+    commits = List.copyOf(commits);
+    conflicts = List.copyOf(conflicts);
+  }
+
+  /** Each commit made as {@link CommitResult#output()} prints it, then a {@code CONFLICT} line per conflicted path. */
+  @Override
+  public String output() {
+    return Sequences.output(commits, conflicts);
+  }
+
+  @Override
+  public String toString() {
+    return GitCommandLine.describe(this);
+  }
+}

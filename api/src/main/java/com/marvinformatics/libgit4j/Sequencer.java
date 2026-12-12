@@ -1,0 +1,289 @@
+package com.marvinformatics.libgit4j;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/**
+ * Runs {@code git cherry-pick} and {@code git revert} over several commits, and keeps the rest of
+ * a stopped sequence in {@code .git/sequencer} as git writes it, so that either git or libgit4j can
+ * go on with it.
+ */
+final class Sequencer {
+
+  enum Action {
+    PICK("pick", "cherry-pick", "CHERRY_PICK_HEAD", ErrorClass.CHERRYPICK),
+    REVERT("revert", "revert", "REVERT_HEAD", ErrorClass.REVERT);
+
+    private final String verb;
+    private final String command;
+    private final String headFile;
+    private final ErrorClass errorClass;
+
+    Action(String verb, String command, String headFile, ErrorClass errorClass) {
+      this.verb = verb;
+      this.command = command;
+      this.headFile = headFile;
+      this.errorClass = errorClass;
+    }
+
+    String command() {
+      return command;
+    }
+  }
+
+  record Options(boolean noCommit, int mainline) {}
+
+  record Outcome(List<CommitResult> commits, List<String> conflicts, boolean aborted) {}
+
+  private final Git git;
+  private final Action action;
+  private final Path directory;
+
+  Sequencer(Git git, Action action) {
+    this.git = git;
+    this.action = action;
+    this.directory = git.repo().gitDir().resolve("sequencer");
+  }
+
+  Outcome start(List<Oid> commits, Options options) {
+    Repository repository = git.repo();
+    if (Files.exists(directory) || Files.exists(repository.gitDir().resolve(action.headFile))
+        || repository.state() != RepositoryState.CLEAN) {
+      throw Git.error(ErrorCode.INVALID, action.errorClass,
+          "a cherry-pick or revert is already in progress; resume or abort it");
+    }
+    return run(commits, options, git.head(), commits.size() > 1, new ArrayList<>());
+  }
+
+  Outcome resume() {
+    Repository repository = git.repo();
+    Optional<Oid> pending = readId(repository.gitDir().resolve(action.headFile));
+    boolean sequence = Files.exists(directory.resolve("todo"));
+    if (pending.isEmpty() && !sequence) {
+      throw Git.error(ErrorCode.NOT_FOUND, action.errorClass, "no " + action.command + " in progress");
+    }
+    List<Oid> todo = sequence ? readTodo() : List.of();
+    Options options = sequence ? readOptions() : new Options(false, 0);
+    List<CommitResult> done = new ArrayList<>();
+    git.reloadIndex();
+    if (pending.isPresent()) {
+      try (Index index = git.index()) {
+        if (index.hasConflicts()) {
+          throw Git.error(ErrorCode.UNMERGED, action.errorClass,
+              "Committing is not possible because you have unmerged files.");
+        }
+      }
+      if (!options.noCommit()) {
+        done.add(commit(pending.get(), Messages.prettifyWithoutComments(repository.message().orElseThrow(), "#")));
+      }
+      clearPending();
+    }
+    if (!sequence) {
+      return new Outcome(done, List.of(), false);
+    }
+    Oid head = readId(directory.resolve("head")).orElseThrow();
+    return run(todo.subList(1, todo.size()), options, head, true, done);
+  }
+
+  Outcome abort() {
+    Repository repository = git.repo();
+    boolean pending = Files.exists(repository.gitDir().resolve(action.headFile));
+    boolean sequence = Files.exists(directory.resolve("head"));
+    if (!pending && !sequence) {
+      throw Git.error(ErrorCode.NOT_FOUND, action.errorClass, "no " + action.command + " in progress");
+    }
+    Oid target = git.head();
+    if (sequence) {
+      Optional<Oid> safe = readId(directory.resolve("abort-safety"));
+      if (safe.isEmpty() || safe.get().equals(target)) {
+        target = readId(directory.resolve("head")).orElseThrow();
+      }
+    }
+    try (GitObject commit = repository.revParse(target.toString())) {
+      repository.reset(commit, ResetType.HARD);
+    }
+    repository.stateCleanup();
+    deleteSequence();
+    return new Outcome(List.of(), List.of(), true);
+  }
+
+  private Outcome run(List<Oid> commits, Options options, Oid head, boolean sequence, List<CommitResult> done) {
+    Repository repository = git.repo();
+    for (int i = 0; i < commits.size(); i++) {
+      Oid commit = commits.get(i);
+      List<Oid> rest = commits.subList(i, commits.size());
+      git.reloadIndex();
+      try {
+        apply(repository, commit, options);
+      } catch (GitException failure) {
+        if (sequence && (i > 0 || !done.isEmpty())) {
+          Failures.cleanUpAfter(failure, () -> writeSequence(rest, options, head));
+        }
+        throw failure;
+      }
+      git.reloadIndex();
+      try (Index index = git.index()) {
+        if (index.hasConflicts()) {
+          if (sequence) {
+            writeSequence(rest, options, head);
+          }
+          return new Outcome(done, index.conflicts().stream().map(IndexConflict::path).toList(), false);
+        }
+      }
+      if (!options.noCommit()) {
+        done.add(commit(commit, message(commit, options.mainline())));
+      }
+      clearPending();
+    }
+    deleteSequence();
+    return new Outcome(done, List.of(), false);
+  }
+
+  private void apply(Repository repository, Oid commit, Options options) {
+    if (action == Action.PICK) {
+      repository.cherrypick(commit, new CherrypickOptions().mainline(options.mainline()));
+    } else {
+      repository.revert(commit, new RevertOptions().mainline(options.mainline()));
+    }
+  }
+
+  private String message(Oid commit, int mainline) {
+    try (Commit original = git.repo().findCommit(commit)) {
+      if (action == Action.PICK) {
+        return original.message();
+      }
+      String summary = original.summary();
+      String subject = summary.startsWith("Revert \"") && !summary.startsWith("Revert \"Revert \"")
+          ? "Reapply \"" + summary.substring("Revert \"".length())
+          : "Revert \"" + summary + "\"";
+      String reversing = mainline > 0
+          ? ", reversing\nchanges made to " + original.parentIds().get(mainline - 1)
+          : "";
+      return subject + "\n\nThis reverts commit " + commit + reversing + ".\n";
+    }
+  }
+
+  private CommitResult commit(Oid commit, String message) {
+    CommitCommand command = git.commit().message(message);
+    if (action == Action.PICK) {
+      try (Commit original = git.repo().findCommit(commit)) {
+        command.author(original.author());
+      }
+    }
+    return command.call();
+  }
+
+  private void writeSequence(List<Oid> rest, Options options, Oid head) {
+    try {
+      Files.createDirectories(directory);
+      StringBuilder todo = new StringBuilder();
+      for (Oid commit : rest) {
+        try (Commit original = git.repo().findCommit(commit)) {
+          todo.append(action.verb).append(' ').append(commit).append(' ').append(original.summary()).append('\n');
+        }
+      }
+      Files.writeString(directory.resolve("todo"), todo);
+      Files.writeString(directory.resolve("head"), head + "\n");
+      Files.writeString(directory.resolve("abort-safety"), git.head() + "\n");
+      Map<String, String> values = new LinkedHashMap<>();
+      if (action == Action.REVERT) {
+        values.put("edit", "false");
+      }
+      if (options.noCommit()) {
+        values.put("no-commit", "true");
+      }
+      if (options.mainline() > 0) {
+        values.put("mainline", Integer.toString(options.mainline()));
+      }
+      if (!values.isEmpty()) {
+        StringBuilder opts = new StringBuilder("[options]\n");
+        values.forEach((key, value) -> opts.append('\t').append(key).append(" = ").append(value).append('\n'));
+        Files.writeString(directory.resolve("opts"), opts);
+      }
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private List<Oid> readTodo() {
+    try (Stream<String> lines = Files.lines(directory.resolve("todo"))) {
+      return lines.map(String::strip)
+          .filter(line -> !line.isEmpty() && !line.startsWith("#"))
+          .map(line -> line.split("\\s+", 3))
+          .map(fields -> {
+            if (fields.length < 2 || !List.of("pick", "p", "revert").contains(fields[0])) {
+              throw Git.error(ErrorCode.INVALID, action.errorClass, "unusable instruction sheet: " + fields[0]);
+            }
+            try (GitObject object = git.repo().revParse(fields[1]);
+                Commit commit = object.peelToCommit()) {
+              return commit.id();
+            }
+          })
+          .toList();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private Options readOptions() {
+    Path opts = directory.resolve("opts");
+    if (!Files.exists(opts)) {
+      return new Options(false, 0);
+    }
+    Map<String, String> values = new LinkedHashMap<>();
+    try (Stream<String> lines = Files.lines(opts)) {
+      lines.map(String::strip).filter(line -> line.contains("=")).forEach(line -> {
+        int equals = line.indexOf('=');
+        values.put(line.substring(0, equals).strip(), line.substring(equals + 1).strip());
+      });
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return new Options(
+        Config.parseBool(values.getOrDefault("no-commit", "false")),
+        Integer.parseInt(values.getOrDefault("mainline", "0")));
+  }
+
+  private static Optional<Oid> readId(Path file) {
+    if (!Files.exists(file)) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(Oid.fromString(Files.readString(file).strip()));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private void clearPending() {
+    Path gitDir = git.repo().gitDir();
+    try {
+      Files.deleteIfExists(gitDir.resolve(action.headFile));
+      Files.deleteIfExists(gitDir.resolve("MERGE_MSG"));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private void deleteSequence() {
+    if (!Files.exists(directory)) {
+      return;
+    }
+    try (Stream<Path> paths = Files.walk(directory)) {
+      for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+        Files.delete(path);
+      }
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+}

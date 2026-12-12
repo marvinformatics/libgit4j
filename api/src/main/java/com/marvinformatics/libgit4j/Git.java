@@ -312,6 +312,36 @@ public final class Git implements AutoCloseable {
     return new ResetCommand(this);
   }
 
+  /** {@code git remote}, to set up and {@link RemoteCommand#call()}; without a mode it lists the remotes. */
+  public RemoteCommand remote() {
+    return new RemoteCommand(this);
+  }
+
+  /** {@code git remote add <name> <url>}. */
+  public RemoteResult remote(String name, String url) {
+    return remote().add().name(name).url(url).call();
+  }
+
+  /** {@code git cherry-pick}, to set up and {@link CherryPickCommand#call()}. */
+  public CherryPickCommand cherryPick() {
+    return new CherryPickCommand(this);
+  }
+
+  /** {@code git cherry-pick <revision>}. */
+  public CherryPickResult cherryPick(String revision) {
+    return cherryPick().commits(revision).call();
+  }
+
+  /** {@code git revert}, to set up and {@link RevertCommand#call()}. */
+  public RevertCommand revert() {
+    return new RevertCommand(this);
+  }
+
+  /** {@code git revert --no-edit <revision>}. */
+  public RevertResult revert(String revision) {
+    return revert().commits(revision).call();
+  }
+
   /** {@code git tag}, to set up and {@link TagCommand#call()}. */
   public TagCommand tag() {
     return new TagCommand(this);
