@@ -367,9 +367,9 @@ Found while wrapping the 0.3.0 areas:
   and checks them only when building one.** Archive writes through a temp
   dir, where a `..` entry passed to `Files.createDirectories` would escape
   it and Windows-invalid names throw. libgit4j refuses a tree with a `.`,
-  `..` or separator-containing component with `INVALID`, and skips a name
-  the host filesystem can't represent, so directory patterns don't match
-  under it (manager's decision;
+  `..` or separator-containing component with `INVALID`, and archives a
+  name the host filesystem can't hold without creating a directory for it,
+  so directory patterns don't match under it (manager's decision;
   [#77](https://github.com/marvinformatics/libgit4j/pull/77)).
 - **libgit2 has no submodule deinit**, so libgit4j builds it by hand to
   match git. It refuses a submodule with an embedded `.git` directory with
@@ -393,8 +393,9 @@ Found while wrapping the 0.3.0 areas:
 JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
 closes: pull as one call, external diff and merge tools, and serving
 repositories. Garbage collection is confirmed and listed above; archive
-([#77](https://github.com/marvinformatics/libgit4j/pull/77)) and name-rev ([#87](https://github.com/marvinformatics/libgit4j/pull/87)) are built in Java;
-submodule deinit is built by hand
+([#77](https://github.com/marvinformatics/libgit4j/pull/77)) and name-rev
+([#87](https://github.com/marvinformatics/libgit4j/pull/87)) are built in
+Java; submodule deinit is built by hand
 ([#72](https://github.com/marvinformatics/libgit4j/pull/72)). LFS was listed
 here wrongly: libgit2 has no LFS and runs no external filter
 commands, but its filter API lets libgit4j build LFS in Java, so it moved

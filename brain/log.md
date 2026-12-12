@@ -683,3 +683,6 @@ Append-only. One entry per ingest, newest last.
   calls; no reorder, drop or exec. Agent B is on it.
 - #76's round-4 fixes (the pointer-size overflow and two small fixes) are
   pushed, re-review pending.
+- From #104's review: the tree-name entry says libgit4j archives a name the
+  host filesystem can't hold without creating a directory for it, rather
+  than skipping it; one line re-wrapped.
