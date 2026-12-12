@@ -23,6 +23,9 @@ owns the repository. A local command without arguments, such as `git.commit()`, 
 `git.commit("message")` runs at once, as do `push()`, `fetch()` and `pull()`, with the credentials given once. Every
 command returns a result that prints as the git command line and its output, such as `$ git commit -a -S -m Update` and
 `[main 1a2b3c4] Update`. For anything else, `git.repo()` is the git2-rs-shaped `Repository` underneath.
+[Examples](https://marvinformatics.github.io/libgit4j/examples.html) shows every `Git` command;
+[Going deeper](https://marvinformatics.github.io/libgit4j/advanced.html) shows the `Repository` API, its handles and
+its limits.
 
 libgit4j is pre-release: the API is under design and nothing is published yet. The plan, design and roadmap are documented at https://marvinformatics.github.io/libgit4j/.
 

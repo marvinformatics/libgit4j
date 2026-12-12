@@ -527,6 +527,22 @@ class GitIT {
   }
 
   @Test
+  void removesADirectoryAfterOneOfItsFilesWasRemovedLikeGitRm() throws IOException {
+    Path work = scratch.resolve("work");
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
+      Files.createDirectories(work.resolve("dir"));
+      Files.writeString(work.resolve("dir").resolve("a.txt"), "a\n");
+      Files.writeString(work.resolve("dir").resolve("b.txt"), "b\n");
+      git.addAll();
+      git.commit("dir");
+
+      assertThat(git.rm("dir/a.txt").removed()).containsExactly("dir/a.txt");
+      assertThat(git.rm().recursive().paths("dir").call().removed()).containsExactly("dir/b.txt");
+    }
+    assertThat(git(work, "status", "--porcelain")).isEqualTo("D  dir/a.txt\nD  dir/b.txt");
+  }
+
+  @Test
   void removesFilesWhoseDirectoriesAreAlreadyGoneLikeGitRm() throws IOException {
     Path work = scratch.resolve("work");
     try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {

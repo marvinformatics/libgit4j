@@ -56,8 +56,10 @@ arguments, such as `git.commit()`, is a builder that runs on `call()`;
 with the credentials given once. Every command returns a result that prints
 as the git command line and its output, such as `$ git commit -a -S -m Update`
 and `[main 1a2b3c4] Update`. For anything else, `git.repo()` is the
-git2-rs-shaped `Repository` underneath; see the
-[Examples]({{ site.baseurl }}{% link examples.md %}).
+git2-rs-shaped `Repository` underneath.
+[Examples]({{ site.baseurl }}{% link examples.md %}) shows every `Git`
+command; [Going deeper]({{ site.baseurl }}{% link advanced.md %}) shows the
+`Repository` API, its handles and its limits.
 
 ## Why
 

@@ -298,7 +298,7 @@ try (Repository repo = new CloneBuilder()
 `remote.<name>.tagOpt`; `Remote.nameIsValid(name)` checks a name as
 `git remote add` does. There is no pull: fetch, then fast-forward or `merge`
 as `mergeAnalysis` says, like git2-rs's `pull` example; see the
-[Pull]({{ site.baseurl }}{% link examples.md %}#pull) example.
+[Pull]({{ site.baseurl }}{% link advanced.md %}#pull) example.
 
 `list()`, `list(FetchOptions)`, like `git ls-remote --symref <remote>`: the
 advertised references as `RemoteHead(name, id, symrefTarget)`, `HEAD` first,

@@ -24,6 +24,12 @@ class GitResultTest {
   }
 
   @Test
+  void keepsAMessageThatMentionsAUrlAndAnEmailAsWritten() {
+    assertThat(GitCommandLine.git(List.of("commit", "-m", "Fix https://example.com/issue/7, thanks jane@example.com")))
+        .isEqualTo("git commit -m 'Fix https://example.com/issue/7, thanks jane@example.com'");
+  }
+
+  @Test
   void printsACommitLikeGitCommit() {
     CommitResult result = new CommitResult("git commit -m ABC", NEW, "main", "ABC", new DiffStats(2, 3, 1), false);
 

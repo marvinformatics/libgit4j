@@ -26,7 +26,9 @@ import com.marvinformatics.libgit4j.DiffLineStats;
 import com.marvinformatics.libgit4j.DiffLineType;
 import com.marvinformatics.libgit4j.DiffOptions;
 import com.marvinformatics.libgit4j.DiffStats;
+import com.marvinformatics.libgit4j.ErrorClass;
 import com.marvinformatics.libgit4j.ErrorCode;
+import com.marvinformatics.libgit4j.FetchResult;
 import com.marvinformatics.libgit4j.FetchOptions;
 import com.marvinformatics.libgit4j.FileMode;
 import com.marvinformatics.libgit4j.Filter;
@@ -51,6 +53,8 @@ import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.Operation;
 import com.marvinformatics.libgit4j.PackBuilder;
 import com.marvinformatics.libgit4j.Patch;
+import com.marvinformatics.libgit4j.PullResult;
+import com.marvinformatics.libgit4j.PushOptions;
 import com.marvinformatics.libgit4j.PushResult;
 import com.marvinformatics.libgit4j.PushUpdate;
 import com.marvinformatics.libgit4j.Rebase;
@@ -58,6 +62,7 @@ import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.ResetType;
+import com.marvinformatics.libgit4j.RmResult;
 import com.marvinformatics.libgit4j.Retryer;
 import com.marvinformatics.libgit4j.Revwalk;
 import com.marvinformatics.libgit4j.Signature;
@@ -65,7 +70,9 @@ import com.marvinformatics.libgit4j.Signer;
 import com.marvinformatics.libgit4j.Sort;
 import com.marvinformatics.libgit4j.Status;
 import com.marvinformatics.libgit4j.StatusEntry;
+import com.marvinformatics.libgit4j.StatusResult;
 import com.marvinformatics.libgit4j.Submodule;
+import com.marvinformatics.libgit4j.SubmoduleUpdateResult;
 import com.marvinformatics.libgit4j.Tags;
 import com.marvinformatics.libgit4j.Tree;
 import com.marvinformatics.libgit4j.TreeBuilder;
@@ -96,8 +103,9 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.params.Parameter;
 
 /**
- * The examples on the docs site's Examples page. {@link DocsExamplesTest} checks that each method
- * body here is the code block the page shows under the method's name, so the page cannot drift.
+ * The examples on the docs site's Examples and Going deeper pages. {@link DocsExamplesTest} checks
+ * that each method body here is the code block a page shows under the method's name, so the pages
+ * cannot drift.
  */
 @BothFormats
 class DocsExamplesIT {
@@ -570,6 +578,307 @@ class DocsExamplesIT {
         assertThat(added.author().name()).isEqualTo("Jane Doe");
         assertThat(added.committer().email()).isEqualTo("jane@example.com");
       }
+    }
+  }
+
+  @Test
+  void openWithGitLocal() {
+    new CloneBuilder().clone(url, directory).close();
+
+    try (Git git = Git.local().open(directory)) {
+      assertThat(git.branch()).contains("refs/heads/main");
+      assertThat(git.objectFormat()).isEqualTo(format);
+    }
+  }
+
+  @Test
+  void buildYourOwnGit() {
+    GitBuilder builder = Git.builder()
+        .withIdentity(Signature.now("Jane Doe", "jane@example.com"))
+        .withSigner(Signer.ssh(sshKey()))
+        .withConfigs(Map.of("core.autocrlf", "false"))
+        .withCredentials("x-access-token", token);
+
+    try (Git git = builder.clone(privateUrl, directory);
+        Config config = git.repo().config()) {
+      CommitResult commit = git.commit().allowEmpty().signed().message("Signed").call();
+
+      assertThat(git.repo().extractSignature(commit.id())).isPresent();
+      assertThat(config.get("core.autocrlf")).contains("false");
+    }
+  }
+
+  @Test
+  void initWithGit() throws IOException {
+    GitBuilder jane = Git.builder().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
+
+    try (Git git = jane.init(directory, new InitOptions().objectFormat(format).initialBranch("main"))) {
+      Files.writeString(directory.resolve("README.md"), "# Hello\n");
+      git.addAll();
+      CommitResult first = git.commit("Add README");
+
+      assertThat(first.output()).startsWith("[main (root-commit) ");
+    }
+  }
+
+  @Test
+  void cloneABranchShallowWithGit() {
+    try (Git git = Git.local().clone(url, directory, new CloneOptions().branch("feature").depth(1))) {
+      assertThat(git.branch()).contains("refs/heads/feature");
+      assertThat(git.isShallow()).isTrue();
+    }
+  }
+
+  @Test
+  void addAndRemoveFilesWithGit() throws IOException {
+    try (Git git = Git.local().clone(url, directory)) {
+      Files.writeString(directory.resolve("four"), "four\n");
+
+      git.add("four");
+      RmResult removed = git.rm("one");
+      git.rm().cached().paths("two").call();
+
+      assertThat(removed.removed()).containsExactly("one");
+      assertThat(git.status().call().staged()).containsExactly("four", "one", "two");
+      assertThat(directory.resolve("two")).exists();
+    }
+  }
+
+  @Test
+  void commitAllAndAmendWithGit() throws IOException {
+    GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
+
+    try (Git git = jane.clone(url, directory)) {
+      Oid parent = git.head();
+      Files.writeString(directory.resolve("three"), "three, changed\n");
+      git.commit().all().signOff().message("Change three").call();
+
+      CommitResult amended = git.commit().amend().message("Change three, reworded").call();
+
+      assertThat(amended.command()).isEqualTo("git commit --amend -m 'Change three, reworded'");
+      try (Commit commit = git.repo().findCommit(amended.id())) {
+        assertThat(commit.parentIds()).containsExactly(parent);
+      }
+    }
+  }
+
+  @Test
+  void readTheStatusWithGit() throws IOException {
+    try (Git git = Git.local().clone(url, directory)) {
+      Files.writeString(directory.resolve("one"), "one, changed\n");
+      Files.writeString(directory.resolve("new"), "new\n");
+
+      StatusResult status = git.status().call();
+
+      assertThat(status.unstaged()).containsExactly("one");
+      assertThat(status.untracked()).containsExactly("new");
+      assertThat(status.output()).isEqualTo("## main\n M one\n?? new");
+    }
+  }
+
+  @Test
+  void pushWithOptions() {
+    Path origin = directory.resolve("origin.git");
+    GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
+
+    try (Repository bare = new CloneBuilder().bare(true).clone(url, origin);
+        Git git = jane.clone(origin.toString(), directory.resolve("work"))) {
+      git.commit().allowEmpty().message("Release").call();
+
+      PushResult pushed = git.push(new PushOptions().refspecs("main:release"));
+
+      assertThat(pushed.command()).isEqualTo("git push origin main:release");
+      assertThat(bare.referenceNameToId("refs/heads/release")).isEqualTo(git.head());
+    }
+  }
+
+  @Test
+  void fetchAndPullWithGit() {
+    Path origin = directory.resolve("origin.git");
+    new CloneBuilder().bare(true).clone(url, origin).close();
+    GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
+
+    try (Git mine = jane.clone(origin.toString(), directory.resolve("mine"));
+        Git theirs = jane.clone(origin.toString(), directory.resolve("theirs"))) {
+      Oid pushed = theirs.commit().allowEmpty().message("From theirs").call().id();
+      theirs.push();
+
+      FetchResult fetched = mine.fetch();
+      PullResult pulled = mine.pull();
+
+      assertThat(fetched.updates()).extracting(FetchResult.Update::newId).containsExactly(pushed);
+      assertThat(pulled.outcome()).isEqualTo(PullResult.Outcome.FAST_FORWARD);
+      assertThat(mine.head()).isEqualTo(pushed);
+    }
+  }
+
+  @Test
+  void updateSubmodulesWithGit() {
+    try (Git git = Git.local().clone(superprojectUrl, directory)) {
+      SubmoduleUpdateResult updated = git.submoduleUpdate();
+
+      assertThat(updated.updates()).extracting(SubmoduleUpdateResult.Update::path).containsExactly("lib");
+      for (Submodule submodule : git.submodules()) {
+        assertThat(submodule.workTreeId()).isEqualTo(submodule.headId());
+      }
+    }
+  }
+
+  @Test
+  void printAResultAndReadItsFields() throws IOException {
+    try (Git git = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com")).clone(url, directory)) {
+      Files.writeString(directory.resolve("README.md"), "# Hello\n");
+      git.addAll();
+      CommitResult commit = git.commit("Add README");
+
+      System.out.println(commit);
+      assertThat(commit).hasToString("$ git commit -m 'Add README'\n[main " + commit.id().toString().substring(0, 7)
+          + "] Add README\n 1 file changed, 1 insertion(+)");
+      assertThat(commit.branch()).isEqualTo("main");
+      assertThat(commit.filesChanged()).isEqualTo(1);
+    }
+  }
+
+  @Test
+  void ownTheRepositoryThroughGit() {
+    Repository repository;
+    try (Git git = Git.local().clone(url, directory)) {
+      repository = git.repo();
+      try (Reference head = repository.head();
+          Commit tip = head.peelToCommit()) {
+        assertThat(tip.id()).isEqualTo(git.head());
+      }
+    }
+
+    assertThatThrownBy(repository::head).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void closeEveryHandle() {
+    try (Git git = Git.local().clone(url, directory)) {
+      Reference head = git.repo().head();
+      head.close();
+
+      assertThat(head).hasToString("Reference (closed)");
+      assertThatThrownBy(head::name).isInstanceOf(IllegalStateException.class);
+    }
+  }
+
+  @Test
+  void openOneRepositoryPerThread() throws InterruptedException {
+    new CloneBuilder().clone(url, directory).close();
+    List<Oid> seen = new ArrayList<>();
+
+    Thread worker = Thread.ofPlatform().start(() -> {
+      try (Git git = Git.local().open(directory)) {
+        seen.add(git.head());
+      }
+    });
+    worker.join();
+
+    try (Git git = Git.local().open(directory)) {
+      assertThat(seen).containsExactly(git.head());
+    }
+  }
+
+  @Test
+  void mergeInMemoryAndFindConflicts() throws IOException {
+    Signature jane = Signature.now("Jane Doe", "jane@example.com");
+
+    try (Git git = Git.builder().withIdentity(jane).init(directory, new InitOptions().objectFormat(format))) {
+      Files.writeString(directory.resolve("a.txt"), "base\n");
+      git.addAll();
+      Oid base = git.commit("base").id();
+      Files.writeString(directory.resolve("a.txt"), "ours\n");
+      Oid ours = git.commit().all().message("ours").call().id();
+      Repository repository = git.repo();
+      Oid theirs;
+      try (TreeBuilder tree = repository.treeBuilder()) {
+        tree.insert("a.txt", repository.blob("theirs\n".getBytes(StandardCharsets.UTF_8)), FileMode.BLOB);
+        theirs = repository.commit(null, jane, jane, "theirs", tree.write(), List.of(base));
+      }
+
+      try (Index merged = repository.mergeCommits(ours, theirs, new MergeOptions());
+          Index index = repository.index()) {
+        assertThat(merged.hasConflicts()).isTrue();
+        assertThat(index.hasConflicts()).isFalse();
+      }
+    }
+  }
+
+  @Test
+  void commitDeterministically() {
+    Signature author = new Signature("Jane Doe", "jane@example.com", OffsetDateTime.parse("2026-01-02T03:04:05Z"));
+
+    try (Git git = Git.local().clone(url, directory);
+        Index index = git.repo().index()) {
+      Oid parent = git.head();
+      Oid tree = index.writeTree();
+
+      Oid first = git.repo().commit(null, author, author, "Same input\n", tree, List.of(parent));
+      Oid second = git.repo().commit(null, author, author, "Same input\n", tree, List.of(parent));
+
+      assertThat(first).isEqualTo(second);
+      assertThat(git.head()).isEqualTo(parent);
+    }
+  }
+
+  @Test
+  void signACommitByHand() {
+    Signature author = Signature.now("Jane Doe", "jane@example.com");
+
+    try (Git git = Git.local().clone(url, directory);
+        Commit tip = git.repo().findCommit(git.head())) {
+      String content = git.repo().commitCreateBuffer(author, author, "Signed\n", tip.treeId(), List.of(tip.id()));
+      Oid signed = git.repo().commitSigned(content, sshSign(content));
+
+      assertThat(sshVerifies(git.repo().extractSignature(signed).orElseThrow())).isTrue();
+    }
+  }
+
+  @Test
+  void fetchWithCredentialsAndALogger() {
+    List<String> lines = new ArrayList<>();
+    Logger logger =
+        new Logger() {
+          @Override
+          protected void log(Operation operation, String template, Object... args) {
+            lines.add(template.formatted(args));
+          }
+        };
+    FetchOptions options = new FetchOptions().credentials("x-access-token", token).logger(logger);
+
+    try (Git git = Git.builder().withFetchOptions(options).clone(privateUrl, directory);
+        Remote origin = git.repo().findRemote("origin")) {
+      lines.clear();
+      origin.fetch(List.of(), options);
+
+      assertThat(lines).isNotEmpty().noneMatch(line -> line.contains(token));
+    }
+  }
+
+  @Test
+  void pushSha256OnlyToALocalPath() {
+    GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
+
+    try (Git git = jane.clone(url, directory)) {
+      git.commit().allowEmpty().message("Local only").call();
+
+      if (git.objectFormat() == ObjectFormat.SHA256) {
+        assertThatThrownBy(git::push)
+            .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
+      }
+    }
+  }
+
+  @Test
+  void readErrorCodesAndClasses() {
+    try (Git git = Git.local().clone(url, directory)) {
+      assertThatThrownBy(() -> git.repo().revParse("no-such-branch"))
+          .isInstanceOfSatisfying(GitException.class, e -> {
+            assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND);
+            assertThat(e.errorClass()).isEqualTo(ErrorClass.REFERENCE);
+          });
     }
   }
 
