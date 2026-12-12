@@ -55,40 +55,42 @@ final class Urls {
   }
 
   static boolean hasPassword(String url) {
-    int scheme = url == null ? -1 : url.indexOf(SCHEME_END);
-    if (scheme < 0) {
-      return false;
-    }
-    String rest = url.substring(scheme + SCHEME_END.length());
-    int end = 0;
-    while (end < rest.length() && AUTHORITY_END.indexOf(rest.charAt(end)) < 0) {
-      end++;
-    }
-    int at = rest.lastIndexOf('@', end - 1);
-    return at > 0 && rest.substring(0, at).indexOf(':') >= 0;
+    String authority = authorityOrNull(url);
+    int at = authority == null ? -1 : authority.lastIndexOf('@');
+    return at > 0 && authority.substring(0, at).indexOf(':') >= 0;
   }
 
   static String origin(String url) {
-    int scheme = url == null ? -1 : url.indexOf(SCHEME_END);
+    String authority = authorityOrNull(url);
+    int scheme = authority == null ? -1 : url.indexOf(SCHEME_END);
     if (scheme <= 0) {
       return null;
     }
     String name = url.substring(0, scheme).toLowerCase(Locale.ROOT);
     String rest = url.substring(scheme + SCHEME_END.length());
-    int end = 0;
-    while (end < rest.length() && AUTHORITY_END.indexOf(rest.charAt(end)) < 0) {
-      end++;
-    }
     int at = rest.indexOf('@');
-    if (at != rest.lastIndexOf('@') || at > end) {
+    if (at != rest.lastIndexOf('@') || at > authority.length()) {
       return null;
     }
-    String hostPort = rest.substring(at + 1, end).toLowerCase(Locale.ROOT);
+    String hostPort = authority.substring(at + 1).toLowerCase(Locale.ROOT);
     int portColon = hostPort.lastIndexOf(':');
     boolean explicitPort = portColon > hostPort.lastIndexOf(']');
     String host = explicitPort ? hostPort.substring(0, portColon) : hostPort;
     int port = explicitPort ? parsePort(hostPort.substring(portColon + 1)) : defaultPort(name);
     return host.isEmpty() || port < 0 ? null : name + SCHEME_END + host + ":" + port;
+  }
+
+  private static String authorityOrNull(String url) {
+    int scheme = url == null ? -1 : url.indexOf(SCHEME_END);
+    if (scheme < 0) {
+      return null;
+    }
+    String rest = url.substring(scheme + SCHEME_END.length());
+    int end = 0;
+    while (end < rest.length() && AUTHORITY_END.indexOf(rest.charAt(end)) < 0) {
+      end++;
+    }
+    return rest.substring(0, end);
   }
 
   private static int parsePort(String port) {

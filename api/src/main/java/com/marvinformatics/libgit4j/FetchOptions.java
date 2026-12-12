@@ -16,8 +16,7 @@ import java.util.Objects;
  */
 public final class FetchOptions {
 
-  /** git's {@code LARGE_PACKET_DATA_MAX}: what one pkt-line, and so one push option, can carry. */
-  public static final int MAX_PUSH_OPTION_BYTES = 65516;
+  static final int MAX_PUSH_OPTION_BYTES = 65516;
 
   static final Retryer DEFAULT_RETRYER = Retryer.NEVER;
   static final Logger DEFAULT_LOGGER = new Logger.SystemLogger();
@@ -88,8 +87,8 @@ public final class FetchOptions {
    * receive.advertisePushOptions}, or the push fails.
    *
    * @throws IllegalArgumentException if an option holds a newline or a NUL, or is longer than the
-   *     {@value #MAX_PUSH_OPTION_BYTES} UTF-8 bytes one pkt-line carries; libgit2 would send it
-   *     unchecked
+   *     65516 UTF-8 bytes one pkt-line carries (git's {@code LARGE_PACKET_DATA_MAX}); libgit2 would
+   *     send it unchecked
    */
   public FetchOptions pushOptions(List<String> pushOptions) {
     for (String option : pushOptions) {

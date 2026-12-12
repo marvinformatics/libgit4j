@@ -389,7 +389,10 @@ with `AUTH` instead of asking again. Without credentials, a server that asks
 for them fails the operation with `AUTH` on every platform, naming the
 redacted URL; any later failure that is not about authentication keeps its own
 code. On Windows, a server that offers NTLM or Negotiate may still accept the
-user's Windows credentials, which libgit2 tries on its own. Also on Windows, a
+user's Windows credentials, which libgit2 tries on its own. If it rejects
+them, libgit2 replays the request until it gives up with "too many redirects or
+authentication replays", and the operation fails with `GENERIC`, not `AUTH`.
+The same holds for a request from another origin. Also on Windows, a
 server that offers only authentication schemes libgit2 does not know fails with
 `GENERIC`, because libgit2 rejects it before asking libgit4j.
 
@@ -402,7 +405,8 @@ operation's URL:
   submodule hosted elsewhere, and nowhere if the parent has no `origin` remote.
 
 A request for credentials from any other origin fails the operation with `AUTH`,
-naming the redacted URL. While credentials are set, redirects to another host
+naming the redacted URL, unless the operation then fails for a reason other
+than authentication. While credentials are set, redirects to another host
 are not followed; redirects on the same host are, except on Windows. There
 libgit2's own transport (`transports/winhttp.c`) turns off WinHTTP's
 redirects and follows a redirect only when its `Location` starts with

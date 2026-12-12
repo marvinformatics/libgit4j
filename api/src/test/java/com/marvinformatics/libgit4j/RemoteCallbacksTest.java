@@ -12,12 +12,64 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Checks which failures {@link RemoteCallbacks#check} reports as {@link ErrorCode#AUTH} after a
- * credentials request it left unanswered because the caller gave no credentials.
+ * credentials request it left unanswered, because the caller gave no credentials or the request
+ * came from another origin.
  */
 class RemoteCallbacksTest {
 
   private static final String URL = "https://host/repo.git";
+  private static final String OTHER_ORIGIN_URL = "https://other.example/repo.git";
   private static final Operation OPERATION = new Operation.LsRemote(URL);
+
+  @Test
+  void keepsLibgit2sErrorAsTheCauseOfAnAuthFailure() {
+    GitException error =
+        failure(URL, userpass(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+
+    assertThat(error.getCause())
+        .isInstanceOf(GitException.class)
+        .hasMessageStartingWith("request failed with status code: 401");
+  }
+
+  @Test
+  void reportsAnAuthenticationFailureAfterARefusedOriginAsAuth() {
+    GitException fromHttp = refusal(userpass(), git2().GIT_ERROR_HTTP(), "request failed with status code: 401", -1);
+    GitException fromResult =
+        refusal(userpass(), git2().GIT_ERROR_HTTP(), "remote authentication required", git2().GIT_EAUTH());
+
+    for (GitException error : List.of(fromHttp, fromResult)) {
+      assertThat(error.code()).isEqualTo(ErrorCode.AUTH);
+      assertThat(error.isTransientNetworkFailure()).isFalse();
+      assertThat(error)
+          .hasMessageStartingWith(OTHER_ORIGIN_URL + " asked for credentials, which are only sent to https://host:443")
+          .hasCauseInstanceOf(GitException.class);
+    }
+  }
+
+  @Test
+  void keepsAFailureAfterARefusedOriginThatIsNotAboutAuthentication() {
+    GitException reset = refusal(userpass(), git2().GIT_ERROR_NET(), "connection reset", -1);
+    GitException rejected =
+        refusal(userpass(), git2().GIT_ERROR_REFERENCE(), "not fast-forward", git2().GIT_ENONFASTFORWARD());
+
+    assertThat(reset.code()).isEqualTo(ErrorCode.GENERIC);
+    assertThat(reset.errorClass()).isEqualTo(ErrorClass.NET);
+    assertThat(reset).hasMessageStartingWith("connection reset");
+    assertThat(rejected.code()).isEqualTo(ErrorCode.NOT_FAST_FORWARD);
+  }
+
+  @Test
+  void leavesARefusedRequestThatDefaultCredentialsMayAnswerToLibgit2() {
+    GitException error =
+        refusal(
+            userpass() | git2().GIT_CREDENTIAL_DEFAULT(),
+            git2().GIT_ERROR_HTTP(),
+            "too many redirects or authentication replays",
+            -1);
+
+    assertThat(error.code()).isEqualTo(ErrorCode.GENERIC);
+    assertThat(error).hasMessageStartingWith("too many redirects or authentication replays");
+  }
 
   @Test
   void reportsAnHttpFailureAfterAnUnansweredRequestAsAuth() {
@@ -82,7 +134,23 @@ class RemoteCallbacksTest {
   }
 
   private static GitException failure(String url, int allowedTypes, int errorClass, String message, int result) {
-    FetchOptions options = new FetchOptions().logLevel(Logger.Level.NONE);
+    return failure(new FetchOptions(), url, url, allowedTypes, errorClass, message, result);
+  }
+
+  private static GitException refusal(int allowedTypes, int errorClass, String message, int result) {
+    FetchOptions credentials = new FetchOptions().credentials("user", "secret");
+    return failure(credentials, URL, OTHER_ORIGIN_URL, allowedTypes, errorClass, message, result);
+  }
+
+  private static GitException failure(
+      FetchOptions options,
+      String credentialUrl,
+      String challengeUrl,
+      int allowedTypes,
+      int errorClass,
+      String message,
+      int result) {
+    options.logLevel(Logger.Level.NONE);
     return catchThrowableOfType(
         GitException.class,
         () ->
@@ -91,11 +159,11 @@ class RemoteCallbacksTest {
                 options,
                 runner -> {
                   try (Arena arena = Arena.ofConfined()) {
-                    RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, url);
+                    RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, credentialUrl);
                     int answer =
                         callbacks.acquireCredentialOnce(
                             arena.allocate(ADDRESS),
-                            arena.allocateFrom(url),
+                            arena.allocateFrom(challengeUrl),
                             MemorySegment.NULL,
                             allowedTypes,
                             MemorySegment.NULL);
