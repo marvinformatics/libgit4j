@@ -156,7 +156,7 @@ jobs:
             Windows)
               file "${out}/git2.dll"
               ldd "${out}/git2.dll"
-              extra="$(ldd "${out}/git2.dll" | awk '{print $3}' | grep -viE '^/c/windows/' || true)"
+              extra="$(ldd "${out}/git2.dll" | awk '$1 != "git2.dll" {print $3}' | grep -viE '^/c/windows/' || true)"
               ;;
           esac
           if [[ -n "${extra}" ]]; then
