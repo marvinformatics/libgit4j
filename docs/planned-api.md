@@ -387,9 +387,11 @@ The username and password answer the server's first request for credentials
 over HTTP basic authentication. If the server rejects them, the operation fails
 with `AUTH` instead of asking again. Without credentials, a server that asks
 for them fails the operation with `AUTH` on every platform, naming the
-redacted URL. The one exception: on Windows, a server that offers only
-authentication schemes libgit2 does not know fails with `GENERIC`, because
-libgit2 rejects it before asking libgit4j.
+redacted URL; any later failure that is not about authentication keeps its own
+code. On Windows, a server that offers NTLM or Negotiate may still accept the
+user's Windows credentials, which libgit2 tries on its own. Also on Windows, a
+server that offers only authentication schemes libgit2 does not know fails with
+`GENERIC`, because libgit2 rejects it before asking libgit4j.
 
 Credentials go only to the origin (scheme, host and port, not path) of the
 operation's URL:

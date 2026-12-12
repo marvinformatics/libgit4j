@@ -63,9 +63,9 @@ public final class Remote extends NativeHandle {
    * decides, and credentials go only to the origin of this remote's URL.
    *
    * @throws GitException {@link ErrorCode#NOT_FOUND} or {@link ErrorCode#GENERIC} if the server does
-   *     not have or refuses a requested id, {@link ErrorCode#AUTH} if credentials are rejected; see
-   *     {@link GitException#isTransientNetworkFailure()} for transient failures and {@link
-   *     GitException#isCancelled()} for thread interrupts
+   *     not have or refuses a requested id, {@link ErrorCode#AUTH} if credentials are rejected, or
+   *     asked for and none are given; see {@link GitException#isTransientNetworkFailure()} for
+   *     transient failures and {@link GitException#isCancelled()} for thread interrupts
    */
   public void fetch(List<String> refspecs, FetchOptions options) {
     NetworkOperationRunner.runWithRetriesAndLogging(
@@ -166,7 +166,8 @@ public final class Remote extends NativeHandle {
    * which go only to the origin of that URL, the retryer and the logger apply.
    *
    * @param options how to connect
-   * @throws GitException {@link ErrorCode#AUTH} if credentials are rejected; see {@link
+   * @throws GitException {@link ErrorCode#AUTH} if credentials are rejected, or asked for and none
+   *     are given; see {@link
    *     GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
    */
   public List<RemoteHead> list(FetchOptions options) {

@@ -38,6 +38,23 @@ class UrlsTest {
       delimiter = '|',
       nullValues = "none",
       value = {
+        "http://u:p@127.0.0.1:8080/repo.git | true",
+        "http://u:@host/repo.git | true",
+        "http://token@host:8080/repo.git | false",
+        "https://host:443/repo@v1:x | false",
+        "https://host/repo.git | false",
+        "/srv/u:p@repo.git | false",
+        "none | false"
+      })
+  void tellsWhetherTheUrlCarriesAPassword(String url, boolean password) {
+    assertThat(Urls.hasPassword(url)).isEqualTo(password);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "none",
+      value = {
         "https://host/a.git | https://user:secret@HOST:443/b.git | true",
         "http://127.0.0.1:8080/a.git | http://127.0.0.1:8081/a.git | false",
         "https://host/a.git | http://host/a.git | false",

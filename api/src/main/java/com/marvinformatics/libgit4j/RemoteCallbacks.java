@@ -22,7 +22,7 @@ final class RemoteCallbacks {
   private String rejectedUrl;
   private String refusedUrl;
   private String unansweredUrl;
-  private boolean urlHasUsername;
+  private boolean urlHasPassword;
   private boolean connecting;
   private boolean reachedServer;
   private boolean cancelled;
@@ -113,16 +113,6 @@ final class RemoteCallbacks {
               + (origin == null ? "the origin of the operation, and it has none" : origin),
           false);
     }
-    if (unansweredUrl != null) {
-      throw new GitException(
-          ErrorCode.AUTH,
-          ErrorClass.HTTP,
-          unansweredUrl
-              + (urlHasUsername
-                  ? " asked for credentials beyond those in its URL"
-                  : " asked for credentials and none were given"),
-          false);
-    }
     if (rejectedUrl != null && result == git2().GIT_EAUTH()) {
       throw new GitException(
           ErrorCode.AUTH,
@@ -131,6 +121,16 @@ final class RemoteCallbacks {
           false);
     }
     GitException error = Native.lastError(result);
+    if (unansweredUrl != null && (result == git2().GIT_EAUTH() || error.errorClass() == ErrorClass.HTTP)) {
+      throw new GitException(
+          ErrorCode.AUTH,
+          ErrorClass.HTTP,
+          unansweredUrl
+              + (urlHasPassword
+                  ? " asked for credentials beyond those in its URL"
+                  : " asked for credentials and none were given"),
+          false);
+    }
     throw connecting && !reachedServer && error.errorClass() == ErrorClass.OS ? error.unreachable() : error;
   }
 
@@ -203,7 +203,7 @@ final class RemoteCallbacks {
     }
   }
 
-  private int acquireCredentialOnce(
+  int acquireCredentialOnce(
       MemorySegment credentialOut,
       MemorySegment url,
       MemorySegment usernameFromUrl,
@@ -216,8 +216,10 @@ final class RemoteCallbacks {
       }
       String challengeUrl = Native.readCStringOrNull(url);
       if (options.username() == null) {
-        unansweredUrl = Urls.redact(challengeUrl);
-        urlHasUsername = !usernameFromUrl.equals(MemorySegment.NULL);
+        if ((allowedCredentialTypes & git2().GIT_CREDENTIAL_DEFAULT()) == 0) {
+          unansweredUrl = Urls.redact(challengeUrl);
+          urlHasPassword = Urls.hasPassword(challengeUrl);
+        }
         return git2().GIT_PASSTHROUGH();
       }
       if (!Urls.sameOrigin(credentialUrl, challengeUrl)) {
