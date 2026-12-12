@@ -20,7 +20,8 @@ abstract sealed class NativeHandle implements AutoCloseable
         TreeBuilder,
         Revwalk,
         Diff,
-        Blame {
+        Blame,
+        Rebase {
 
   private static final Cleaner CLEANER = Cleaner.create();
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");

@@ -760,10 +760,13 @@ public final class Repository extends NativeHandle {
    * Cherry-picks {@code commit} onto {@code ours} in memory, touching neither HEAD, the index nor the
    * work tree; {@link Index#writeTreeTo} writes the result.
    *
-   * @param mainline for a merge commit, the 1-based parent whose side to keep; else {@code 0}
+   * @param mainline for a merge commit, the 1-based parent the change is replayed relative to; else
+   *     {@code 0}
    * @throws IllegalArgumentException if {@code mainline} is negative
+   * @throws GitException {@link ErrorCode#GENERIC} for a merge commit with {@code mainline} 0
    */
   public Index cherrypickCommit(Oid commit, Oid ours, int mainline, MergeOptions options) {
+    Mainline.check(mainline);
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(
@@ -772,7 +775,7 @@ public final class Repository extends NativeHandle {
               requireOpenPointer(),
               lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value()),
               lookupFreedWith(arena, ours, ObjectType.COMMIT.libgit2Value()),
-              Mainline.check(mainline),
+              mainline,
               options.toNative(arena)));
       return new Index(Native.readPointer(out), this);
     }
@@ -806,10 +809,13 @@ public final class Repository extends NativeHandle {
    * Reverts {@code commit} on top of {@code ours} in memory, touching neither HEAD, the index nor the
    * work tree; {@link Index#writeTreeTo} writes the result.
    *
-   * @param mainline for a merge commit, the 1-based parent to go back to; else {@code 0}
+   * @param mainline for a merge commit, the 1-based parent the change is reverted relative to; else
+   *     {@code 0}
    * @throws IllegalArgumentException if {@code mainline} is negative
+   * @throws GitException {@link ErrorCode#GENERIC} for a merge commit with {@code mainline} 0
    */
   public Index revertCommit(Oid commit, Oid ours, int mainline, MergeOptions options) {
+    Mainline.check(mainline);
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
       Native.check(
@@ -818,10 +824,78 @@ public final class Repository extends NativeHandle {
               requireOpenPointer(),
               lookupFreedWith(arena, commit, ObjectType.COMMIT.libgit2Value()),
               lookupFreedWith(arena, ours, ObjectType.COMMIT.libgit2Value()),
-              Mainline.check(mainline),
+              mainline,
               options.toNative(arena)));
       return new Index(Native.readPointer(out), this);
     }
+  }
+
+  /** {@link #rebase(AnnotatedCommit, AnnotatedCommit, AnnotatedCommit, RebaseOptions)} with default options. */
+  public Rebase rebase(AnnotatedCommit branch, AnnotatedCommit upstream, AnnotatedCommit onto) {
+    return rebase(branch, upstream, onto, new RebaseOptions());
+  }
+
+  /**
+   * {@code git rebase --merge --onto <onto> <upstream> <branch>}: plans to replay the commits of
+   * {@code branch} that {@code upstream} lacks onto {@code onto}, leaving merge commits out as git
+   * does, and, unless {@linkplain
+   * RebaseOptions#inMemory in memory}, checks out {@code onto} and writes {@code .git/rebase-merge}.
+   * Drive the returned {@link Rebase} to apply them.
+   *
+   * @param branch the branch to rebase, or {@code null} for HEAD
+   * @param upstream the commits to leave out, or {@code null} to replay all of {@code branch}
+   * @param onto where to replay them, or {@code null} for {@code upstream}
+   * @throws IllegalArgumentException if both {@code upstream} and {@code onto} are {@code null}
+   * @throws GitException of {@link ErrorClass#REBASE} if the index or work tree has changes or a
+   *     rebase is already in progress; libgit2 reports both as {@link ErrorCode#GENERIC}
+   */
+  public Rebase rebase(AnnotatedCommit branch, AnnotatedCommit upstream, AnnotatedCommit onto, RebaseOptions options) {
+    if (upstream == null && onto == null) {
+      throw new IllegalArgumentException("A rebase needs an upstream or a commit to rebase onto");
+    }
+    Arena optionsArena = Arena.ofConfined();
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(
+          git2().git_rebase_init(
+              out,
+              requireOpenPointer(),
+              pointerOrNull(branch),
+              pointerOrNull(upstream),
+              pointerOrNull(onto),
+              options.toNative(optionsArena)));
+      return new Rebase(Native.readPointer(out), this, optionsArena);
+    } catch (RuntimeException e) {
+      optionsArena.close();
+      throw e;
+    }
+  }
+
+  /** {@link #openRebase(RebaseOptions)} with default options. */
+  public Rebase openRebase() {
+    return openRebase(new RebaseOptions());
+  }
+
+  /**
+   * Resumes the rebase in progress in the work tree, such as one left by {@code git rebase} or by a
+   * {@link Rebase} that stopped at a conflict.
+   *
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if no rebase is in progress
+   */
+  public Rebase openRebase(RebaseOptions options) {
+    Arena optionsArena = Arena.ofConfined();
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_rebase_open(out, requireOpenPointer(), options.toNative(optionsArena)));
+      return new Rebase(Native.readPointer(out), this, optionsArena);
+    } catch (RuntimeException e) {
+      optionsArena.close();
+      throw e;
+    }
+  }
+
+  private static MemorySegment pointerOrNull(AnnotatedCommit commit) {
+    return commit == null ? MemorySegment.NULL : commit.requireOpenPointer();
   }
 
   /** The operation in progress, such as {@link RepositoryState#MERGE} after a conflicted merge. */

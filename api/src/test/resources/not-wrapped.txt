@@ -391,7 +391,6 @@ git_oid_fromraw # not wrapped yet
 git_oid_fromstr # not wrapped yet
 git_oid_fromstrn # not wrapped yet
 git_oid_fromstrp # not wrapped yet
-git_oid_is_zero # not wrapped yet
 git_oid_iszero # deprecated in libgit2 (deprecated.h)
 git_oid_ncmp # not wrapped yet
 git_oid_nfmt # not wrapped yet
@@ -452,23 +451,7 @@ git_pathspec_new # not wrapped yet
 git_proxy_init_options # deprecated in libgit2 (deprecated.h)
 git_proxy_options_init # not wrapped yet
 git_push_init_options # deprecated in libgit2 (deprecated.h)
-git_rebase_abort # not wrapped yet
-git_rebase_commit # not wrapped yet
-git_rebase_finish # not wrapped yet
-git_rebase_free # not wrapped yet
-git_rebase_init # not wrapped yet
 git_rebase_init_options # deprecated in libgit2 (deprecated.h)
-git_rebase_inmemory_index # not wrapped yet
-git_rebase_next # not wrapped yet
-git_rebase_onto_id # not wrapped yet
-git_rebase_onto_name # not wrapped yet
-git_rebase_open # not wrapped yet
-git_rebase_operation_byindex # not wrapped yet
-git_rebase_operation_current # not wrapped yet
-git_rebase_operation_entrycount # not wrapped yet
-git_rebase_options_init # not wrapped yet
-git_rebase_orig_head_id # not wrapped yet
-git_rebase_orig_head_name # not wrapped yet
 git_refdb_backend_fs # not wrapped yet
 git_refdb_backend_reftable # not wrapped yet
 git_refdb_compress # not wrapped yet

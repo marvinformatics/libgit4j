@@ -80,6 +80,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `mergeCommits(ours, theirs, MergeOptions)`, `mergeTrees(base, ours, theirs, MergeOptions)` | `git merge-tree --write-tree` | Merge in memory into a new `Index`; `index.writeTreeTo(repository)` writes the result. A `null` base merges unrelated trees |
 | `cherrypick(commit, CherrypickOptions)`, `revert(commit, RevertOptions)` | `git cherry-pick --no-commit`, `git revert --no-commit` | Apply a commit, or its reverse, to the index and work tree, writing `CHERRY_PICK_HEAD` or `REVERT_HEAD` and `MERGE_MSG`; conflicts stay in the index |
 | `cherrypickCommit(commit, ours, mainline, MergeOptions)`, `revertCommit(commit, ours, mainline, MergeOptions)` | | The same in memory, onto the commit `ours`, into a new `Index` |
+| `rebase(branch, upstream, onto[, RebaseOptions])`, `openRebase([RebaseOptions])` | `git rebase --merge --onto <onto> <upstream> <branch>` | Start a `Rebase`, or resume the one in progress; `null` branch is HEAD, `null` onto is upstream |
 | `state()`, `stateCleanup()`, `message()`, `messageRemove()` | `git status`, `git merge --abort` minus the reset | The `RepositoryState`; remove `MERGE_HEAD` and friends; read or remove `MERGE_MSG` |
 | `setHeadDetached(oid)` | `git update-ref --no-deref HEAD <oid>` | Detach `HEAD` at a commit without touching the work tree |
 | `gitDir()` | `git rev-parse --git-dir` | The `.git` directory, or the repository itself when bare |
@@ -195,6 +196,23 @@ Like `git cherry-pick --no-commit` and `git revert --no-commit` by default.
 `mainline(n)` is `-m n`, needed for a merge commit; `mergeOptions` and
 `checkoutOptions` take the `MergeOptions` and `CheckoutOptions` above. Local
 changes to a file the commit touches fail with `CONFLICT`, as git refuses them.
+
+## Rebase
+
+A rebase in progress, driven step by step like `git rebase`: `next()` applies
+the next commit and returns its `RebaseOperation`, empty when none is left;
+`commit(author, committer, message)` records it, `null` author and message
+keeping the original's; `finish(signature)` moves the branch; `abort()` puts
+everything back. `operationCount()`, `operation(i)` and `currentOperation()`
+read the plan; `originalHeadName()`, `originalHeadId()`, `ontoName()` and
+`ontoId()` say what is rebased onto what. A step whose change upstream already
+has fails `commit` with `APPLIED`; go on with `next()`. Merge commits are left
+out, as git does.
+
+`RebaseOptions` is `git rebase --merge` by default. `inMemory(true)` touches
+neither HEAD, the index nor the work tree: each step lands in
+`inMemoryIndex()`. `mergeOptions`, `checkoutOptions`, `quiet` and
+`rewriteNotesRef` deviate from the defaults.
 
 ## Signature
 
