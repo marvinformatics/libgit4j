@@ -24,7 +24,9 @@ final class RemoteCallbacks {
           "failed to respond to authentication challenge",
           "could not find appropriate mechanism for credentials",
           "authentication is not supported",
-          "invalid authentication scheme");
+          "invalid authentication scheme",
+          "ntlm authentication failed",
+          "ntlm challenge failed");
 
   private final Arena arena;
   private final NetworkOperationRunner runner;
@@ -119,14 +121,7 @@ final class RemoteCallbacks {
           false);
     }
     GitException error = Native.lastError(result);
-    OptionalInt httpStatus = error.httpStatus();
-    boolean authenticationFailed =
-        result == git2().GIT_EAUTH()
-            || (error.errorClass() == ErrorClass.HTTP
-                && (httpStatus.isPresent()
-                    ? httpStatus.getAsInt() == UNAUTHORIZED
-                        || httpStatus.getAsInt() == PROXY_AUTHENTICATION_REQUIRED
-                    : AUTHENTICATION_MESSAGES.stream().anyMatch(error.getMessage()::contains)));
+    boolean authenticationFailed = result == git2().GIT_EAUTH() || isAboutAuthentication(error);
     if (refusedUrl != null && authenticationFailed) {
       String origin = Urls.origin(credentialUrl);
       throw new GitException(
@@ -154,6 +149,15 @@ final class RemoteCallbacks {
           error);
     }
     throw connecting && !reachedServer && error.errorClass() == ErrorClass.OS ? error.unreachable() : error;
+  }
+
+  private static boolean isAboutAuthentication(GitException error) {
+    OptionalInt httpStatus = error.httpStatus();
+    if (error.errorClass() == ErrorClass.HTTP && httpStatus.isPresent()) {
+      return httpStatus.getAsInt() == UNAUTHORIZED || httpStatus.getAsInt() == PROXY_AUTHENTICATION_REQUIRED;
+    }
+    boolean fromTheTransport = error.errorClass() == ErrorClass.HTTP || error.errorClass() == ErrorClass.NET;
+    return fromTheTransport && AUTHENTICATION_MESSAGES.stream().anyMatch(error.detail()::contains);
   }
 
   private int cancelIfInterrupted() {
