@@ -610,13 +610,16 @@ Append-only. One entry per ingest, newest last.
   the per-area rows credit them; the tree-name entry says #77, still open,
   implements the rule.
 - [#82](https://github.com/marvinformatics/libgit4j/pull/82) merged as
-  eb87b0f: bindings for all 91 struct-field function types. `main` is on
-  `2.0.0-rc.1-4-SNAPSHOT`, the snapshot phase is active, and its Main run
-  makes the first deploy to GitHub Packages. The libssh2 PR is next, at
+  eb87b0f: bindings for all 91 struct-field function types, putting `main`
+  on `2.0.0-rc.1-4-SNAPSHOT`. Its own Main run (48979055974) was cancelled;
+  the first deploy came from #93's Main run 48979120459 on c609f4f, which
+  put libgit4j-libgit2 `2.0.0-rc.1-4-SNAPSHOT` and libgit4j-api
+  `0.3.0-SNAPSHOT` on GitHub Packages, verified by a consumer with an empty
+  `~/.m2`. The libssh2 PR is next, at
   `2.0.0-rc.1-5-SNAPSHOT`. Agent C's next work: #76's changes and the
   filter's move to the `stream` callback.
-- From #93's review: the Alpine rows are the owner's one exception for test
-  rows, since the native builds' manylinux and musllinux containers are an
-  earlier exception; the dialog is in the sources of
+- From #93's review: the Alpine rows are the owner's one exception to
+  vanilla runners for test rows; the native build's manylinux container is
+  an earlier exception, and musllinux joins it under the same 0.3.0 item; the dialog is in the sources of
   [libgit2 build options](decisions/libgit2-build-options.md) and the master
   plan.

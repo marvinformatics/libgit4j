@@ -65,9 +65,13 @@ Agent A's CI PR updates the root AGENTS.md and `docs/` for the phase.
 Live on `main` since
 [#66](https://github.com/marvinformatics/libgit4j/pull/66) merged as
 a2b990e. The first libgit4j-libgit2 snapshot is agent C's bindings PR,
-[#82](https://github.com/marvinformatics/libgit4j/pull/82), merged as eb87b0f: `main` is on
-`2.0.0-rc.1-4-SNAPSHOT`, and its Main run makes the first deploy to GitHub
-Packages. Agent A's libssh2 PR is next, at `2.0.0-rc.1-5-SNAPSHOT`.
+[#82](https://github.com/marvinformatics/libgit4j/pull/82), merged as
+eb87b0f, which put `main` on `2.0.0-rc.1-4-SNAPSHOT`. #82's own Main run
+(48979055974) was cancelled; the first deploy came from #93's Main run
+48979120459 on c609f4f, which put libgit4j-libgit2 `2.0.0-rc.1-4-SNAPSHOT`
+and libgit4j-api `0.3.0-SNAPSHOT` on GitHub Packages, verified by a
+consumer with an empty `~/.m2`. Agent A's libssh2 PR is next, at
+`2.0.0-rc.1-5-SNAPSHOT`.
 
 ## Proof run
 
