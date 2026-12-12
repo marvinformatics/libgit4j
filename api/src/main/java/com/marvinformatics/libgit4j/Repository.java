@@ -1342,6 +1342,15 @@ public final class Repository extends NativeHandle {
     }
   }
 
+  /** The repository's object database; close it when done. */
+  public Odb odb() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment out = Native.allocateOutPointer(arena);
+      Native.check(git2().git_repository_odb(out, requireOpenPointer()));
+      return new Odb(Native.readPointer(out), this);
+    }
+  }
+
   /** {@code git hash-object -w --stdin}: writes {@code content} as a blob. */
   public Oid blob(byte[] content) {
     try (Arena arena = Arena.ofConfined()) {

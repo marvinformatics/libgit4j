@@ -251,6 +251,21 @@ class FilterIT {
         .hasMessage("stream closed");
   }
 
+  @Test
+  void theStreamsWorkOnlyOnTheFiltersThread() throws IOException {
+    List<Throwable> failures = new CopyOnWriteArrayList<>();
+
+    try (FilterRegistration registration = Libgit4j.registerFilter(name, new UsingStreamsOnAnotherThread(failures));
+        Repository repository = Repository.open(workTree);
+        Index index = repository.index()) {
+      index.addPath("hello.txt");
+      index.write();
+    }
+
+    assertThat(failures).hasSize(2).allSatisfy(failure -> assertThat(failure).isInstanceOf(WrongThreadException.class));
+    assertThat(git(workTree, "cat-file", "blob", ":hello.txt")).isEqualTo(PLAIN.strip());
+  }
+
   private static String largeText() {
     StringBuilder text = new StringBuilder();
     for (int line = 0; text.length() < 600 * 1024; line++) {
@@ -306,6 +321,40 @@ class FilterIT {
     @Override
     public void smudge(FilterSource source, InputStream input, OutputStream output) throws IOException {
       clean(source, input, output);
+    }
+  }
+
+  private record UsingStreamsOnAnotherThread(List<Throwable> failures) implements Filter {
+
+    @Override
+    public void clean(FilterSource source, InputStream input, OutputStream output) throws IOException {
+      try {
+        Thread.ofPlatform().start(() -> failures.add(failureOf(input::read))).join();
+        Thread.ofPlatform().start(() -> failures.add(failureOf(() -> output.write('x')))).join();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IOException(e);
+      }
+      input.transferTo(output);
+    }
+
+    @Override
+    public void smudge(FilterSource source, InputStream input, OutputStream output) throws IOException {
+      clean(source, input, output);
+    }
+
+    private static Throwable failureOf(StreamCall call) {
+      try {
+        call.run();
+        return null;
+      } catch (IOException | RuntimeException e) {
+        return e;
+      }
+    }
+
+    @FunctionalInterface
+    private interface StreamCall {
+      void run() throws IOException;
     }
   }
 

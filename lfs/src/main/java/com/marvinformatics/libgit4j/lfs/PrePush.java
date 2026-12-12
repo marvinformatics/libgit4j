@@ -5,6 +5,7 @@ import com.marvinformatics.libgit4j.Commit;
 import com.marvinformatics.libgit4j.ErrorCode;
 import com.marvinformatics.libgit4j.GitException;
 import com.marvinformatics.libgit4j.ObjectType;
+import com.marvinformatics.libgit4j.Odb;
 import com.marvinformatics.libgit4j.Oid;
 import com.marvinformatics.libgit4j.PushContext;
 import com.marvinformatics.libgit4j.PushUpdate;
@@ -43,7 +44,8 @@ final class PrePush {
       return pointers;
     }
     Set<Oid> seen = new HashSet<>();
-    try (Revwalk walk = repository.revwalk()) {
+    try (Revwalk walk = repository.revwalk();
+        Odb odb = repository.odb()) {
       for (PushUpdate update : push.updates()) {
         if (!update.newId().isZero()) {
           walk.push(update.newId());
@@ -62,11 +64,9 @@ final class PrePush {
                 if (!seen.add(entry.id())) {
                   return TreeWalkResult.SKIP;
                 }
-                if (entry.type() == ObjectType.BLOB) {
+                if (entry.type() == ObjectType.BLOB && odb.readHeader(entry.id()).size() < Pointer.MAX_SIZE) {
                   try (Blob blob = repository.findBlob(entry.id())) {
-                    if (blob.size() < Pointer.MAX_SIZE) {
-                      Pointer.parse(blob.content()).ifPresent(pointers::add);
-                    }
+                    Pointer.parse(blob.content()).ifPresent(pointers::add);
                   }
                 }
                 return TreeWalkResult.OK;

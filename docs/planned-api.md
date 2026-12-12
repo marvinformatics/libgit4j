@@ -100,8 +100,8 @@ filters such as LFS run.
 - `Filter.clean(FilterSource, InputStream, OutputStream)` and `smudge(...)`
   run on every operation that converts between the work tree and the
   repository: add, checkout, clone, status and diff against the work tree.
-  Both may run on any thread. The streams throw `IOException` once the call
-  returns.
+  Both may run on any thread. The streams work only on the thread that called
+  the filter, and throw `IOException` once the call returns.
 - `FilterSource` gives the `path` in the repository, the blob `id` being
   checked out (empty when cleaning), the `gitDir`, the `commonDir` linked
   worktrees share, and the `workTree`.
@@ -180,6 +180,7 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `commitGraphWriter()` | `git commit-graph write` | A `CommitGraphWriter`; a SHA-256 repository fails with `NOT_SUPPORTED`, since libgit2 marks the file as SHA-1 |
 | `packBuilder()`, `packRefs()` | `git pack-objects`, `git pack-refs --all` | Write packs, see `PackBuilder`; move every loose reference into `packed-refs` |
 | `findTree(oid)`, `findBlob(oid)` | `git ls-tree`, `git cat-file blob` | Read a tree or a file's contents; see `Tree` and `Blob` |
+| `odb()` | `git cat-file -s`, `-t` | The object database: `readHeader(oid)` gives an object's `ObjectHeader(size, type)` without loading its content |
 | `diffTreeToTree(old, new, DiffOptions)`, `diffTreeToIndex(tree, DiffOptions)`, `diffIndexToWorkTree(DiffOptions)`, `diffTreeToWorkTreeWithIndex(tree, DiffOptions)`, `diffTreeToWorkTree(tree, DiffOptions)` | `git diff <old> <new>`, `git diff --cached <tree>`, `git diff`, `git diff <tree>` | A `Diff`; a `null` tree is the empty tree. `diffTreeToWorkTree` ignores the index |
 | `blameFile(path)`, `blameFile(path, BlameOptions)` | `git blame -- <path>` | A `Blame` of the committed file |
 | `describe(oid, DescribeOptions)`, `describeWorkTree(DescribeOptions)` | `git describe [--dirty]` | The nearest tag; see `DescribeOptions` |

@@ -93,6 +93,29 @@ final class LocalStore {
     return new Pointer(HexFormat.of().formatHex(sha256.digest()), size);
   }
 
+  /**
+   * Copies {@code expected}'s object from {@code in}, reading at most one byte past its size.
+   *
+   * @throws IOException as soon as {@code in} holds more than {@code expected.size()} bytes
+   */
+  static Pointer copyHashing(InputStream in, OutputStream out, Pointer expected) throws IOException {
+    MessageDigest sha256 = sha256();
+    byte[] buffer = new byte[64 * 1024];
+    long size = 0;
+    try (DigestOutputStream hashing = new DigestOutputStream(nonClosing(out), sha256)) {
+      int read;
+      while ((read = in.read(buffer, 0, (int) Math.min(buffer.length, expected.size() + 1 - size))) > 0) {
+        size += read;
+        if (size > expected.size()) {
+          throw new IOException(
+              "Git LFS server sent more than the " + expected.size() + " bytes of object " + expected.oid());
+        }
+        hashing.write(buffer, 0, read);
+      }
+    }
+    return new Pointer(HexFormat.of().formatHex(sha256.digest()), size);
+  }
+
   private Path temporaryFile() throws IOException {
     Path tmp = Files.createDirectories(lfsDir.resolve("tmp"));
     return Files.createTempFile(tmp, "object", "");

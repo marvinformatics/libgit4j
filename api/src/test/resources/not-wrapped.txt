@@ -333,7 +333,6 @@ git_odb_open_rstream # not wrapped yet
 git_odb_open_wstream # not wrapped yet
 git_odb_options_init # not wrapped yet
 git_odb_read # not wrapped yet
-git_odb_read_header # not wrapped yet
 git_odb_read_prefix # not wrapped yet
 git_odb_refresh # not wrapped yet
 git_odb_set_commit_graph # not wrapped yet

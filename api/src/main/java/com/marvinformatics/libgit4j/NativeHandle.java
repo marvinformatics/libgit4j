@@ -27,7 +27,8 @@ abstract sealed class NativeHandle implements AutoCloseable
         Patch,
         Blame,
         Rebase,
-        Reflog {
+        Reflog,
+        Odb {
 
   private static final Cleaner CLEANER = Cleaner.create();
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
