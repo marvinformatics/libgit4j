@@ -18,6 +18,8 @@ sources:
   - owner 2026-12-12 "Are there any other choices when building libgit2"
   - owner 2026-12-12 "Keep working with snapshots"
   - owner dialog 2026-12-12 "Both as snapshots"
+  - owner dialog 2026-12-12 "Add musl in 0.3.0 (Recommended)"
+  - owner dialog 2026-12-12 "Keep static + auto-bump (Recommended)"
   - owner 2026-12-12 "One extra agent to LFS"
   - PRs #32, #38 and #40 to #50
   - docs/coming-from-jgit.md
@@ -53,7 +55,9 @@ and pages.
   decide API shape, behaviour and libgit2 build options by consensus; see
   [follow the other bindings](../decisions/follow-other-bindings.md).
 - **Six platforms**: Linux, macOS and Windows on x86_64 and aarch64, one jar;
-  see [the libgit2 module](../concepts/libgit2-module.md).
+  see [the libgit2 module](../concepts/libgit2-module.md). Eight in 0.3.0,
+  with linux-musl on both architectures
+  ([libgit2 build options](../decisions/libgit2-build-options.md)).
 - **Documented by tested examples**; see
   [docs by tested examples](../decisions/docs-by-tested-examples.md).
 
@@ -89,8 +93,10 @@ The per-area counts below are from #26.
 | `ApiCoverageTest` and `not-wrapped.txt` | done | [#23](https://github.com/marvinformatics/libgit4j/pull/23) |
 | HTTPS: OpenSSL on Linux, SecureTransport on macOS, WinHTTP on Windows | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [follow the other bindings](../decisions/follow-other-bindings.md) |
 | SSH through the system `ssh` (`USE_SSH=exec`) | done in rc.1-3; superseded by libssh2 | [#22](https://github.com/marvinformatics/libgit4j/pull/22), [SSH exec](../decisions/ssh-exec.md) |
-| Review every libgit2 build option against the consensus of git2-rs, pygit2, Rugged and LibGit2Sharp (owner, 2026-12-12) | in progress: a research agent is comparing them; nothing decided | [follow the other bindings](../decisions/follow-other-bindings.md) |
-| SSH through libssh2 (WinCNG on Windows; OpenSSL or mbedTLS statically on Linux and macOS), one `libgit2/` PR publishing rc.1-4 as a snapshot to GitHub Packages (the number shifts if another `libgit2/` PR lands first) | planned for 0.3.0, agent A, after the snapshot CI change | [SSH through libssh2](../decisions/ssh-libssh2.md) |
+| Review every libgit2 build option against the consensus of git2-rs, pygit2, Rugged and LibGit2Sharp (owner, 2026-12-12) | done; the changes (Negotiate on macOS, libssh2 on static OpenSSL everywhere, OpenSSL `no-autoload-config` on macOS and Windows, no DSA or SHA-1 `ssh-rsa`, strict `known_hosts`, keyboard-interactive layouts bound) go in the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
+| linux-musl on x86_64 and aarch64: two more builds in a pinned musllinux container, musl detection in the loader, a CI test row pair | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
+| Daily bump PRs for OpenSSL and libssh2, alongside libgit2's | planned for 0.3.0, agent A, after the libssh2 PR | [libgit2 build options](../decisions/libgit2-build-options.md) |
+| SSH through libssh2 on static OpenSSL on all six platforms (not WinCNG, which lacks ed25519), one `libgit2/` PR publishing rc.1-4 as a snapshot to GitHub Packages (the number shifts if another `libgit2/` PR lands first) | planned for 0.3.0, agent A, after the snapshot CI change | [SSH through libssh2](../decisions/ssh-libssh2.md) |
 | `java.io.File` removed from api and tests, rule in AGENTS.md | done | [#24](https://github.com/marvinformatics/libgit4j/pull/24), [NIO Path only](../decisions/nio-path-only.md) |
 
 ### API wrapped so far
@@ -216,8 +222,9 @@ The option text was loose: diffs are in group 4. Then, 2026-12-12: "One
 extra agent to LFS". The split as the manager runs it:
 
 - **Agent A:** groups 1, 3 and 5, interactive rebase, the snapshot-phase CI
-  change, and SSH through libssh2: the `libgit2/` PR, then the key and
-  host-key API.
+  change, and SSH through libssh2: the `libgit2/` PR with the build-option
+  changes, then the key and host-key API; after it, linux-musl and the
+  OpenSSL and libssh2 auto-bump.
 - **Agent B:** groups 2, 4 and 6.
 - **Agent C:** LFS end to end: the api's filter and pre-push hooks, then the
   `libgit4j-lfs` module ([LFS module](../decisions/lfs-module.md)). The hooks

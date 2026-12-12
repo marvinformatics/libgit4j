@@ -29,8 +29,11 @@ sources:
 
 ## Decision
 
-- libgit4j-libgit2 builds libgit2 with libssh2 instead of `exec`: WinCNG on
-  Windows, OpenSSL or mbedTLS linked statically on Linux and macOS.
+- libgit4j-libgit2 builds libgit2 with libssh2 instead of `exec`, on
+  OpenSSL linked statically on all six platforms. The owner's option said
+  WinCNG on Windows; the build-option review changed that because WinCNG
+  lacks ed25519 (manager's decision;
+  [libgit2 build options](libgit2-build-options.md)).
 - What it gives: keys from a file or from memory, ssh-agent, and
   per-operation host-key checks. What it loses: `~/.ssh/config` and FIDO
   keys.

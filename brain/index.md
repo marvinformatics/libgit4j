@@ -32,6 +32,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [libgit4j-libgit2 copies libgit2's version plus a build number](decisions/libgit2-versioning.md)
 - [One jar with libgit2 for six platforms and per-OS bindings](decisions/per-os-bindings.md)
 - [SSH through libssh2, following git2-rs, pygit2 and Rugged](decisions/ssh-libssh2.md)
+- [libgit2 build options reviewed against the four bindings](decisions/libgit2-build-options.md)
 - [SSH through the system ssh binary, superseded by libssh2](decisions/ssh-exec.md)
 - [libgit2 bugs are fixed upstream, never patched locally](decisions/upstream-libgit2-fixes.md)
 
