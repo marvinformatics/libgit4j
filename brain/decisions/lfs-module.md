@@ -16,6 +16,8 @@ sources:
   - manager 2026-12-12 on #76's re-review
   - https://github.com/marvinformatics/libgit4j/pull/88
   - manager 2026-12-12 on #76's round-4 review
+  - https://github.com/marvinformatics/libgit4j/pull/99
+  - manager 2026-12-12 on #76's round-5 review
 ---
 
 # LFS is an opt-in module with a Feign client, active through ServiceLoader
@@ -117,16 +119,15 @@ It built:
 
 ## Still open, before 0.3.0
 
-- **The stream switch**, below.
+- **Filter streaming**, below.
 - **The LFS follow-up PR** (manager's decision): batched downloads with a
   cached client per operation; the pre-push walk skipped when no pushed
   `.gitattributes` mentions `filter=lfs`; `Index.entry`; and three
   should-fixes from #76: `register()`'s Javadoc, no `href` in exceptions,
   and the `ServiceLoader` class loader.
-- **Release wiring** for `libgit4j-lfs`, below.
-
-Release wiring for `libgit4j-lfs` is a follow-up after
-[#66](https://github.com/marvinformatics/libgit4j/pull/66) (the snapshot phase).
+- **Release wiring** for `libgit4j-lfs`, a follow-up after
+  [#66](https://github.com/marvinformatics/libgit4j/pull/66) (the snapshot
+  phase).
 
 ## Filter streaming, before 0.3.0
 

@@ -714,3 +714,10 @@ Append-only. One entry per ingest, newest last.
   downloads, the pre-push skip, `Index.entry`, and three should-fixes:
   `register()`'s Javadoc, no `href` in exceptions, the `ServiceLoader`
   class loader), and the release wiring.
+- The generator PR, at `2.0.0-rc.1-7-SNAPSHOT` after musl, is now a row in
+  the master plan's `libgit2/` order, next to the libssh2 and musl rows.
+- From #106's review: [LFS module](decisions/lfs-module.md)'s "Still open"
+  calls the first bullet "filter streaming", puts the #66 link in the
+  release-wiring bullet and drops the duplicate paragraph; #99 and the
+  manager's input on #76's round-5 review join its sources; one master-plan
+  line re-wrapped.
