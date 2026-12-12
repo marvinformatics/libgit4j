@@ -136,9 +136,9 @@ cut, to refine as each area is wrapped.
 
 | Area | Left | JGit tasks | Status |
 |:-----|-----:|:-----------|:-------|
-| References, branches, reflog, refdb, transactions | 77 | look up refs, list, delete and rename branches, upstream, list and delete tags, reflog | in progress (branches, tags and reflog done in #40, #41, #47) |
+| References, branches, reflog, refdb, transactions | 77 | look up refs, list, delete and rename branches, upstream, list and delete tags, reflog | in progress (branches, tags and reflog done in #40, #41, #47; `packRefs()` in #72) |
 | Reading objects: commit, tree, blob and tag accessors, `git_object`, `git_oid` | 118 | read and walk trees, file at a commit, file modes, annotated tags, show (author, committer and parents done in #26) | in progress |
-| Object database and packing: `git_odb`, packbuilder, indexer | 62 | none directly (gc is not in libgit2) | in progress (pack-refs and `PackBuilder` in #72) |
+| Object database and packing: `git_odb`, packbuilder, indexer | 62 | none directly (gc is not in libgit2) | in progress (`PackBuilder` in #72) |
 | History: graph, the rest of revwalk | 6 | ahead/behind, children (log, ranges and describe done in #26) | in progress |
 | Index details | 43 | inspect or update index entries | planned |
 | Config details (iterate, multivars, levels) | 39 | none listed | planned |
@@ -190,7 +190,8 @@ in the manager's question that libgit2 can do:
 | LFS, built last, in the opt-in `libgit4j-lfs` module with a Feign client, on public filter and pre-push hooks in the api and libgit2's filter API. About 2 to 3 PRs; see [LFS module](../decisions/lfs-module.md) | planned |
 | Filter moves from libgit2's deprecated `apply` callback and `git_buf_grow` ([#57](https://github.com/marvinformatics/libgit4j/pull/57)) to the `stream` callback, once a `libgit2/` PR generates the 91 struct-field function types the generator skipped, `git_writestream`'s among them; this ends the full-file buffering that large LFS files can't afford (manager's decision; see [LFS module](../decisions/lfs-module.md)) | planned, agent C, before 0.3.0 |
 
-The rest of that list, to check against the headers: clone into memory. Tasks libgit2 cannot do are listed under
+The rest of that list, to check against the headers: clone into memory.
+Tasks libgit2 cannot do are listed under
 [what libgit2 itself cannot do](#what-libgit2-itself-cannot-do).
 
 ### Delivery
@@ -339,8 +340,11 @@ Found while wrapping the 0.3.0 areas:
   which git rejects. libgit4j's `commitGraphWriter()` refuses SHA-256
   repositories with `NOT_SUPPORTED`
   ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) until a
-  libgit2 release has [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571) (the header's hash version and a
-  20-byte checksum overflow when opening one) and [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572)
+  libgit2 release has
+  [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571)
+  (the header's hash version and a 20-byte checksum overflow when opening
+  one) and
+  [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572)
   (the SHA-256 pack index stride in `pack.c`, which also breaks
   `git_odb_foreach` on packed SHA-256 repositories; libgit4j doesn't wrap it
   yet, and will need the same refusal when it does). The multi-pack-index
@@ -367,8 +371,9 @@ Found while wrapping the 0.3.0 areas:
 JGit tasks with no libgit2 API, to confirm against the headers before 0.3.0
 closes: pull as one call, archive, external diff and merge tools, name-rev,
 and serving repositories. Garbage collection is confirmed and listed above;
-submodule deinit is built by hand ([#72](https://github.com/marvinformatics/libgit4j/pull/72)). LFS was
-listed here wrongly: libgit2 has no LFS and runs no external filter
+submodule deinit is built by hand
+([#72](https://github.com/marvinformatics/libgit4j/pull/72)). LFS was listed
+here wrongly: libgit2 has no LFS and runs no external filter
 commands, but its filter API lets libgit4j build LFS in Java, so it moved
 to [still needed for 0.3.0](#still-needed-for-030).
 `git clean` turned out to be a checkout with `removeUntracked` (#42).
@@ -387,9 +392,11 @@ tests over `git://` (not HTTP or SSH). Also pending, from the
 remote with several fetch refspecs, and
 [libgit2#7570](https://github.com/libgit2/libgit2/pull/7570),
 `git_config_set_multivar` writing values unescaped. And from
-[#69](https://github.com/marvinformatics/libgit4j/pull/69): [libgit2#7571](https://github.com/libgit2/libgit2/pull/7571), the
-SHA-256 commit-graph header and checksum, and [libgit2#7572](https://github.com/libgit2/libgit2/pull/7572), the
-SHA-256 pack index stride; the multi-pack-index fix is being prepared.
+[#69](https://github.com/marvinformatics/libgit4j/pull/69):
+[libgit2#7571](https://github.com/libgit2/libgit2/pull/7571), the SHA-256
+commit-graph header and checksum, and
+[libgit2#7572](https://github.com/libgit2/libgit2/pull/7572), the SHA-256 pack
+index stride; the multi-pack-index fix is being prepared.
 Upstream CI has not run on any of these yet; it probably waits for a
 maintainer's approval.
 Other candidates: the shallow SHA-256 grafts bug and the local transport

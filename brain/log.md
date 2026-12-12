@@ -418,3 +418,10 @@ Append-only. One entry per ingest, newest last.
   destroy history. gc goes under "Not supported": libgit2 can't delete loose
   objects, old packs or unreachable objects; `packRefs` and `PackBuilder`
   cover `pack-refs --all` and `repack -a` without `-d`.
+- Correction to the #62 line above ("approved and merging after a rebase,
+  not yet merged"): that was true when the line was written; #62 merged
+  later in the same batch, as the statuses entry after it says.
+- From #73's review: long prose lines re-wrapped in the master plan and
+  [upstream fixes](decisions/upstream-libgit2-fixes.md); `packRefs()` moves
+  to the references and refdb row, leaving `PackBuilder` (#72) on the
+  object database and packing row.
