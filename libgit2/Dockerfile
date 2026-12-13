@@ -3,7 +3,7 @@ ARG LIBC=gnu
 FROM quay.io/pypa/manylinux_2_28_x86_64:2026.12.09-1@sha256:0f9ea13290d1f6b5c77cffbade29e127b0b1905a240afa4d79a18f5276c1a08d AS base-gnu-amd64
 FROM quay.io/pypa/manylinux_2_28_aarch64:2026.12.09-1@sha256:dfe4867a17a887bb249f5a293a001e063c4a2a28b063b1a3a6d72f479cada460 AS base-gnu-arm64
 FROM quay.io/pypa/musllinux_1_2_x86_64:2026.12.09-1@sha256:dda7de39913af3c23f545dac5f73eca70a05ca8b030f518c587f8abd740ee3d0 AS base-musl-amd64
-FROM quay.io/pypa/musllinux_1_2_aarch64:2026.12.09-1@sha256:9f39d449253e828321c748953154385febda6a1b71e4d03fec13a58294371a39 AS base-musl-arm64
+FROM quay.io/pypa/musllinux_1_2_aarch64:2026.12.11-1@sha256:c32dae7865a1962ed35654bd0d001f75c2414cc8220c6f3cd6067633b69a3df6 AS base-musl-arm64
 
 FROM base-${LIBC}-${TARGETARCH} AS build
 ARG OPENSSL_VERSION=3.5.10
