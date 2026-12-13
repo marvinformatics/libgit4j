@@ -214,8 +214,18 @@ sources:
   `GCM_GUI_PROMPT=false`; the macOS keychain and libsecret may still
   prompt. It is interruptible, credentials are counted per origin, and
   `withFetchOptions` keeps given credentials in either order, a gap found
-  as the first consumer moved to the facade. Approve and reject are
-  planned. The first consumer now uses `Git.builder()`.
+  as the first consumer moved to the facade. The first consumer now uses
+  `Git.builder()`.
+
+  [#151](https://github.com/marvinformatics/libgit4j/pull/151), agent B,
+  merged as b28f610, contains, as the manager's decisions:
+  - credential approve and reject, run only for helper-supplied
+    credentials: approve when the network call succeeds, reject on the
+    server's refusal, matching the CLI;
+  - `withConfigs` reaching the helper through `GIT_CONFIG_COUNT`
+    environment entries, not `-c`, so values stay off the command line;
+  - separately, `mv` `force()` setting replaced destinations aside and
+    restoring them on failure.
 
   PR 2, [#141](https://github.com/marvinformatics/libgit4j/pull/141),
   merged as b496b8a: log, show, diff, tag, branch, checkout, restore and
@@ -230,26 +240,55 @@ sources:
     tag header and no combined diff;
   - a mixed reset doesn't print git's "Unstaged changes" list.
 
-  PR 3, agent B, brings merge, rebase, stash, remote, mv, cherry-pick and
-  revert. The manager's decisions for it:
+  PR 3, [#147](https://github.com/marvinformatics/libgit4j/pull/147),
+  agent B, merged as 8ebca53: merge, rebase, stash, remote, mv,
+  cherry-pick and revert. The manager's decisions for it:
   - content conflicts return the outcome CONFLICTS with the paths and
     leave the repository mid-operation, as git and JGit do; local changes
     in the way throw CONFLICT and change nothing;
   - `--continue` is named `resume()`, because `continue` is a Java
     keyword;
-  - `rebase -i` is out of PR 3, planned as a typed todo list on top of
-    `RebaseSquash`;
+  - `rebase -i` is out of PR 3; once sketched as a typed todo list on
+    top of `RebaseSquash`, it is not planned until the owner says so
+    (the owner's "Keep #105, nothing more (Recommended)", 2026-12-13);
   - cherry-pick and revert sequences persist in git's own `.git/sequencer`
     format, so the git CLI and a new `Git` can both continue them;
   - `merge` takes one revision, since libgit2 has no octopus merge;
   - `mv` is a file move plus an index update, since libgit2 has no `mv`.
 
-  From [#147](https://github.com/marvinformatics/libgit4j/pull/147), open:
+  Decided during review (manager-approved):
   - an abort that doesn't rewind is its own outcome,
-    ABORTED_WITHOUT_REWINDING (manager-approved);
+    ABORTED_WITHOUT_REWINDING;
   - `-n` (no commit) never moves HEAD;
   - rebase refuses any local change, like git;
-  - `revert -n` keeps `REVERT_HEAD`, as git 2.43 does.
+  - `revert -n` keeps `REVERT_HEAD`, as git 2.43 does;
+  - an empty cherry-pick or revert in a sequence stops with its own
+    outcome, EMPTY, keeping the state as git 2.43 does; `skip()`
+    (`--skip`) is the way on, and `resume()` stops again;
+  - `mv` refuses any destination beyond a symbolic link with INVALID, a
+    deliberate safety deviation from git 2.43, whose
+    `git mv a.txt link/x.txt` moves the file out of the work tree; a
+    symlink counts as a file (lstat), as in git;
+  - `mv` refuses overlapping sources up front, a deliberate deviation
+    from git 2.43, which fails part way;
+  - rebase drops commits whose patch id is already upstream, as git does,
+    through a new public `Diff.patchId()` (git2-rs `patchid`);
+  - `MergeResult` carries `squash()`;
+  - chained `-n` cherry-picks and reverts are allowed, as git allows
+    them;
+  - `abort()` aborts either a cherry-pick or a revert sequence, as git
+    2.43 does; `resume()` and `skip()` refuse the other action's sequence
+    with git's wording;
+  - rebase stores its upstream in `.git/rebase-merge/libgit4j-upstream`,
+    so the patch-id filter survives a stop;
+  - libgit4j refuses to take over a rebase the git CLI started, because
+    libgit2 can't read git's rebase state;
+  - `mv -f` onto a hard link of the source removes the source, a
+    deliberate deviation from git 2.43, which leaves it on disk as
+    untracked because rename(2) does nothing between hard links; the
+    index matches git;
+  - a negative mainline in `sequencer/opts` is refused with INVALID, a
+    deliberate deviation from git 2.43, which accepts it.
 
   [#142](https://github.com/marvinformatics/libgit4j/pull/142), merged as
   56a785d: `Submodule.setUrl(String)` writes the local config

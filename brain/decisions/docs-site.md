@@ -1,7 +1,7 @@
 ---
 type: decision
 title: A published docs site, updated in the same PR as every change
-updated: 2026-12-11
+updated: 2026-12-13
 sources:
   - owner 2026-12-10T09:19
   - owner 2026-12-10T09:22
@@ -23,8 +23,9 @@ sources:
   https://marvinformatics.github.io/libgit4j/ by `docs.yml` (#1).
 - Every API or build change updates `docs/` in the same PR (root AGENTS.md,
   Docs).
-- Planned: aggregated Javadoc at `/libgit4j/api/`; a refresh of the pages
-  that still describe the spike and the JGit module. See the
+- Planned: aggregated Javadoc at `/libgit4j/api/`, tracking `main`, while
+  each release's Javadoc stays on Central (manager's decision); a refresh
+  of the pages that still describe the spike and the JGit module. See the
   [master plan](../plan/master-plan.md).
 
 Related: [docs by tested examples](docs-by-tested-examples.md).
