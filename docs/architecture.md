@@ -11,9 +11,6 @@ nav_order: 3
 
 ---
 
-{: .planned }
-> `libgit2/`, `api/` and `lfs/` exist; `jgit/` is planned.
-
 ## Modules
 
 ```
@@ -24,7 +21,6 @@ libgit4j/
     src/jextract the bound and deliberately unbound libgit2 symbols
   api/           libgit4j-api: the public git2-rs-shaped API
   lfs/           libgit4j-lfs: opt-in Git LFS, an api Extension with a Feign client
-  jgit/          libgit4j-jgit, a JGit-compatible porcelain subset
   tests/         integration tests against real SHA-1 and SHA-256 repositories
 ```
 
@@ -34,7 +30,6 @@ libgit4j/
 | `lfs` | `com.marvinformatics.libgit4j.lfs` (`Lfs`) | Yes |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi` (`Git2`, `Git2Loader`) | Only to `api` |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi.<linux\|macos\|windows>` (jextract output) | No |
-| `jgit` | `org.eclipse.jgit.*` | Yes |
 
 Consumers and tests use only the exported packages. Both jars are JPMS
 modules, `com.marvinformatics.libgit4j` and
@@ -42,10 +37,6 @@ modules, `com.marvinformatics.libgit4j` and
 access with
 `--enable-native-access=com.marvinformatics.libgit4j.libgit2,com.marvinformatics.libgit4j`,
 on the class path with `--enable-native-access=ALL-UNNAMED`.
-
-`libgit4j-jgit` is planned and being built on its own branch. It ships classes
-in the `org.eclipse.jgit` packages backed by libgit4j, so it replaces JGit: it
-must not be on the classpath together with JGit.
 
 ## Native library
 
@@ -202,7 +193,9 @@ fetched from Central. Maven 4 hides transfers when it detects CI, so the
 fill runs with `--force-interactive`, the only switch that brings them back.
 
 The fill job saves the cache on any event, as the run's other jobs need it,
-except a Release run by hand, whose old tag's key would outlive newer ones.
+except a run by hand (workflow_dispatch), which saves nothing: a Release
+run by hand would otherwise make its old tag's repository the nearest one
+other fills restore.
 GitHub scopes a pull request's caches to that pull request, so its later
 runs reuse what it saved, while other pull requests see only `main`'s. The
 JDK stays per runner and is saved only on `main`, by any job whose key
@@ -224,8 +217,10 @@ when no fill ran before it, as in a copy run, its fill is just
 step that talks to Maven Central and `deploy:deploy-file` is online only to
 upload. The jobs that build the api and lfs snapshots on `main` and the
 release jars run after the build's fill, so they build offline from the
-cache it saved. The `ci` job needs every test row, and is the one required
-check.
+cache it saved. So does the docs build that `main.yml` runs last, once the
+libgit4j-libgit2 the api compiles against is published; run on its own, for
+a pull request or by hand, the docs build is its own fill. The `ci` job needs
+every test row, and is the one required check.
 
 A macOS job that GitHub cancels because no hosted runner ever picked it up is
 re-run, with its dependent jobs, by `macos-runner-retry.yml`, at most three

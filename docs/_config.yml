@@ -20,7 +20,7 @@ aux_links:
 aux_links_new_tab: true
 
 nav_external_links:
-  - title: "API reference (coming with v1)"
+  - title: "API reference (Javadoc)"
     url: "/api/"
 
 gh_edit_link: true

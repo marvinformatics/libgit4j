@@ -223,6 +223,21 @@ jobs:
           gh release create "libgit2-v${VERSION}" "${RUNNER_TEMP}"/release/* --target "${built_from}" \
             --title "libgit4j-libgit2 ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md" --latest=false
 
+  docs:
+    name: deploy the site once the libgit4j-libgit2 the api compiles against is published
+    needs: [build, libgit2-snapshot, release]
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.libgit2-snapshot.result != 'failure'
+      && needs.release.result != 'failure' }}
+    uses: ./.github/workflows/docs.yml
+    with:
+      dependency-assembled: ${{ needs.build.outputs.dependency-assembled == 'true' }}
+    permissions:
+      contents: read
+      packages: read
+      pages: write
+      id-token: write
+
   bump-libgit4j:
     name: open the PR moving libgit4j to the new libgit4j-libgit2
     needs: [build, state, release]

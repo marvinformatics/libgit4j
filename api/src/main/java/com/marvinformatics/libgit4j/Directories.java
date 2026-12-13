@@ -85,7 +85,7 @@ final class Directories {
     }
   }
 
-  private static void clearDosReadOnly(Path file) throws IOException {
+  static void clearDosReadOnly(Path file) throws IOException {
     if (Files.getFileAttributeView(file, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS) != null) {
       return;
     }

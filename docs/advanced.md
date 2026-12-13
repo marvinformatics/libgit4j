@@ -184,9 +184,13 @@ try (Git git = Git.local().clone(url, directory);
 
 A `Git` passes its credentials to every network command. The `Repository` API
 takes them per call in `FetchOptions`, and sends them only to the origin
-(scheme, host and port) of the remote each call talks to. Callbacks such as a
-`Logger` or a `Retryer` run on the calling thread, only while the call that
-was given them runs. Nothing they log holds a credential.
+(scheme, host and port) of the remote each call talks to. Without
+credentials, a `Git` from `Git.local()` or `withCredentialHelper()` asks git's
+credential helpers over HTTPS; the `Repository` API never runs them, and over
+SSH it uses the keys described under
+[Credentials, retries, logging and timeouts](#credentials-retries-logging-and-timeouts).
+Callbacks such as a `Logger` or a `Retryer` run on the calling thread, only
+while the call that was given them runs. Nothing they log holds a credential.
 
 <!-- DocsExamplesIT#fetchWithCredentialsAndALogger -->
 ```java

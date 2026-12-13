@@ -14,10 +14,13 @@ nav_order: 5
 ## Spike
 
 {: .note }
-> In progress. Results will be recorded here when the spike ends.
+> Done. Each answer is now an integration test that runs on every platform:
+> `CloneIT` clones SHA-1 and SHA-256 repositories over smart HTTP and clones a
+> revision id at depth 1, and `FirstLibgit2CallIT` loads libgit2 on each
+> platform's own runner.
 
-A throwaway test using jextract output against libgit2 2.0.0-rc.1 answers three
-questions before the library is built:
+A throwaway test using jextract output against libgit2 2.0.0-rc.1 answered
+three questions before the library was built:
 
 1. **SHA-256 over smart HTTP.** Does libgit2 fetch a SHA-256 repository over
    smart HTTP, negotiating `object-format=sha256`, and is protocol v2 needed?
@@ -32,7 +35,7 @@ questions before the library is built:
 
 ## v1
 
-The [API]({{ site.baseurl }}{% link planned-api.md %}), whose first pass is in review, built and tested by the CI
+The [API]({{ site.baseurl }}{% link planned-api.md %}), released in 0.x versions while names may still change, built and tested by the CI
 [platform matrix]({{ site.baseurl }}{% link architecture.md %}#platforms) and released to
 Maven Central. Acceptance tests:
 

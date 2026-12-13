@@ -163,7 +163,7 @@ public final class MvCommand {
     }
   }
 
-  private record Replaced(Path destination, Path aside) {}
+  record Replaced(Path destination, Path aside) {}
 
   private static void move(Index index, Path workTree, MvResult.Move move, List<Replaced> asides) {
     Path from = workTree.resolve(move.source());
@@ -202,6 +202,9 @@ public final class MvCommand {
 
   private static void deleteOrWarn(Path file) {
     try {
+      if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+        Directories.clearDosReadOnly(file);
+      }
       Files.deleteIfExists(file);
     } catch (IOException e) {
       LOG.log(Level.WARNING, "Cannot delete {0}: {1}", file, e);
@@ -209,13 +212,31 @@ public final class MvCommand {
   }
 
   private static void undo(Index index, Path workTree, List<MvResult.Move> done, List<Replaced> replaced) {
+    List<Runnable> steps = new ArrayList<>();
     for (MvResult.Move move : done.reversed()) {
-      rename(workTree.resolve(move.destination()), workTree.resolve(move.source()));
+      steps.add(() -> rename(workTree.resolve(move.destination()), workTree.resolve(move.source())));
     }
+    steps.add(() -> restore(replaced));
+    steps.add(() -> index.read(true));
+    Failures.runEach(steps);
+  }
+
+  static void restore(List<Replaced> replaced) {
+    List<String> stillAside = new ArrayList<>();
+    List<RuntimeException> failures = new ArrayList<>();
     for (Replaced file : replaced.reversed()) {
-      moveBack(file.aside(), file.destination());
+      try {
+        moveBack(file.aside(), file.destination());
+      } catch (RuntimeException e) {
+        stillAside.add(file.destination() + " is still at " + file.aside());
+        failures.add(e);
+      }
     }
-    index.read(true);
+    if (!stillAside.isEmpty()) {
+      IllegalStateException named = new IllegalStateException("Cannot restore " + String.join(", ", stillAside));
+      failures.forEach(named::addSuppressed);
+      throw named;
+    }
   }
 
   private static void rename(Path from, Path to) {

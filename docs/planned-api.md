@@ -1,9 +1,9 @@
 ---
-title: API (v1 draft)
+title: API by type
 nav_order: 4
 ---
 
-# API (v1 draft)
+# API by type
 {: .no_toc }
 
 1. TOC
@@ -11,13 +11,16 @@ nav_order: 4
 
 ---
 
-{: .planned }
-> This is the first-pass API under review; names may still change before a
-> release. Names lean to the git CLI, with git2-rs and LibGit2Sharp as the
-> alternatives.
+{: .note }
+> Every type on this page is in the released 0.x API, except the items marked
+> planned; names may still change before 1.0. Names lean to the git CLI, with
+> git2-rs and LibGit2Sharp as the alternatives. The
+> [Javadoc]({{ site.baseurl }}/api/) documents each method.
 
-v1 covers what a clone-and-checkout consumer needs: clone and shallow fetch of
-SHA-1 and SHA-256 repositories, revision parsing, checkout, config and
+The `Git` facade runs git's commands, from `add` and `commit` to `merge`,
+`rebase`, `cherry-pick`, `revert`, `stash`, `remote` and `mv`, over HTTPS and
+SSH. Under it, `Repository` binds the rest of libgit2: clone and shallow fetch
+of SHA-1 and SHA-256 repositories, revision parsing, checkout, config and
 submodules, with retries, reporting and cancellation on thread interrupt.
 
 The API has two layers. The core follows git2-rs, 1:1 with libgit2. A few
@@ -275,8 +278,9 @@ sources for one target; a symbolic link counts as a file, never as the
 directory it points to, so nothing moves out of the work tree where `git mv`
 2.43 would; it renames the case of a file on a case-insensitive file system,
 and a move that fails part way puts back the files already moved and the
-destinations `force()` replaced. A hard link of the source is an existing
-destination, and `force()` replaces it and removes the source. This is a
+destinations `force()` replaced, each on its own, and names any it cannot put
+back. A read-only destination is replaced too. A hard link of the source is an
+existing destination, and `force()` replaces it and removes the source. This is a
 deviation from git: `git mv -f` 2.43 leaves the source on disk as an
 untracked file.
 `squash()` writes git's `SQUASH_MSG`, so `git commit --no-edit` takes it. In a
@@ -892,8 +896,9 @@ protected constructor. The default text looks like what the git CLI prints for
 the same operation:
 
 - the equivalent command, with the URL redacted;
-- the server's `remote:` lines, a line longer than 65516 characters (the
-  pkt-line payload limit) split there;
+- the server's `remote:` lines, a line longer than 65516 characters split
+  there: the pkt-line payload limit, counted in characters rather than bytes,
+  never between the two halves of a surrogate pair;
 - "Receiving objects" and "Updating files" progress, at most once per second;
 - `HEAD is now at <abbreviated id> <subject>` after a clone;
 - `warning: ...`, such as a depth ignored for a local clone;

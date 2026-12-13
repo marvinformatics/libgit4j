@@ -33,15 +33,29 @@ class RemoteCallbacksTest {
 
     List<String> lines = remoteLines(chunks, chunk);
 
-    assertThat(lines).hasSize(chunks * chunk.length() / RemoteCallbacks.PKT_LINE_PAYLOAD_LIMIT);
-    assertThat(lines).allSatisfy(line -> assertThat(line).hasSize(RemoteCallbacks.PKT_LINE_PAYLOAD_LIMIT));
+    assertThat(lines).hasSize(chunks * chunk.length() / PktLine.PAYLOAD_LIMIT);
+    assertThat(lines).allSatisfy(line -> assertThat(line).hasSize(PktLine.PAYLOAD_LIMIT));
   }
 
   @Test
   void keepsTheSpacesAroundAWrapSoNothingIsLost() {
-    String head = "x".repeat(RemoteCallbacks.PKT_LINE_PAYLOAD_LIMIT - 1) + " ";
+    String head = "x".repeat(PktLine.PAYLOAD_LIMIT - 1) + " ";
 
     assertThat(remoteLines(1, head + " tail \n")).containsExactly(head, " tail");
+  }
+
+  @Test
+  void stripsTheLeadingSpacesOfAWrappedLineLikeThoseOfAnyLine() {
+    String text = "x".repeat(PktLine.PAYLOAD_LIMIT - 2);
+
+    assertThat(remoteLines(1, "  " + text + "tail\n")).containsExactly(text, "tail");
+  }
+
+  @Test
+  void neverWrapsBetweenTheTwoHalvesOfACharacter() {
+    String text = "x".repeat(PktLine.PAYLOAD_LIMIT - 1);
+
+    assertThat(remoteLines(1, text + "😀tail\n")).containsExactly(text, "😀tail");
   }
 
   private static List<String> remoteLines(int chunks, String chunk) {

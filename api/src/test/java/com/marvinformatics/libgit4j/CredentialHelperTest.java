@@ -1,6 +1,7 @@
 package com.marvinformatics.libgit4j;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 import com.marvinformatics.libgit4j.CredentialHelper.Credential;
 import java.io.IOException;
@@ -81,6 +82,19 @@ class CredentialHelperTest {
     environment.put("GIT_CONFIG_VALUE_0", ANSWERING_HELPER);
     assertThat(CredentialHelper.fill(URL, null, Map.of("credential.useHttpPath", "false"), environment))
         .hasValueSatisfying(credential -> assertThat(credential.username()).isEqualTo("jane"));
+  }
+
+  @Test
+  void leavesTheEnvironmentAloneWithoutConfigsOrWithAMalformedGitConfigCount() {
+    Map<String, String> noConfigs = new HashMap<>();
+    CredentialHelper.addConfigs(noConfigs, Map.of());
+    assertThat(noConfigs).isEmpty();
+
+    for (String count : List.of("many", "-1")) {
+      Map<String, String> environment = new HashMap<>(Map.of("GIT_CONFIG_COUNT", count));
+      CredentialHelper.addConfigs(environment, Map.of("credential.helper", "store"));
+      assertThat(environment).containsExactly(entry("GIT_CONFIG_COUNT", count));
+    }
   }
 
   @Test

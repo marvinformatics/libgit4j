@@ -3,7 +3,7 @@ description: Set up the JDK, jextract and the Maven cache, the repository and th
 
 inputs:
   module:
-    description: "api: the api and tests build; libgit2: the libgit2 module's -Plibgit2 build; both restore the run's Maven cache and download nothing. fill: the one job per run that downloads and saves the Maven cache when it is missing. deploy: only deploy:deploy-file, which never resolves the reactor"
+    description: "api: the api and tests build; libgit2: the libgit2 module's -Plibgit2 build; both restore the run's Maven cache and download nothing. fill: the one job per run that downloads and saves the Maven cache when it is missing, except on a run by hand (workflow_dispatch), which saves nothing. deploy: only deploy:deploy-file, which never resolves the reactor"
     default: api
   mvnw:
     description: The Maven wrapper to run

@@ -33,7 +33,8 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 | Clone one commit | `.setDepth(1)`, then check out the commit | `new CloneBuilder().revision(id).fetchOptions(new FetchOptions().depth(1))` |
 | Clone bare | `.setBare(true)` | `new CloneBuilder().bare(true)` |
 | Clone SHA-256 | not supported | nothing to set; detected from the server |
-| Credentials | `.setCredentialsProvider(new UsernamePasswordCredentialsProvider(user, password))` | `new FetchOptions().credentials(user, password)` |
+| Credentials | `.setCredentialsProvider(new UsernamePasswordCredentialsProvider(user, password))` | `Git.local().withCredentials(user, password)`, or `new FetchOptions().credentials(user, password)` |
+| Credentials git's helpers hold | not supported; a `CredentialsProvider` of your own | `Git.local()` asks them over HTTPS when no credentials are given, as `git credential fill` does; `Git.builder().withCredentialHelper()` opts in ([example]({{ site.baseurl }}{% link examples.md %}#set-up-a-git)) |
 | SSH key | `.setTransportConfigCallback(...)` with an `SshSessionFactory` | `new FetchOptions().sshKey(SshKey.fromFile(path).passphrase(p))`; by default the ssh-agent, `~/.ssh/id_ed25519` and `~/.ssh/id_ecdsa` |
 | SSH host key check | `ServerKeyDatabase` of the `SshSessionFactory` | `new FetchOptions().hostKeyCheck(hostKey -> ...)`; by default `~/.ssh/known_hosts` |
 | Progress | `.setProgressMonitor(monitor)` | `new FetchOptions().logger(logger)` |

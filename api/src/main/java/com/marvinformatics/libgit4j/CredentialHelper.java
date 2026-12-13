@@ -161,12 +161,18 @@ final class CredentialHelper {
     }
   }
 
-  private static void addConfigs(Map<String, String> environment, Map<String, String> configs) {
+  static void addConfigs(Map<String, String> environment, Map<String, String> configs) {
+    if (configs.isEmpty()) {
+      return;
+    }
     int count;
     try {
       count = Integer.parseInt(environment.getOrDefault("GIT_CONFIG_COUNT", "0"));
-    } catch (NumberFormatException e) {
-      count = 0;
+    } catch (NumberFormatException malformed) {
+      return;
+    }
+    if (count < 0) {
+      return;
     }
     for (Map.Entry<String, String> config : configs.entrySet()) {
       environment.put("GIT_CONFIG_KEY_" + count, config.getKey());
