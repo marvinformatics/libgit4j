@@ -18,7 +18,7 @@ inputs:
     description: Restore this runner's jextract too, which the libgit2 module's builds need; always on for module libgit2
     default: 'false'
   save:
-    description: Save the Maven repository when this job filled it, on a pull request or a push to main; off for a job whose repository holds an unpublished libgit4j-libgit2
+    description: Save the Maven repository when this job filled it, on a pull request or a push to main; off for a job that should only restore, such as one whose repository holds an unpublished libgit4j-libgit2 or the docs build
     default: 'true'
 
 runs:
