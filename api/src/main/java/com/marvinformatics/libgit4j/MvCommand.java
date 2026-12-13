@@ -246,7 +246,7 @@ public final class MvCommand {
   }
 
   private static boolean caseOnlyRename(Path source, Path destination) {
-    return !source.equals(destination)
+    return !source.toString().equals(destination.toString())
         && source.toString().equalsIgnoreCase(destination.toString())
         && sameFile(source, destination);
   }
