@@ -3,7 +3,10 @@ package com.marvinformatics.libgit4j;
 import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 
@@ -38,6 +41,7 @@ public final class FetchOptions {
   private Logger.Level logLevel = DEFAULT_LOG_LEVEL;
   private boolean allowFileProtocol;
   private boolean credentialHelper;
+  private Map<String, String> credentialHelperConfigs = Map.of();
   private List<String> pushOptions = List.of();
   private PushNegotiation pushNegotiation;
 
@@ -223,6 +227,7 @@ public final class FetchOptions {
     copy.logLevel = logLevel;
     copy.allowFileProtocol = allowFileProtocol;
     copy.credentialHelper = credentialHelper;
+    copy.credentialHelperConfigs = credentialHelperConfigs;
     copy.pushOptions = pushOptions;
     copy.pushNegotiation = pushNegotiation;
     return copy;
@@ -284,14 +289,19 @@ public final class FetchOptions {
     return allowFileProtocol;
   }
 
-  FetchOptions withCredentialHelper() {
+  FetchOptions withCredentialHelper(Map<String, String> configs) {
     FetchOptions copy = copy();
     copy.credentialHelper = true;
+    copy.credentialHelperConfigs = Collections.unmodifiableMap(new LinkedHashMap<>(configs));
     return copy;
   }
 
   boolean usesCredentialHelper() {
     return credentialHelper;
+  }
+
+  Map<String, String> credentialHelperConfigs() {
+    return credentialHelperConfigs;
   }
 
   Retryer retryer() {

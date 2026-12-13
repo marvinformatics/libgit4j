@@ -24,13 +24,14 @@ class CredentialHelperTest {
   void readsTheUsernameAndPasswordOfGitsAnswer() {
     String answer = "protocol=https\nhost=example.com\nusername=jane\npassword=s3cret=token\ncapability[]=authtype\n";
 
-    assertThat(CredentialHelper.parse(answer)).contains(new Credential("jane", "s3cret=token"));
+    assertThat(CredentialHelper.parse(answer)).contains(new Credential("jane", "s3cret=token", answer));
     assertThat(CredentialHelper.parse("protocol=https\nhost=example.com\nusername=jane\n")).isEmpty();
   }
 
   @Test
   void neverShowsThePassword() {
-    assertThat(new Credential("jane", "s3cret")).hasToString("Credential[username=jane, password=***]");
+    assertThat(new Credential("jane", "s3cret", "username=jane\npassword=s3cret\n"))
+        .hasToString("Credential[username=jane, password=***]");
   }
 
   @Test
@@ -52,10 +53,27 @@ class CredentialHelperTest {
     environment.put("GIT_DIR", repository.resolve(".git").toString());
     environment.put("GIT_WORK_TREE", repository.toString());
 
-    assertThat(CredentialHelper.fill(URL, null, environment)).isEmpty();
+    assertThat(CredentialHelper.fill(URL, null, Map.of(), environment)).isEmpty();
 
     configureHelper(environment, scratch, globalConfig);
-    assertThat(CredentialHelper.fill(URL, null, environment)).contains(new Credential("jane", "s3cret"));
+    assertThat(CredentialHelper.fill(URL, null, Map.of(), environment))
+        .hasValueSatisfying(credential -> assertThat(credential.password()).isEqualTo("s3cret"));
+  }
+
+  @Test
+  void asksTheHelpersTheCallersConfigsNameAndKeepsTheInheritedConfigs(@TempDir Path scratch) {
+    Map<String, String> environment = isolatedFrom(scratch, scratch.resolve("gitconfig"));
+    Map<String, String> callers = Map.of("credential.helper", ANSWERING_HELPER);
+
+    assertThat(CredentialHelper.fill(URL, null, Map.of(), environment)).isEmpty();
+    assertThat(CredentialHelper.fill(URL, null, callers, environment))
+        .hasValueSatisfying(credential -> assertThat(credential.username()).isEqualTo("jane"));
+
+    environment.put("GIT_CONFIG_COUNT", "1");
+    environment.put("GIT_CONFIG_KEY_0", "credential.helper");
+    environment.put("GIT_CONFIG_VALUE_0", ANSWERING_HELPER);
+    assertThat(CredentialHelper.fill(URL, null, Map.of("credential.useHttpPath", "false"), environment))
+        .hasValueSatisfying(credential -> assertThat(credential.username()).isEqualTo("jane"));
   }
 
   private static Map<String, String> isolatedFrom(Path home, Path globalConfig) {
