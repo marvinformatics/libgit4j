@@ -30,7 +30,11 @@ parent pom's modules. See
 
 ## Snapshot phase
 
-Until every example planned for 0.3.0 works, libgit4j publishes snapshots
+The snapshot phase ended with libgit4j-libgit2 `2.0.0-rc.1-4`, before 0.3.0;
+`main` is outside it. The rest of this section describes the phase, should a
+later one start.
+
+Until every example planned for 0.3.0 worked, libgit4j published snapshots
 only, and only to GitHub Packages: `<libgit2.build>` ends in `-SNAPSHOT`, such
 as `4-SNAPSHOT`, and the api depends on that same snapshot. Every merge into
 `main` deploys `libgit4j-api` and `libgit4j-lfs` at `<revision>`, and a merge
@@ -136,6 +140,14 @@ Steps 2 and 3 are skipped when already done: each upload when its registry
 has the version, the release when it exists, the pull request when one is open or
 the api already depends on the version. A failed run is therefore fixed by
 re-running it.
+
+`<libgit2.build>` only goes up, with one exception. The snapshot phase used
+builds `4-SNAPSHOT` to `8-SNAPSHOT` of `2.0.0-rc.1` on GitHub Packages only. The
+pull request that ended it set the build to `4`, so the releases on Maven
+Central run `2.0.0-rc.1-1` to `2.0.0-rc.1-4` with no gap. Those snapshots stay
+on GitHub Packages, and a snapshot version never names a release. The next
+change to `libgit2/` makes `2.0.0-rc.1-5`, a release whose contents differ from
+the `2.0.0-rc.1-5-SNAPSHOT` before it.
 
 ## libgit4j-libgit2
 
