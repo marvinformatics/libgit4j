@@ -848,6 +848,10 @@ is the URL's, else the one given to `sshKey`, else the local user, as `ssh`
 does. Each key is offered once; when the server accepts none, the operation
 fails with `AUTH` and class `SSH`, naming the keys tried. The agent is
 `SSH_AUTH_SOCK`, or on Windows Pageant or the OpenSSH agent's pipe.
+`credentials(user, password)` logs in over SSH as that user with that password
+when the URL names no user or the same one. When the URL names another user,
+the password is never sent: the agent and default keys are tried as the URL's
+user, and if they fail too, `AUTH` names both users and the key failure.
 
 A `HostKey` carries the host, the key `type`, the `key` in SSH wire format, its
 `sha256` and `fingerprint()` as `ssh-keygen -l` shows it, and `knownHost()`,
