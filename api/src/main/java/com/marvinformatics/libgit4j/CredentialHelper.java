@@ -29,9 +29,10 @@ import java.util.stream.Stream;
  * GIT_CONFIG_COUNT} entries, choose the helpers, never a repository's own config. git
  * neither prompts on the terminal nor runs an {@code askpass} program, and Git Credential Manager is
  * told never to interact; a helper's own UI, such as the macOS keychain's access dialog, is beyond
- * its reach. An interrupted thread stops it and every process it started, and gets no credentials; a
- * call that completes leaves a helper's background processes, such as a cache daemon, running, as
- * the git CLI does.
+ * its reach. An interrupted thread stops it and the processes under it, and gets no credentials; on
+ * Windows, a process that Git for Windows' shell starts in the background is no longer under it and
+ * keeps running. A call that completes leaves a helper's background processes, such as a cache
+ * daemon, running, as the git CLI does.
  */
 final class CredentialHelper {
 

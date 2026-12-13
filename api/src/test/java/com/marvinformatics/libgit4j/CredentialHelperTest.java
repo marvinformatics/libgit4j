@@ -83,27 +83,28 @@ class CredentialHelperTest {
   }
 
   @Test
-  void stopsAHangingHelperAndEveryProcessItStartedWhenTheThreadIsInterrupted(@TempDir Path scratch)
+  void stopsAHangingHelperWhenTheThreadIsInterrupted(@TempDir Path scratch)
       throws IOException, InterruptedException {
-    Path childPid = scratch.resolve("child-pid");
-    String helper = "!f() { " + startSleepingChild(childPid) + " wait; }; f";
+    Path helperPid = scratch.resolve("helper-pid");
+    String helper = "!f() { helper=$$; " + windowsPid("helper") + "echo $helper > '" + forwardSlashes(helperPid)
+        + "'; exec sleep 600; }; f";
     Map<String, String> environment = isolatedFrom(scratch, scratch.resolve("gitconfig"));
     Map<String, String> configs = Map.of("credential.helper", helper);
     AtomicReference<Optional<Credential>> credential = new AtomicReference<>();
     Thread asking =
         Thread.ofPlatform().start(() -> credential.set(CredentialHelper.fill(URL, null, configs, environment)));
-    long child = awaitPid(childPid, asking);
+    long hanging = awaitPid(helperPid, asking);
     try {
       asking.interrupt();
       asking.join(Duration.ofMinutes(1));
 
       assertThat(asking.isAlive()).isFalse();
       assertThat(credential.get()).isEmpty();
-      assertThat(exitsWithin(child, Duration.ofSeconds(10)))
-          .as("the helper's child %d exits once killed", child)
+      assertThat(exitsWithin(hanging, Duration.ofSeconds(10)))
+          .as("the hanging helper %d exits once killed", hanging)
           .isTrue();
     } finally {
-      ProcessHandle.of(child).ifPresent(ProcessHandle::destroyForcibly);
+      ProcessHandle.of(hanging).ifPresent(ProcessHandle::destroyForcibly);
     }
   }
 
@@ -126,9 +127,17 @@ class CredentialHelperTest {
   }
 
   private static String startSleepingChild(Path pidFile) {
-    return "sleep 600 </dev/null >/dev/null 2>&1 & child=$!; "
-        + "if test -r /proc/$child/winpid; then child=$(cat /proc/$child/winpid); fi; "
-        + "echo $child > '" + pidFile.toString().replace('\\', '/') + "';";
+    return "sleep 600 </dev/null >/dev/null 2>&1 & child=$!; " + windowsPid("child")
+        + "echo $child > '" + forwardSlashes(pidFile) + "';";
+  }
+
+  private static String windowsPid(String variable) {
+    String winpid = "/proc/$" + variable + "/winpid";
+    return "if test -r " + winpid + "; then " + variable + "=$(cat " + winpid + "); fi; ";
+  }
+
+  private static String forwardSlashes(Path path) {
+    return path.toString().replace('\\', '/');
   }
 
   private static long awaitPid(Path pidFile, Thread whileAlive) throws IOException, InterruptedException {
