@@ -280,8 +280,9 @@ untracked file.
 conflicted file, the marker after a remote-tracking branch is its short name,
 `topic` where git writes `origin/topic`: libgit2 labels the merge that way
 whether the commit comes from the reference, a revision or `FETCH_HEAD`.
-git 2.43 cannot `git stash push` in a SHA-256 repository ("Cannot save the
-current status"); `stash()` can.
+git 2.43 cannot reliably `git stash push` in a SHA-256 repository ("Cannot
+save the current status"); `stash()` can, and the tests compare it with
+`git stash` on SHA-1 only.
 
 {: .planned }
 > `rebase -i` in `Git`: a typed todo list (`pick`, `reword`, `squash`,
