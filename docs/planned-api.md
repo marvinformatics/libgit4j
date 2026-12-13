@@ -265,8 +265,9 @@ sources for one target; a symbolic link counts as a file, never as the
 directory it points to, so nothing moves out of the work tree where `git mv`
 2.43 would; it renames the case of a file on a case-insensitive file system,
 and a move that fails part way puts back the files already moved and the
-destinations `force()` replaced. A hard link of the source is an existing
-destination, and `force()` replaces it and removes the source. This is a
+destinations `force()` replaced, each on its own, and names any it cannot put
+back. A read-only destination is replaced too. A hard link of the source is an
+existing destination, and `force()` replaces it and removes the source. This is a
 deviation from git: `git mv -f` 2.43 leaves the source on disk as an
 untracked file.
 `squash()` writes git's `SQUASH_MSG`, so `git commit --no-edit` takes it. In a
