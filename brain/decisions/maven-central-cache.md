@@ -13,6 +13,8 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/110
   - https://github.com/marvinformatics/libgit4j/pull/140
   - https://github.com/marvinformatics/libgit4j/pull/148
+  - owner dialog 2026-12-13 "One fill job, only on a miss (Recommended)"
+  - owner 2026-12-13 "Make sure to cache mvnw download too"
 ---
 
 # One cross-OS Maven repository cache keyed on the pom.xml hash, no Central mirror
@@ -77,6 +79,19 @@ cache holds only the Maven repository, and jextract goes in a small
 per-platform cache restored only by the libgit2 jobs."; "Inside the one
 cache". Answer: "Own per-OS cache (Recommended)".
 
+2026-12-13, owner dialog. Q6: "Maven Central rate-limited (HTTP 429) our
+CI three times today: on #166, on #176 and on main. That happens when a
+pom change misses the shared Maven cache: each of the ~17 jobs then
+downloads the missing files from Central at once, which is the design
+you chose (no warm-up job, no job waits for another, no Central mirror).
+How should CI handle a cache miss?" Answer: "One fill job, only on a
+miss (Recommended)": "A quick check first sees whether the cache key
+exists. On a hit (most runs) nothing changes and no job waits. On a
+miss, one Linux job downloads and saves, and the other rows wait for
+it, then build offline."
+
+2026-12-13: "Make sure to cache mvnw download too"
+
 ## Decision
 
 - **"Try it now"**, the manager's reading: a one-off re-run of #110's
@@ -87,12 +102,20 @@ cache". Answer: "Own per-OS cache (Recommended)".
   A's call), restored by every row on every OS, PRs and `main` alike. If
   the cross-OS archive doesn't work, it falls back to one cache per OS
   family.
-- **No job waits for another** (Q4): on a miss each row fills the cache
-  itself, and the first to finish saves it. No warm-up job comes back.
-- **Any build that misses saves it.** This replaces AGENTS.md's "Only
-  `main` saves caches"; the question named that rule, so it is the
-  owner's informed change. GitHub scopes a cache saved from a PR to that
-  PR, so other PRs see only `main`'s.
+- **On a hit, no job waits** (Q4): every row restores the cache and
+  builds.
+- **On a miss, one fill job** (Q6, the owner's, replacing Q4's miss
+  case): a quick check first sees whether the cache key exists; on a
+  miss, one Linux job downloads and saves, and the other rows wait for
+  it, then build offline. Agent C implements it.
+- **The wrapper too** (owner, "Make sure to cache mvnw download too"):
+  in that design the Maven wrapper's distribution download is cached
+  and filled the same way as the Maven repository, so no row downloads
+  it on a hit (manager's reading).
+- **The fill job saves it on a miss**, on pull requests and `main`
+  alike (Q6). This replaces AGENTS.md's "Only `main` saves caches"; Q1
+  named that rule, so it is the owner's informed change. GitHub scopes a
+  cache saved from a PR to that PR, so other PRs see only `main`'s.
 - **Cross-OS constraints:** the cache is saved and restored with
   `enableCrossOsArchive`, and the Maven repository sits at a
   workspace-relative path, because Windows' `~/.m2` is on another drive
@@ -103,8 +126,8 @@ cache". Answer: "Own per-OS cache (Recommended)".
   restored only by the jobs that rebuild libgit2.
 - **The api rows restore jextract too while libgit4j-libgit2 is
   unpublished** (manager's decision, deviating from the owner's Q5
-  answer): in that phase the api rows build libgit2 themselves and need
-  jextract to. The owner was told on 2026-12-13.
+  answer): in that phase the api rows build libgit2 themselves, so they
+  need jextract too. The owner was told on 2026-12-13.
 - **No mirror** (Q3, the owner's): CI does not fall back to Google's copy
   of Maven Central after a 429. This closes the throttling question.
 - **Who and when:** agent A, who updates the root AGENTS.md in the
@@ -116,6 +139,9 @@ cache". Answer: "Own per-OS cache (Recommended)".
 
 ## Replaced
 
+- Q4's miss case, "On a miss each row fills itself, and the first to
+  finish saves; no job waits for another", replaced by Q6's one fill job
+  on a miss; see [conflicts.md](../conflicts.md).
 - Q2's "Yes, 4 rows (Recommended)": only the four rows that save
   per-family caches fetch after a merge, the two aarch64 rows reusing
   their family's. Superseded by the owner's Q4 answer; see

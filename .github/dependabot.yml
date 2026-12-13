@@ -6,6 +6,11 @@ updates:
       interval: daily
       time: "02:00"
       timezone: America/Sao_Paulo
+    groups:
+      surefire:
+        patterns:
+          - org.apache.maven.plugins:maven-surefire-plugin
+          - org.apache.maven.plugins:maven-failsafe-plugin
 
   - package-ecosystem: github-actions
     directory: /
@@ -22,3 +27,6 @@ updates:
       interval: daily
       time: "02:00"
       timezone: America/Sao_Paulo
+    groups:
+      images:
+        patterns: ["*"]

@@ -8,6 +8,11 @@ on:
       - "pom.xml"
       - ".github/workflows/docs.yml"
   workflow_call:
+    inputs:
+      dependency-assembled:
+        description: True when the caller's run assembled the libgit4j-libgit2 the api compiles against, so the docs build takes it from the run's artifact
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
@@ -36,16 +41,24 @@ jobs:
         run: |
           version="$(.github/scripts/pom-property.sh libgit4j-libgit2.version)"
           published="$(.github/scripts/libgit2-published.sh "${version}")"
-          echo "published=${published}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "version=${version}"
+            echo "published=${published}"
+          } >> "${GITHUB_OUTPUT}"
           if [[ "${published}" != true ]]; then
             echo "::notice::libgit4j-libgit2 ${version} is not published yet, so this build skips the Javadoc"
           fi
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.dependency.outputs.published == 'true' && inputs.dependency-assembled
+        with:
+          name: libgit4j-libgit2
+          path: .m2-repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ steps.dependency.outputs.version }}
+
       - uses: ./.github/actions/setup-build
         if: steps.dependency.outputs.published == 'true'
         with:
-          platform: linux
-          save: 'false'
+          module: ${{ github.event_name == 'push' && 'api' || 'fill' }}
 
       - name: Build the libgit4j-api Javadoc into the site's api directory
         if: steps.dependency.outputs.published == 'true'

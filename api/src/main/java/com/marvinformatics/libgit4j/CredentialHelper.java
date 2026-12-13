@@ -29,12 +29,17 @@ import java.util.stream.Stream;
  * GIT_CONFIG_COUNT} entries, choose the helpers, never a repository's own config. git
  * neither prompts on the terminal nor runs an {@code askpass} program, and Git Credential Manager is
  * told never to interact; a helper's own UI, such as the macOS keychain's access dialog, is beyond
- * its reach. An interrupted thread stops it and every process it started, and gets no credentials.
+ * its reach. An interrupted thread stops it and the processes under it, and gets no credentials; on
+ * Windows, a process that Git for Windows' shell starts in the background is no longer under it and
+ * keeps running. A call that completes leaves a helper's background processes, such as a cache
+ * daemon, running, as the git CLI does.
  */
 final class CredentialHelper {
 
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
   private static final Duration EXIT_TIMEOUT = Duration.ofSeconds(10);
+  private static final boolean KILLED_DESCENDANTS_EXIT_WITHOUT_A_REAPER =
+      System.getProperty("os.name").startsWith("Windows");
   private static final List<String> COMMAND = List.of("git", "-c", "core.askPass=", "credential");
   private static final List<String> REPOSITORY_VARIABLES =
       List.of("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_ASKPASS", "SSH_ASKPASS");
@@ -63,16 +68,21 @@ final class CredentialHelper {
   }
 
   static void approve(Credential credential, Map<String, String> configs) {
-    tell("approve", credential, configs);
+    approve(credential, configs, System.getenv());
+  }
+
+  static void approve(Credential credential, Map<String, String> configs, Map<String, String> inherited) {
+    tell("approve", credential, configs, inherited);
   }
 
   static void reject(Credential credential, Map<String, String> configs) {
-    tell("reject", credential, configs);
+    tell("reject", credential, configs, System.getenv());
   }
 
-  private static void tell(String action, Credential credential, Map<String, String> configs) {
+  private static void tell(
+      String action, Credential credential, Map<String, String> configs, Map<String, String> inherited) {
     try {
-      run(action, credential.answer() + "\n", configs, System.getenv());
+      run(action, credential.answer() + "\n", configs, inherited);
     } catch (RuntimeException e) {
       LOG.log(Level.WARNING, "git credential {0} failed: {1}", action, e);
     }
@@ -145,7 +155,9 @@ final class CredentialHelper {
     } catch (ExecutionException unreadable) {
       return Optional.empty();
     } finally {
-      stop(process);
+      if (process.isAlive()) {
+        abandon(process);
+      }
     }
   }
 
@@ -170,12 +182,13 @@ final class CredentialHelper {
     environment.put("GIT_CONFIG_COUNT", Integer.toString(count));
   }
 
-  private static void stop(Process process) {
+  private static void abandon(Process process) {
     List<ProcessHandle> started = Stream.concat(process.descendants(), Stream.of(process.toHandle())).toList();
     started.forEach(ProcessHandle::destroyForcibly);
+    List<ProcessHandle> awaited = KILLED_DESCENDANTS_EXIT_WITHOUT_A_REAPER ? started : List.of(process.toHandle());
     boolean interrupted = Thread.interrupted();
     try {
-      CompletableFuture.allOf(started.stream().map(ProcessHandle::onExit).toArray(CompletableFuture[]::new))
+      CompletableFuture.allOf(awaited.stream().map(ProcessHandle::onExit).toArray(CompletableFuture[]::new))
           .get(EXIT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
     } catch (InterruptedException e) {
       interrupted = true;
