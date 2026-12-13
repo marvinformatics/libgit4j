@@ -83,28 +83,39 @@ class CredentialHelperTest {
   }
 
   @Test
-  void stopsAHangingHelperWhenTheThreadIsInterrupted(@TempDir Path scratch)
+  void stopsAHangingHelperAndTheProcessesUnderItWhenTheThreadIsInterrupted(@TempDir Path scratch)
       throws IOException, InterruptedException {
+    Path childPid = scratch.resolve("child-pid");
     Path helperPid = scratch.resolve("helper-pid");
-    String helper = "!f() { helper=$$; " + windowsPid("helper") + "echo $helper > '" + forwardSlashes(helperPid)
-        + "'; exec sleep 600; }; f";
+    String helper = "!f() { " + startSleepingChild(childPid) + " helper=$$; " + windowsPid("helper")
+        + "echo $helper > '" + forwardSlashes(helperPid) + "'; exec sleep 600; }; f";
     Map<String, String> environment = isolatedFrom(scratch, scratch.resolve("gitconfig"));
     Map<String, String> configs = Map.of("credential.helper", helper);
     AtomicReference<Optional<Credential>> credential = new AtomicReference<>();
     Thread asking =
         Thread.ofPlatform().start(() -> credential.set(CredentialHelper.fill(URL, null, configs, environment)));
     long hanging = awaitPid(helperPid, asking);
+    long child = Long.parseLong(Files.readString(childPid).strip());
     try {
+      long interrupted = System.nanoTime();
       asking.interrupt();
       asking.join(Duration.ofMinutes(1));
+      Duration abandoning = Duration.ofNanos(System.nanoTime() - interrupted);
 
       assertThat(asking.isAlive()).isFalse();
+      assertThat(abandoning).as("the time to abandon the call").isLessThan(Duration.ofSeconds(5));
       assertThat(credential.get()).isEmpty();
       assertThat(exitsWithin(hanging, Duration.ofSeconds(10)))
           .as("the hanging helper %d exits once killed", hanging)
           .isTrue();
+      if (!System.getProperty("os.name").startsWith("Windows")) {
+        assertThat(exitsWithin(child, Duration.ofSeconds(10)))
+            .as("the helper's background child %d exits once killed", child)
+            .isTrue();
+      }
     } finally {
       ProcessHandle.of(hanging).ifPresent(ProcessHandle::destroyForcibly);
+      ProcessHandle.of(child).ifPresent(ProcessHandle::destroyForcibly);
     }
   }
 

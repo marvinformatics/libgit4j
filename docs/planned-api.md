@@ -172,10 +172,10 @@ helpers have no such switch: `osxkeychain` may show the macOS keychain's
 access dialog, and `libsecret` may ask to unlock the desktop keyring.
 Interrupting the thread kills `git credential fill` and the processes under
 it, and cancels the command. On Windows, a process that Git for Windows' shell
-starts in the background is no longer under it, so it keeps running. A call that completes leaves what a helper
-started in the background, such as `credential-cache`'s daemon, running, as
-the git CLI does. Without a helper that answers, or without
-`git` on the `PATH`, there are no credentials. Each helper answers for the
+starts in the background is no longer under it, so it keeps running. A call
+that completes leaves what a helper started in the background, such as
+`credential-cache`'s daemon, running, as the git CLI does. Without a helper
+that answers, or without `git` on the `PATH`, there are no credentials. Each helper answers for the
 host that asks, so its credentials go only there. As the git CLI does,
 credentials a helper gave are passed to `git credential approve` once the
 operation succeeds, so helpers such as `store` and `cache` keep them, and to
