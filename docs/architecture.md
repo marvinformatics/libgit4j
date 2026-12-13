@@ -128,7 +128,8 @@ markdown changed, every test row picked passed too.
 
 The `rows` job picks the test rows. A pull request that leaves `libgit2/`
 alone, so it uses the libgit4j-libgit2 already published, runs one row:
-linux-x86_64 on `ubuntu-24.04`, with every test. A pull request that changes
+linux-x86_64 on `ubuntu-24.04`, with every test, plus the two musl rows if it
+changes the Alpine image or `on-alpine.sh`. A pull request that changes
 `libgit2/` builds a new libgit4j-libgit2 and runs every row, as do pushes to
 `main` and releases, all with every test. Broken `main` rejects merges:
 while the latest finished `Main` run on `main`, ignoring cancelled ones, did

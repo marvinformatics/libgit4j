@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       markdown-only: ${{ steps.filter.outputs.markdown-only || 'false' }}
+      alpine: ${{ steps.filter.outputs.alpine || 'false' }}
     steps:
       - name: Find whether the pull request changes only markdown that no Java code reads
         id: filter
@@ -40,6 +41,9 @@ jobs:
           markdown_only="$(.github/scripts/markdown-only.sh <<<"${changed}")"
           echo "Markdown only: ${markdown_only}; changed: ${changed//$'\n'/, }"
           echo "markdown-only=${markdown_only}" >> "${GITHUB_OUTPUT}"
+          if [[ "${changed}" =~ (^|$'\n')(\.github/alpine/|\.github/scripts/on-alpine\.sh($'\n'|$)) ]]; then
+            echo "alpine=true" >> "${GITHUB_OUTPUT}"
+          fi
 
   brain:
     runs-on: ubuntu-24.04
@@ -59,16 +63,17 @@ jobs:
     uses: ./.github/workflows/libgit2.yml
 
   rows:
-    needs: libgit2
+    needs: [changes, libgit2]
     runs-on: ubuntu-24.04
     outputs:
       rows: ${{ steps.rows.outputs.rows }}
     steps:
-      - name: Pick every row, or only linux-x86_64 for a pull request that leaves libgit2 alone
+      - name: Pick every row, or for a pull request that leaves libgit2 alone only linux-x86_64 and, if it changes the Alpine image, the musl rows
         id: rows
         env:
           EVENT: ${{ github.event_name }}
           LIBGIT2_PUBLISHED: ${{ needs.libgit2.outputs.published }}
+          ALPINE_CHANGED: ${{ needs.changes.outputs.alpine }}
           ROWS: >-
             [
               { "classifier": "linux-x86_64", "runner": "ubuntu-24.04", "cache-platform": "linux", "mvnw": "./mvnw" },
@@ -81,9 +86,10 @@ jobs:
               { "classifier": "windows-aarch64", "runner": "windows-11-arm", "cache-platform": "windows-aarch64", "mvnw": "./mvnw.cmd", "jdk": "microsoft" }
             ]
         run: |
-          echo "Event: ${EVENT}; libgit4j-libgit2 published: ${LIBGIT2_PUBLISHED}"
+          echo "Event: ${EVENT}; libgit4j-libgit2 published: ${LIBGIT2_PUBLISHED}; Alpine image changed: ${ALPINE_CHANGED}"
           if [[ "${EVENT}" == pull_request && "${LIBGIT2_PUBLISHED}" == true ]]; then
-            ROWS="$(jq '[.[] | select(.classifier == "linux-x86_64")]' <<<"${ROWS}")"
+            ROWS="$(jq --argjson alpine "${ALPINE_CHANGED}" \
+              '[.[] | select(.classifier == "linux-x86_64" or ($alpine and .alpine == true))]' <<<"${ROWS}")"
           fi
           echo "rows=$(jq -c . <<<"${ROWS}")" >> "${GITHUB_OUTPUT}"
 
