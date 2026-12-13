@@ -1235,45 +1235,36 @@ Append-only. One entry per ingest, newest last.
   test dependencies not yet in the cache. How should CI handle Central
   throttling a runner for that long?" Options: "Google mirror fallback
   (Recommended)", "Longer waits (15 s interval, about 14 min)", "Accept
-  it". Answer: "Try it now". The manager's reading: the owner authorized
-  a re-run of #110's failed job now, a one-off exception to the
-  no-retries rule, without choosing a lasting mechanism. Recorded in
-  [conflicts.md](conflicts.md) under changed orders, with the mechanism
-  left open in the [master plan](plan/master-plan.md) and
-  [CI and caching](concepts/ci-and-caching.md).
-- Owner: "Make sure GHA in the project heavily cache central", after
-  Central throttled #110's cache-fill step past #140's 10 retries; the
-  throttling question stays open. Agent A proposes the design; if it ever
-  conflicts with AGENTS.md's "Only `main` saves caches", the manager takes
-  it to the owner. A planned master-plan row,
-  [CI and caching](concepts/ci-and-caching.md) and the open question
+  it". Answer: "Try it now". The manager's reading: a one-off re-run of
+  #110's failed job, an exception to the no-retries rule; recorded in
+  [conflicts.md](conflicts.md) under "Changed, but not conflicts".
+- Owner: "Make sure GHA in the project heavily cache central". Owner
+  dialog, three answers: "One single cache shared by all builds based on
+  pom.xm hash." (the question named AGENTS.md's "Only `main` saves
+  caches", so the owner replaced it knowingly); "Yes, 4 rows
+  (Recommended)"; "No" to a Google mirror after a 429, which closes the
+  throttling question. Agent A implements it and updates AGENTS.md. The
+  new [Maven Central cache](decisions/maven-central-cache.md), a planned
+  master-plan row and [CI and caching](concepts/ci-and-caching.md)
   record it.
-- Owner dialog on Maven Central caching, three answers quoted in the new
-  [Maven Central cache](decisions/maven-central-cache.md): "One single
-  cache shared by all builds based on pom.xm hash."; "Yes, 4 rows
-  (Recommended)"; "No" to a Google mirror after a 429. The manager reads
-  the first as one Maven repository cache keyed on the `pom.xml` hash,
-  shared by every build, which any build that misses saves; it replaces
-  AGENTS.md's "Only `main` saves caches", knowingly, since the question
-  named that rule. GitHub scopes a cache saved from a PR to that PR. The
-  third closes the throttling question. Agent A updates AGENTS.md in the
-  implementing PR. [conflicts.md](conflicts.md), the master plan, the
-  index and [CI and caching](concepts/ci-and-caching.md) follow.
-- Q1 and Q2 pulled apart: one shared cache has no families for four rows
-  to fetch into. The manager first resolved it alone; a review of #149
-  flagged that, and the manager asked the owner, quoting both. 2026-12-13
-  dialog: "One cross-OS cache (Recommended)" (every row restores one cache
-  keyed on the pom.xml hash; on a miss each row fills it and the first to
-  finish saves; no job waits; per-family fallback if the cross-OS archive
-  doesn't work), superseding Q2's four rows; and "Own per-OS cache
-  (Recommended)" for jextract, restored only by the libgit2 jobs.
-  Recorded with the cross-OS constraints (`enableCrossOsArchive`, the
-  Maven repository at a workspace-relative path since Windows' `~/.m2` is
-  on another drive) and every `**/pom.xml` as the hashed files, agent A's
-  call. The re-run and "Only `main` saves caches" entries move to
-  Resolved in [conflicts.md](conflicts.md), with the Q1/Q2 conflict.
+
+## 2026-12-13
+
+- Owner dialog, asked about Q1 and Q2 pulling apart (one shared cache has
+  no families for four rows to fetch into), with both quoted: "One
+  cross-OS cache (Recommended)": every row restores one cache keyed on the
+  pom.xml hash, each row that misses fills it, the first to finish saves,
+  no job waits, and per-family caches are the fallback if the cross-OS
+  archive doesn't work. Q2's four rows are superseded. And "Own per-OS
+  cache (Recommended)": jextract in a per-platform cache restored only by
+  the libgit2 jobs. Recorded with the cross-OS constraints
+  (`enableCrossOsArchive`, the Maven repository at a workspace-relative
+  path since Windows' `~/.m2` is on another drive) and every
+  `**/pom.xml` as the hashed files, agent A's call. Both cache conflicts
+  are resolved by the owner in [conflicts.md](conflicts.md);
   [Maven Central cache](decisions/maven-central-cache.md), the master
-  plan, the index and [CI and caching](concepts/ci-and-caching.md) follow.
+  plan, the index and [CI and caching](concepts/ci-and-caching.md)
+  follow.
 - Facade PR 3, [#147](https://github.com/marvinformatics/libgit4j/pull/147)
   (open): an abort that doesn't rewind is its own outcome,
   ABORTED_WITHOUT_REWINDING (manager-approved); `-n` never moves HEAD;

@@ -110,8 +110,7 @@ cache". Answer: "Own per-OS cache (Recommended)".
 - Q2's "Yes, 4 rows (Recommended)": only the four rows that save
   per-family caches fetch after a merge, the two aarch64 rows reusing
   their family's. Superseded by the owner's Q4 answer; see
-  [conflicts.md](../conflicts.md). The manager's earlier reading, that
-  other rows wait for the one saving job, is withdrawn.
+  [conflicts.md](../conflicts.md).
 - The root AGENTS.md, Build and test: "Only `main` saves caches, from one
   job per cache key."
 - The per-family Maven repository caches that only `main` saved

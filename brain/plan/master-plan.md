@@ -450,9 +450,9 @@ Open: which environment settings drive signing for `Git.local()`; the
 owner has not answered ([Git facade](../decisions/git-facade.md)).
 
 Closed on 2026-12-12: how CI handles Maven Central throttling a runner
-past #140's 10 retries. The owner chose one shared cache keyed on the
-`pom.xml` hash and no Google mirror
-([Maven Central cache](../decisions/maven-central-cache.md)).
+past #140's 10 retries. The owner chose no Google mirror, and on
+2026-12-13 one cross-OS cache keyed on the `pom.xml` hash plus a per-OS
+jextract cache ([Maven Central cache](../decisions/maven-central-cache.md)).
 
 Closed on 2026-12-12: SSH keys through the API. libgit2's `exec` SSH can't
 take a per-repository identity, and `exec` went against the four-bindings
