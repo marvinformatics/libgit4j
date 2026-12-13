@@ -10,6 +10,7 @@ sources:
   - owner dialog 2026-12-12 "Allow explicit RSA (Recommended)"
   - https://github.com/marvinformatics/libgit4j/pull/110
   - https://github.com/marvinformatics/libgit4j/pull/155
+  - https://github.com/marvinformatics/libgit4j/pull/158
 ---
 
 # SSH through libssh2, following git2-rs, pygit2 and Rugged
@@ -70,7 +71,12 @@ manager's decisions, except explicit RSA, which is the owner's:
   `~/.ssh/id_ecdsa`. An RSA key is never tried automatically: an RSA key
   under a default name is skipped. A default key that is unreadable or
   encrypted is skipped and named in the error
-  ([#155](https://github.com/marvinformatics/libgit4j/pull/155)).
+  ([#155](https://github.com/marvinformatics/libgit4j/pull/155)). The
+  check allow-lists what libssh2 reads
+  ([#158](https://github.com/marvinformatics/libgit4j/pull/158)): PKCS#8
+  and SEC1 EC keys on P-256, P-384 and P-521 are usable; PKCS#8
+  Ed25519, Ed448, X25519, other curves and malformed keys are skipped
+  and named. libssh2 signs Ed25519 key files only in OpenSSH format.
 - **Explicit RSA (owner's decision, "Allow explicit RSA (Recommended)"):**
   an RSA key works only when the caller hands one in, always signed with
   `rsa-sha2-256` or `rsa-sha2-512`, never SHA-1, as OpenSSH does today. It
