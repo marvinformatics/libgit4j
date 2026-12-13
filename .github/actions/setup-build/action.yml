@@ -110,6 +110,10 @@ runs:
       env:
         MVNW: ${{ inputs.mvnw }}
       run: |
+        if [[ ! -d .m2-wrapper/dists ]]; then
+          echo "::error::The Maven cache holds no wrapper distribution for ${MVNW}, which the run's fill job should have cached for it"
+          exit 1
+        fi
         cached="$(find .m2-wrapper/dists -mindepth 2 -maxdepth 2 | sort)"
         "${MVNW}" -B --version
         if [[ "$(find .m2-wrapper/dists -mindepth 2 -maxdepth 2 | sort)" != "${cached}" ]]; then

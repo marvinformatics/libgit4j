@@ -210,9 +210,10 @@ never fill the quota. jextract is saved by whichever job missed it, on a
 pull request or a push to `main`. Once `main`'s Maven key is saved, the main
 workflow's `prune-caches` job, which runs after the build
 and is the only job with `actions: write`, deletes the other
-`maven-repository-` keys on `main`, which nothing restores any more, so stale
-copies never fill the quota. Main runs one at a time, so two prunes never
-race. The project's own SNAPSHOTs, except a published libgit4j-libgit2
+`maven-repository-` keys on `main` a day after a newer key superseded them,
+so stale copies never fill the quota, while a pull request run that looked up
+the old key before a `pom.xml` change merged can still restore it in its
+later rows. Main runs one at a time, so two prunes never race. The project's own SNAPSHOTs, except a published libgit4j-libgit2
 snapshot, are dropped before saving, as the cache must hold only published
 files. The jobs that only upload files with
 `deploy:deploy-file`, the libgit4j-libgit2 snapshot deploy and the GitHub
