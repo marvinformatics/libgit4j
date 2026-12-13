@@ -81,12 +81,13 @@ jobs:
         if: needs.registries.outputs.source == 'build'
         with:
           ref: refs/tags/${{ inputs.tag }}
+          submodules: ${{ github.event_name != 'release' }}
 
-      - name: Restore the JDK, Maven wrapper and dependencies the build saved, so a Maven Central hiccup cannot stop the release
+      - name: Restore the JDK, Maven wrapper and dependencies the build saved, so a Maven Central hiccup cannot stop the release, or fill them on a manual re-publish, which runs no build
         if: needs.registries.outputs.source == 'build'
         uses: ./.github/actions/setup-build
         with:
-          platform: linux
+          module: ${{ github.event_name == 'release' && 'api' || 'fill' }}
 
       - name: Build the jar, its sources and Javadoc, and its consumer POM offline
         if: needs.registries.outputs.source == 'build'

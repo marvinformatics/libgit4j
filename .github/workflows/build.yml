@@ -76,14 +76,14 @@ jobs:
           ALPINE_CHANGED: ${{ needs.changes.outputs.alpine }}
           ROWS: >-
             [
-              { "classifier": "linux-x86_64", "runner": "ubuntu-24.04", "cache-platform": "linux", "mvnw": "./mvnw" },
-              { "classifier": "linux-aarch64", "runner": "ubuntu-24.04-arm", "cache-platform": "linux", "mvnw": "./mvnw" },
-              { "classifier": "linux-musl-x86_64", "runner": "ubuntu-24.04", "cache-platform": "linux", "mvnw": "./mvnw", "alpine": true },
-              { "classifier": "linux-musl-aarch64", "runner": "ubuntu-24.04-arm", "cache-platform": "linux", "mvnw": "./mvnw", "alpine": true },
-              { "classifier": "macos-aarch64", "runner": "macos-latest", "cache-platform": "macos", "mvnw": "./mvnw" },
-              { "classifier": "macos-x86_64", "runner": "macos-15-intel", "cache-platform": "macos", "mvnw": "./mvnw" },
-              { "classifier": "windows-x86_64", "runner": "windows-2025", "cache-platform": "windows-x86_64", "mvnw": "./mvnw.cmd" },
-              { "classifier": "windows-aarch64", "runner": "windows-11-arm", "cache-platform": "windows-aarch64", "mvnw": "./mvnw.cmd", "jdk": "microsoft" }
+              { "classifier": "linux-x86_64", "runner": "ubuntu-24.04", "mvnw": "./mvnw" },
+              { "classifier": "linux-aarch64", "runner": "ubuntu-24.04-arm", "mvnw": "./mvnw" },
+              { "classifier": "linux-musl-x86_64", "runner": "ubuntu-24.04", "mvnw": "./mvnw", "alpine": true },
+              { "classifier": "linux-musl-aarch64", "runner": "ubuntu-24.04-arm", "mvnw": "./mvnw", "alpine": true },
+              { "classifier": "macos-aarch64", "runner": "macos-latest", "mvnw": "./mvnw" },
+              { "classifier": "macos-x86_64", "runner": "macos-15-intel", "mvnw": "./mvnw" },
+              { "classifier": "windows-x86_64", "runner": "windows-2025", "mvnw": "./mvnw.cmd" },
+              { "classifier": "windows-aarch64", "runner": "windows-11-arm", "mvnw": "./mvnw.cmd", "jdk": "microsoft" }
             ]
         run: |
           echo "Event: ${EVENT}; libgit4j-libgit2 published: ${LIBGIT2_PUBLISHED}; Alpine image changed: ${ALPINE_CHANGED}"
@@ -117,11 +117,9 @@ jobs:
 
       - uses: ./.github/actions/setup-build
         with:
-          platform: ${{ matrix.cache-platform }}
           mvnw: ${{ matrix.mvnw }}
           jdk: ${{ matrix.jdk || 'temurin' }}
           jextract: ${{ needs.libgit2.outputs.published == 'false' }}
-          save: ${{ needs.libgit2.outputs.dependency-assembled != 'true' }}
 
       - name: Environment
         run: |

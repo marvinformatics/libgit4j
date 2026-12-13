@@ -100,9 +100,13 @@ GitHub's runners share addresses, so CI asks Central only what it must:
 - After an upload, `publish-to-central.sh` checks once a minute whether
   Central serves the version.
 - Test rows, the snapshot deploys and the release build run Maven offline;
-  `deploy:deploy-file` goes online only to upload. Each job's cache-fill step
-  reaches Central only when the saved dependency cache misses: it restores
-  the nearest saved repository and fetches the difference.
+  `deploy:deploy-file` goes online only to upload. The run's fill job
+  reaches Central only when the saved Maven cache misses: it restores the
+  nearest saved repository and fetches the difference. A Release run by hand
+  runs no build, so its package job is that fill, and it saves nothing. Two
+  more downloads happen outside it: the deploy-mode jobs fetch the deploy
+  plugin with `-N deploy:help` when their cache misses, and a runner whose
+  jextract cache misses downloads jextract.
 - A 429 is not a failure yet. Every request to Central or GitHub Packages but
   one goes through `registry_curl` (`.github/scripts/registry-curl.sh`),
   curl with `--retry 8 --retry-max-time 300`. curl treats 429, 408 and 5xx as

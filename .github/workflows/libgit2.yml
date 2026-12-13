@@ -22,8 +22,24 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       published: ${{ steps.version.outputs.published }}
       dependency-assembled: ${{ steps.version.outputs.dependency-assembled }}
+      maven-cache-hit: ${{ steps.maven-cache.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compute the Maven cache key
+        id: maven-key
+        run: echo "key=$(.github/scripts/maven-repository-key.sh)" >> "${GITHUB_OUTPUT}"
+
+      - name: Look up the Maven cache, so the fill job runs and the other Maven jobs wait for it only when it is missing
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .m2-repository
+            .m2-wrapper
+          key: ${{ steps.maven-key.outputs.key }}
+          enableCrossOsArchive: true
+          lookup-only: true
 
       - name: Find whether the built and the depended-on libgit4j-libgit2 versions are published
         id: version
@@ -73,10 +89,27 @@ jobs:
             exit 1
           fi
 
+  fill:
+    name: fill the Maven cache
+    needs: version
+    if: needs.version.outputs.maven-cache-hit != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+
+      - uses: ./.github/actions/setup-build
+        with:
+          module: fill
+          dependency-assembled: ${{ needs.version.outputs.dependency-assembled }}
+
   native:
     name: native ${{ matrix.classifier }}
-    needs: version
-    if: needs.version.outputs.published == 'false'
+    needs: [version, fill]
+    if: >-
+      !cancelled() && needs.version.result == 'success' && needs.fill.result != 'failure'
+      && needs.version.outputs.published == 'false'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -84,8 +117,8 @@ jobs:
         include:
           - { classifier: linux-x86_64, os: linux, runner: ubuntu-24.04, mvnw: ./mvnw, bindings: true }
           - { classifier: linux-aarch64, os: linux, runner: ubuntu-24.04-arm, mvnw: ./mvnw }
-          - { classifier: linux-musl-x86_64, os: linux, runner: ubuntu-24.04, mvnw: ./mvnw, musl: true, host: linux-x86_64 }
-          - { classifier: linux-musl-aarch64, os: linux, runner: ubuntu-24.04-arm, mvnw: ./mvnw, musl: true, host: linux-aarch64 }
+          - { classifier: linux-musl-x86_64, os: linux, runner: ubuntu-24.04, mvnw: ./mvnw, musl: true }
+          - { classifier: linux-musl-aarch64, os: linux, runner: ubuntu-24.04-arm, mvnw: ./mvnw, musl: true }
           - { classifier: macos-aarch64, os: macos, runner: macos-latest, mvnw: ./mvnw, bindings: true }
           - { classifier: macos-x86_64, os: macos, runner: macos-15-intel, mvnw: ./mvnw }
           - { classifier: windows-x86_64, os: windows, runner: windows-2025, mvnw: ./mvnw.cmd, bindings: true }
@@ -161,7 +194,6 @@ jobs:
       - uses: ./.github/actions/setup-build
         with:
           module: libgit2
-          platform: host-${{ matrix.host || matrix.classifier }}
           mvnw: ${{ matrix.mvnw }}
           jdk: ${{ matrix.jdk || 'temurin' }}
 
@@ -197,6 +229,7 @@ jobs:
   assemble:
     name: libgit4j-libgit2 with every platform
     needs: [version, native]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.native.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -216,7 +249,6 @@ jobs:
       - uses: ./.github/actions/setup-build
         with:
           module: libgit2
-          platform: host-linux-x86_64
 
       - name: Compile the bindings of every OS family and all six libraries into one jar, check their parity and contents
         env:
