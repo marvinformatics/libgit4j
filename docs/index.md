@@ -15,8 +15,8 @@ Git for Java 25 on libgit2, with SHA-1 and SHA-256 repositories.
 ---
 
 {: .warning }
-> libgit4j is pre-release. The first-pass API is under review and nothing is
-> published to Maven Central yet; names may still change before a release.
+> libgit4j is in its 0.x releases on Maven Central: the API is usable and
+> tested on every platform, and names may still change before 1.0.
 
 ## What it is
 
@@ -76,20 +76,20 @@ repositories. Version 1.7 completed it, and version 2.0 makes it supported
 ([libgit2 changelog](https://github.com/libgit2/libgit2/blob/main/docs/changelog.md)).
 
 libgit4j uses libgit2 2.x, so Java code can clone and fetch both SHA-1 and
-SHA-256 repositories. A planned `libgit4j-jgit` module, being built on its own
-branch, will offer some JGit-compatible features in the `org.eclipse.jgit`
-packages. It replaces JGit, so JGit and this module must never be on the
-classpath at the same time.
+SHA-256 repositories. For code that uses JGit today,
+[Coming from JGit]({{ site.baseurl }}{% link coming-from-jgit.md %}) maps its
+calls to libgit4j's.
 
 ## Status
 
 | Stage | State |
 |:------|:------|
-| [Spike]({{ site.baseurl }}{% link roadmap.md %}#spike) | In progress |
-| [v1 API]({{ site.baseurl }}{% link planned-api.md %}) | First pass in review |
-| [Maven Central releases]({{ site.baseurl }}{% link releasing.md %}) | Planned |
+| [Spike]({{ site.baseurl }}{% link roadmap.md %}#spike) | Done |
+| [`Git` facade]({{ site.baseurl }}{% link examples.md %}) | Released: everyday commands, merge, rebase, cherry-pick, revert, stash, remotes and mv |
+| [v1 API]({{ site.baseurl }}{% link planned-api.md %}) | In 0.x releases; names may change before 1.0 |
+| [Maven Central releases]({{ site.baseurl }}{% link releasing.md %}) | Published from GitHub releases |
 
-## Planned coordinates
+## Coordinates
 
 - groupId and Java package root: `{{ site.group_id }}`
 - the API: `{{ site.group_id }}:libgit4j-api`, the only dependency to add; see
@@ -100,7 +100,8 @@ classpath at the same time.
   dependency of the API that consumers never call
 - Git LFS, opt in: `{{ site.group_id }}:libgit4j-lfs`, released with the API
   under the same version; see [Git LFS]({{ site.baseurl }}{% link lfs.md %})
-- Published to Maven Central from GitHub releases
+- Published to Maven Central from GitHub releases; the
+  [API reference]({{ site.baseurl }}/api/) is the Javadoc of `main`
 
 ## License
 

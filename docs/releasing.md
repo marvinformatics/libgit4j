@@ -202,11 +202,13 @@ warning.
 ## Documentation
 
 `.github/workflows/docs.yml` builds this site from `docs/` and deploys it to
-GitHub Pages on a push to `main` that changes `docs/` or the workflow, and on a
-manual run; pull requests only build it, as a check. Publishing on releases
-comes with the aggregated Javadoc, at
-[`/libgit4j/api/`]({{ site.baseurl }}{% link api/index.md %}), once the Maven
-build exists.
+GitHub Pages on a push to `main` that changes `docs/`, `api/`, the parent POM
+or the workflow, and on a manual run; pull requests only build it, as a check.
+It builds the `libgit4j-api` Javadoc first, with the `maven-javadoc-plugin`'s
+`javadoc` goal after `compile`, and publishes it at
+[`/libgit4j/api/`]({{ site.baseurl }}/api/), so the API reference describes
+`main` as the rest of the site does. The Javadoc of each release is also on
+Maven Central, as `libgit4j-api-<version>-javadoc.jar`.
 
 ## Dependency updates
 

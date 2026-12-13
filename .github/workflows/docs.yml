@@ -5,10 +5,14 @@ on:
     branches: ["main"]
     paths:
       - "docs/**"
+      - "api/**"
+      - "pom.xml"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "docs/**"
+      - "api/**"
+      - "pom.xml"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -22,11 +26,23 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          platform: linux
+
+      - name: Build the libgit4j-api Javadoc into the site's api directory
+        run: |
+          ./mvnw -B -ntp -o -pl api compile org.apache.maven.plugins:maven-javadoc-plugin:javadoc
+          cp -r api/target/reports/apidocs docs/api
 
       - name: Build with Jekyll
         uses: docker://ghcr.io/actions/jekyll-build-pages@sha256:6791ebfd912185ed59bfb5fb102664fa872496b79f87ff8b9cfba292a7345041 # v1.0.13

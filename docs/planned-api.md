@@ -1,9 +1,9 @@
 ---
-title: API (v1 draft)
+title: API by type
 nav_order: 4
 ---
 
-# API (v1 draft)
+# API by type
 {: .no_toc }
 
 1. TOC
@@ -11,13 +11,16 @@ nav_order: 4
 
 ---
 
-{: .planned }
-> This is the first-pass API under review; names may still change before a
-> release. Names lean to the git CLI, with git2-rs and LibGit2Sharp as the
-> alternatives.
+{: .note }
+> Every type on this page is in the released 0.x API, except the items marked
+> planned; names may still change before 1.0. Names lean to the git CLI, with
+> git2-rs and LibGit2Sharp as the alternatives. The
+> [Javadoc]({{ site.baseurl }}/api/) documents each method.
 
-v1 covers what a clone-and-checkout consumer needs: clone and shallow fetch of
-SHA-1 and SHA-256 repositories, revision parsing, checkout, config and
+The `Git` facade runs git's commands, from `add` and `commit` to `merge`,
+`rebase`, `cherry-pick`, `revert`, `stash`, `remote` and `mv`, over HTTPS and
+SSH. Under it, `Repository` binds the rest of libgit2: clone and shallow fetch
+of SHA-1 and SHA-256 repositories, revision parsing, checkout, config and
 submodules, with retries, reporting and cancellation on thread interrupt.
 
 The API has two layers. The core follows git2-rs, 1:1 with libgit2. A few

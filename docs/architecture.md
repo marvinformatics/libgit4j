@@ -11,9 +11,6 @@ nav_order: 3
 
 ---
 
-{: .planned }
-> `libgit2/`, `api/` and `lfs/` exist; `jgit/` is planned.
-
 ## Modules
 
 ```
@@ -24,7 +21,6 @@ libgit4j/
     src/jextract the bound and deliberately unbound libgit2 symbols
   api/           libgit4j-api: the public git2-rs-shaped API
   lfs/           libgit4j-lfs: opt-in Git LFS, an api Extension with a Feign client
-  jgit/          libgit4j-jgit, a JGit-compatible porcelain subset
   tests/         integration tests against real SHA-1 and SHA-256 repositories
 ```
 
@@ -34,7 +30,6 @@ libgit4j/
 | `lfs` | `com.marvinformatics.libgit4j.lfs` (`Lfs`) | Yes |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi` (`Git2`, `Git2Loader`) | Only to `api` |
 | `libgit2` | `com.marvinformatics.libgit4j.internal.ffi.<linux\|macos\|windows>` (jextract output) | No |
-| `jgit` | `org.eclipse.jgit.*` | Yes |
 
 Consumers and tests use only the exported packages. Both jars are JPMS
 modules, `com.marvinformatics.libgit4j` and
@@ -42,10 +37,6 @@ modules, `com.marvinformatics.libgit4j` and
 access with
 `--enable-native-access=com.marvinformatics.libgit4j.libgit2,com.marvinformatics.libgit4j`,
 on the class path with `--enable-native-access=ALL-UNNAMED`.
-
-`libgit4j-jgit` is planned and being built on its own branch. It ships classes
-in the `org.eclipse.jgit` packages backed by libgit4j, so it replaces JGit: it
-must not be on the classpath together with JGit.
 
 ## Native library
 
