@@ -6,8 +6,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * {@code git mv}, from {@link Git#mv()}: name the sources and where they go, then {@link #call()}.
@@ -49,8 +51,9 @@ public final class MvCommand {
    *
    * @throws GitException {@link ErrorCode#INVALID} if there is no source or destination, several
    *     sources and the destination is not a directory, a path is outside the work tree or under
-   *     {@code .git}, or a directory would move into itself; {@link ErrorCode#NOT_FOUND} if a source is
-   *     not under version control or the destination's directory does not exist; {@link
+   *     {@code .git}, a directory would move into itself, or two sources would land on one target;
+   *     {@link ErrorCode#NOT_FOUND} if a source is not under version control or the destination's
+   *     directory does not exist; {@link
    *     ErrorCode#EXISTS} if a destination exists and {@link #force()} is not set, or is a directory
    *     a source would replace; {@link ErrorCode#BARE_REPO} in a bare repository
    */
@@ -64,17 +67,24 @@ public final class MvCommand {
         .toAbsolutePath()
         .normalize();
     String to = inWorkTree(workTree, destination);
-    boolean intoDirectory = to.isEmpty() || Files.isDirectory(workTree.resolve(to));
+    boolean caseOnlyRename =
+        sources.size() == 1 && sameFile(workTree.resolve(sources.getFirst()), workTree.resolve(to));
+    boolean intoDirectory = !caseOnlyRename && (to.isEmpty() || Files.isDirectory(workTree.resolve(to)));
     if (sources.size() > 1 && !intoDirectory) {
       throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX, "destination '" + destination + "' is not a directory");
     }
     try (Index index = git.index()) {
       List<MvResult.Move> moves = new ArrayList<>();
+      Set<String> targets = new HashSet<>();
       for (String typed : sources) {
         String source = inWorkTree(workTree, typed);
         String name = source.substring(source.lastIndexOf('/') + 1);
         String target = !intoDirectory ? to : to.isEmpty() ? name : to + "/" + name;
         check(index, workTree, source, target);
+        if (!targets.add(target)) {
+          throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX,
+              "multiple sources for the same target, source=" + source + ", destination=" + target);
+        }
         moves.add(new MvResult.Move(source, target));
       }
       List<MvResult.Move> done = new ArrayList<>();
@@ -117,6 +127,9 @@ public final class MvCommand {
       throw Git.error(ErrorCode.NOT_FOUND, ErrorClass.INDEX,
           "destination directory does not exist, source=" + source + ", destination=" + target);
     }
+    if (sameFile(workTree.resolve(source), to)) {
+      return;
+    }
     if (Files.isDirectory(to) || (Files.exists(to) && !force)) {
       throw Git.error(ErrorCode.EXISTS, ErrorClass.INDEX,
           "destination exists, source=" + source + ", destination=" + target);
@@ -125,29 +138,44 @@ public final class MvCommand {
 
   private static void move(Index index, Path workTree, MvResult.Move move) {
     List<IndexEntry> entries = tracked(index, move.source());
-    index.entry(move.destination()).ifPresent(replaced -> index.remove(replaced.path(), 0));
+    index.entry(move.destination())
+        .filter(replaced -> !replaced.path().equals(move.source()))
+        .ifPresent(replaced -> index.remove(replaced.path(), 0));
     for (IndexEntry entry : entries) {
       index.remove(entry.path(), 0);
       String path = move.destination() + entry.path().substring(move.source().length());
       index.add(new IndexEntry(path, entry.id(), entry.mode(), 0, entry.size(), entry.modified()));
     }
+    rename(workTree.resolve(move.source()), workTree.resolve(move.destination()));
+  }
+
+  private static void undo(Index index, Path workTree, List<MvResult.Move> done) {
+    for (MvResult.Move move : done.reversed()) {
+      rename(workTree.resolve(move.destination()), workTree.resolve(move.source()));
+    }
+    index.read(true);
+  }
+
+  private static void rename(Path from, Path to) {
     try {
-      Files.move(workTree.resolve(move.source()), workTree.resolve(move.destination()),
-          StandardCopyOption.REPLACE_EXISTING);
+      if (sameFile(from, to)) {
+        Path aside = from.resolveSibling(from.getFileName() + ".libgit4j-mv");
+        Files.move(from, aside);
+        Files.move(aside, to);
+      } else {
+        Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+      }
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
   }
 
-  private static void undo(Index index, Path workTree, List<MvResult.Move> done) {
-    for (MvResult.Move move : done.reversed()) {
-      try {
-        Files.move(workTree.resolve(move.destination()), workTree.resolve(move.source()));
-      } catch (IOException e) {
-        throw new UncheckedIOException(e);
-      }
+  private static boolean sameFile(Path source, Path destination) {
+    try {
+      return Files.exists(source) && Files.exists(destination) && Files.isSameFile(source, destination);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
-    index.read(true);
   }
 
   private static String inWorkTree(Path workTree, String path) {

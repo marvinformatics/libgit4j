@@ -3,6 +3,7 @@ package com.marvinformatics.libgit4j.it;
 import static com.marvinformatics.libgit4j.it.GitCli.git;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.marvinformatics.libgit4j.CherryPickResult;
 import com.marvinformatics.libgit4j.ErrorCode;
@@ -20,7 +21,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -301,6 +304,16 @@ class GitIntegrationIT {
       git(twin, "commit", "-q", "--no-edit");
       assertThat(git(work, "log", "-1", "--format=%s|%T|%P")).isEqualTo(git(twin, "log", "-1", "--format=%s|%T|%P"));
 
+      git(work, "reset", "-q", "--hard", "HEAD~1");
+      git(twin, "reset", "-q", "--hard", "HEAD~1");
+      git.merge().noCommit().message("Bring in t1").revision("t1").call();
+      git(twin, "merge", "-q", "--no-commit", "-m", "Bring in t1", "t1");
+      assertThat(work.resolve(".git/MERGE_MSG")).hasSameTextualContentAs(twin.resolve(".git/MERGE_MSG"))
+          .hasContent("Bring in t1");
+      git(work, "commit", "-q", "--no-edit");
+      git(twin, "commit", "-q", "--no-edit");
+      assertThat(git(work, "log", "-1", "--format=%s|%T|%P")).isEqualTo(git(twin, "log", "-1", "--format=%s|%T|%P"));
+
       git(work, "checkout", "-q", "-b", "side", "HEAD~1");
       git(twin, "checkout", "-q", "-b", "side", "HEAD~1");
       MergeResult noFastForward = git.merge().noFastForward().revision("main").call();
@@ -476,6 +489,7 @@ class GitIntegrationIT {
           .isEqualTo("A  f1.txt\nA  f3.txt");
       assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD"));
       assertThat(git(work, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/main");
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin)).containsExactly("MERGE_MSG");
 
       git(work, "reset", "-q", "--hard");
       git(twin, "reset", "-q", "--hard");
@@ -486,8 +500,24 @@ class GitIntegrationIT {
       assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
       assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
           .isEqualTo("D  b.txt\nD  c.txt");
-      assertThat(work.resolve(".git/REVERT_HEAD")).doesNotExist();
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin)).containsExactly("REVERT_HEAD", "MERGE_MSG");
+
+      git(work, "reset", "-q", "--hard");
+      git(twin, "reset", "-q", "--hard");
+      CherryPickResult conflicted = git.cherryPick().noCommit().commits("origin/topic~1").call();
+      assertThatThrownBy(() -> git(twin, "cherry-pick", "-n", "origin/topic~1"))
+          .isInstanceOf(IllegalStateException.class);
+
+      assertThat(conflicted.outcome()).isEqualTo(CherryPickResult.Outcome.CONFLICTS);
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin)).doesNotContain("CHERRY_PICK_HEAD");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
     }
+  }
+
+  private static List<String> stateFiles(Path clone) {
+    return Stream.of("CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD", "MERGE_MSG", "sequencer")
+        .filter(name -> Files.exists(clone.resolve(".git").resolve(name)))
+        .toList();
   }
 
   @Test
@@ -567,11 +597,51 @@ class GitIntegrationIT {
   }
 
   @Test
+  void refusesToAbortOverAnUnstagedChangeToATouchedPathLikeGitResetMerge() throws IOException {
+    try (Git git = Git.local().open(work)) {
+      assertThat(git.merge("origin/topic").outcome()).isEqualTo(MergeResult.Outcome.CONFLICTS);
+      Files.writeString(work.resolve("f1.txt"), "edited after the merge stopped\n");
+      String status = git(work, "status", "--porcelain");
+
+      assertThatThrownBy(() -> git.merge().abort().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT));
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(status);
+      assertThat(work.resolve("f1.txt")).hasContent("edited after the merge stopped");
+      assertThat(work.resolve(".git/MERGE_HEAD")).exists();
+    }
+    assertThatThrownBy(() -> git(twin, "merge", "origin/topic")).isInstanceOf(IllegalStateException.class);
+    Files.writeString(twin.resolve("f1.txt"), "edited after the merge stopped\n");
+    assertThatThrownBy(() -> git(twin, "merge", "--abort")).isInstanceOf(IllegalStateException.class);
+    assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+    git(work, "reset", "-q", "--hard");
+    git(twin, "reset", "-q", "--hard");
+
+    try (Git git = Git.local().open(work)) {
+      git.cherryPick().commits("origin/topic~2", "origin/topic~1", "origin/topic").call();
+      Files.writeString(work.resolve("f1.txt"), "edited after the pick stopped\n");
+      String head = git(work, "rev-parse", "HEAD");
+
+      assertThatThrownBy(() -> git.cherryPick().abort().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT));
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(head);
+      assertThat(work.resolve("f1.txt")).hasContent("edited after the pick stopped");
+      assertThat(work.resolve(".git/sequencer/todo")).exists();
+    }
+    assertThatThrownBy(() -> git(twin, "cherry-pick", "origin/topic~2", "origin/topic~1", "origin/topic"))
+        .isInstanceOf(IllegalStateException.class);
+    Files.writeString(twin.resolve("f1.txt"), "edited after the pick stopped\n");
+    assertThatThrownBy(() -> git(twin, "cherry-pick", "--abort")).isInstanceOf(IllegalStateException.class);
+    assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+    assertThat(twin.resolve(".git/sequencer/todo")).exists();
+  }
+
+  @Test
   void movesFilesAndDirectoriesAndRefusesWhatGitMvRefuses() throws IOException {
     Files.createDirectories(work.resolve("dir"));
     Files.createDirectories(work.resolve("sub"));
     Files.writeString(work.resolve("dir/x.txt"), "x\n");
     Files.writeString(work.resolve("sub/keep.txt"), "keep\n");
+    Files.writeString(work.resolve("x.txt"), "root x\n");
     commit(work, "c.txt", "c\n", "more files");
     commit(work, "d.txt", "d\n", "and more");
     git(work, "add", "-A");
@@ -610,6 +680,12 @@ class GitIntegrationIT {
       assertThatInvalid(() -> git.mv("renamed.txt", "sub/../../escaped.txt"));
       assertThatInvalid(() -> git.mv("renamed.txt", ".git/hooks/escaped.txt"));
       assertThatInvalid(() -> git.mv("sub", "sub/inner"));
+      assertThatInvalid(() -> git.mv().paths("x.txt", "moved/x.txt").to("sub").call());
+      assertThatThrownBy(() -> git(twin, "mv", "x.txt", "moved/x.txt", "sub"))
+          .isInstanceOf(IllegalStateException.class);
+      assertThat(work.resolve("x.txt")).hasContent("root x");
+      assertThat(work.resolve("moved/x.txt")).hasContent("x");
+      assertThat(work.resolve("sub/x.txt")).doesNotExist();
       assertThat(scratch.resolve("escaped.txt")).doesNotExist();
       assertThat(scratch.resolve("absolute.txt")).doesNotExist();
       assertThat(work.resolve("renamed.txt")).exists();
@@ -630,6 +706,22 @@ class GitIntegrationIT {
       git(twin, "mv", "-f", "renamed.txt", "sub/keep.txt");
       assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
       assertThat(work.resolve("sub/keep.txt")).hasContent("main");
+    }
+  }
+
+  @Test
+  void renamesOnlyTheCaseOfAFileOnACaseInsensitiveFileSystemLikeGitMv() throws IOException {
+    assumeTrue(Files.exists(work.resolve("A.TXT")), "the file system is case-sensitive");
+    try (Git git = Git.local().open(work)) {
+      MvResult renamed = git.mv("a.txt", "A.txt");
+      git(twin, "mv", "a.txt", "A.txt");
+
+      assertThat(renamed.moves()).containsExactly(new MvResult.Move("a.txt", "A.txt"));
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s")).contains("\tA.txt");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+      try (Stream<Path> files = Files.list(work)) {
+        assertThat(files.map(file -> file.getFileName().toString())).contains("A.txt").doesNotContain("a.txt");
+      }
     }
   }
 

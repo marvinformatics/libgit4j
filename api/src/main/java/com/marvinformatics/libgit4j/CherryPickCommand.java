@@ -51,7 +51,9 @@ public final class CherryPickCommand {
   /**
    * {@code --abort}: moves HEAD back to where the sequence started and, as {@code git reset --merge}
    * does, resets only the paths it touched, so a local change to any other file survives. If HEAD
-   * moved since the sequence stopped, it only drops the sequence and logs a warning, as git does.
+   * moved since the sequence stopped, it only drops the sequence and logs a warning, as git does. It
+   * fails with {@link ErrorCode#CONFLICT} and changes nothing if a path it would reset has an
+   * unstaged change.
    */
   public CherryPickCommand abort() {
     abort = true;

@@ -34,7 +34,10 @@ public final class MergeCommand {
     return this;
   }
 
-  /** {@code -m <message>}: the merge commit's message instead of git's {@code Merge branch 'topic'}. */
+  /**
+   * {@code -m <message>}: the merge commit's message instead of git's {@code Merge branch 'topic'}; a
+   * merge that stops leaves it in {@code MERGE_MSG}.
+   */
   public MergeCommand message(String message) {
     this.message = Objects.requireNonNull(message, "message");
     return this;
@@ -66,7 +69,9 @@ public final class MergeCommand {
 
   /**
    * {@code --abort}: drops the merge in progress and, as {@code git reset --merge} does, resets to HEAD
-   * only the paths the merge touched, so a local change to any other file survives.
+   * only the paths the merge touched, so a local change to any other file survives. Like git, it
+   * fails with {@link ErrorCode#CONFLICT} and changes nothing if one of those paths has an unstaged
+   * change.
    */
   public MergeCommand abort() {
     abort = true;
@@ -120,7 +125,7 @@ public final class MergeCommand {
       }
       repository.merge(List.of(theirs), new MergeOptions(), new CheckoutOptions());
     }
-    replaceSubject(repository, subject(repository));
+    replaceSubject(repository, message != null ? message : subject(repository));
     List<String> conflicts;
     try (Index index = git.index()) {
       conflicts = index.conflicts().stream().map(IndexConflict::path).toList();

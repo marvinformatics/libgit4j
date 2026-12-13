@@ -225,12 +225,16 @@ keeps its state in libgit2's `.git/rebase-merge`, which only libgit4j resumes:
 it has no `git-rebase-todo`, so `git rebase --continue` refuses it.
 `merge().abort()` and the sequences' `abort()` are `git reset --merge`: they
 reset only the paths the operation touched, conflicted or staged, and keep a
-local change to any other file. If HEAD moved since a sequence stopped, the
-sequence's `abort()` only drops it and logs a warning, as git does. `noCommit()`
-applies each commit onto the index, so several commits add up there.
-`mv()` refuses a path outside the work tree or under `.git`, and a directory
-moved into itself; a move that fails part way puts back the files already
-moved. `squash()` writes no `SQUASH_MSG`. In a
+local change to any other file; like git, they fail with `CONFLICT` and change
+nothing when one of the touched paths has an unstaged change. If HEAD moved
+since a sequence stopped, the sequence's `abort()` only drops it and logs a
+warning, as git does. `noCommit()` applies each commit onto the index, so
+several commits add up there, and leaves the state files git leaves:
+`MERGE_MSG`, and `REVERT_HEAD` for a revert, never `CHERRY_PICK_HEAD`. A merge
+that stops keeps `message(m)` in `MERGE_MSG`. `mv()` refuses a path outside
+the work tree or under `.git`, a directory moved into itself, and two sources
+for one target; it renames the case of a file on a case-insensitive file
+system, and a move that fails part way puts back the files already moved. `squash()` writes no `SQUASH_MSG`. In a
 conflicted file, the marker after a remote-tracking branch is its short name,
 `topic` where git writes `origin/topic`: libgit2 labels the merge that way
 whether the commit comes from the reference, a revision or `FETCH_HEAD`.

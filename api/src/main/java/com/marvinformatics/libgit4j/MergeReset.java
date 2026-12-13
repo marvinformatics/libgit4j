@@ -8,7 +8,8 @@ import java.util.TreeSet;
 /**
  * {@code git reset --merge <commit>}, which the aborts of merge, cherry-pick and revert run: it resets
  * the index and the work tree only for the paths the operation touched, so a local change to any
- * other file survives.
+ * other file survives. Like git, it refuses, changing nothing, when a path it would reset has an
+ * unstaged change.
  */
 final class MergeReset {
 
@@ -19,10 +20,9 @@ final class MergeReset {
     Oid head = git.head();
     Oid headTree = treeOf(repository, head);
     Set<String> paths = new TreeSet<>();
-    try (Index index = git.index()) {
-      index.conflicts().forEach(conflict -> paths.add(conflict.path()));
-    }
-    try (Diff staged = repository.diffTreeToIndex(headTree, new DiffOptions())) {
+    Set<String> conflicted = new TreeSet<>();
+    try (Index index = git.index(); Diff staged = repository.diffTreeToIndex(headTree, new DiffOptions())) {
+      index.conflicts().forEach(conflict -> conflicted.add(conflict.path()));
       addPaths(staged, paths);
     }
     if (!target.equals(head)) {
@@ -30,6 +30,16 @@ final class MergeReset {
         addPaths(moved, paths);
       }
     }
+    paths.removeAll(conflicted);
+    try (Diff unstaged = repository.diffIndexToWorkTree(new DiffOptions())) {
+      for (DiffDelta delta : unstaged.deltas()) {
+        if (paths.contains(delta.newFile().path())) {
+          throw Git.error(ErrorCode.CONFLICT, ErrorClass.INDEX,
+              "Entry '" + delta.newFile().path() + "' not uptodate. Cannot merge.");
+        }
+      }
+    }
+    paths.addAll(conflicted);
     if (!paths.isEmpty()) {
       List<String> touched = List.copyOf(paths);
       try (GitObject commit = repository.revParse(target.toString())) {

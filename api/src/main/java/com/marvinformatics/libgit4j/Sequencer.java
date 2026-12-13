@@ -82,13 +82,13 @@ final class Sequencer {
     Options options = sequence ? readOptions() : new Options(false, 0);
     List<CommitResult> done = new ArrayList<>();
     git.reloadIndex();
-    if (pending.isPresent()) {
-      try (Index index = git.index()) {
-        if (index.hasConflicts()) {
-          throw Git.error(ErrorCode.UNMERGED, action.errorClass,
-              "Committing is not possible because you have unmerged files.");
-        }
+    try (Index index = git.index()) {
+      if (index.hasConflicts()) {
+        throw Git.error(ErrorCode.UNMERGED, action.errorClass,
+            "Committing is not possible because you have unmerged files.");
       }
+    }
+    if (pending.isPresent()) {
       if (!options.noCommit()) {
         done.add(commit(pending.get(), Messages.prettifyWithoutComments(repository.message().orElseThrow(), "#")));
       }
@@ -145,8 +145,8 @@ final class Sequencer {
       }
       if (!options.noCommit()) {
         done.add(commit(commit, message(commit, options.mainline())));
+        clearPending();
       }
-      clearPending();
     }
     deleteSequence();
     return new Outcome(done, List.of(), false);
@@ -172,6 +172,13 @@ final class Sequencer {
         repository.setHeadDetached(head);
       } else {
         repository.setHead(headTarget);
+      }
+    }
+    if (action == Action.PICK) {
+      try {
+        Files.deleteIfExists(repository.gitDir().resolve(action.headFile));
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
       }
     }
   }
