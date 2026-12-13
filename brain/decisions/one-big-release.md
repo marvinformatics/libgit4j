@@ -57,10 +57,11 @@ sources:
   interactive rebase included. `v0.3.0` is cut once every JGit task libgit2
   can do works, against the libssh2 build of libgit4j-libgit2
   ([SSH through libssh2](ssh-libssh2.md)), and goes to Central and GitHub
-  Packages with signatures checked on both, together with that
-  libgit4j-libgit2. Until then both publish snapshots to GitHub Packages only
-  ([snapshot phase](snapshot-phase.md)). #40 to #49 are
-  merged; the remaining tasks from `docs/coming-from-jgit.md` follow one PR
+  Packages with signatures checked on both. That libgit4j-libgit2,
+  `2.0.0-rc.1-4`, goes to Central first, with #178, which ends the
+  snapshot phase; libgit4j 0.3.0 follows after the docs PR #156 and the
+  owner's `v0.3.0` release ([snapshot phase](snapshot-phase.md)). #40
+  to #49 are merged; the remaining tasks from `docs/coming-from-jgit.md` follow one PR
   at a time. The master plan's
   [0.3.0 work list](../plan/master-plan.md#still-needed-for-030) tracks them.
 - **Interactive rebase is in 0.3.0** (manager's decision, 2026-12-12, based

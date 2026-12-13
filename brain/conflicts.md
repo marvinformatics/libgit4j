@@ -257,6 +257,35 @@ must not rise. See [Javadoc and the comment ratio](decisions/javadoc-and-comment
 
 These extend or adjust an earlier order without contradicting it.
 
+- **Both to Central together, then libgit4j-libgit2 first.** Resolution
+  (owner, 2026-12-12), above: "libgit4j-libgit2 goes to Central together
+  with libgit4j 0.3.0". Dialog, 2026-12-13, told that merging the
+  snapshot-end PR publishes libgit4j-libgit2 to Central permanently
+  while libgit4j 0.3.0 still waits for the docs PR and the owner's
+  `v0.3.0` release, the owner asked about the build numbers and then
+  answered which version to release: "Renumber to rc.1-4". The
+  manager's reading: #178 releases `2.0.0-rc.1-4` first, and 0.3.0
+  follows. See [snapshot phase](decisions/snapshot-phase.md).
+
+- **No job waits on a cache miss, then one fill job on a miss.** Dialog,
+  2026-12-13, Q4: "One cross-OS cache (Recommended)" ("On a miss each row
+  fills itself, and the first to finish saves; no job waits for
+  another."), after the owner's "Yes, same runner" had removed the
+  warm-up jobs. Dialog, 2026-12-13, Q6, after three Central 429s, with
+  that design named in the question: "One fill job, only on a miss
+  (Recommended)". The owner changed the miss case knowingly: one Linux
+  job fills and saves while the other rows wait; on a hit nothing waits,
+  as before. See [Maven Central cache](decisions/maven-central-cache.md).
+
+- **Every `libgit2/` change bumps the build, then rc.1-4 once.** Root
+  AGENTS.md (Modules): "Any change under `libgit2/` must increment
+  `<libgit2.build>`". Dialog, 2026-12-13, asked which version the
+  snapshot-end PR releases to Central, with the exception named in the
+  option ("the rule that every libgit2/ change bumps the number gets an
+  exception"): "Renumber to rc.1-4". A one-time exception the owner set
+  knowingly; the rule stands. See
+  [snapshot phase](decisions/snapshot-phase.md).
+
 - **Full JGit parity, then interactive rebase stops at #105.** Dialog,
   2026-12-12: "Full JGit parity first (Recommended)", from which the
   manager put interactive rebase (squash, fixup, reword, edit) in 0.3.0.
@@ -276,6 +305,14 @@ These extend or adjust an earlier order without contradicting it.
   failed job, an exception to the no-retries rule, which stands. The
   lasting answer is the owner's cache decision; see
   [Maven Central cache](decisions/maven-central-cache.md).
+- **No retries, then one re-run on the first shared-cache run.** The
+  same AGENTS.md rule. Dialog, 2026-12-13, after the first Main run
+  with #148's shared cache found no saved cache, five OS rows each
+  downloaded all 724 Maven files from Central at once, and Central
+  rate-limited the Linux row (HTTP 429): "Re-run that job once
+  (Recommended)", a one-off re-run of the failed linux-x86_64 job, an
+  exception to the no-retries rule for this first cache switch only. It
+  went unused: the next Main run, on ba86d2c, passed first.
 - **Central, then GitHub Packages too.** 2026-12-10T09:24: "github release to
   generate jar releases targeting central"; 2026-12-11T15:09: "please
   manually release to ghrc for me"; 2026-12-11T17:04: "GitHub Packages and

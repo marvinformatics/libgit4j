@@ -69,9 +69,12 @@ labels say `arm64`.
   `.m2-repository` and saved with `enableCrossOsArchive`. Every job that
   runs `setup-build` restores it; an api job that misses fills it, and
   the first api job to finish filling it saves it, on pull requests and
-  `main` pushes only. libgit2 jobs, `libgit2-snapshot` and a job holding
-  an unpublished libgit4j-libgit2 never save it. No job waits for
-  another.
+  `main` pushes only. libgit2 jobs, `libgit2-snapshot`, `publish.yml`
+  (#158) and a job holding an unpublished libgit4j-libgit2 never save
+  it. No job waits for another. The owner has since chosen one fill job
+  on a miss, the other rows waiting for it; agent C implements it, and
+  this bullet changes when it lands
+  ([Maven Central cache](../decisions/maven-central-cache.md)).
 - jextract has its own per-OS cache, restored by the libgit2 jobs and,
   while libgit4j-libgit2 is unpublished, by the api rows too (manager's
   decision); a job that misses it saves it, on pull requests and `main`

@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Snapshots to GitHub Packages only until 0.3.0's examples are done
-updated: 2026-12-12
+updated: 2026-12-13
 sources:
   - owner 2026-12-12 "Keep working with snapshots"
   - owner dialog 2026-12-12 "Both as snapshots"
@@ -10,6 +10,8 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/86
   - https://github.com/marvinformatics/libgit4j/pull/96
   - https://github.com/marvinformatics/libgit4j/pull/107
+  - owner 2026-12-13 "Why build 8 and 9? Do we have that many releases?"
+  - owner dialog 2026-12-13 "Renumber to rc.1-4"
 ---
 
 # Snapshots to GitHub Packages only until 0.3.0's examples are done
@@ -36,9 +38,27 @@ sources:
   - libgit4j as `0.3.0-SNAPSHOT`, on each merge to `main`;
   - libgit4j-libgit2 as a snapshot of its next build, such as
     `2.0.0-rc.1-4-SNAPSHOT`.
-- **Then** libgit4j-libgit2 and libgit4j 0.3.0 go to Central together, through
-  the [identical artifacts and signatures](identical-artifacts-and-signatures.md)
-  flow.
+- **Then**, through the
+  [identical artifacts and signatures](identical-artifacts-and-signatures.md)
+  flow, the phase ends with
+  [#178](https://github.com/marvinformatics/libgit4j/pull/178), which
+  releases libgit4j-libgit2 `2.0.0-rc.1-4` to Central first. libgit4j
+  0.3.0 follows after the docs PR
+  [#156](https://github.com/marvinformatics/libgit4j/pull/156) and the
+  owner's `v0.3.0` release. The owner was told in the snapshot-end
+  dialog that merging #178 publishes libgit4j-libgit2 permanently while
+  0.3.0 still waits, and answered only which version to release; that
+  the two no longer go to Central together is the manager's reading.
+- **The release is renumbered to `2.0.0-rc.1-4`** (owner, 2026-12-13).
+  Central has rc.1-1 to rc.1-3; builds 4 to 8 were snapshots only, one
+  per change to the `libgit2/` packaging. Asked which version the
+  snapshot-end PR releases to Central: "Renumber to rc.1-4". The option
+  read: "No gap on Central, but rc.1-4 sorts below the rc.1-8-SNAPSHOT
+  already on GitHub Packages, and the rule that every libgit2/ change
+  bumps the number gets an exception." The snapshots `4-SNAPSHOT` to
+  `8-SNAPSHOT` on GitHub Packages were never released. Before that, the
+  owner asked: "Why build 8 and 9? Do we have that many releases? Since
+  when?"
 - **Cost:** GitHub Packages needs a token even for public packages, so every
   local and CI build needs GitHub credentials during the phase. The
   repository is declared in `.mvn/settings.xml`, which keeps Maven's
@@ -86,6 +106,11 @@ still resolved the release plugins from Central;
 [#114](https://github.com/marvinformatics/libgit4j/pull/114) fixes that.
 The musl PR follows at
 `2.0.0-rc.1-6-SNAPSHOT`, then the generator PR at `2.0.0-rc.1-7-SNAPSHOT`.
+The combined images PR,
+[#175](https://github.com/marvinformatics/libgit4j/pull/175), merged at
+`2.0.0-rc.1-8-SNAPSHOT` as 84d74b9. The phase ends with
+[#178](https://github.com/marvinformatics/libgit4j/pull/178), open,
+which releases `2.0.0-rc.1-4`.
 
 ## Proof run
 
