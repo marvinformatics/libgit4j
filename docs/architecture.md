@@ -158,8 +158,9 @@ and `~/.m2/repository` links to it (a junction on Windows). actions/cache
 stores paths relative to the workspace and saves none outside it, so the cache
 holds the same `.m2-repository` on Linux, macOS and Windows. On a Windows
 runner the workspace and the home directory sit on different drives, so
-`~/.m2` itself could not be shared. The key's `pom.xml` hash leaves out the
-POMs inside `.m2-repository`. The cache is saved and restored with
+`~/.m2` itself could not be shared. The key hashes the files' git blob ids
+rather than their checked-out bytes, because Windows checks text out with CRLF
+and `hashFiles` would give Windows a key of its own. The cache is saved and restored with
 `enableCrossOsArchive`, and its contents are plain jars and POMs. jextract,
 which differs by OS and architecture, has its own small cache, keyed by its
 pinned version and the runner's OS and architecture. Only the libgit2 module's

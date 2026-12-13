@@ -34,7 +34,6 @@ runs:
         JDK: ${{ inputs.jdk }}
         JDK_DIRECTORY: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
         WRAPPER_KEY: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
-        REPOSITORY_HASH: ${{ hashFiles('**/pom.xml', '!.m2-repository/**', '.mvn/maven.config', '.mvn/settings.xml', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
         ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         JEXTRACT: ${{ inputs.jextract == 'true' || inputs.module == 'libgit2' }}
         SAVE: ${{ inputs.save == 'true' && inputs.module == 'api' }}
@@ -42,12 +41,14 @@ runs:
         jdk_version="$(tr -d '\r\n' < .java-version)"
         jextract_version="$(.github/scripts/pom-property.sh jextract.version libgit2/pom.xml)"
         jextract_build="$(.github/scripts/pom-property.sh jextract.build libgit2/pom.xml)"
+        repository_hash="$(git ls-files --stage -- '*pom.xml' .mvn/maven.config .mvn/settings.xml \
+          .mvn/wrapper/maven-wrapper.properties .github/actions/setup-build/action.yml | sha256sum | cut -d ' ' -f 1)"
         {
           echo "jdk-directory=${JDK_DIRECTORY}"
           echo "jdk-key=jdk-${JDK}-${jdk_version}-${RUNNER_OS}-${RUNNER_ARCH}"
           echo "wrapper-key=${WRAPPER_KEY}"
           echo "repository-prefix=maven-repository-"
-          echo "repository-key=maven-repository-${REPOSITORY_HASH}"
+          echo "repository-key=maven-repository-${repository_hash}"
           echo "jextract-key=jextract-${jextract_version}+${jextract_build}-${RUNNER_OS}-${RUNNER_ARCH}"
           echo "jextract=${JEXTRACT}"
           echo "on-main=${ON_MAIN}"
