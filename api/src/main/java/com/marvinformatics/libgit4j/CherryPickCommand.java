@@ -48,7 +48,10 @@ public final class CherryPickCommand {
     return this;
   }
 
-  /** {@code --abort}: resets HEAD, the index and the work tree to where the sequence started. */
+  /**
+   * {@code --abort}: moves HEAD back to where the sequence started and, as {@code git reset --merge}
+   * does, resets only the paths it touched, so a local change to any other file survives.
+   */
   public CherryPickCommand abort() {
     abort = true;
     return this;

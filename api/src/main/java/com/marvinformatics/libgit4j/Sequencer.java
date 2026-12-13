@@ -108,10 +108,7 @@ final class Sequencer {
         target = readId(directory.resolve("head")).orElseThrow();
       }
     }
-    try (GitObject commit = repository.revParse(target.toString())) {
-      repository.reset(commit, ResetType.HARD);
-    }
-    repository.stateCleanup();
+    MergeReset.to(git, target);
     deleteSequence();
     return new Outcome(List.of(), List.of(), true);
   }

@@ -221,11 +221,16 @@ and change nothing. `resume()` is `--continue`, a name Java leaves free.
 cherry-pick --continue` finishes a sequence libgit4j stopped and `resume()` one
 git stopped; `todo` names commits by their full id. A revert's message is
 git's, `Reapply "<subject>"` for a revert of a revert included. `rebase()`
-keeps its state in libgit2's `.git/rebase-merge`, which only libgit4j resumes.
-`merge().abort()` and the sequences' `abort()` reset the index and the work
-tree as `git reset --hard` does. `squash()` writes no `SQUASH_MSG`. In a
+keeps its state in libgit2's `.git/rebase-merge`, which only libgit4j resumes:
+it has no `git-rebase-todo`, so `git rebase --continue` refuses it.
+`merge().abort()` and the sequences' `abort()` are `git reset --merge`: they
+reset only the paths the operation touched, conflicted or staged, and keep a
+local change to any other file. `squash()` writes no `SQUASH_MSG`. In a
 conflicted file, the marker after a remote-tracking branch is its short name,
-`topic` where git writes `origin/topic`.
+`topic` where git writes `origin/topic`: libgit2 labels the merge that way
+whether the commit comes from the reference, a revision or `FETCH_HEAD`.
+git 2.43 cannot `git stash push` in a SHA-256 repository ("Cannot save the
+current status"); `stash()` can.
 
 {: .planned }
 > `rebase -i` in `Git`: a typed todo list (`pick`, `reword`, `squash`,

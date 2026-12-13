@@ -65,8 +65,8 @@ public final class MergeCommand {
   }
 
   /**
-   * {@code --abort}: drops the merge in progress and resets the index and the work tree to HEAD, as
-   * {@code git reset --hard} does, so local changes made before the merge are lost too.
+   * {@code --abort}: drops the merge in progress and, as {@code git reset --merge} does, resets to HEAD
+   * only the paths the merge touched, so a local change to any other file survives.
    */
   public MergeCommand abort() {
     abort = true;
@@ -94,10 +94,7 @@ public final class MergeCommand {
       if (repository.state() != RepositoryState.MERGE) {
         throw Git.error(ErrorCode.NOT_FOUND, ErrorClass.MERGE, "There is no merge to abort (MERGE_HEAD missing).");
       }
-      try (GitObject head = repository.revParse("HEAD")) {
-        repository.reset(head, ResetType.HARD);
-      }
-      repository.stateCleanup();
+      MergeReset.to(git, git.head());
       return new MergeResult(command, MergeResult.Outcome.ABORTED, before, before, List.of());
     }
     if (repository.state() != RepositoryState.CLEAN) {

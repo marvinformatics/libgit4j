@@ -458,6 +458,43 @@ class GitIntegrationIT {
   }
 
   @Test
+  void abortsKeepALocalChangeToAFileTheOperationNeverTouchedLikeGitResetMerge() throws IOException {
+    for (Path clone : new Path[] {work, twin}) {
+      commit(clone, "unrelated.txt", "committed\n", "unrelated");
+      Files.writeString(clone.resolve("unrelated.txt"), "local change\n");
+    }
+    String start = git(work, "rev-parse", "HEAD");
+
+    try (Git git = Git.local().open(work)) {
+      assertThat(git.merge("origin/topic").outcome()).isEqualTo(MergeResult.Outcome.CONFLICTS);
+      git.merge().abort().call();
+    }
+    assertThatThrownBy(() -> git(twin, "merge", "origin/topic")).isInstanceOf(IllegalStateException.class);
+    git(twin, "merge", "--abort");
+
+    assertThat(work.resolve("unrelated.txt")).hasContent("local change");
+    assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+        .isEqualTo(" M unrelated.txt");
+    assertThat(work.resolve(".git/MERGE_HEAD")).doesNotExist();
+
+    try (Git git = Git.local().open(work)) {
+      CherryPickResult stopped = git.cherryPick().commits("origin/topic~2", "origin/topic~1", "origin/topic").call();
+      assertThat(stopped.outcome()).isEqualTo(CherryPickResult.Outcome.CONFLICTS);
+      git.cherryPick().abort().call();
+    }
+    assertThatThrownBy(() -> git(twin, "cherry-pick", "origin/topic~2", "origin/topic~1", "origin/topic"))
+        .isInstanceOf(IllegalStateException.class);
+    git(twin, "cherry-pick", "--abort");
+
+    assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(start);
+    assertThat(work.resolve("unrelated.txt")).hasContent("local change");
+    assertThat(work.resolve("f1.txt")).doesNotExist();
+    assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+        .isEqualTo(" M unrelated.txt");
+    assertThat(work.resolve(".git/sequencer")).doesNotExist();
+  }
+
+  @Test
   void movesFilesAndDirectoriesAndRefusesWhatGitMvRefuses() throws IOException {
     for (Path clone : new Path[] {work, twin}) {
       Files.createDirectories(clone.resolve("dir"));
