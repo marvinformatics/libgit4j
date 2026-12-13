@@ -17,6 +17,7 @@ import com.marvinformatics.libgit4j.RemoteResult;
 import com.marvinformatics.libgit4j.RevertResult;
 import com.marvinformatics.libgit4j.StashResult;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -209,10 +210,9 @@ class GitIntegrationIT {
 
   @Test
   void revertsWithGitsMessageAndEachSideContinuesWhatTheOtherStoppedLikeGitRevert() throws IOException {
-    for (Path clone : new Path[] {work, twin}) {
-      commit(clone, "b.txt", "1\n", "c1");
-      commit(clone, "a.txt", "c2\n", "c2");
-    }
+    commit(work, "b.txt", "1\n", "c1");
+    commit(work, "a.txt", "c2\n", "c2");
+    copyBranchToTwin("main");
     String m1 = git(work, "rev-parse", "origin/main");
 
     try (Git git = Git.local().open(work)) {
@@ -256,12 +256,12 @@ class GitIntegrationIT {
 
   @Test
   void fastForwardsMergesSquashesAndStopsLikeGitMerge() throws IOException {
-    for (Path clone : new Path[] {work, twin}) {
-      git(clone, "branch", "t1", "origin/topic~2");
-      git(clone, "checkout", "-q", "-b", "ahead");
-      commit(clone, "ahead.txt", "ahead\n", "ahead");
-      git(clone, "checkout", "-q", "main");
-    }
+    git(work, "branch", "t1", "origin/topic~2");
+    git(work, "checkout", "-q", "-b", "ahead");
+    commit(work, "ahead.txt", "ahead\n", "ahead");
+    git(work, "checkout", "-q", "main");
+    copyBranchToTwin("t1");
+    copyBranchToTwin("ahead");
 
     try (Git git = Git.local().open(work)) {
       MergeResult fastForward = git.merge("ahead");
@@ -449,7 +449,9 @@ class GitIntegrationIT {
       git.rebase("main");
       assertThatThrownBy(() -> git(twin, "rebase", "main")).isInstanceOf(IllegalStateException.class);
       assertThatInvalid(() -> git.rebase("main"));
-      assertThat(git.rebase().abort().call().outcome()).isEqualTo(RebaseResult.Outcome.ABORTED);
+      RebaseResult aborted = git.rebase().abort().call();
+      assertThat(aborted.outcome()).isEqualTo(RebaseResult.Outcome.ABORTED);
+      assertThat(aborted.branch()).isEqualTo("refs/heads/aborted");
       git(twin, "rebase", "--abort");
       assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD"));
       assertThat(git(work, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/aborted");
@@ -458,9 +460,79 @@ class GitIntegrationIT {
   }
 
   @Test
+  void appliesSeveralCommitsWithoutCommittingOntoTheIndexLikeGitCherryPickAndRevertNoCommit() throws IOException {
+    commit(work, "b.txt", "1\n", "c1");
+    commit(work, "c.txt", "2\n", "c2");
+    copyBranchToTwin("main");
+
+    try (Git git = Git.local().open(work)) {
+      CherryPickResult picked = git.cherryPick().noCommit().commits("origin/topic~2", "origin/topic").call();
+      git(twin, "cherry-pick", "-n", "origin/topic~2", "origin/topic");
+
+      assertThat(picked.outcome()).isEqualTo(CherryPickResult.Outcome.PICKED);
+      assertThat(picked.commits()).isEmpty();
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+          .isEqualTo("A  f1.txt\nA  f3.txt");
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD"));
+      assertThat(git(work, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/main");
+
+      git(work, "reset", "-q", "--hard");
+      git(twin, "reset", "-q", "--hard");
+      RevertResult reverted = git.revert().noCommit().commits("HEAD", "HEAD~1").call();
+      git(twin, "revert", "-n", "HEAD", "HEAD~1");
+
+      assertThat(reverted.outcome()).isEqualTo(RevertResult.Outcome.REVERTED);
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+          .isEqualTo("D  b.txt\nD  c.txt");
+      assertThat(work.resolve(".git/REVERT_HEAD")).doesNotExist();
+    }
+  }
+
+  @Test
+  void abortsWithoutRewindingWhenHeadMovedSinceTheStopAndRefusesAnEmptyTodoLikeGitSequencer() throws IOException {
+    try (Git git = Git.local().open(work)) {
+      git.cherryPick().commits("origin/topic~2", "origin/topic~1", "origin/topic").call();
+      resolve(work);
+      git(work, "commit", "-q", "--no-edit");
+      String moved = git(work, "rev-parse", "HEAD");
+
+      assertThat(git.cherryPick().abort().call().outcome()).isEqualTo(CherryPickResult.Outcome.ABORTED);
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(moved);
+      assertThat(work.resolve(".git/sequencer")).doesNotExist();
+      assertThat(git(work, "status", "--porcelain")).isEmpty();
+    }
+    assertThatThrownBy(() -> git(twin, "cherry-pick", "origin/topic~2", "origin/topic~1", "origin/topic"))
+        .isInstanceOf(IllegalStateException.class);
+    resolve(twin);
+    git(twin, "commit", "-q", "--no-edit");
+    String twinMoved = git(twin, "rev-parse", "HEAD");
+    git(twin, "cherry-pick", "--abort");
+    assertThat(git(twin, "rev-parse", "HEAD")).isEqualTo(twinMoved);
+
+    git(work, "reset", "-q", "--hard", "origin/main");
+    try (Git git = Git.local().open(work)) {
+      git.cherryPick().commits("origin/topic~2", "origin/topic~1", "origin/topic").call();
+      String stoppedAt = git(work, "rev-parse", "HEAD");
+      Files.delete(work.resolve(".git/sequencer/abort-safety"));
+      git.cherryPick().abort().call();
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(stoppedAt);
+      assertThat(work.resolve(".git/sequencer")).doesNotExist();
+
+      git(work, "reset", "-q", "--hard");
+      git.cherryPick().commits("origin/topic~1", "origin/topic").call();
+      Files.writeString(work.resolve(".git/sequencer/todo"), "# nothing left\n");
+      resolve(work);
+      assertThatInvalid(() -> git.cherryPick().resume().call());
+    }
+  }
+
+  @Test
   void abortsKeepALocalChangeToAFileTheOperationNeverTouchedLikeGitResetMerge() throws IOException {
+    commit(work, "unrelated.txt", "committed\n", "unrelated");
+    copyBranchToTwin("main");
     for (Path clone : new Path[] {work, twin}) {
-      commit(clone, "unrelated.txt", "committed\n", "unrelated");
       Files.writeString(clone.resolve("unrelated.txt"), "local change\n");
     }
     String start = git(work, "rev-parse", "HEAD");
@@ -496,16 +568,15 @@ class GitIntegrationIT {
 
   @Test
   void movesFilesAndDirectoriesAndRefusesWhatGitMvRefuses() throws IOException {
-    for (Path clone : new Path[] {work, twin}) {
-      Files.createDirectories(clone.resolve("dir"));
-      Files.createDirectories(clone.resolve("sub"));
-      Files.writeString(clone.resolve("dir/x.txt"), "x\n");
-      Files.writeString(clone.resolve("sub/keep.txt"), "keep\n");
-      commit(clone, "c.txt", "c\n", "more files");
-      commit(clone, "d.txt", "d\n", "and more");
-      git(clone, "add", "-A");
-      git(clone, "commit", "-q", "-m", "directories");
-    }
+    Files.createDirectories(work.resolve("dir"));
+    Files.createDirectories(work.resolve("sub"));
+    Files.writeString(work.resolve("dir/x.txt"), "x\n");
+    Files.writeString(work.resolve("sub/keep.txt"), "keep\n");
+    commit(work, "c.txt", "c\n", "more files");
+    commit(work, "d.txt", "d\n", "and more");
+    git(work, "add", "-A");
+    git(work, "commit", "-q", "-m", "directories");
+    copyBranchToTwin("main");
 
     try (Git git = Git.local().open(work)) {
       MvResult renamed = git.mv("a.txt", "renamed.txt");
@@ -534,6 +605,23 @@ class GitIntegrationIT {
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
       assertThatInvalid(() -> git.mv().paths("renamed.txt", "sub/c.txt").to("renamed2.txt").call());
       assertThatInvalid(() -> git.mv().paths("renamed.txt").call());
+      assertThatInvalid(() -> git.mv("renamed.txt", "../escaped.txt"));
+      assertThatInvalid(() -> git.mv("renamed.txt", scratch.resolve("absolute.txt").toString()));
+      assertThatInvalid(() -> git.mv("renamed.txt", "sub/../../escaped.txt"));
+      assertThatInvalid(() -> git.mv("renamed.txt", ".git/hooks/escaped.txt"));
+      assertThatInvalid(() -> git.mv("sub", "sub/inner"));
+      assertThat(scratch.resolve("escaped.txt")).doesNotExist();
+      assertThat(scratch.resolve("absolute.txt")).doesNotExist();
+      assertThat(work.resolve("renamed.txt")).exists();
+
+      Files.delete(work.resolve("sub/d.txt"));
+      String indexBefore = git(work, "ls-files", "-s");
+      assertThatThrownBy(() -> git.mv().paths("sub/c.txt", "sub/d.txt").to("moved").call())
+          .isInstanceOf(UncheckedIOException.class);
+      assertThat(work.resolve("sub/c.txt")).exists();
+      assertThat(work.resolve("moved/c.txt")).doesNotExist();
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(indexBefore);
+      git(work, "checkout", "--", "sub/d.txt");
       assertThatThrownBy(() -> git(twin, "mv", "renamed.txt", "sub/keep.txt"))
           .isInstanceOf(IllegalStateException.class);
       assertThat(git(work, "status", "--porcelain")).isEqualTo(before);
@@ -617,6 +705,11 @@ class GitIntegrationIT {
       assertThatThrownBy(() -> git.stash().drop().call())
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
     }
+  }
+
+  private void copyBranchToTwin(String branch) {
+    git(twin, "fetch", "-q", "--update-head-ok", work.toString(), "+refs/heads/" + branch + ":refs/heads/" + branch);
+    git(twin, "reset", "-q", "--hard");
   }
 
   private static String lastLine(String progressThenResult) {

@@ -2,6 +2,8 @@ package com.marvinformatics.libgit4j;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -44,6 +46,8 @@ final class Sequencer {
 
   record Outcome(List<CommitResult> commits, List<String> conflicts, boolean aborted) {}
 
+  private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
+
   private final Git git;
   private final Action action;
   private final Path directory;
@@ -72,6 +76,9 @@ final class Sequencer {
       throw Git.error(ErrorCode.NOT_FOUND, action.errorClass, "no " + action.command + " in progress");
     }
     List<Oid> todo = sequence ? readTodo() : List.of();
+    if (sequence && todo.isEmpty()) {
+      throw Git.error(ErrorCode.INVALID, action.errorClass, "no commits parsed from .git/sequencer/todo");
+    }
     Options options = sequence ? readOptions() : new Options(false, 0);
     List<CommitResult> done = new ArrayList<>();
     git.reloadIndex();
@@ -101,14 +108,14 @@ final class Sequencer {
     if (!pending && !sequence) {
       throw Git.error(ErrorCode.NOT_FOUND, action.errorClass, "no " + action.command + " in progress");
     }
-    Oid target = git.head();
-    if (sequence) {
-      Optional<Oid> safe = readId(directory.resolve("abort-safety"));
-      if (safe.isEmpty() || safe.get().equals(target)) {
-        target = readId(directory.resolve("head")).orElseThrow();
-      }
+    if (!sequence) {
+      MergeReset.to(git, git.head());
+    } else if (readId(directory.resolve("abort-safety")).equals(Optional.of(git.head()))) {
+      MergeReset.to(git, readId(directory.resolve("head")).orElseThrow());
+    } else {
+      LOG.log(Level.WARNING, "You seem to have moved HEAD. Not rewinding, check your HEAD!");
+      clearPending();
     }
-    MergeReset.to(git, target);
     deleteSequence();
     return new Outcome(List.of(), List.of(), true);
   }
@@ -146,6 +153,30 @@ final class Sequencer {
   }
 
   private void apply(Repository repository, Oid commit, Options options) {
+    if (!options.noCommit()) {
+      applyOntoHead(repository, commit, options);
+      return;
+    }
+    Oid head = git.head();
+    String headTarget = git.headTarget();
+    Signature committer = git.authorAndCommitter().get(1);
+    Oid indexTree;
+    try (Index index = git.index()) {
+      indexTree = index.writeTree();
+    }
+    repository.setHeadDetached(repository.commit(null, committer, committer, "index", indexTree, List.of(head)));
+    try {
+      applyOntoHead(repository, commit, options);
+    } finally {
+      if (headTarget.equals("HEAD")) {
+        repository.setHeadDetached(head);
+      } else {
+        repository.setHead(headTarget);
+      }
+    }
+  }
+
+  private void applyOntoHead(Repository repository, Oid commit, Options options) {
     if (action == Action.PICK) {
       repository.cherrypick(commit, new CherrypickOptions().mainline(options.mainline()));
     } else {

@@ -50,7 +50,8 @@ public final class RevertCommand {
 
   /**
    * {@code --abort}: moves HEAD back to where the sequence started and, as {@code git reset --merge}
-   * does, resets only the paths it touched, so a local change to any other file survives.
+   * does, resets only the paths it touched, so a local change to any other file survives. If HEAD
+   * moved since the sequence stopped, it only drops the sequence and logs a warning, as git does.
    */
   public RevertCommand abort() {
     abort = true;

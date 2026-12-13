@@ -96,7 +96,8 @@ public final class RemoteCommand {
     } else if (setUrl) {
       repository.remoteSetUrl(name, url);
     }
-    return new RemoteResult(GitCommandLine.git(arguments), remotes(repository), kept, arguments.size() == 2);
+    boolean listed = !add && !remove && !rename && !setUrl;
+    return new RemoteResult(GitCommandLine.git(arguments), remotes(repository), kept, listed);
   }
 
   private static List<RemoteResult.Entry> remotes(Repository repository) {

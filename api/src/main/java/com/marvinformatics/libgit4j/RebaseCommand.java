@@ -71,10 +71,12 @@ public final class RebaseCommand {
     git.reloadIndex();
     String branch = git.headTarget();
     if (abort) {
+      String rebased;
       try (Rebase rebase = repository.openRebase()) {
+        rebased = rebase.originalHeadName().orElse("HEAD");
         rebase.abort();
       }
-      return new RebaseResult(command, RebaseResult.Outcome.ABORTED, branch, git.headCommit(), List.of(), List.of());
+      return new RebaseResult(command, RebaseResult.Outcome.ABORTED, rebased, git.headCommit(), List.of(), List.of());
     }
     if (resume || skip) {
       try (Rebase rebase = repository.openRebase()) {

@@ -44,10 +44,12 @@ public final class MvCommand {
   }
 
   /**
-   * Moves every source, after checking all of them, so a refused move changes nothing.
+   * Moves every source, after checking all of them, so a refused move changes nothing; a move that
+   * fails part way puts back the files already moved.
    *
-   * @throws GitException {@link ErrorCode#INVALID} if there is no source or destination, or several
-   *     sources and the destination is not a directory; {@link ErrorCode#NOT_FOUND} if a source is
+   * @throws GitException {@link ErrorCode#INVALID} if there is no source or destination, several
+   *     sources and the destination is not a directory, a path is outside the work tree or under
+   *     {@code .git}, or a directory would move into itself; {@link ErrorCode#NOT_FOUND} if a source is
    *     not under version control or the destination's directory does not exist; {@link
    *     ErrorCode#EXISTS} if a destination exists and {@link #force()} is not set, or is a directory
    *     a source would replace; {@link ErrorCode#BARE_REPO} in a bare repository
@@ -58,22 +60,34 @@ public final class MvCommand {
     }
     Repository repository = git.repo();
     Path workTree = repository.workTree()
-        .orElseThrow(() -> Git.error(ErrorCode.BARE_REPO, ErrorClass.REPOSITORY, "mv needs a work tree"));
-    boolean intoDirectory = Files.isDirectory(workTree.resolve(destination));
+        .orElseThrow(() -> Git.error(ErrorCode.BARE_REPO, ErrorClass.REPOSITORY, "mv needs a work tree"))
+        .toAbsolutePath()
+        .normalize();
+    String to = inWorkTree(workTree, destination);
+    boolean intoDirectory = to.isEmpty() || Files.isDirectory(workTree.resolve(to));
     if (sources.size() > 1 && !intoDirectory) {
       throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX, "destination '" + destination + "' is not a directory");
     }
     try (Index index = git.index()) {
       List<MvResult.Move> moves = new ArrayList<>();
-      for (String source : sources) {
-        String target = intoDirectory ? join(destination, Path.of(source).getFileName().toString()) : destination;
-        moves.add(new MvResult.Move(source, target));
+      for (String typed : sources) {
+        String source = inWorkTree(workTree, typed);
+        String name = source.substring(source.lastIndexOf('/') + 1);
+        String target = !intoDirectory ? to : to.isEmpty() ? name : to + "/" + name;
         check(index, workTree, source, target);
+        moves.add(new MvResult.Move(source, target));
       }
-      for (MvResult.Move move : moves) {
-        move(index, workTree, move);
+      List<MvResult.Move> done = new ArrayList<>();
+      try {
+        for (MvResult.Move move : moves) {
+          move(index, workTree, move);
+          done.add(move);
+        }
+        index.write();
+      } catch (RuntimeException | Error failure) {
+        Failures.cleanUpAfter(failure, () -> undo(index, workTree, done));
+        throw failure;
       }
-      index.write();
       List<String> arguments = new ArrayList<>(List.of("mv"));
       if (force) {
         arguments.add("-f");
@@ -85,9 +99,18 @@ public final class MvCommand {
   }
 
   private void check(Index index, Path workTree, String source, String target) {
-    if (tracked(index, source).isEmpty()) {
+    if (source.isEmpty() || tracked(index, source).isEmpty()) {
       throw Git.error(ErrorCode.NOT_FOUND, ErrorClass.INDEX,
           "not under version control, source=" + source + ", destination=" + target);
+    }
+    if (target.equals(source) || target.startsWith(source + "/")) {
+      throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX,
+          "can not move directory into itself, source=" + source + ", destination=" + target);
+    }
+    for (String part : target.split("/")) {
+      if (part.equalsIgnoreCase(".git")) {
+        throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX, "invalid path '" + target + "'");
+      }
     }
     Path to = workTree.resolve(target);
     if (!Files.isDirectory(to.toAbsolutePath().getParent())) {
@@ -102,18 +125,39 @@ public final class MvCommand {
 
   private static void move(Index index, Path workTree, MvResult.Move move) {
     List<IndexEntry> entries = tracked(index, move.source());
-    try {
-      Files.move(workTree.resolve(move.source()), workTree.resolve(move.destination()),
-          StandardCopyOption.REPLACE_EXISTING);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
     index.entry(move.destination()).ifPresent(replaced -> index.remove(replaced.path(), 0));
     for (IndexEntry entry : entries) {
       index.remove(entry.path(), 0);
       String path = move.destination() + entry.path().substring(move.source().length());
       index.add(new IndexEntry(path, entry.id(), entry.mode(), 0, entry.size(), entry.modified()));
     }
+    try {
+      Files.move(workTree.resolve(move.source()), workTree.resolve(move.destination()),
+          StandardCopyOption.REPLACE_EXISTING);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void undo(Index index, Path workTree, List<MvResult.Move> done) {
+    for (MvResult.Move move : done.reversed()) {
+      try {
+        Files.move(workTree.resolve(move.destination()), workTree.resolve(move.source()));
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+    index.read(true);
+  }
+
+  private static String inWorkTree(Path workTree, String path) {
+    Path resolved = workTree.resolve(path).normalize();
+    if (Path.of(path).isAbsolute() || !resolved.startsWith(workTree)) {
+      throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX, "'" + path + "' is outside the work tree");
+    }
+    List<String> parts = new ArrayList<>();
+    workTree.relativize(resolved).forEach(part -> parts.add(part.toString()));
+    return String.join("/", parts);
   }
 
   private static List<IndexEntry> tracked(Index index, String source) {
@@ -121,9 +165,5 @@ public final class MvCommand {
         .filter(entry -> entry.stage() == 0)
         .filter(entry -> entry.path().equals(source) || entry.path().startsWith(source + "/"))
         .toList();
-  }
-
-  private static String join(String directory, String name) {
-    return directory.endsWith("/") ? directory + name : directory + "/" + name;
   }
 }
