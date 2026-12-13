@@ -90,6 +90,12 @@ and `main` alike. Agent A updates AGENTS.md. See
 publish snapshots to GitHub Packages only; libgit4j-libgit2 goes to Central
 together with libgit4j 0.3.0. See [snapshot phase](decisions/snapshot-phase.md).
 
+Kept on 2026-12-13: asked, with this resolution quoted, when the
+snapshot-end PR #178 should merge, since it publishes libgit4j-libgit2
+while 0.3.0 still waits, the owner answered "If no tasks left, merge
+178". #178, the docs PR #156 and `v0.3.0` go back to back once no other
+0.3.0 task is left.
+
 ### 0.3.0 after #50, or once every JGit task libgit2 can do works
 
 - Dialog, 2026-12-11: "for libgit4j if it is feature compatible with jgit
@@ -256,16 +262,6 @@ must not rise. See [Javadoc and the comment ratio](decisions/javadoc-and-comment
 ## Changed, but not conflicts
 
 These extend or adjust an earlier order without contradicting it.
-
-- **Both to Central together, then libgit4j-libgit2 first.** Resolution
-  (owner, 2026-12-12), above: "libgit4j-libgit2 goes to Central together
-  with libgit4j 0.3.0". Dialog, 2026-12-13, told that merging the
-  snapshot-end PR publishes libgit4j-libgit2 to Central permanently
-  while libgit4j 0.3.0 still waits for the docs PR and the owner's
-  `v0.3.0` release, the owner asked about the build numbers and then
-  answered which version to release: "Renumber to rc.1-4". The
-  manager's reading: #178 releases `2.0.0-rc.1-4` first, and 0.3.0
-  follows. See [snapshot phase](decisions/snapshot-phase.md).
 
 - **No job waits on a cache miss, then one fill job on a miss.** Dialog,
   2026-12-13, Q4: "One cross-OS cache (Recommended)" ("On a miss each row

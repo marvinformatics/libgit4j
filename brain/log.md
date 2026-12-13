@@ -1513,13 +1513,14 @@ Append-only. One entry per ingest, newest last.
   downloads it on a hit.
   [Maven Central cache](decisions/maven-central-cache.md) and the
   heavy-caching row follow.
-- The snapshot phase ends with #178 (open), which releases
-  libgit4j-libgit2 `2.0.0-rc.1-4` to Central first; libgit4j 0.3.0
-  follows after the docs PR #156 and the owner's `v0.3.0` release. The
-  two no longer go to Central together. The owner was told this in the
-  snapshot-end dialog and answered only which version to release, so
-  the change is the manager's reading.
-  [Snapshot phase](decisions/snapshot-phase.md),
+- Owner dialog, asked with the 2026-12-12 "together" resolution quoted
+  when the snapshot-end PR #178 (approved, every row green) should
+  merge, since it publishes libgit4j-libgit2 `2.0.0-rc.1-4` to Central
+  while 0.3.0 still waits: "If no tasks left, merge 178". #178 merges
+  only once no other 0.3.0 task is left (the manager's list: the
+  Windows SSH cleanup, the one-fill-job caching, #177, #172 and #176),
+  then #156, then the owner's `v0.3.0`, back to back, which keeps the
+  2026-12-12 resolution. [Snapshot phase](decisions/snapshot-phase.md),
   [one big release](decisions/one-big-release.md),
-  [conflicts.md](conflicts.md) under changed orders and the master
-  plan's snapshot, release-order and 0.3.0 rows follow.
+  [conflicts.md](conflicts.md) and the master plan's snapshot,
+  release-order and 0.3.0 parts follow.
