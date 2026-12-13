@@ -1,5 +1,7 @@
 package com.marvinformatics.libgit4j;
 
+import java.util.List;
+
 /** Runs clean-up after a failure without letting a second failure hide the first. */
 final class Failures {
 
@@ -12,6 +14,24 @@ final class Failures {
       if (cleanupFailure != failure) {
         failure.addSuppressed(cleanupFailure);
       }
+    }
+  }
+
+  static void runEach(List<Runnable> steps) {
+    RuntimeException first = null;
+    for (Runnable step : steps) {
+      try {
+        step.run();
+      } catch (RuntimeException failure) {
+        if (first == null) {
+          first = failure;
+        } else {
+          first.addSuppressed(failure);
+        }
+      }
+    }
+    if (first != null) {
+      throw first;
     }
   }
 }

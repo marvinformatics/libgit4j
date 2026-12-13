@@ -212,26 +212,13 @@ public final class MvCommand {
   }
 
   private static void undo(Index index, Path workTree, List<MvResult.Move> done, List<Replaced> replaced) {
-    RuntimeException moveBackFailure = null;
-    try {
-      for (MvResult.Move move : done.reversed()) {
-        rename(workTree.resolve(move.destination()), workTree.resolve(move.source()));
-      }
-    } catch (RuntimeException e) {
-      moveBackFailure = e;
+    List<Runnable> steps = new ArrayList<>();
+    for (MvResult.Move move : done.reversed()) {
+      steps.add(() -> rename(workTree.resolve(move.destination()), workTree.resolve(move.source())));
     }
-    try {
-      restore(replaced);
-    } catch (IllegalStateException stillAside) {
-      if (moveBackFailure != null) {
-        stillAside.addSuppressed(moveBackFailure);
-      }
-      moveBackFailure = stillAside;
-    }
-    index.read(true);
-    if (moveBackFailure != null) {
-      throw moveBackFailure;
-    }
+    steps.add(() -> restore(replaced));
+    steps.add(() -> index.read(true));
+    Failures.runEach(steps);
   }
 
   static void restore(List<Replaced> replaced) {
