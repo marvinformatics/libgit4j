@@ -197,7 +197,10 @@ Negotiate (Kerberos) authentication uses GSS.framework on macOS, and SSPI and
 WinHTTP's own on Windows. It is off on Linux, where it would need the system's
 GSSAPI library. The CI `native` job fails if libgit2 links anything beyond the
 system's base libraries: libc, libpthread, libdl and librt on Linux, `/usr/lib`
-and the system frameworks on macOS, and `C:\Windows` DLLs on Windows. The
+and the system frameworks on macOS, and on Windows the `api-ms-win-*` API sets
+and DLLs in `C:\Windows\System32`, except the Visual C++ runtime
+(`vcruntime*`, `msvcp*`, `concrt*`), which a runner may have installed there
+but a user's machine may not. The
 license texts of OpenSSL (`OPENSSL-LICENSE.txt`) and libssh2
 (`LIBSSH2-COPYING`) ship next to each library.
 

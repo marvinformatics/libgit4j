@@ -147,7 +147,11 @@ jobs:
               fi
               echo "${imports}"
               extra="$(while read -r dll; do
-                [[ "${dll,,}" == api-ms-win-* || -f "/c/Windows/System32/${dll}" ]] || echo "${dll}"
+                case "${dll,,}" in
+                  vcruntime* | msvcp* | concrt*) echo "${dll}" ;;
+                  api-ms-win-*) ;;
+                  *) [[ -f "/c/Windows/System32/${dll}" ]] || echo "${dll}" ;;
+                esac
               done <<<"${imports}")"
               ;;
           esac
