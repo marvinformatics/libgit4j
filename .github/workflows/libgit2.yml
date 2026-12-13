@@ -126,7 +126,11 @@ jobs:
             Windows)
               file "${out}/git2.dll"
               vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
-              mapfile -t dumpbins < <("${vswhere}" -latest -products '*' -find 'VC/Tools/MSVC/**/bin/Host*/*/dumpbin.exe' | tr -d '\r')
+              case "${RUNNER_ARCH}" in
+                ARM64) host=Hostarm64/arm64 ;;
+                *) host=Hostx64/x64 ;;
+              esac
+              mapfile -t dumpbins < <("${vswhere}" -latest -products '*' -find "VC/Tools/MSVC/**/bin/${host}/dumpbin.exe" | tr -d '\r')
               if [[ -z "${dumpbins[0]:-}" ]]; then
                 echo "::error::vswhere found no dumpbin.exe in the Visual Studio that builds libgit2"
                 exit 1
