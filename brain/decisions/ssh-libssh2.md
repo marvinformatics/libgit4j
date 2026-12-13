@@ -8,6 +8,7 @@ sources:
   - owner dialog 2026-12-12 "OpenSSL everywhere (Recommended)"
   - manager 2026-12-12 on the SSH api, for agent A's PR 2
   - owner dialog 2026-12-12 "Allow explicit RSA (Recommended)"
+  - https://github.com/marvinformatics/libgit4j/pull/110
 ---
 
 # SSH through libssh2, following git2-rs, pygit2 and Rugged

@@ -16,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.common.config.keys.PublicKeyEntry;
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
@@ -42,9 +44,11 @@ class SshHomeIT {
   private KeyPair hostKey;
   private SshGitServer server;
   private String tip;
+  private Set<Long> gitProcessesBefore;
 
   @BeforeEach
   void serveRepository() throws IOException, GeneralSecurityException {
+    gitProcessesBefore = gitProcesses();
     Path workTree = root.resolve("work");
     git(root, "init", "-q", "-b", "main", workTree.toString());
     git(workTree, "commit", "-q", "--allow-empty", "-m", "one");
@@ -59,11 +63,22 @@ class SshHomeIT {
   void stopServerAndCleanHome() throws IOException {
     try {
       server.close();
+      assertThat(gitProcesses()).as("git processes still running after SshGitServer.close()")
+          .isSubsetOf(gitProcessesBefore);
     } finally {
       Files.deleteIfExists(SSH_DIR.resolve("known_hosts"));
       Files.deleteIfExists(SSH_DIR.resolve("id_ed25519"));
       Files.deleteIfExists(SSH_DIR.resolve("id_ecdsa"));
     }
+  }
+
+  private static Set<Long> gitProcesses() {
+    return ProcessHandle.current().descendants()
+        .filter(process -> process.info().command()
+            .map(command -> Path.of(command).getFileName().toString().startsWith("git"))
+            .orElse(false))
+        .map(ProcessHandle::pid)
+        .collect(Collectors.toSet());
   }
 
   @Test
@@ -102,6 +117,31 @@ class SshHomeIT {
     try (Repository cloned = clone(new FetchOptions().hostKeyCheck(k -> true))) {
       assertThat(cloned.head().target()).isPresent();
     }
+  }
+
+  @Test
+  void skipsAnEd25519KeyFileLibssh2CannotReadAndUsesTheEcdsaKey() throws Exception {
+    Files.createDirectories(SSH_DIR);
+    Files.writeString(SSH_DIR.resolve("id_ed25519"), "not a private key\n", StandardCharsets.UTF_8);
+    KeyPair ecdsa = KeyUtils.generateKeyPair(KeyPairProvider.ECDSA_SHA2_NISTP256, 256);
+    server.authorize(ecdsa.getPublic());
+    SshGitServer.writePrivateKey(ecdsa, null, SSH_DIR.resolve("id_ecdsa"));
+
+    try (Repository cloned = clone(new FetchOptions().hostKeyCheck(k -> true))) {
+      assertThat(cloned.head().target()).isPresent();
+    }
+  }
+
+  @Test
+  void triesTheKeysAsTheUrlsUserWhenTheCredentialsAreForAnotherUser() throws Exception {
+    Files.createDirectories(SSH_DIR);
+    authorizedKeyFile(SSH_DIR.resolve("id_ed25519"));
+    server.acceptPassword("open sesame");
+
+    try (Repository cloned = clone(new FetchOptions().credentials("bob", "open sesame").hostKeyCheck(k -> true))) {
+      assertThat(cloned.head().target()).isPresent();
+    }
+    assertThat(server.passwordAttempts()).isEmpty();
   }
 
   @Test

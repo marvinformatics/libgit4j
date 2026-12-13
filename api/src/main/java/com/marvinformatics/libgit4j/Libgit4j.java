@@ -180,8 +180,8 @@ public final class Libgit4j {
    * SSH host keys are checked against, whose {@code .ssh/id_ed25519} and {@code .ssh/id_ecdsa} are
    * the default SSH keys, and that a leading {@code ~/} in config expands to, as in {@code
    * include.path}, {@code includeIf "gitdir:~/..."} and {@code core.excludesFile} (pygit2 {@code
-   * settings.homedir}). By default it is {@code HOME}; on Windows,
-   * the first of the directories {@link #homeSearchPath()} lists.
+   * settings.homedir}). By default it is {@code HOME}; on Windows, the first of the directories
+   * {@link #homeSearchPath()} lists.
    *
    * @throws IllegalArgumentException if {@code directory} contains the path separator or {@code
    *     $PATH}, like {@link #setConfigSearchPath}

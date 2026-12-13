@@ -51,7 +51,6 @@ final class SshGitServer implements AutoCloseable {
     this(root, hostKey, null);
   }
 
-  /** A server whose host key signs only with {@code signatures}, such as SHA-1 {@code ssh-rsa}. */
   SshGitServer(Path root, KeyPair hostKey, List<NamedFactory<Signature>> signatures) throws IOException {
     this.root = root;
     server = SshServer.setUpDefaultServer();
@@ -75,7 +74,6 @@ final class SshGitServer implements AutoCloseable {
     return List.of(BuiltinSignatures.rsa);
   }
 
-  /** ed25519 for the host key, and only {@code rsa-sha2-256}/{@code 512} for RSA client keys. */
   static List<NamedFactory<Signature>> sha2Only() {
     return List.of(BuiltinSignatures.ed25519, BuiltinSignatures.rsaSHA256, BuiltinSignatures.rsaSHA512);
   }
@@ -84,17 +82,14 @@ final class SshGitServer implements AutoCloseable {
     authorizedKeys.add(key);
   }
 
-  /** Accepts this password for {@link #USER}; without one, the server offers passwords but accepts none. */
   void acceptPassword(String password) {
     acceptedPassword = password;
   }
 
-  /** The users that tried a password. */
   List<String> passwordAttempts() {
     return List.copyOf(passwordAttempts);
   }
 
-  /** Writes {@code key} as an OpenSSH private key file, encrypted with AES-256 if a passphrase is given. */
   static void writePrivateKey(KeyPair key, String passphrase, Path file) throws IOException, GeneralSecurityException {
     OpenSSHKeyEncryptionContext encryption = null;
     if (passphrase != null) {

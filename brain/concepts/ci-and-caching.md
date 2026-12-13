@@ -66,9 +66,9 @@ labels say `arm64`.
   mirror; this section changes when agent A's PR lands
   ([Maven Central cache](../decisions/maven-central-cache.md)).
 - Until agent A's caching PR lands, only `main` saves caches (#27), one
-  row per cache family: linux and
-  macos, each saved by its x86_64 row, windows-x86_64 and
-  windows-aarch64. Each libgit2 native key is saved once per classifier.
+  row per cache family: linux and macos, each saved by its x86_64 row,
+  windows-x86_64 and windows-aarch64. Each libgit2 native key is saved
+  once per classifier.
   Elsewhere a job restores `main`'s nearest cache and fills the rest
   itself. This keeps the repository under GitHub's 10 GB cache quota and
   avoids bulk Central downloads.

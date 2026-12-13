@@ -1271,3 +1271,109 @@ Append-only. One entry per ingest, newest last.
   rebase refuses any local change, like git; `revert -n` keeps
   `REVERT_HEAD`, as git 2.43 does. [Git facade](decisions/git-facade.md)
   and the facade row follow.
+- Brain PR #149 merged as 15abde9. Its review's should-fixes: the
+  "Only `main` saves caches" bullet in
+  [CI and caching](concepts/ci-and-caching.md) is re-wrapped, and
+  [SSH through libssh2](decisions/ssh-libssh2.md) and
+  [full suite on main](decisions/full-suite-on-main.md) cite #110 and
+  #145 in their sources.
+- Manager-approved decisions for facade PR 3,
+  [#147](https://github.com/marvinformatics/libgit4j/pull/147) (open): an
+  empty cherry-pick or revert in a sequence stops with its own outcome,
+  EMPTY, keeping the state as git 2.43 does, with `skip()` as the way on
+  and `resume()` stopping again; `mv` refuses any destination beyond a
+  symbolic link with INVALID, a deliberate safety deviation from git
+  2.43, which moves the file out of the work tree, while a symlink counts
+  as a file (lstat), as in git. [Git facade](decisions/git-facade.md) and
+  the facade row follow.
+- More manager-approved decisions for #147: rebase drops commits whose
+  patch id is already upstream, as git does, through a new public
+  `Diff.patchId()` (git2-rs `patchid`); `MergeResult` carries `squash()`;
+  `mv` refuses overlapping sources up front, a deliberate deviation from
+  git 2.43, which fails part way; chained `-n` cherry-picks and reverts
+  are allowed, as git allows them. [Git facade](decisions/git-facade.md)
+  and the facade row follow.
+- More manager-approved decisions for #147: `abort()` aborts either a
+  cherry-pick or a revert sequence, as git 2.43 does, while `resume()`
+  and `skip()` refuse the other action's sequence with git's wording;
+  rebase stores its upstream in `.git/rebase-merge/libgit4j-upstream`,
+  so the patch-id filter survives a stop; libgit4j refuses to take over a
+  rebase the git CLI started, because libgit2 can't read git's rebase
+  state. [Git facade](decisions/git-facade.md) and the facade row follow.
+- Two more manager-approved deviations from git 2.43 for #147: `mv -f`
+  onto a hard link of the source removes the source, where git leaves it
+  on disk as untracked (rename(2) does nothing between hard links), with
+  the index as in git; a negative mainline in `sequencer/opts` is refused
+  with INVALID, where git accepts it.
+  [Git facade](decisions/git-facade.md) and the facade row follow.
+- Manager: #147 merged as 8ebca53, so facade PR 3 is done. #110 merged as
+  43870db, so SSH keys are done; its Main run turned windows-x86_64 red,
+  because SshIT's `@TempDir` cleanup failed while the test SSH server
+  hadn't waited for its `git upload-pack` processes. Agent A's #150 fixes
+  it and merges with admin bypass under the owner's "Fail, admin bypass".
+  #151 (agent B, open) adds approve and reject, with the manager's
+  decisions: they run only for helper-supplied credentials, approving
+  when the network call succeeds and rejecting on the server's refusal,
+  as the CLI does; `withConfigs` reaches the helper through
+  `GIT_CONFIG_COUNT` environment entries, not `-c`, so values stay off
+  the command line; `mv` `force()` sets replaced destinations aside and
+  restores them on failure. [Git facade](decisions/git-facade.md), the
+  facade, SSH keys, parity and faster-build rows follow.
+- Manager: #147's Main run 49094560604 (8ebca53) is also red, on both
+  Windows rows: the case-only rename IT fails with EXISTS/INDEX, likely
+  because `core.ignorecase` makes the index find `a.txt` for `A.txt`.
+  Agent B fixes it in its own PR, merged with admin bypass. `main` is
+  green again only once both #150 and that fix land. The facade row
+  follows.
+- Owner: "I can't merge it either". The "Protect main" ruleset had an
+  empty bypass list, so "Fail, admin bypass" couldn't work. Owner dialog:
+  "Admin bypass, PRs only (Recommended)": the repository admin role
+  (`RepositoryRole` id 5) is the ruleset's bypass actor in mode
+  `pull_request`, so an admin can merge a PR past a failing check but
+  nobody can push or force-push to `main`, and linear history and
+  squash-only stay enforced. The question said "only for main-fix PRs",
+  the manager's mistake: it left out the owner's macOS exception. Owner
+  dialog, asked which should stand: "Both cases (Recommended)": the
+  bypass is used for the PR that fixes a red `main` and for a PR whose
+  only failures are macOS jobs that never got a runner; only the bypass
+  mode is new. Done: #150 merged with it as 1b6cb2e. #152 is agent B's
+  fix for the Windows case-only `mv` failure, in review.
+  [Protect main](decisions/protect-main.md), the root AGENTS.md's ruleset
+  description, and the SSH keys, facade and faster-build rows follow.
+- Owner dialog on what 0.3.0 needs, among `rebase -i` in the Git facade,
+  the unbounded sideband buffer in `RemoteCallbacks` and libgit2
+  removing its working directory: "Both security fixes, not -i
+  (Recommended)". Both security follow-ups land before 0.3.0, beside the
+  musl builds and the generator PR; the facade's `rebase -i` waits for a
+  later release. Squash and fixup on the core API (#105) stay in.
+  [One big release](decisions/one-big-release.md),
+  [Git facade](decisions/git-facade.md) and the security, facade, 0.3.0
+  and "Still needed for 0.3.0" parts of the master plan follow.
+- Manager: #152 merged with admin bypass as fc97c12; its Main run is
+  being watched. Manager's decision: the site's aggregated Javadoc tracks
+  `main`, and each release's Javadoc stays on Central.
+  [Docs site](decisions/docs-site.md) and the Javadoc row follow.
+- Owner: "For now, let's no implement interactive support". Owner
+  dialog, asked what happens to #105's merged squash and fixup: "Keep
+  #105, nothing more (Recommended)". #105 stays and ships in 0.3.0; no
+  further interactive work (no facade `rebase -i`, no todo editing, no
+  reword or edit) until the owner says so. This narrows the earlier
+  "interactive rebase is in 0.3.0" decision rather than reversing it.
+  [One big release](decisions/one-big-release.md),
+  [Git facade](decisions/git-facade.md), [conflicts.md](conflicts.md)
+  under changed orders, and the master plan's interactive rebase,
+  facade, agent B, 0.3.0 and "Still needed for 0.3.0" parts follow.
+- Security follow-ups: libgit2 removing its working directory is worked
+  around in [#153](https://github.com/marvinformatics/libgit4j/pull/153),
+  open, which also caps the sideband line at 65516 characters (manager's
+  decisions, both in one PR).
+  Owner dialog, asked whether agent B's draft report should go to
+  libgit2's private security channel: "You send it privately
+  (Recommended)": the owner reads the draft and sends it under their own
+  name; agents send nothing; the report is pending. The brain keeps the
+  libgit2 mechanism out until the report is public.
+  [Upstream fixes](decisions/upstream-libgit2-fixes.md) and the two
+  security rows follow.
+- Manager: `main` is green again. Main run 49097899560 on fc97c12 (#152)
+  passed every row, Windows included. #151 merged as b28f610, so
+  credential approve and reject are done. The facade row follows.

@@ -17,12 +17,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
 
+  static final int PKT_LINE_PAYLOAD_LIMIT = 65516;
   private static final int UNAUTHORIZED = 401;
   private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
   private static final String WINHTTP_CERTIFICATE_DETAIL = "user cancelled certificate check";
@@ -44,6 +45,7 @@ final class RemoteCallbacks {
   private final FetchOptions options;
   private final String credentialUrl;
   private final StringBuilder remoteLine = new StringBuilder();
+  private boolean remoteLineContinues;
   private final List<String> rejectedReferences = new ArrayList<>();
   private final Map<String, Integer> credentialAttemptsByOrigin = new HashMap<>();
   private String sentUsername;
@@ -55,7 +57,7 @@ final class RemoteCallbacks {
   private String unansweredUrl;
   private boolean urlHasPassword;
   private List<SshKey> sshKeys;
-  private List<Path> sshKeysNeedingPassphrase = List.of();
+  private List<String> skippedSshKeys = List.of();
   private int sshKeyAttempts;
   private String sshUser;
   private String sshUnauthenticatedUrl;
@@ -201,7 +203,8 @@ final class RemoteCallbacks {
           ErrorCode.AUTH,
           ErrorClass.SSH,
           sshUserMismatchUrl + " names user '" + sshUser + "', but the credentials are for user '"
-              + options.username() + "'; the password was not sent",
+              + options.username() + "'; the password was not sent"
+              + (sshKeys == null ? "" : ", and it" + sshKeyFailure()),
           error);
     }
     if (sshUnauthenticatedUrl != null && result == git2().GIT_EAUTH()) {
@@ -242,17 +245,15 @@ final class RemoteCallbacks {
   }
 
   private String sshKeyFailure() {
-    String needingPassphrase = sshKeysNeedingPassphrase.stream()
-        .map(file -> file + " needs a passphrase")
-        .collect(Collectors.joining(", "));
+    String skipped = String.join(", ", skippedSshKeys);
     if (sshKeys.isEmpty()) {
-      return needingPassphrase.isEmpty()
+      return skipped.isEmpty()
           ? " asked for an SSH key, and there is no ssh-agent, ~/.ssh/id_ed25519 or ~/.ssh/id_ecdsa;"
               + " set FetchOptions.sshKey"
-          : " asked for an SSH key, and " + needingPassphrase + "; set FetchOptions.sshKey";
+          : " asked for an SSH key, and " + skipped + "; set FetchOptions.sshKey";
     }
     String rejected = " accepted none of " + sshKeys + " for user '" + sshUser + "'";
-    return needingPassphrase.isEmpty() ? rejected : rejected + "; " + needingPassphrase + "; set FetchOptions.sshKey";
+    return skipped.isEmpty() ? rejected : rejected + "; " + skipped + "; set FetchOptions.sshKey";
   }
 
   private static ErrorClass authErrorClass(String url) {
@@ -293,9 +294,9 @@ final class RemoteCallbacks {
                   System.getenv(),
                   Libgit4j.homeSearchPath().stream().filter(Files::isDirectory).findFirst(),
                   Files::isRegularFile,
-                  SshKey::isEncryptedFile);
+                  SshKey::inspectFile);
       sshKeys = defaults.keys();
-      sshKeysNeedingPassphrase = defaults.needingPassphrase();
+      skippedSshKeys = defaults.skipped();
     }
     sshUser = user;
     if (sshKeyAttempts >= sshKeys.size()) {
@@ -307,16 +308,16 @@ final class RemoteCallbacks {
     return key.newCredential(arena, credentialOut, user);
   }
 
-  record DefaultSshKeys(List<SshKey> keys, List<Path> needingPassphrase) {}
+  record DefaultSshKeys(List<SshKey> keys, List<String> skipped) {}
 
   static DefaultSshKeys defaultSshKeys(
       String osName,
       Map<String, String> env,
       Optional<Path> home,
       Predicate<Path> isFile,
-      Predicate<Path> isEncrypted) {
+      Function<Path, SshKey.KeyFile> inspect) {
     List<SshKey> keys = new ArrayList<>();
-    List<Path> needingPassphrase = new ArrayList<>();
+    List<String> skipped = new ArrayList<>();
     if (env.containsKey("SSH_AUTH_SOCK") || osName.startsWith("Windows")) {
       keys.add(SshKey.fromAgent());
     }
@@ -326,14 +327,15 @@ final class RemoteCallbacks {
         if (!isFile.test(key)) {
           continue;
         }
-        if (isEncrypted.test(key)) {
-          needingPassphrase.add(key);
-        } else {
-          keys.add(SshKey.fromFile(key));
+        switch (inspect.apply(key)) {
+          case USABLE -> keys.add(SshKey.fromFile(key));
+          case NEEDS_PASSPHRASE -> skipped.add(key + " needs a passphrase");
+          case RSA -> skipped.add(key + " is an RSA key, which is only used through FetchOptions.sshKey");
+          case UNUSABLE -> skipped.add(key + " is not a private key libssh2 can read");
         }
       }
     });
-    return new DefaultSshKeys(List.copyOf(keys), List.copyOf(needingPassphrase));
+    return new DefaultSshKeys(List.copyOf(keys), List.copyOf(skipped));
   }
 
   private int cancelIfInterrupted() {
@@ -367,25 +369,35 @@ final class RemoteCallbacks {
     }
   }
 
-  private int reportSidebandLines(MemorySegment text, int length, MemorySegment payload) {
+  int reportSidebandLines(MemorySegment text, int length, MemorySegment payload) {
     reachedServer = true;
     try {
       String chunk = new String(text.reinterpret(length).toArray(JAVA_BYTE), StandardCharsets.UTF_8);
       for (char c : chunk.toCharArray()) {
         if (c == '\n' || c == '\r') {
-          String line = remoteLine.toString().strip();
-          remoteLine.setLength(0);
-          if (!line.isEmpty()) {
-            runner.logRemoteMessageThrottlingProgress(line, c == '\r');
-          }
+          reportRemoteLine(c == '\r');
         } else {
           remoteLine.append(c);
+          if (remoteLine.length() == PKT_LINE_PAYLOAD_LIMIT) {
+            runner.logRemoteMessageThrottlingProgress(remoteLine.toString(), false);
+            remoteLine.setLength(0);
+            remoteLineContinues = true;
+          }
         }
       }
       return cancelIfInterrupted();
     } catch (Throwable e) {
       failure = e;
       return git2().GIT_EUSER();
+    }
+  }
+
+  private void reportRemoteLine(boolean isProgressLine) {
+    String line = remoteLineContinues ? remoteLine.toString().stripTrailing() : remoteLine.toString().strip();
+    remoteLine.setLength(0);
+    remoteLineContinues = false;
+    if (!line.isEmpty()) {
+      runner.logRemoteMessageThrottlingProgress(line, isProgressLine);
     }
   }
 
@@ -447,6 +459,9 @@ final class RemoteCallbacks {
           && !userFromUrl.equals(options.username())) {
         sshUserMismatchUrl = Urls.redact(challengeUrl);
         sshUser = userFromUrl;
+        if ((allowedCredentialTypes & sshKeyTypes) != 0) {
+          return nextSshKey(credentialOut, challengeUrl, userFromUrl);
+        }
         return git2().GIT_EAUTH();
       }
       if (options.username() == null) {

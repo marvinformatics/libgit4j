@@ -128,35 +128,67 @@ then, with admin bypass, once its review approves it and its own rows pass.
 Each job that runs Maven fills its own caches through
 `.github/actions/setup-build` as its first step, then builds with `-o`; no
 job waits for another runner to warm a cache. A macOS runner queue therefore
-delays only the macOS rows, once. The action restores three caches: the JDK
-setup-java installs, keyed by distribution, `.java-version`, OS and
-architecture; the Maven wrapper distribution, keyed by
-`maven-wrapper.properties`; and the Maven repository, keyed by every
-`pom.xml`, `.mvn/maven.config`, `.mvn/settings.xml`, the wrapper properties
-and the action itself. When all three hit, as on most pull requests, the job
-downloads nothing.
+delays only the macOS rows, once. The action restores up to four caches:
+- the JDK setup-java installs, keyed by distribution, `.java-version`, OS and
+  architecture;
+- the Maven wrapper distribution, keyed by `maven-wrapper.properties`;
+- the Maven repository, one cache that every row on every OS shares;
+- jextract, for the jobs that build the libgit2 module.
+
+The Maven repository cache is keyed by:
+- every `pom.xml`;
+- `.mvn/maven.config` and `.mvn/settings.xml`, whose resolver settings and
+  repositories change what is downloaded;
+- the wrapper properties, as a new Maven brings new default plugin versions;
+- the action itself, whose fill steps decide what the repository holds.
+
+When all of them hit, as on most pull requests, the job downloads nothing.
+
+The repository lives in `.m2-repository` in the workspace (git ignores it),
+and `~/.m2/repository` links to it (a junction on Windows). actions/cache
+stores paths relative to the workspace and saves none outside it, so the cache
+holds the same `.m2-repository` on Linux, macOS and Windows. On a Windows
+runner the workspace and the home directory sit on different drives, so
+`~/.m2` itself could not be shared. The key hashes the files' git blob ids
+rather than their checked-out bytes, because Windows checks text out with CRLF
+and `hashFiles` would give Windows a key of its own. The cache is saved and restored with
+`enableCrossOsArchive`, and its contents are plain jars and POMs. jextract,
+which differs by OS and architecture, has its own small cache, keyed by its
+pinned version and the runner's OS and architecture. Only the libgit2 module's
+jobs and the rows that test a new libgit4j-libgit2 restore it.
 
 When a change misses the repository cache, for example any `pom.xml` edit,
-the action restores the newest saved repository of its family
-(`restore-keys`), so only what changed since comes from Maven Central:
-usually nothing. It then fills the rest with the go-offline plugin, with the
+the action restores the newest saved repository (`restore-keys`), so only
+what changed since comes from Maven Central: usually nothing. It then fills
+the rest with the go-offline plugin, with the
 `dev` and `release` profiles, plus an `install` that runs one unit test and
 one integration test, so the test plugins resolve too. That fill step is the
 only place a build talks to Maven Central, through the resolver's own
 429 and `Retry-After` handling, with the ten retries `.mvn/maven.config` sets;
-every build after it runs offline.
+every build after it runs offline. It is also the one step that logs each
+download, so a job's log shows what it fetched from Central. Maven 4 hides
+transfers when it detects CI, so the fill runs with `--force-interactive`,
+the only switch that brings them back.
 
-Only pushes to `main` save caches. The wrapper and repository are saved by
-one job per key, so no two jobs race to save them: the x86_64 row of each OS
-saves its family's (the Linux and macOS families also serve the aarch64
-rows). The JDK is saved by every `main` job whose key missed, since its key
-is the runner's own OS and architecture; jobs on the same kind of runner may
-try to save the same JDK key, and only the first save is kept. Pull requests and releases only restore
-`main`'s, so per-branch copies, such as a 750 MB macOS JDK per pull request,
-never push the repository past its cache quota and evict the entries `main`
-needs. The project's own SNAPSHOTs, except a published libgit4j-libgit2
-snapshot, are dropped before saving. A row testing a libgit4j-libgit2 that
-this run assembled never saves, as the cache must hold only published files.
+Any job that missed the Maven repository key and filled it saves it, on a
+pull request or on `main`. No job waits for another: the first to finish
+saves, and a job that finds the key already saved leaves it with a notice.
+Two jobs that finish together both try, and the second gets "Unable to
+reserve cache", which actions/cache logs as information, not a failure.
+GitHub scopes a pull request's caches to that pull request, so its later
+runs reuse what it saved, while other pull requests see only `main`'s. The
+JDK and the wrapper stay per runner and are saved only on `main`, by any
+job whose key missed, so per-branch copies, such as a 750 MB macOS JDK per
+pull request, never fill the quota. jextract is saved by whichever job
+missed it. Release and copy runs restore but never save. Once main's
+repository key is saved, Main's `prune-caches` job, which runs after the build
+and is the only job with `actions: write`, deletes the other
+`maven-repository-` keys on `main`, which nothing restores any more, so stale
+copies never fill the quota. Main runs one at a time, so two prunes never
+race. The project's own SNAPSHOTs, except a published libgit4j-libgit2
+snapshot, are dropped before saving. A job testing or deploying a
+libgit4j-libgit2 that this run assembled never saves, as the cache must hold
+only published files.
 The jobs that build the api and lfs snapshots on `main` and the release jars
 run the same action, so they build offline too, normally from the cache
 `main`'s rows saved. The `ci` job needs every test row, and is the one
@@ -174,17 +206,15 @@ acts only on a job that matches all of the following:
 A test failure always ran on a runner, so it never matches.
 
 Builds of libgit4j-libgit2 get the same treatment with the action's
-`module: libgit2`. Each native job fills and, on `main`, saves its own cache,
-since the pinned jextract download differs by OS and architecture. Its fill
-runs the go-offline plugin and `-Plibgit2,release install
--Dlibgit2.native.skip` with `NativeLibraryTest` only, which needs no native
-library, and drops the project's own artifacts before saving. The native jobs
-and the assemble job then run Maven with `-o`. The api fill also downloads
-the jextract of every test row its cache serves (`-Plibgit2 -pl libgit2 initialize`). It picks
-each OS profile explicitly, because the linux cache also serves linux-aarch64
-and the macos cache also serves macos-aarch64. That lets the test rows of a new
-libgit4j-libgit2 version run the binding tests against the assembled jar
-offline.
+`module: libgit2`. Those jobs restore the shared repository and their
+runner's jextract, but never save the repository, as they build only the
+libgit2 module. Every run, they top it up with the go-offline plugin and
+`-Plibgit2,release install -Dlibgit2.native.skip` with `NativeLibraryTest`
+only, which needs no native library. Online, that fetches just what the
+libgit2 module needs beyond the api's repository. The native jobs and the
+assemble job then run Maven with `-o`. The test rows of a new
+libgit4j-libgit2 version restore their jextract too, so the binding tests
+against the assembled jar run offline.
 
 ## Packaging and loading
 

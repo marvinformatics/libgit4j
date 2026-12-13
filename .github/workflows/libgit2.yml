@@ -143,7 +143,11 @@ jobs:
               fi
               echo "${imports}"
               extra="$(while read -r dll; do
-                [[ "${dll,,}" == api-ms-win-* || -f "/c/Windows/System32/${dll}" ]] || echo "${dll}"
+                case "${dll,,}" in
+                  vcruntime* | msvcp* | concrt*) echo "${dll}" ;;
+                  api-ms-win-*) ;;
+                  *) [[ -f "/c/Windows/System32/${dll}" ]] || echo "${dll}" ;;
+                esac
               done <<<"${imports}")"
               ;;
           esac
@@ -158,7 +162,6 @@ jobs:
           platform: host-${{ matrix.classifier }}
           mvnw: ${{ matrix.mvnw }}
           jdk: ${{ matrix.jdk || 'temurin' }}
-          save: true
 
       - name: Generate the ${{ matrix.os }} bindings and test them against this libgit2
         run: ${{ matrix.mvnw }} -B -ntp -o -Plibgit2 -pl libgit2 verify -Dlibgit2.native.skip
