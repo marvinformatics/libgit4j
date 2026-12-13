@@ -164,7 +164,7 @@ cut, to refine as each area is wrapped.
 | Stash, worktrees, the rest of notes | 27 | stash (notes done in #26) | in progress (stash done in #46; stashing untracked files of some paths only is not supported) |
 | Attributes, ignore, filters, mailmap | 31 | none listed | planned |
 | Repository details (discover, state, namespaces, hashing files) | 32 | none listed | planned |
-| Credential callbacks, SSH keys, certificate checks, proxy | 12 | SSH transport and keys | done in #110 |
+| Credential callbacks, SSH keys, certificate checks, proxy | 12 | SSH transport and keys | in progress (SSH keys done in #110) |
 | Messages, email, signatures, tree builder, rev-parse, tracing, errors, options, arrays | 28 | signed commits, amend | in progress (amend done in #95) |
 | libgit2's deprecated aliases (`deprecated.h`, 67) | | | won't do; the filter's interim use ends before 0.3.0 (see below) |
 

@@ -4,7 +4,6 @@ title: libgit2 bugs are fixed upstream, never patched locally
 updated: 2026-12-13
 sources:
   - owner 2026-12-12 "Why pushing sha 256 can't be done?"
-  - owner dialog 2026-12-13 "You send it privately (Recommended)"
   - owner dialog 2026-12-12 "Upstream only, wait"
   - owner 2026-12-12 "Five 5 prs on libgit2.... Damn"
   - owner dialogs 2026-12-12 "Can we group them?" and "Two PRs, go"
@@ -13,6 +12,7 @@ sources:
   - https://github.com/libgit2/libgit2/pull/7570 (closed into 7569)
   - https://github.com/libgit2/libgit2/pull/7571 (closed into 7568)
   - https://github.com/libgit2/libgit2/pull/7572 (closed into 7568)
+  - owner dialog 2026-12-13 "You send it privately (Recommended)"
 ---
 
 # libgit2 bugs are fixed upstream, never patched locally

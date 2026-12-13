@@ -4,15 +4,15 @@ title: 0.1.0, 0.2.0 from main as it stood, then JGit parity as one big 0.3.0
 updated: 2026-12-13
 sources:
   - owner dialog 2026-12-10 "v0.1.0 after #15"
-  - owner dialog 2026-12-13 "Both security fixes, not -i (Recommended)"
-  - owner 2026-12-13 "For now, let's no implement interactive support"
-  - owner dialog 2026-12-13 "Keep #105, nothing more (Recommended)"
   - owner dialog 2026-12-11 "One big release"
   - owner dialog 2026-12-11 "Release 0.2.0 now (Recommended)"
   - owner dialog 2026-12-12 "After the next PR (Recommended)"
   - owner dialog 2026-12-12 "Full JGit parity first (Recommended)"
   - https://github.com/marvinformatics/libgit4j/pull/20
   - https://github.com/marvinformatics/libgit4j/pull/29
+  - owner dialog 2026-12-13 "Both security fixes, not -i (Recommended)"
+  - owner 2026-12-13 "For now, let's no implement interactive support"
+  - owner dialog 2026-12-13 "Keep #105, nothing more (Recommended)"
 ---
 
 # 0.1.0, 0.2.0 from main as it stood, then JGit parity as one big 0.3.0

@@ -1336,8 +1336,8 @@ Append-only. One entry per ingest, newest last.
   dialog, asked which should stand: "Both cases (Recommended)": the
   bypass is used for the PR that fixes a red `main` and for a PR whose
   only failures are macOS jobs that never got a runner; only the bypass
-  mode is new. Done: #150 merged with it as 1b6cb2e. #152 is agent B's fix for the Windows
-  case-only `mv` failure, in review.
+  mode is new. Done: #150 merged with it as 1b6cb2e. #152 is agent B's
+  fix for the Windows case-only `mv` failure, in review.
   [Protect main](decisions/protect-main.md), the root AGENTS.md's ruleset
   description, and the SSH keys, facade and faster-build rows follow.
 - Owner dialog on what 0.3.0 needs, among `rebase -i` in the Git facade,
