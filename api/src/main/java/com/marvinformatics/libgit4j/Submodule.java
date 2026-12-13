@@ -373,10 +373,12 @@ public final class Submodule {
       String credentialUrl) {
     Oid recorded = Native.toOidOrNull(git2().git_submodule_head_id(submodule));
     boolean fetchRecordedCommitFirst = options.depth() > 0 && recorded != null;
+    boolean cloning = git2().git_submodule_wd_id(submodule).equals(MemorySegment.NULL);
+    if (cloning) {
+      initialize(submodule, workTree, gitdir).close();
+    }
     if (fetchRecordedCommitFirst) {
-      boolean cloning = git2().git_submodule_wd_id(submodule).equals(MemorySegment.NULL);
-      try (Repository submoduleRepository =
-          cloning ? initialize(submodule, workTree, gitdir) : open(submodule)) {
+      try (Repository submoduleRepository = open(submodule)) {
         if (!contains(submoduleRepository, recorded)) {
           try (Remote origin = submoduleRepository.findRemote("origin")) {
             if (cloning) {
@@ -392,6 +394,18 @@ public final class Submodule {
           }
         }
       }
+    } else if (cloning) {
+      NetworkCall.run(
+          options,
+          runner,
+          credentialUrl,
+          (arena, callbacks) -> {
+            MemorySegment cloneOptions = updateOptions(arena, callbacks);
+            git2()
+                .git_checkout_options$checkout_strategy(
+                    git2().git_submodule_update_options$checkout_opts(cloneOptions), git2().GIT_CHECKOUT_NONE());
+            return git2().git_submodule_clone(MemorySegment.NULL, submodule, cloneOptions);
+          });
     }
     NetworkCall.run(
         options,

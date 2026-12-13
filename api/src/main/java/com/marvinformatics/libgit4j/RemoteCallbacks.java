@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
 
+  static final int LONGEST_REMOTE_LINE = 65516;
   private static final int UNAUTHORIZED = 401;
   private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
   private static final String WINHTTP_CERTIFICATE_DETAIL = "user cancelled certificate check";
@@ -359,25 +360,32 @@ final class RemoteCallbacks {
     }
   }
 
-  private int reportSidebandLines(MemorySegment text, int length, MemorySegment payload) {
+  int reportSidebandLines(MemorySegment text, int length, MemorySegment payload) {
     reachedServer = true;
     try {
       String chunk = new String(text.reinterpret(length).toArray(JAVA_BYTE), StandardCharsets.UTF_8);
       for (char c : chunk.toCharArray()) {
         if (c == '\n' || c == '\r') {
-          String line = remoteLine.toString().strip();
-          remoteLine.setLength(0);
-          if (!line.isEmpty()) {
-            runner.logRemoteMessageThrottlingProgress(line, c == '\r');
-          }
+          reportRemoteLine(c == '\r');
         } else {
           remoteLine.append(c);
+          if (remoteLine.length() == LONGEST_REMOTE_LINE) {
+            reportRemoteLine(false);
+          }
         }
       }
       return cancelIfInterrupted();
     } catch (Throwable e) {
       failure = e;
       return git2().GIT_EUSER();
+    }
+  }
+
+  private void reportRemoteLine(boolean isProgressLine) {
+    String line = remoteLine.toString().strip();
+    remoteLine.setLength(0);
+    if (!line.isEmpty()) {
+      runner.logRemoteMessageThrottlingProgress(line, isProgressLine);
     }
   }
 
