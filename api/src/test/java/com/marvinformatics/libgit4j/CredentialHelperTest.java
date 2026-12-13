@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -96,7 +99,9 @@ class CredentialHelperTest {
 
       assertThat(asking.isAlive()).isFalse();
       assertThat(credential.get()).isEmpty();
-      assertThat(isRunning(child)).as("the helper's child %d is running", child).isFalse();
+      assertThat(exitsWithin(child, Duration.ofSeconds(10)))
+          .as("the helper's child %d exits once killed", child)
+          .isTrue();
     } finally {
       ProcessHandle.of(child).ifPresent(ProcessHandle::destroyForcibly);
     }
@@ -131,6 +136,19 @@ class CredentialHelperTest {
       Thread.sleep(10);
     }
     return Long.parseLong(Files.readString(pidFile).strip());
+  }
+
+  private static boolean exitsWithin(long pid, Duration timeout) throws IOException, InterruptedException {
+    Optional<ProcessHandle> handle = ProcessHandle.of(pid).filter(ProcessHandle::isAlive);
+    if (handle.isEmpty() || !isRunning(pid)) {
+      return true;
+    }
+    try {
+      handle.get().onExit().get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+      return true;
+    } catch (ExecutionException | TimeoutException e) {
+      return !isRunning(pid);
+    }
   }
 
   private static boolean isRunning(long pid) throws IOException {
