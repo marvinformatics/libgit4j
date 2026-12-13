@@ -71,9 +71,7 @@ labels say `arm64`.
   the first api job to finish filling it saves it, on pull requests and
   `main` pushes only. libgit2 jobs, `libgit2-snapshot`, `publish.yml`
   (#158) and a job holding an unpublished libgit4j-libgit2 never save
-  it. No job waits for another. The owner has since chosen one fill job
-  on a miss, the other rows waiting for it; agent C implements it, and
-  this bullet changes when it lands
+  it. No job waits for another
   ([Maven Central cache](../decisions/maven-central-cache.md)).
 - jextract has its own per-OS cache, restored by the libgit2 jobs and,
   while libgit4j-libgit2 is unpublished, by the api rows too (manager's

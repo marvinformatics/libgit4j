@@ -1529,3 +1529,5 @@ Append-only. One entry per ingest, newest last.
   the owner's `v0.3.0`. [Snapshot phase](decisions/snapshot-phase.md),
   [one big release](decisions/one-big-release.md),
   [conflicts.md](conflicts.md) and the master plan follow.
+- Manager: #159 merged as 73e2475; the stash test compares with the CLI
+  on SHA-1 only. The stash row follows.

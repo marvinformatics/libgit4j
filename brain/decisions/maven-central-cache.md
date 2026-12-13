@@ -112,10 +112,10 @@ it, then build offline."
   in that design the Maven wrapper's distribution download is cached
   and filled the same way as the Maven repository, so no row downloads
   it on a hit (manager's reading).
-- **Any build that misses saves it.** This replaces AGENTS.md's "Only
-  `main` saves caches"; the question named that rule, so it is the
-  owner's informed change. GitHub scopes a cache saved from a PR to that
-  PR, so other PRs see only `main`'s.
+- **The fill job saves it on a miss**, on pull requests and `main`
+  alike (Q6). This replaces AGENTS.md's "Only `main` saves caches"; Q1
+  named that rule, so it is the owner's informed change. GitHub scopes a
+  cache saved from a PR to that PR, so other PRs see only `main`'s.
 - **Cross-OS constraints:** the cache is saved and restored with
   `enableCrossOsArchive`, and the Maven repository sits at a
   workspace-relative path, because Windows' `~/.m2` is on another drive
