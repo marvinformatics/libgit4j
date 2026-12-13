@@ -19,9 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * A submodule update whose clone fails cleans up only under the superproject, never the directory
- * of the same relative path under the process's current directory, which libgit2's own clean-up
- * resolves the submodule path against.
+ * A submodule update whose first clone fails only cleans up inside the superproject.
  */
 class SubmoduleUpdateFailureIT {
 
@@ -29,9 +27,8 @@ class SubmoduleUpdateFailureIT {
 
   @ParameterizedTest
   @CsvSource({"0, ''", "0, /a/b", "1, ''", "1, /a/b"})
-  void leavesTheSamePathUnderTheCurrentDirectoryAloneWhenTheCloneFails(int depth, String nested)
-      throws IOException {
-    String top = "target/libgit4j-cwd-" + UUID.randomUUID();
+  void onlyCleansUpInsideTheSuperprojectWhenTheFirstCloneFails(int depth, String nested) throws IOException {
+    String top = "target/libgit4j-outside-" + UUID.randomUUID();
     String path = top + nested;
     Path lib = scratch.resolve("lib");
     git(scratch, "init", "-q", "-b", "main", lib.toString());
@@ -43,8 +40,8 @@ class SubmoduleUpdateFailureIT {
     Path clone = scratch.resolve("clone");
     git(scratch, "clone", "-q", superproject.toString(), clone.toString());
     deleteRecursively(lib);
-    Path sameRelativePath = Files.createDirectories(Path.of("").toAbsolutePath().resolve(path));
-    Path precious = Files.writeString(sameRelativePath.resolve("precious.txt"), "keep me\n");
+    Path outside = Files.createDirectories(Path.of("").toAbsolutePath().resolve(path));
+    Path precious = Files.writeString(outside.resolve("precious.txt"), "keep me\n");
 
     try (Repository repository = Repository.open(clone)) {
       Submodule submodule = repository.submodules().getFirst();
