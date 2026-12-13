@@ -60,8 +60,8 @@
     <argLine>--enable-native-access=ALL-UNNAMED</argLine>
 
     <libgit2.version>2.0.0-rc.1</libgit2.version>
-    <libgit2.build>5-SNAPSHOT</libgit2.build>
-    <libgit4j-libgit2.version>2.0.0-rc.1-5-SNAPSHOT</libgit4j-libgit2.version>
+    <libgit2.build>6-SNAPSHOT</libgit2.build>
+    <libgit4j-libgit2.version>2.0.0-rc.1-6-SNAPSHOT</libgit4j-libgit2.version>
 
     <feign.version>13.19</feign.version>
     <gson.version>2.15.0</gson.version>

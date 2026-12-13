@@ -48,6 +48,33 @@ class NativeLibraryTest {
   }
 
   @ParameterizedTest
+  @CsvSource({
+    "linux, false, amd64, linux-x86_64",
+    "linux, true, amd64, linux-musl-x86_64",
+    "linux, true, aarch64, linux-musl-aarch64",
+    "macos, false, aarch64, macos-aarch64"
+  })
+  void namesThePlatformWithItsLibc(String os, boolean musl, String osArch, String expected) {
+    assertThat(NativeLibrary.platform(os, musl, osArch)).isEqualTo(expected);
+  }
+
+  @Test
+  void detectsMuslFromTheLoaderMappedIntoTheProcess(@TempDir Path directory) throws IOException {
+    Path alpine = Files.writeString(directory.resolve("alpine"), """
+        7f1c2a000000-7f1c2a014000 r--p 00000000 08:01 1234 /lib/ld-musl-x86_64.so.1
+        7ffd1e5f3000-7ffd1e614000 rw-p 00000000 00:00 0 [stack]
+        """);
+    Path glibc = Files.writeString(directory.resolve("glibc"), """
+        7f6c4e200000-7f6c4e228000 r--p 00000000 08:01 5678 /usr/lib/x86_64-linux-gnu/libc.so.6
+        7f6c4e400000-7f6c4e402000 r--p 00000000 08:01 5679 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+        """);
+
+    assertThat(NativeLibrary.isMusl(alpine)).isTrue();
+    assertThat(NativeLibrary.isMusl(glibc)).isFalse();
+    assertThat(NativeLibrary.isMusl(directory.resolve("missing"))).isFalse();
+  }
+
+  @ParameterizedTest
   @CsvSource({"x86", "arm", "ppc64le", "s390x", "riscv64"})
   void rejectsUnsupportedArch(String osArch) {
     assertThatThrownBy(() -> NativeLibrary.arch(osArch))

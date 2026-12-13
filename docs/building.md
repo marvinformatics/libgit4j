@@ -114,7 +114,7 @@ run; see [Secrets](#secrets):
    default. It acts only on branches of this repository, which get the bot
    secrets; fork pull requests get no secrets and are skipped.
 2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
-   which builds libgit2 and its bindings on all six platforms once, tests
+   which builds libgit2 and its bindings on all eight platforms once, tests
    them and assembles one jar. Two independent jobs publish exactly that jar,
    one to Maven Central and one to GitHub Packages, each only where the
    version is missing. Once either registry has the version, the other one and
@@ -141,8 +141,9 @@ re-running it.
 
 One jar, no classifiers, holds:
 
-- libgit2 for `linux-x86_64`, `linux-aarch64`, `macos-x86_64`,
-  `macos-aarch64`, `windows-x86_64` and `windows-aarch64`;
+- libgit2 for `linux-x86_64`, `linux-aarch64`, `linux-musl-x86_64`,
+  `linux-musl-aarch64`, `macos-x86_64`, `macos-aarch64`, `windows-x86_64` and
+  `windows-aarch64`;
 - the jextract bindings generated on each OS family, in
   `com.marvinformatics.libgit4j.internal.ffi.linux`, `.macos` and `.windows`;
 - `Git2`, the OS-neutral interface the api calls, and `Git2Loader`, which
@@ -171,8 +172,18 @@ The profile runs `libgit2/build.sh` for the host, generates the host OS
 family's bindings and runs the binding tests. Add `-Dlibgit2.native.skip` to
 reuse the libraries already in `libgit2/build/<os>-<arch>`. Linux builds run
 in Docker, in the manylinux_2_28 image of the Python packaging project (glibc
-2.28), pinned by digest so Dependabot updates it. macOS and Windows build with
-the host toolchain, and use SecureTransport and WinHTTP for HTTPS.
+2.28), pinned by digest so Dependabot updates it. `libgit2/build.sh
+linux-musl-x86_64` (or `-aarch64`) builds for musl libc, as Alpine uses, in
+the same project's musllinux_1_2 image. macOS and Windows build with the host
+toolchain, and use SecureTransport and WinHTTP for HTTPS.
+
+On Linux, `Git2Loader` picks the musl library when the process has musl's
+dynamic loader mapped (`/ld-musl-` in `/proc/self/maps`), and the glibc one
+otherwise. glibc and musl share the Linux bindings: jextract output depends on
+the OS and its type sizes, which are the same. musl builds are tested on
+GitHub's Ubuntu runners inside an Alpine image, `.github/alpine/Dockerfile`,
+Temurin's pinned JDK 25 image plus git and ssh-keygen at pinned versions,
+through `.github/scripts/on-alpine.sh`.
 
 On every platform, SSH goes through libssh2, built statically with OpenSSL as
 its crypto backend. OpenSSL is also built statically, and on Linux it serves
@@ -196,16 +207,16 @@ configuration.
 Negotiate (Kerberos) authentication uses GSS.framework on macOS, and SSPI and
 WinHTTP's own on Windows. It is off on Linux, where it would need the system's
 GSSAPI library. The CI `native` job fails if libgit2 links anything beyond the
-system's base libraries: libc, libpthread, libdl and librt on Linux, `/usr/lib`
-and the system frameworks on macOS, and on Windows the `api-ms-win-*` API sets
-and DLLs in `C:\Windows\System32`, except the Visual C++ runtime
-(`vcruntime*`, `msvcp*`, `concrt*`), which a runner may have installed there
-but a user's machine may not. The
-license texts of OpenSSL (`OPENSSL-LICENSE.txt`) and libssh2
+system's base libraries: libc (glibc's or musl's), libpthread, libdl, librt,
+libm and the dynamic loader on Linux, `/usr/lib` and the system frameworks on
+macOS, and on Windows the `api-ms-win-*` API sets and DLLs in
+`C:\Windows\System32`, except the Visual C++ runtime (`vcruntime*`, `msvcp*`,
+`concrt*`), which a runner may have installed there but a user's machine may
+not. The license texts of OpenSSL (`OPENSSL-LICENSE.txt`) and libssh2
 (`LIBSSH2-COPYING`) ship next to each library.
 
 A local build holds only the host's platform and OS family; CI assembles the
-jar with all six platforms and all three OS families.
+jar with all eight platforms and all three OS families.
 
 CI builds libgit4j-libgit2 from source whenever its version has no
 `libgit2-v<version>` GitHub release. `main` creates that release only after
@@ -217,7 +228,7 @@ from the `native-*` and `bindings-*` artifacts of a CI run, for example after
 
 ## Binding tests
 
-`mvnw test` with `-Plibgit2` runs, on each of the six CI runners:
+`mvnw test` with `-Plibgit2` runs, on each of the eight CI platforms:
 
 - `BindingsCoverageTest`: every function, struct, typedef, union and constant
   that libgit2's headers declare, `git2.h` and every `git2/sys/*.h` as
@@ -239,7 +250,7 @@ from the `native-*` and `bindings-*` artifacts of a CI run, for example after
   and every bound function resolves to a symbol and a downcall handle.
 
 The runners first run these tests on the bindings they generate. Once the jar
-is assembled, each of the six runners runs them again against the classes and
+is assembled, each of the eight platforms runs them again against the classes and
 libraries inside the jar, the ones that ship, with
 `.github/scripts/test-libgit2-jar.sh <jar> <mvnw>`.
 

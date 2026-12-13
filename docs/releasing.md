@@ -103,13 +103,15 @@ GitHub's runners share addresses, so CI asks Central only what it must:
   `deploy:deploy-file` goes online only to upload. Each job's cache-fill step
   reaches Central only when the saved dependency cache misses: it restores
   the nearest saved repository and fetches the difference.
-- A 429 is not a failure yet. Every request to Central or GitHub Packages goes
-  through `registry_curl` (`.github/scripts/registry-curl.sh`), curl with
-  `--retry 8 --retry-max-time 300`. curl treats 429, 408 and 5xx as
+- A 429 is not a failure yet. Every request to Central or GitHub Packages but
+  one goes through `registry_curl` (`.github/scripts/registry-curl.sh`),
+  curl with `--retry 8 --retry-max-time 300`. curl treats 429, 408 and 5xx as
   transient: it waits what the answer's `Retry-After` asks, else 1, 2, 4...
   seconds, and gives up on a request after five minutes, or at once when
   `Retry-After` asks for longer. Only then does the job fail, naming the
-  status. During builds Maven's resolver retries 429 and 503 too: it waits
+  status. The one exception is the bundle upload to Central, which is never
+  retried: a retry after an upload that reached Central would create a second
+  deployment. During builds Maven's resolver retries 429 and 503 too: it waits
   what `Retry-After` asks, else 5, 10, 15... seconds, and gives up at once
   when `Retry-After` asks for more than five minutes. `.mvn/maven.config`
   raises its retries from 3 to 10

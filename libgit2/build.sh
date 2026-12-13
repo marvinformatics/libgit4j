@@ -33,20 +33,24 @@ libssh2_options=(
 )
 
 usage() {
-  echo "usage: $0 [linux/amd64|linux/arm64]" >&2
-  echo "  without a platform, builds for the host: Linux in a manylinux container, macOS and Windows with the host toolchain" >&2
+  echo "usage: $0 [linux-x86_64|linux-aarch64|linux-musl-x86_64|linux-musl-aarch64]" >&2
+  echo "  without a classifier, builds for the host: Linux in a manylinux container, macOS and Windows with the" >&2
+  echo "  host toolchain; the linux-musl classifiers build in a musllinux container" >&2
   exit 2
 }
 
 build_linux() {
-  local platform="$1" classifier
-  case "${platform}" in
-    linux/amd64) classifier=linux-x86_64 ;;
-    linux/arm64) classifier=linux-aarch64 ;;
+  local classifier="$1" platform libc=gnu
+  case "${classifier}" in
+    linux-x86_64) platform=linux/amd64 ;;
+    linux-aarch64) platform=linux/arm64 ;;
+    linux-musl-x86_64) platform=linux/amd64 libc=musl ;;
+    linux-musl-aarch64) platform=linux/arm64 libc=musl ;;
     *) usage ;;
   esac
   docker buildx build \
     --platform "${platform}" \
+    --build-arg "LIBC=${libc}" \
     --progress plain \
     --output "type=local,dest=${module_dir}/build/${classifier}" \
     "${module_dir}"
@@ -195,8 +199,8 @@ fi
 case "$(uname -s)" in
   Linux)
     case "$(uname -m)" in
-      x86_64) build_linux linux/amd64 ;;
-      aarch64) build_linux linux/arm64 ;;
+      x86_64) build_linux linux-x86_64 ;;
+      aarch64) build_linux linux-aarch64 ;;
       *) usage ;;
     esac
     ;;
