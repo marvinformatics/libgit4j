@@ -40,7 +40,7 @@ final class SshGitServer implements AutoCloseable {
 
   static final String USER = "git";
 
-  private static final Duration WINDOWS_HANDLE_RELEASE_GRACE =Duration.ofSeconds(1);
+  private static final Duration WINDOWS_HANDLE_RELEASE_GRACE = Duration.ofSeconds(1);
   private static final Pattern GIT_COMMAND = Pattern.compile("git[- ](upload-pack|receive-pack) '/?([^'/][^']*)'");
 
   private final Path root;
