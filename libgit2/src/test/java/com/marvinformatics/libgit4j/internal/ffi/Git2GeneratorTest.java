@@ -35,11 +35,11 @@ class Git2GeneratorTest {
 
   @Test
   void aLinuxOnlyBuildAndABuildOfBothFamiliesHaveTheSameGit2() throws IOException, InterruptedException {
-    String linuxOnly = Files.readString(generate("linux").resolve("Git2.java"));
+    Path linuxOnly = generate("linux");
     String both = Files.readString(generate("linux", "macos").resolve("Git2.java"));
 
-    assertThat(linuxOnly).contains(INVOKE).isEqualTo(both);
-    assertThat(generate("linux").resolve("linux/Git2Impl.java"))
+    assertThat(Files.readString(linuxOnly.resolve("Git2.java"))).contains(INVOKE).isEqualTo(both);
+    assertThat(linuxOnly.resolve("linux/Git2Impl.java"))
         .content()
         .contains("return git_refdb_backend.init.invoke(funcPtr, _x0, _x1, _x2, _x3);");
   }

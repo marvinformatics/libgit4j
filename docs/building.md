@@ -179,11 +179,11 @@ toolchain, and use SecureTransport and WinHTTP for HTTPS.
 
 On Linux, `Git2Loader` picks the musl library when the process has musl's
 dynamic loader or libc mapped (`/ld-musl-` or `/libc.musl-` in
-`/proc/self/maps`), and the glibc one otherwise. glibc and musl share the Linux bindings: jextract output depends on
-the OS and its type sizes, which are the same. musl builds are tested on
-GitHub's Ubuntu runners inside an Alpine image, `.github/alpine/Dockerfile`,
-Temurin's pinned JDK 25 image plus git and ssh-keygen at pinned versions,
-through `.github/scripts/on-alpine.sh`.
+`/proc/self/maps`), and the glibc one otherwise. glibc and musl share the
+Linux bindings: jextract output depends on the OS and its type sizes, which
+are the same. musl builds are tested on GitHub's Ubuntu runners inside an
+Alpine image, `.github/alpine/Dockerfile`, Temurin's pinned JDK 25 image plus
+git and ssh-keygen at pinned versions, through `.github/scripts/on-alpine.sh`.
 
 On every platform, SSH goes through libssh2, built statically with OpenSSL as
 its crypto backend. OpenSSL is also built statically, and on Linux it serves

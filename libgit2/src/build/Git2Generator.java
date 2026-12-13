@@ -241,7 +241,7 @@ public final class Git2Generator {
     String nested = null;
     String field = null;
     Matcher cSignature = null;
-    List<String> fieldCParams = List.of();
+    Optional<List<String>> fieldCSignature = Optional.empty();
     Member fieldCallback = null;
     List<Member> fieldMembers = new ArrayList<>();
     for (String line : lines) {
@@ -258,7 +258,10 @@ public final class Git2Generator {
       Matcher fieldClass = FIELD_CALLBACK_CLASS.matcher(line);
       if (fieldClass.matches() && !owner.equals("git2_h")) {
         field = fieldClass.group(1);
-        fieldCParams = cSignature != null && cSignature.group(1).equals(field) ? cParams(cSignature.group(2)) : List.of();
+        fieldCSignature =
+            cSignature != null && cSignature.group(1).equals(field)
+                ? Optional.of(cParams(cSignature.group(2)))
+                : Optional.empty();
         continue;
       }
       if (field != null) {
@@ -273,7 +276,7 @@ public final class Git2Generator {
                   .toList();
           fieldMembers.add(new Member(owner, field + "$" + fieldMethod.group(2), fieldMethod.group(1), params, false));
         } else if (fieldApply.matches()) {
-          List<Param> params = atPlatformWidth(params(fieldApply.group(2)), fieldCParams);
+          List<Param> params = atPlatformWidth(qualified, params(fieldApply.group(2)), fieldCSignature);
           fieldCallback = new Member(owner, "apply", fieldApply.group(1), params, false);
         } else if (line.equals("    }")) {
           if (fieldCallback != null) {
@@ -314,9 +317,15 @@ public final class Git2Generator {
     }
   }
 
-  private static List<Param> atPlatformWidth(List<Param> params, List<String> cParams) {
-    if (cParams.size() != params.size()) {
+  private static List<Param> atPlatformWidth(String callback, List<Param> params, Optional<List<String>> cSignature) {
+    if (cSignature.isEmpty()) {
       return params;
+    }
+    List<String> cParams = cSignature.get();
+    if (cParams.size() != params.size()) {
+      throw new IllegalStateException(
+          callback + " has " + cParams.size() + " parameters in its C signature but " + params.size()
+              + " in Java; the jextract output format changed, update Git2Generator");
     }
     List<Param> widened = new ArrayList<>(params);
     for (int i = 0; i < params.size(); i++) {
@@ -332,6 +341,9 @@ public final class Git2Generator {
 
   private static List<String> cParams(String list) {
     List<String> params = new ArrayList<>();
+    if (list.isBlank() || list.strip().equals("void")) {
+      return params;
+    }
     int depth = 0;
     int start = 0;
     for (int i = 0; i <= list.length(); i++) {

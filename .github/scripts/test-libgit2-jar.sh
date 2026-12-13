@@ -18,4 +18,4 @@ fi
 
 "${mvnw}" -B -ntp -Plibgit2 -pl libgit2 test-compile -Dlibgit2.native.skip
 (cd libgit2/target/classes && jar xf "${jar}")
-${run[@]+"${run[@]}"} "${mvnw}" -B -ntp -Plibgit2 -pl libgit2 surefire:test -Dlibgit2.native.skip
+${run[@]+"${run[@]}"} "${mvnw}" -B -ntp -Plibgit2 -pl libgit2 surefire:test
