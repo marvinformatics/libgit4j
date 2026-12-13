@@ -74,6 +74,7 @@ import com.marvinformatics.libgit4j.ShowResult;
 import com.marvinformatics.libgit4j.Signature;
 import com.marvinformatics.libgit4j.Signer;
 import com.marvinformatics.libgit4j.Sort;
+import com.marvinformatics.libgit4j.SshKey;
 import com.marvinformatics.libgit4j.StashResult;
 import com.marvinformatics.libgit4j.Status;
 import com.marvinformatics.libgit4j.StatusEntry;
@@ -92,15 +93,21 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyPair;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import org.apache.sshd.common.config.keys.KeyUtils;
+import org.apache.sshd.common.digest.BuiltinDigests;
+import org.apache.sshd.common.keyprovider.KeyPairProvider;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -122,9 +129,13 @@ class DocsExamplesIT {
 
   private static Fixture fixture;
   private static SshSigner sshSigner;
+  private static SshGitServer sshServer;
+  private static Path keyFile;
+  private static String pinnedFingerprint;
 
   @Parameter ObjectFormat format;
 
+  private String sshUrl;
   private String url;
   private String privateUrl;
   private String superprojectUrl;
@@ -133,13 +144,21 @@ class DocsExamplesIT {
   private Path localSubmodule;
 
   @BeforeAll
-  static void startGitHttpBackend() throws IOException {
+  static void startGitHttpBackendAndSshServer() throws IOException, GeneralSecurityException {
     fixture = new Fixture(root);
     sshSigner = SshSigner.generate(root);
+    KeyPair hostKey = KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256);
+    pinnedFingerprint = KeyUtils.getFingerPrint(BuiltinDigests.sha256, hostKey.getPublic());
+    sshServer = new SshGitServer(fixture.localPath("").normalize(), hostKey);
+    KeyPair clientKey = KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256);
+    sshServer.authorize(clientKey.getPublic());
+    keyFile = root.resolve("id_ed25519");
+    SshGitServer.writePrivateKey(clientKey, null, keyFile);
   }
 
   @AfterAll
-  static void stopGitHttpBackend() {
+  static void stopGitHttpBackendAndSshServer() throws IOException {
+    sshServer.close();
     fixture.close();
   }
 
@@ -147,6 +166,7 @@ class DocsExamplesIT {
   void nameTheFixture() throws IOException {
     directory = directory.toRealPath();
     url =fixture.url(Fixture.permissiveRepositoryName(format));
+    sshUrl = sshServer.url(Fixture.permissiveRepositoryName(format));
     privateUrl = fixture.url(Fixture.privateRepositoryName(format));
     superprojectUrl = fixture.url(Fixture.superprojectRepositoryName(format));
     token = Fixture.PASSWORD;
@@ -236,6 +256,17 @@ class DocsExamplesIT {
 
     try (Repository repository =
         new CloneBuilder().fetchOptions(options).clone(privateUrl, directory)) {
+      assertThat(repository.isShallow()).isFalse();
+    }
+  }
+
+  @Test
+  void cloneOverSshWithAKeyFile() {
+    FetchOptions options = new FetchOptions()
+        .sshKey(SshKey.fromFile(keyFile))
+        .hostKeyCheck(hostKey -> hostKey.knownHost() || hostKey.fingerprint().equals(Optional.of(pinnedFingerprint)));
+
+    try (Repository repository = new CloneBuilder().fetchOptions(options).clone(sshUrl, directory)) {
       assertThat(repository.isShallow()).isFalse();
     }
   }

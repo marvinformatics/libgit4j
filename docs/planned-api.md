@@ -739,6 +739,7 @@ Push and ls-remote ignore `depth`, `tags` and `prune`; only push sends
 | `tags(Tags)` | `remote.<name>.tagOpt`, else `AUTO`, git's tag following |
 | `prune(boolean)` | `remote.<name>.prune`, else `fetch.prune`, else no pruning; `git fetch --prune` |
 | `credentials(username, password)` | none; see [Credentials](#credentials) |
+| `sshKey(SshKey)`, `hostKeyCheck(Predicate<HostKey>)` | see [SSH](#ssh) |
 | `retryer(Retryer)` | `Retryer.NEVER`; see [Retryer](#retryer) |
 | `logger(Logger)`, `logLevel(Logger.Level)` | `Logger.SystemLogger` at `FULL` |
 | `allowFileProtocol(boolean)` | `false`; see [Submodule](#submodule) |
@@ -811,6 +812,41 @@ same as libgit2 here.
 
 **Future:** libgit4j may follow plain-`http://` redirects on Windows in a
 later version.
+
+### SSH
+
+`ssh://` and scp-style (`git@host:path`) URLs go through libssh2, which signs
+with ed25519, ECDSA or RSA keys (SHA-2 only: `rsa-sha2-256`/`512`), and
+refuses servers whose host key only signs with SHA-1 `ssh-rsa` or is DSA, as
+OpenSSH does by default.
+
+| Option | Default |
+|:-------|:--------|
+| `sshKey(SshKey)`, `sshKey(username, SshKey)` | the ssh-agent's keys, then `~/.ssh/id_ed25519`, then `~/.ssh/id_ecdsa`, each tried only if present and needing no passphrase; never an RSA key |
+| `hostKeyCheck(Predicate<HostKey>)` | trust only host keys `~/.ssh/known_hosts` lists for the host |
+
+`SshKey.fromFile(path)`, `SshKey.fromMemory(privateKey)` and
+`SshKey.fromAgent()` follow git2-rs `Cred::ssh_key`, `ssh_key_from_memory` and
+`ssh_key_from_agent`; `passphrase(p)` decrypts a file or memory key. The user
+is the URL's, else the one given to `sshKey`, else the local user, as `ssh`
+does. Each key is offered once; when the server accepts none, the operation
+fails with `AUTH` and class `SSH`, naming the keys tried. The agent is
+`SSH_AUTH_SOCK`, or on Windows Pageant or the OpenSSH agent's pipe.
+
+A `HostKey` carries the host, the key `type`, the `key` in SSH wire format, its
+`sha256` and `fingerprint()` as `ssh-keygen -l` shows it, and `knownHost()`,
+libgit2's verdict against `known_hosts`. A host key that is not trusted fails
+the operation with `CERTIFICATE` and class `SSH`, naming the fingerprint.
+
+`~` is libgit2's home directory: `HOME`, or on Windows the first of `HOME`,
+`HOMEDRIVE` followed by `HOMEPATH`, and `USERPROFILE` that exists, unless
+`Libgit4j.setHomeDirectory(path)` sets another (`GIT_OPT_SET_HOMEDIR`).
+`Libgit4j.homeSearchPath()` lists the directories in use.
+
+libssh2 is not OpenSSH: it reads neither `~/.ssh/config` nor
+`/etc/ssh/ssh_known_hosts`, so host aliases, `ProxyJump` and `IdentityFile`
+do not apply, and FIDO (`sk-`) keys and
+keyboard-interactive authentication are not supported.
 
 ### Retryer
 

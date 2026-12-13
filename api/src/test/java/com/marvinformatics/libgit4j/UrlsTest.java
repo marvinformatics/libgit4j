@@ -24,7 +24,7 @@ class UrlsTest {
         "https://good.example/@evil.example/repo.git | none",
         "https://host/repo@v1 | none",
         "https://host:http/repo.git | none",
-        "ssh://host/repo.git | none",
+        "ssh://host/repo.git | ssh://host:22",
         "ssh://host:22/repo.git | ssh://host:22",
         "git@host:repo.git | none",
         "/srv/repo.git | none"

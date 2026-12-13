@@ -1,0 +1,133 @@
+package com.marvinformatics.libgit4j;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Checks the SSH keys tried when none is given, leaving out key files that need a passphrase, and
+ * that keys and host keys never show secrets or mutable state.
+ */
+class SshKeyTest {
+
+  private static final Path HOME = Path.of("home");
+  private static final Path ED25519 = HOME.resolve(".ssh").resolve("id_ed25519");
+  private static final Path ECDSA = HOME.resolve(".ssh").resolve("id_ecdsa");
+  private static final Path RSA = HOME.resolve(".ssh").resolve("id_rsa");
+
+  @Test
+  void triesTheAgentThenEd25519ThenEcdsaButNeverRsa() {
+    List<SshKey> keys = defaultKeys(
+        "Linux", Map.of("SSH_AUTH_SOCK", "/run/agent"), Optional.of(HOME), Set.of(ED25519, ECDSA, RSA));
+
+    assertThat(keys).extracting(SshKey::toString).containsExactly(
+        "the ssh-agent's keys", "the key file " + ED25519, "the key file " + ECDSA);
+  }
+
+  @Test
+  void triesTheAgentOnWindowsWithoutASocketAndSkipsMissingFiles() {
+    assertThat(defaultKeys("Windows 11", Map.of(), Optional.of(HOME), Set.of(ECDSA)))
+        .extracting(SshKey::toString)
+        .containsExactly("the ssh-agent's keys", "the key file " + ECDSA);
+    assertThat(defaultKeys("Mac OS X", Map.of(), Optional.of(HOME), Set.of(RSA))).isEmpty();
+  }
+
+  @Test
+  void triesOnlyTheAgentWithoutAHomeDirectory() {
+    assertThat(defaultKeys("Windows 11", Map.of(), Optional.empty(), Set.of(ECDSA)))
+        .extracting(SshKey::toString)
+        .containsExactly("the ssh-agent's keys");
+  }
+
+  @Test
+  void leavesOutADefaultKeyFileThatNeedsAPassphrase() {
+    RemoteCallbacks.DefaultSshKeys defaults = RemoteCallbacks.defaultSshKeys(
+        "Linux", Map.of(), Optional.of(HOME), Set.of(ED25519, ECDSA)::contains, Set.of(ED25519)::contains);
+
+    assertThat(defaults.keys()).extracting(SshKey::toString).containsExactly("the key file " + ECDSA);
+    assertThat(defaults.needingPassphrase()).containsExactly(ED25519);
+  }
+
+  @Test
+  void detectsEncryptedOpenSshAndPemKeyFiles(@TempDir Path directory) throws IOException {
+    Path encryptedOpenSsh = write(directory, "encrypted", openSshKey("aes256-ctr", "bcrypt"));
+    Path plainOpenSsh = write(directory, "plain", openSshKey("none", "none"));
+    Path encryptedPem = write(directory, "pem", "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n"
+        + "DEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----\n");
+    Path encryptedPkcs8 = write(directory, "pkcs8", "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n"
+        + "-----END ENCRYPTED PRIVATE KEY-----\n");
+    Path garbage = write(
+        directory, "garbage", "-----BEGIN OPENSSH PRIVATE KEY-----\n!!\n-----END OPENSSH PRIVATE KEY-----\n");
+
+    assertThat(SshKey.isEncryptedFile(encryptedOpenSsh)).isTrue();
+    assertThat(SshKey.isEncryptedFile(encryptedPem)).isTrue();
+    assertThat(SshKey.isEncryptedFile(encryptedPkcs8)).isTrue();
+    assertThat(SshKey.isEncryptedFile(plainOpenSsh)).isFalse();
+    assertThat(SshKey.isEncryptedFile(garbage)).isFalse();
+    assertThat(SshKey.isEncryptedFile(directory.resolve("missing"))).isFalse();
+  }
+
+  private static List<SshKey> defaultKeys(
+      String osName, Map<String, String> env, Optional<Path> home, Set<Path> files) {
+    return RemoteCallbacks.defaultSshKeys(osName, env, home, files::contains, file -> false).keys();
+  }
+
+  private static String openSshKey(String cipher, String kdf) {
+    ByteBuffer key = ByteBuffer.allocate(64);
+    key.put("openssh-key-v1\0".getBytes(StandardCharsets.US_ASCII));
+    for (String field : List.of(cipher, kdf)) {
+      key.putInt(field.length()).put(field.getBytes(StandardCharsets.US_ASCII));
+    }
+    String body = Base64.getMimeEncoder().encodeToString(Arrays.copyOf(key.array(), key.position()));
+    return "-----BEGIN OPENSSH PRIVATE KEY-----\n" + body + "\n-----END OPENSSH PRIVATE KEY-----\n";
+  }
+
+  private static Path write(Path directory, String name, String content) throws IOException {
+    return Files.writeString(directory.resolve(name), content, StandardCharsets.US_ASCII);
+  }
+
+  @Test
+  void neverShowsTheKeyOrThePassphrase() {
+    assertThat(SshKey.fromMemory("-----BEGIN OPENSSH PRIVATE KEY-----").passphrase("secret"))
+        .hasToString("a key from memory");
+  }
+
+  @Test
+  void refusesOptionsThatDoNotApplyToTheSource() {
+    assertThatThrownBy(() -> SshKey.fromAgent().passphrase("secret")).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> SshKey.fromMemory("key").publicKey(Path.of("id.pub")))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void showsHostKeyFingerprintsAsSshKeygenDoes() {
+    byte[] sha256 = new byte[32];
+    HostKey key = new HostKey("example.com", HostKey.Type.ED25519, new byte[] {1}, sha256, false);
+    sha256[0] = 1;
+
+    assertThat(key.fingerprint()).contains("SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    assertThat(key).hasToString("ED25519 host key SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA of example.com");
+    assertThat(key).isEqualTo(new HostKey("example.com", HostKey.Type.ED25519, new byte[] {1}, new byte[32], false));
+  }
+
+  @Test
+  void hasNoFingerprintWithoutASha256Hash() {
+    HostKey key = new HostKey("example.com", HostKey.Type.ED25519, new byte[] {1}, new byte[0], true);
+
+    assertThat(key.fingerprint()).isEmpty();
+    assertThat(key).hasToString("ED25519 host key without a SHA-256 fingerprint of example.com, in known_hosts");
+  }
+}

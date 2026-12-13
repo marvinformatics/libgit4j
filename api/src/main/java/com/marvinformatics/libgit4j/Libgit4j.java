@@ -113,13 +113,7 @@ public final class Libgit4j {
    *     current search path
    */
   public static void setConfigSearchPath(ConfigLevel level, List<Path> directories) {
-    for (Path directory : directories) {
-      String text = directory.toString();
-      if (text.contains(PATH_SEPARATOR) || text.contains("$PATH")) {
-        throw new IllegalArgumentException(
-            "A config search directory cannot contain '" + PATH_SEPARATOR + "' or '$PATH': " + text);
-      }
-    }
+    directories.forEach(directory -> requireSearchPathEntry("config search", directory));
     String joined = directories.stream().map(Path::toString).collect(Collectors.joining(PATH_SEPARATOR));
     try (Arena arena = Arena.ofConfined()) {
       setSearchPath(level, arena.allocateFrom(joined));
@@ -177,14 +171,70 @@ public final class Libgit4j {
               new MemoryLayout[] {JAVA_INT, ADDRESS},
               level.libgit2Value(),
               buffer));
-      try {
-        String joined = Native.readCStringOrNull(git2().git_buf$ptr(buffer));
-        return joined == null || joined.isEmpty()
-            ? List.of()
-            : Arrays.stream(joined.split(Pattern.quote(PATH_SEPARATOR))).map(Path::of).toList();
-      } finally {
-        git2().git_buf_dispose(buffer);
-      }
+      return splitSearchPath(readAndDispose(buffer));
+    }
+  }
+
+  /**
+   * {@code GIT_OPT_SET_HOMEDIR}: the home directory, process-wide, whose {@code .ssh/known_hosts}
+   * SSH host keys are checked against, whose {@code .ssh/id_ed25519} and {@code .ssh/id_ecdsa} are
+   * the default SSH keys, and that a leading {@code ~/} in config expands to, as in {@code
+   * include.path}, {@code includeIf "gitdir:~/..."} and {@code core.excludesFile} (pygit2 {@code
+   * settings.homedir}). By default it is {@code HOME}; on Windows,
+   * the first of the directories {@link #homeSearchPath()} lists.
+   *
+   * @throws IllegalArgumentException if {@code directory} contains the path separator or {@code
+   *     $PATH}, like {@link #setConfigSearchPath}
+   */
+  public static void setHomeDirectory(Path directory) {
+    requireSearchPathEntry("home", directory);
+    try (Arena arena = Arena.ofConfined()) {
+      setHomeDirectory(arena.allocateFrom(directory.toString()));
+    }
+  }
+
+  /** Restores libgit2's default home directory, found from the environment. */
+  public static void resetHomeDirectory() {
+    setHomeDirectory(MemorySegment.NULL);
+  }
+
+  private static void setHomeDirectory(MemorySegment directory) {
+    Native.check(git2().git_libgit2_opts(git2().GIT_OPT_SET_HOMEDIR(), new MemoryLayout[] {ADDRESS}, directory));
+  }
+
+  private static void requireSearchPathEntry(String kind, Path directory) {
+    String text = directory.toString();
+    if (text.contains(PATH_SEPARATOR) || text.contains("$PATH")) {
+      throw new IllegalArgumentException(
+          "A " + kind + " directory cannot contain '" + PATH_SEPARATOR + "' or '$PATH': " + text);
+    }
+  }
+
+  /**
+   * {@code GIT_OPT_GET_HOMEDIR}: the directories libgit2 looks in, in order, for files in the home
+   * directory. After {@link #setHomeDirectory} it is that one directory; by default on Windows it is
+   * those of {@code HOME}, {@code HOMEDRIVE}{@code HOMEPATH} and {@code USERPROFILE} that exist, in
+   * that order.
+   */
+  public static List<Path> homeSearchPath() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment buffer = git2().git_buf$allocate(arena);
+      Native.check(git2().git_libgit2_opts(git2().GIT_OPT_GET_HOMEDIR(), new MemoryLayout[] {ADDRESS}, buffer));
+      return splitSearchPath(readAndDispose(buffer));
+    }
+  }
+
+  private static List<Path> splitSearchPath(String joined) {
+    return joined == null || joined.isEmpty()
+        ? List.of()
+        : Arrays.stream(joined.split(Pattern.quote(PATH_SEPARATOR))).map(Path::of).toList();
+  }
+
+  private static String readAndDispose(MemorySegment buffer) {
+    try {
+      return Native.readCStringOrNull(git2().git_buf$ptr(buffer));
+    } finally {
+      git2().git_buf_dispose(buffer);
     }
   }
 
