@@ -112,7 +112,7 @@ class CredentialHelperTest {
         new Credential("jane", "s3cret", "protocol=https\nhost=example.com\nusername=jane\npassword=s3cret\n");
 
     CredentialHelper.approve(credential, Map.of("credential.helper", helper), environment);
-    long daemon = awaitPid(daemonPid, Thread.currentThread());
+    long daemon = Long.parseLong(Files.readString(daemonPid).strip());
     try {
       assertThat(isRunning(daemon)).as("the helper's daemon %d is running", daemon).isTrue();
     } finally {
