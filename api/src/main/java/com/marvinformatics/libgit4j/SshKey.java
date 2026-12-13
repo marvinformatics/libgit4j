@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,6 +33,10 @@ public final class SshKey {
   private static final Pattern OPENSSH_KEY =
       Pattern.compile("-----BEGIN OPENSSH PRIVATE KEY-----(.*?)-----END OPENSSH PRIVATE KEY-----", Pattern.DOTALL);
   private static final byte[] OPENSSH_MAGIC = "openssh-key-v1\0".getBytes(StandardCharsets.US_ASCII);
+  private static final Pattern PEM_KEY =
+      Pattern.compile("-----BEGIN (RSA |EC )?PRIVATE KEY-----.+-----END (RSA |EC )?PRIVATE KEY-----", Pattern.DOTALL);
+  private static final Set<String> LIBSSH2_KEY_TYPES = Set.of(
+      "ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "ssh-rsa");
 
   private enum Source {
     FILE,
@@ -97,42 +102,61 @@ public final class SshKey {
     return new SshKey(source, privateKeyFile, Objects.requireNonNull(publicKey, "publicKey"), privateKey, passphrase);
   }
 
-  static boolean isEncryptedFile(Path file) {
+  enum KeyFile {
+    USABLE,
+    NEEDS_PASSPHRASE,
+    UNUSABLE
+  }
+
+  static KeyFile inspectFile(Path file) {
     String text;
     try {
       text = Files.readString(file, StandardCharsets.US_ASCII);
     } catch (IOException e) {
-      return false;
+      return KeyFile.UNUSABLE;
     }
     if (text.contains(PEM_ENCRYPTED_HEADER) || text.contains(PKCS8_ENCRYPTED_BEGIN)) {
-      return true;
+      return KeyFile.NEEDS_PASSPHRASE;
+    }
+    if (PEM_KEY.matcher(text).find()) {
+      return KeyFile.USABLE;
     }
     Matcher openSsh = OPENSSH_KEY.matcher(text);
     if (!openSsh.find()) {
-      return false;
+      return KeyFile.UNUSABLE;
     }
     try {
       ByteBuffer key = ByteBuffer.wrap(Base64.getMimeDecoder().decode(openSsh.group(1)));
       byte[] magic = new byte[OPENSSH_MAGIC.length];
       key.get(magic);
       if (!Arrays.equals(magic, OPENSSH_MAGIC)) {
-        return false;
+        return KeyFile.UNUSABLE;
       }
       readString(key);
-      return !readString(key).equals("none");
+      if (!readString(key).equals("none")) {
+        return KeyFile.NEEDS_PASSPHRASE;
+      }
+      readString(key);
+      key.getInt();
+      ByteBuffer publicKey = ByteBuffer.wrap(readBytes(key));
+      return LIBSSH2_KEY_TYPES.contains(readString(publicKey)) ? KeyFile.USABLE : KeyFile.UNUSABLE;
     } catch (IllegalArgumentException | BufferUnderflowException e) {
-      return false;
+      return KeyFile.UNUSABLE;
     }
   }
 
-  private static String readString(ByteBuffer buffer) {
+  private static byte[] readBytes(ByteBuffer buffer) {
     int length = buffer.getInt();
     if (length < 0 || length > buffer.remaining()) {
       throw new BufferUnderflowException();
     }
     byte[] bytes = new byte[length];
     buffer.get(bytes);
-    return new String(bytes, StandardCharsets.US_ASCII);
+    return bytes;
+  }
+
+  private static String readString(ByteBuffer buffer) {
+    return new String(readBytes(buffer), StandardCharsets.US_ASCII);
   }
 
   int newCredential(Arena arena, MemorySegment out, String username) {

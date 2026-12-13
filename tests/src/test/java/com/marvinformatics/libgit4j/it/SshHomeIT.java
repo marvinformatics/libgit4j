@@ -105,6 +105,31 @@ class SshHomeIT {
   }
 
   @Test
+  void skipsAnEd25519KeyFileLibssh2CannotReadAndUsesTheEcdsaKey() throws Exception {
+    Files.createDirectories(SSH_DIR);
+    Files.writeString(SSH_DIR.resolve("id_ed25519"), "not a private key\n", StandardCharsets.UTF_8);
+    KeyPair ecdsa = KeyUtils.generateKeyPair(KeyPairProvider.ECDSA_SHA2_NISTP256, 256);
+    server.authorize(ecdsa.getPublic());
+    SshGitServer.writePrivateKey(ecdsa, null, SSH_DIR.resolve("id_ecdsa"));
+
+    try (Repository cloned = clone(new FetchOptions().hostKeyCheck(k -> true))) {
+      assertThat(cloned.head().target()).isPresent();
+    }
+  }
+
+  @Test
+  void triesTheKeysAsTheUrlsUserWhenTheCredentialsAreForAnotherUser() throws Exception {
+    Files.createDirectories(SSH_DIR);
+    authorizedKeyFile(SSH_DIR.resolve("id_ed25519"));
+    server.acceptPassword("open sesame");
+
+    try (Repository cloned = clone(new FetchOptions().credentials("bob", "open sesame").hostKeyCheck(k -> true))) {
+      assertThat(cloned.head().target()).isPresent();
+    }
+    assertThat(server.passwordAttempts()).isEmpty();
+  }
+
+  @Test
   void namesTheDefaultKeyThatNeedsAPassphraseWhenNoKeyIsAccepted() throws Exception {
     Files.createDirectories(SSH_DIR);
     SshGitServer.writePrivateKey(

@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Checks the SSH keys tried when none is given, leaving out key files that need a passphrase, and
- * that keys and host keys never show secrets or mutable state.
+ * Checks the SSH keys tried when none is given, leaving out key files that need a passphrase or
+ * that libssh2 cannot read, and that keys and host keys never show secrets or mutable state.
  */
 class SshKeyTest {
 
@@ -53,18 +53,25 @@ class SshKeyTest {
   }
 
   @Test
-  void leavesOutADefaultKeyFileThatNeedsAPassphrase() {
-    RemoteCallbacks.DefaultSshKeys defaults = RemoteCallbacks.defaultSshKeys(
-        "Linux", Map.of(), Optional.of(HOME), Set.of(ED25519, ECDSA)::contains, Set.of(ED25519)::contains);
+  void leavesOutDefaultKeyFilesThatNeedAPassphraseOrCannotBeRead() {
+    Map<Path, SshKey.KeyFile> files = Map.of(
+        ED25519, SshKey.KeyFile.NEEDS_PASSPHRASE, ECDSA, SshKey.KeyFile.UNUSABLE);
 
-    assertThat(defaults.keys()).extracting(SshKey::toString).containsExactly("the key file " + ECDSA);
-    assertThat(defaults.needingPassphrase()).containsExactly(ED25519);
+    RemoteCallbacks.DefaultSshKeys defaults =
+        RemoteCallbacks.defaultSshKeys("Linux", Map.of(), Optional.of(HOME), files::containsKey, files::get);
+
+    assertThat(defaults.keys()).isEmpty();
+    assertThat(defaults.skipped()).containsExactly(
+        ED25519 + " needs a passphrase", ECDSA + " is not a private key libssh2 can read");
   }
 
   @Test
-  void detectsEncryptedOpenSshAndPemKeyFiles(@TempDir Path directory) throws IOException {
-    Path encryptedOpenSsh = write(directory, "encrypted", openSshKey("aes256-ctr", "bcrypt"));
-    Path plainOpenSsh = write(directory, "plain", openSshKey("none", "none"));
+  void tellsUsableKeyFilesFromEncryptedAndUnreadableOnes(@TempDir Path directory) throws IOException {
+    Path encryptedOpenSsh = write(directory, "encrypted", openSshKey("aes256-ctr", "bcrypt", "ssh-ed25519"));
+    Path plainOpenSsh = write(directory, "plain", openSshKey("none", "none", "ssh-ed25519"));
+    Path securityKey = write(directory, "sk", openSshKey("none", "none", "sk-ssh-ed25519@openssh.com"));
+    Path plainPem =
+        write(directory, "plain-pem", "-----BEGIN EC PRIVATE KEY-----\nAAAA\n-----END EC PRIVATE KEY-----\n");
     Path encryptedPem = write(directory, "pem", "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n"
         + "DEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----\n");
     Path encryptedPkcs8 = write(directory, "pkcs8", "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n"
@@ -72,27 +79,37 @@ class SshKeyTest {
     Path garbage = write(
         directory, "garbage", "-----BEGIN OPENSSH PRIVATE KEY-----\n!!\n-----END OPENSSH PRIVATE KEY-----\n");
 
-    assertThat(SshKey.isEncryptedFile(encryptedOpenSsh)).isTrue();
-    assertThat(SshKey.isEncryptedFile(encryptedPem)).isTrue();
-    assertThat(SshKey.isEncryptedFile(encryptedPkcs8)).isTrue();
-    assertThat(SshKey.isEncryptedFile(plainOpenSsh)).isFalse();
-    assertThat(SshKey.isEncryptedFile(garbage)).isFalse();
-    assertThat(SshKey.isEncryptedFile(directory.resolve("missing"))).isFalse();
+    assertThat(SshKey.inspectFile(plainOpenSsh)).isEqualTo(SshKey.KeyFile.USABLE);
+    assertThat(SshKey.inspectFile(plainPem)).isEqualTo(SshKey.KeyFile.USABLE);
+    assertThat(SshKey.inspectFile(encryptedOpenSsh)).isEqualTo(SshKey.KeyFile.NEEDS_PASSPHRASE);
+    assertThat(SshKey.inspectFile(encryptedPem)).isEqualTo(SshKey.KeyFile.NEEDS_PASSPHRASE);
+    assertThat(SshKey.inspectFile(encryptedPkcs8)).isEqualTo(SshKey.KeyFile.NEEDS_PASSPHRASE);
+    assertThat(SshKey.inspectFile(securityKey)).isEqualTo(SshKey.KeyFile.UNUSABLE);
+    assertThat(SshKey.inspectFile(garbage)).isEqualTo(SshKey.KeyFile.UNUSABLE);
+    assertThat(SshKey.inspectFile(directory.resolve("missing"))).isEqualTo(SshKey.KeyFile.UNUSABLE);
   }
 
   private static List<SshKey> defaultKeys(
       String osName, Map<String, String> env, Optional<Path> home, Set<Path> files) {
-    return RemoteCallbacks.defaultSshKeys(osName, env, home, files::contains, file -> false).keys();
+    return RemoteCallbacks.defaultSshKeys(osName, env, home, files::contains, file -> SshKey.KeyFile.USABLE).keys();
   }
 
-  private static String openSshKey(String cipher, String kdf) {
-    ByteBuffer key = ByteBuffer.allocate(64);
+  private static String openSshKey(String cipher, String kdf, String keyType) {
+    ByteBuffer publicKey = ByteBuffer.allocate(64);
+    putString(publicKey, keyType);
+    ByteBuffer key = ByteBuffer.allocate(256);
     key.put("openssh-key-v1\0".getBytes(StandardCharsets.US_ASCII));
-    for (String field : List.of(cipher, kdf)) {
-      key.putInt(field.length()).put(field.getBytes(StandardCharsets.US_ASCII));
-    }
+    putString(key, cipher);
+    putString(key, kdf);
+    putString(key, "");
+    key.putInt(1);
+    key.putInt(publicKey.position()).put(publicKey.array(), 0, publicKey.position());
     String body = Base64.getMimeEncoder().encodeToString(Arrays.copyOf(key.array(), key.position()));
     return "-----BEGIN OPENSSH PRIVATE KEY-----\n" + body + "\n-----END OPENSSH PRIVATE KEY-----\n";
+  }
+
+  private static void putString(ByteBuffer buffer, String value) {
+    buffer.putInt(value.length()).put(value.getBytes(StandardCharsets.US_ASCII));
   }
 
   private static Path write(Path directory, String name, String content) throws IOException {
