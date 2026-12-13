@@ -190,8 +190,9 @@ together (owner's "156 before 178"):
 [#156](https://github.com/marvinformatics/libgit4j/pull/156), the 0.3.0
 docs, README and site Javadoc with the review follow-ups for `mv`,
 credential helpers and remote lines, which passed its re-review (its
-should-fixes add the eight platforms to the README and `save: false` to
-the docs job); then
+should-fixes add the eight platforms to the README; its `save: false`
+on the docs job went when it merged main after #180 removed that
+input); then
 [#178](https://github.com/marvinformatics/libgit4j/pull/178), the
 snapshot-end PR, approved, which releases libgit4j-libgit2 as
 `2.0.0-rc.1-4` (owner's "Renumber to rc.1-4" and "If no tasks left,

@@ -1586,3 +1586,6 @@ Append-only. One entry per ingest, newest last.
   [CI and caching](concepts/ci-and-caching.md),
   [Maven Central cache](decisions/maven-central-cache.md) and the
   heavy-caching row (done) follow.
+- Manager: #156 dropped its `save: 'false'` on the docs job when it
+  merged main (head ae65a7a), since #180 removed that input. The
+  release order follows.
