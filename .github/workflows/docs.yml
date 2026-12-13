@@ -60,6 +60,7 @@ jobs:
         if: steps.dependency.outputs.published == 'true'
         with:
           module: ${{ github.event_name == 'push' && 'api' || 'fill' }}
+          dependency-assembled: ${{ inputs.dependency-assembled }}
 
       - name: Build the libgit4j-api Javadoc into the site's api directory
         if: steps.dependency.outputs.published == 'true'

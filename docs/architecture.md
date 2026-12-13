@@ -143,7 +143,9 @@ The Maven cache is keyed by:
   repositories change what is downloaded;
 - the wrapper properties and the `mvnw` and `mvnw.cmd` scripts, which pick
   the Maven distribution and the directory it is unpacked to;
-- the action itself, whose fill decides what the cache holds.
+- the action itself, whose fill decides what the cache holds;
+- whether the run assembles the libgit4j-libgit2 the api depends on, which
+  the cache then lacks.
 
 One job per run talks to Maven Central. The `libgit4j-libgit2 version` job
 looks the Maven cache key up (actions/cache with `lookup-only`), which takes
@@ -186,7 +188,12 @@ runs an `install` with one unit test so the test plugins resolve too, plus
 `-N deploy:help` for the deploy jobs. When the api depends on a
 libgit4j-libgit2 that is not published yet, the fill installs the one it
 builds, without native libraries, for the api to resolve, and leaves it out
-of the cache. The fill talks to Maven Central through the resolver's own 429
+of the cache. Such a cache gets a key of its own, the same hash with an
+`-assembled` suffix, which the version job computes and passes to every Maven
+job of the run. Once that libgit4j-libgit2 is published, runs on the same
+POMs look up the key without the suffix, miss, and fill again with the
+published jar; with one key, they would hit a cache that lacks it and fail
+offline. The fill talks to Maven Central through the resolver's own 429
 and `Retry-After` handling, with the ten retries `.mvn/maven.config` sets. It
 is also the one step that logs each download, so its log shows what it
 fetched from Central. Maven 4 hides transfers when it detects CI, so the

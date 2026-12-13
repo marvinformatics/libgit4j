@@ -26,21 +26,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Compute the Maven cache key
-        id: maven-key
-        run: echo "key=$(.github/scripts/maven-repository-key.sh)" >> "${GITHUB_OUTPUT}"
-
-      - name: Look up the Maven cache, so the fill job runs and the other Maven jobs wait for it only when it is missing
-        id: maven-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .m2-repository
-            .m2-wrapper
-          key: ${{ steps.maven-key.outputs.key }}
-          enableCrossOsArchive: true
-          lookup-only: true
-
       - name: Find whether the built and the depended-on libgit4j-libgit2 versions are published
         id: version
         env:
@@ -70,6 +55,23 @@ jobs:
             echo "published=${published}"
             echo "dependency-assembled=${dependency_assembled}"
           } >> "${GITHUB_OUTPUT}"
+
+      - name: Compute the Maven cache key, which differs while the api's libgit4j-libgit2 is assembled rather than published
+        id: maven-key
+        env:
+          DEPENDENCY_ASSEMBLED: ${{ steps.version.outputs.dependency-assembled }}
+        run: echo "key=$(.github/scripts/maven-repository-key.sh "${DEPENDENCY_ASSEMBLED}")" >> "${GITHUB_OUTPUT}"
+
+      - name: Look up the Maven cache, so the fill job runs and the other Maven jobs wait for it only when it is missing
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .m2-repository
+            .m2-wrapper
+          key: ${{ steps.maven-key.outputs.key }}
+          enableCrossOsArchive: true
+          lookup-only: true
 
       - name: Require a new libgit4j-libgit2 version when the libgit2 module changes
         if: github.event_name == 'pull_request'
@@ -196,6 +198,7 @@ jobs:
           module: libgit2
           mvnw: ${{ matrix.mvnw }}
           jdk: ${{ matrix.jdk || 'temurin' }}
+          dependency-assembled: ${{ needs.version.outputs.dependency-assembled }}
 
       - name: Generate the ${{ matrix.os }} bindings and test them against this libgit2
         if: ${{ !matrix.musl }}
@@ -249,6 +252,7 @@ jobs:
       - uses: ./.github/actions/setup-build
         with:
           module: libgit2
+          dependency-assembled: ${{ needs.version.outputs.dependency-assembled }}
 
       - name: Compile the bindings of every OS family and all six libraries into one jar, check their parity and contents
         env:

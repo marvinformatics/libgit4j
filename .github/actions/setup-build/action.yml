@@ -15,7 +15,7 @@ inputs:
     description: Restore this runner's jextract too, which the libgit2 module's builds need; always on for modules libgit2 and fill
     default: 'false'
   dependency-assembled:
-    description: For module fill, true when the api's libgit4j-libgit2 is unpublished, so the fill builds it without native libraries and leaves it out of the cache
+    description: True when the api's libgit4j-libgit2 is unpublished and assembled by this run, so the Maven cache, which lacks it, has a key of its own that no run after its publication restores, and module fill builds it without native libraries; every Maven job of such a run passes it
     default: 'false'
 
 runs:
@@ -31,6 +31,7 @@ runs:
         JEXTRACT: ${{ inputs.jextract == 'true' || inputs.module == 'libgit2' || inputs.module == 'fill' }}
         SAVING_EVENT: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         RESTORE_NEAREST: ${{ inputs.module == 'fill' || inputs.module == 'deploy' }}
+        DEPENDENCY_ASSEMBLED: ${{ inputs.dependency-assembled }}
       run: |
         jdk_version="$(tr -d '\r\n' < .java-version)"
         jextract_version="$(.github/scripts/pom-property.sh jextract.version libgit2/pom.xml)"
@@ -38,7 +39,7 @@ runs:
         {
           echo "jdk-directory=${JDK_DIRECTORY}"
           echo "jdk-key=jdk-${JDK}-${jdk_version}-${RUNNER_OS}-${RUNNER_ARCH}"
-          echo "maven-key=$(.github/scripts/maven-repository-key.sh)"
+          echo "maven-key=$(.github/scripts/maven-repository-key.sh "${DEPENDENCY_ASSEMBLED}")"
           echo "maven-restore-keys=$([[ "${RESTORE_NEAREST}" == true ]] && echo maven-repository- || true)"
           echo "jextract-key=jextract-${jextract_version}+${jextract_build}-${RUNNER_OS}-${RUNNER_ARCH}"
           echo "jextract=${JEXTRACT}"
