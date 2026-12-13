@@ -178,19 +178,19 @@ the same project's musllinux_1_2 image. macOS and Windows build with the host
 toolchain, and use SecureTransport and WinHTTP for HTTPS.
 
 On Linux, `Git2Loader` picks the musl library when the process has musl's
-dynamic loader mapped (`/ld-musl-` in `/proc/self/maps`), and the glibc one
-otherwise. glibc and musl share the Linux bindings: jextract output depends on
-the OS and its type sizes, which are the same. musl builds are tested on
-GitHub's Ubuntu runners inside an Alpine image, `.github/alpine/Dockerfile`,
-Temurin's pinned JDK 25 image plus git and ssh-keygen at pinned versions,
-through `.github/scripts/on-alpine.sh`. Alpine serves only the latest revision
-of each package, so a security release of git or OpenSSH removes the pinned
-one and `apk add` fails. Dependabot bumps the base image; the daily `Alpine
-apk bump` workflow runs `.github/scripts/alpine-apk-bump.sh`, which reads the
-package index of the image's Alpine release for x86_64 and aarch64, and opens
-a pull request moving each pin to the version served now. That pull request
-runs the musl rows. To do it by hand, run the script and commit the
-Dockerfile.
+dynamic loader or libc mapped (`/ld-musl-` or `/libc.musl-` in
+`/proc/self/maps`), and the glibc one otherwise. glibc and musl share the
+Linux bindings: jextract output depends on the OS and its type sizes, which
+are the same. musl builds are tested on GitHub's Ubuntu runners inside an
+Alpine image, `.github/alpine/Dockerfile`, Temurin's pinned JDK 25 image plus
+git and ssh-keygen at pinned versions, through `.github/scripts/on-alpine.sh`.
+Alpine serves only the latest revision of each package, so a security release
+of git or OpenSSH removes the pinned one and `apk add` fails. Dependabot bumps
+the base image; the daily `Alpine apk bump` workflow runs
+`.github/scripts/alpine-apk-bump.sh`, which reads the package index of the
+image's Alpine release for x86_64 and aarch64, and opens a pull request moving
+each pin to the version served now. That pull request runs the musl rows. To
+do it by hand, run the script and commit the Dockerfile.
 
 On every platform, SSH goes through libssh2, built statically with OpenSSL as
 its crypto backend. OpenSSL is also built statically, and on Linux it serves

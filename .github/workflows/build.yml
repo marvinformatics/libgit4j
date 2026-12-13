@@ -41,7 +41,7 @@ jobs:
           markdown_only="$(.github/scripts/markdown-only.sh <<<"${changed}")"
           echo "Markdown only: ${markdown_only}; changed: ${changed//$'\n'/, }"
           echo "markdown-only=${markdown_only}" >> "${GITHUB_OUTPUT}"
-          if [[ "${changed}" =~ (^|$'\n')(\.github/alpine/|\.github/scripts/on-alpine\.sh) ]]; then
+          if [[ "${changed}" =~ (^|$'\n')(\.github/alpine/|\.github/scripts/on-alpine\.sh($'\n'|$)) ]]; then
             echo "alpine=true" >> "${GITHUB_OUTPUT}"
           fi
 

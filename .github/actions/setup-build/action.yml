@@ -6,7 +6,7 @@ inputs:
     description: The Maven wrapper cache family, one per runner layout whose wrapper path differs
     required: true
   module:
-    description: "api: the api and tests build; libgit2: the libgit2 module's -Plibgit2 build"
+    description: "api: the api and tests build; libgit2: the libgit2 module's -Plibgit2 build; deploy: only deploy:deploy-file, which never resolves the reactor"
     default: api
   mvnw:
     description: The Maven wrapper to run
@@ -127,6 +127,14 @@ runs:
         "${MVNW}" -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
         "${MVNW}" clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
           -Dit.test=FirstLibgit2CallIT -Dfailsafe.failIfNoSpecifiedTests=false
+
+    - name: Download the deploy plugin here, so deploy:deploy-file is online only to upload, and nothing that needs the libgit4j-libgit2 this run may deploy
+      if: inputs.module == 'deploy' && steps.repository.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MVNW: ${{ inputs.mvnw }}
+        MAVEN_ARGS: --force-interactive
+      run: '"${MVNW}" -N deploy:help'
 
     - name: Leave libgit4j's own artifacts out of the saved repository, except a published libgit4j-libgit2
       if: steps.keys.outputs.save == 'true' && steps.repository.outputs.cache-hit != 'true'

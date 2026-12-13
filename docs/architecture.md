@@ -201,7 +201,14 @@ copies never fill the quota. Main runs one at a time, so two prunes never
 race. The project's own SNAPSHOTs, except a published libgit4j-libgit2
 snapshot, are dropped before saving. A job testing or deploying a
 libgit4j-libgit2 that this run assembled never saves, as the cache must hold
-only published files.
+only published files. The jobs that only upload files with
+`deploy:deploy-file`, the libgit4j-libgit2 snapshot deploy and the GitHub
+Packages publication, use the action's `module: deploy`, which never saves
+either: on a miss its fill is just `-N deploy:help`, which fetches the deploy
+plugin, so the fill stays the only step that talks to Maven Central and
+`deploy:deploy-file` is online only to upload. The api's fill would resolve
+the whole reactor, and the api depends on the very libgit4j-libgit2 snapshot
+such a job is about to deploy.
 The jobs that build the api and lfs snapshots on `main` and the release jars
 run the same action, so they build offline too, normally from the cache
 `main`'s rows saved. The `ci` job needs every test row, and is the one
@@ -290,7 +297,9 @@ pinned version and verified against its sha256:
   `$invoke` and `$descriptor`. A parameter whose C type differs in width
   between OS families, such as `mode_t` in `git_refdb_backend`'s `init` (an
   `int` on Linux, a `short` on macOS and Windows), takes the widest Java type
-  in `Git2`, and each `Git2Impl` narrows it to its own.
+  in `Git2`, and each `Git2Impl` narrows it to its own. `mode_t` is widened
+  from its C type even when only one family is built, so a local `-Plibgit2`
+  build on macOS or Windows has the same `Git2` as the published jar.
 - Generated sources stay in `target/` and are never edited or committed.
 
 The api calls `Git2Loader.git2().git_repository_open(...)`. The `Git2`
