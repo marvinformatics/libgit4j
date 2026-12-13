@@ -115,11 +115,11 @@ run; see [Secrets](#secrets):
    secrets; fork pull requests get no secrets and are skipped. Only one
    change of the libgit4j-libgit2 version is open at a time: when another
    open pull request already moves `<libgit2.version>` or `<libgit2.build>`,
-   such as the bump pull request of another branch, the workflow opens none and leaves a
-   notice naming it, so no two pull requests claim the same build. Fold the
-   change into that one, or update the branch once it merges, which runs the
-   workflow again. Its runs queue one at a time, so two pull requests opened
-   together cannot both claim the next build.
+   such as the bump pull request of another branch, the workflow opens none
+   and leaves a notice naming it, so no two pull requests claim the same
+   build. Fold the change into that one, or update the branch once it
+   merges, which runs the workflow again. Its runs queue one at a time, so
+   two pull requests opened together cannot both claim the next build.
 2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
    which builds libgit2 and its bindings on all eight platforms once, tests
    them and assembles one jar. Two independent jobs publish exactly that jar,
@@ -371,10 +371,9 @@ A scheduled workflow, `.github/workflows/libgit2-release.yml`, runs daily at
 
 Renovate with a regex manager is the alternative if the workflow proves
 harder to maintain. Maven dependencies, GitHub Actions and the manylinux
-images are updated by Dependabot. Its Docker updates of `libgit2/` and
-`.github/alpine/` come grouped, as one pull request a day, and for that pull
-request the build bump workflow opens the one pull request that increments
-`<libgit2.build>`. The only Maven group is surefire and failsafe, which
+images are updated by Dependabot. Its Docker updates of `libgit2/` come
+grouped, as one pull request a day, and for that pull request the build bump
+workflow opens the one pull request that increments `<libgit2.build>`. The only Maven group is surefire and failsafe, which
 Apache releases together from one project; every other dependency comes on
 its own.
 
