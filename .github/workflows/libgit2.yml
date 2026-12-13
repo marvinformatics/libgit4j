@@ -109,6 +109,7 @@ jobs:
         run: libgit2/build.sh
 
       - name: Inspect libgit2, and fail on a runtime dependency beyond the system's base libraries
+        timeout-minutes: 5
         run: |
           out="libgit2/build/${{ matrix.classifier }}"
           ls -l "${out}"
@@ -124,8 +125,26 @@ jobs:
               ;;
             Windows)
               file "${out}/git2.dll"
-              ldd "${out}/git2.dll"
-              extra="$(ldd "${out}/git2.dll" | awk '$1 != "git2.dll" {print $3}' | grep -viE '^/c/windows/' || true)"
+              vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+              case "${RUNNER_ARCH}" in
+                ARM64) host=Hostarm64/arm64 ;;
+                *) host=Hostx64/x64 ;;
+              esac
+              mapfile -t dumpbins < <("${vswhere}" -latest -products '*' -find "VC/Tools/MSVC/**/bin/${host}/dumpbin.exe" | tr -d '\r')
+              if [[ -z "${dumpbins[0]:-}" ]]; then
+                echo "::error::vswhere found no dumpbin.exe in the Visual Studio that builds libgit2"
+                exit 1
+              fi
+              imports="$("$(cygpath -u "${dumpbins[0]}")" -nologo -dependents "$(cygpath -w "${out}/git2.dll")" \
+                | awk '{sub(/\r$/, "")} /has the following (delay load )?dependencies/ {listed = 1; next} /Summary/ {listed = 0} listed && NF {print $1}')"
+              if [[ -z "${imports}" ]]; then
+                echo "::error::dumpbin listed no imports for git2.dll"
+                exit 1
+              fi
+              echo "${imports}"
+              extra="$(while read -r dll; do
+                [[ "${dll,,}" == api-ms-win-* || -f "/c/Windows/System32/${dll}" ]] || echo "${dll}"
+              done <<<"${imports}")"
               ;;
           esac
           if [[ -n "${extra}" ]]; then
