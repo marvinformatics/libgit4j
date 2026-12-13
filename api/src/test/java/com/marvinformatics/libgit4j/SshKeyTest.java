@@ -118,7 +118,7 @@ class SshKeyTest {
   }
 
   @Test
-  void acceptsOnlyThePkcs8KeyTypesAndCurvesLibssh2Reads(@TempDir Path directory) throws Exception {
+  void acceptsOnlyThePkcs8KeyTypesAndCurvesLibssh2SignsWith(@TempDir Path directory) throws Exception {
     for (String curve : List.of("secp256r1", "secp384r1", "secp521r1")) {
       KeyPairGenerator ec = KeyPairGenerator.getInstance("EC");
       ec.initialize(new ECGenParameterSpec(curve));
@@ -128,7 +128,7 @@ class SshKeyTest {
     Path ed448 = write(directory, "ed448", pkcs8(KeyPairGenerator.getInstance("Ed448")));
     Path x25519 = write(directory, "x25519", pkcs8(KeyPairGenerator.getInstance("X25519")));
 
-    assertThat(SshKey.inspectFile(ed25519)).isEqualTo(SshKey.KeyFile.USABLE);
+    assertThat(SshKey.inspectFile(ed25519)).isEqualTo(SshKey.KeyFile.UNUSABLE);
     assertThat(SshKey.inspectFile(ed448)).isEqualTo(SshKey.KeyFile.UNUSABLE);
     assertThat(SshKey.inspectFile(x25519)).isEqualTo(SshKey.KeyFile.UNUSABLE);
   }

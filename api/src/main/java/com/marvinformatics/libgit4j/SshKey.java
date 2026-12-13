@@ -43,7 +43,6 @@ public final class SshKey {
   private static final byte DER_EC_PARAMETERS = (byte) 0xA0;
   private static final String RSA_OID = "2a864886f70d010101";
   private static final String EC_PUBLIC_KEY_OID = "2a8648ce3d0201";
-  private static final String ED25519_OID = "2b6570";
   private static final String P256_OID = "2a8648ce3d030107";
   private static final String P384_OID = "2b81040022";
   private static final String P521_OID = "2b81040023";
@@ -182,7 +181,6 @@ public final class SshKey {
     ByteBuffer algorithm = derContent(privateKeyInfo, DER_SEQUENCE);
     return switch (derOid(algorithm)) {
       case RSA_OID -> KeyFile.RSA;
-      case ED25519_OID -> KeyFile.USABLE;
       case EC_PUBLIC_KEY_OID -> libssh2Curve(algorithm);
       default -> KeyFile.UNUSABLE;
     };
