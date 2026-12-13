@@ -334,7 +334,9 @@ version, and its sha256 in the pom is verified before it is unpacked.
 CI installs nothing on its runners: the test rows use the git, curl and unzip
 that ship on each GitHub-hosted runner, and fail with a clear error if that git
 is older than 2.29. Each row fills its own Maven caches and builds on the same
-runner, with no separate warm-up job.
+runner, with no separate warm-up job. All rows share one Maven repository
+cache across Linux, macOS and Windows, keyed by the POMs; on a miss each row
+fills it, and the first to finish saves it.
 
 ## libgit2 updates
 

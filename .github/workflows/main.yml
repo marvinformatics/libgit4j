@@ -64,11 +64,12 @@ jobs:
         if: needs.build.outputs.dependency-assembled == 'true'
         with:
           name: libgit4j-libgit2
-          path: ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.build.outputs.version }}
+          path: ${{ github.workspace }}/../m2-repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.build.outputs.version }}
 
       - uses: ./.github/actions/setup-build
         with:
           platform: linux
+          save: ${{ needs.build.outputs.dependency-assembled != 'true' }}
 
       - name: Build the api and lfs jars, their sources and Javadoc, and their consumer POMs offline, and deploy them
         run: |

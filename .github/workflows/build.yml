@@ -57,10 +57,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.markdown-only != 'true'
     uses: ./.github/workflows/libgit2.yml
-    permissions:
-      contents: read
-      packages: read
-      actions: write
 
   rows:
     needs: libgit2
@@ -75,12 +71,12 @@ jobs:
           LIBGIT2_PUBLISHED: ${{ needs.libgit2.outputs.published }}
           ROWS: >-
             [
-              { "classifier": "linux-x86_64", "runner": "ubuntu-24.04", "cache-platform": "linux", "mvnw": "./mvnw", "save-cache": true },
+              { "classifier": "linux-x86_64", "runner": "ubuntu-24.04", "cache-platform": "linux", "mvnw": "./mvnw" },
               { "classifier": "linux-aarch64", "runner": "ubuntu-24.04-arm", "cache-platform": "linux", "mvnw": "./mvnw" },
               { "classifier": "macos-aarch64", "runner": "macos-latest", "cache-platform": "macos", "mvnw": "./mvnw" },
-              { "classifier": "macos-x86_64", "runner": "macos-15-intel", "cache-platform": "macos", "mvnw": "./mvnw", "save-cache": true },
-              { "classifier": "windows-x86_64", "runner": "windows-2025", "cache-platform": "windows-x86_64", "mvnw": "./mvnw.cmd", "save-cache": true },
-              { "classifier": "windows-aarch64", "runner": "windows-11-arm", "cache-platform": "windows-aarch64", "mvnw": "./mvnw.cmd", "jdk": "microsoft", "save-cache": true }
+              { "classifier": "macos-x86_64", "runner": "macos-15-intel", "cache-platform": "macos", "mvnw": "./mvnw" },
+              { "classifier": "windows-x86_64", "runner": "windows-2025", "cache-platform": "windows-x86_64", "mvnw": "./mvnw.cmd" },
+              { "classifier": "windows-aarch64", "runner": "windows-11-arm", "cache-platform": "windows-aarch64", "mvnw": "./mvnw.cmd", "jdk": "microsoft" }
             ]
         run: |
           echo "Event: ${EVENT}; libgit4j-libgit2 published: ${LIBGIT2_PUBLISHED}"
@@ -113,14 +109,16 @@ jobs:
         if: needs.libgit2.outputs.dependency-assembled == 'true'
         with:
           name: libgit4j-libgit2
-          path: ~/.m2/repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.libgit2.outputs.version }}
+          path: ${{ github.workspace }}/../m2-repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.libgit2.outputs.version }}
 
       - uses: ./.github/actions/setup-build
         with:
           platform: ${{ matrix.cache-platform }}
           mvnw: ${{ matrix.mvnw }}
           jdk: ${{ matrix.jdk || 'temurin' }}
-          save: ${{ matrix.save-cache == true && needs.libgit2.outputs.dependency-assembled != 'true' }}
+          jextract: ${{ needs.libgit2.outputs.published == 'false' }}
+          save: ${{ needs.libgit2.outputs.dependency-assembled != 'true' }}
+          prune: true
 
       - name: Environment
         run: |

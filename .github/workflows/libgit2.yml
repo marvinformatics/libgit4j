@@ -78,10 +78,6 @@ jobs:
     needs: version
     if: needs.version.outputs.published == 'false'
     runs-on: ${{ matrix.runner }}
-    permissions:
-      contents: read
-      packages: read
-      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -166,7 +162,6 @@ jobs:
           platform: host-${{ matrix.classifier }}
           mvnw: ${{ matrix.mvnw }}
           jdk: ${{ matrix.jdk || 'temurin' }}
-          save: true
 
       - name: Generate the ${{ matrix.os }} bindings and test them against this libgit2
         run: ${{ matrix.mvnw }} -B -ntp -o -Plibgit2 -pl libgit2 verify -Dlibgit2.native.skip
