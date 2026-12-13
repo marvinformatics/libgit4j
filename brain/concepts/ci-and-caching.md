@@ -14,6 +14,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/127
   - https://github.com/marvinformatics/libgit4j/pull/135
   - https://github.com/marvinformatics/libgit4j/pull/140
+  - https://github.com/marvinformatics/libgit4j/pull/148
   - docs/architecture.md
 ---
 
@@ -60,20 +61,18 @@ labels say `arm64`.
   Maven retries an HTTP request 10 times, about 4.6 minutes (#140),
   because resolver 2.0.23's default of 3 retries, about 30 s, was
   shorter than Central's 429 window. Central has still throttled a fill
-  step past that (#110). The owner chose one cross-OS Maven repository
-  cache keyed on the `pom.xml` hash, filled by each row that misses and
-  saved by the first to finish, jextract in its own per-OS cache, and no
-  mirror; this section changes when agent A's PR lands
-  ([Maven Central cache](../decisions/maven-central-cache.md)).
-- Until agent A's caching PR lands, only `main` saves caches (#27), one
-  row per cache family: linux and macos, each saved by its x86_64 row,
-  windows-x86_64 and windows-aarch64. Each libgit2 native key is saved
-  once per classifier.
-  Elsewhere a job restores `main`'s nearest cache and fills the rest
-  itself. This keeps the repository under GitHub's 10 GB cache quota and
-  avoids bulk Central downloads.
-- libgit2 jobs get the same treatment with `module: libgit2`, one key per
-  native classifier because jextract differs by OS and arch.
+  step past that (#110); the owner chose the shared cache below and no
+  mirror ([Maven Central cache](../decisions/maven-central-cache.md)).
+- One cross-OS Maven repository cache (#148), keyed on the git blob ids
+  of every `pom.xml`, kept in the workspace's `.m2-repository` and saved
+  with `enableCrossOsArchive`. Every row restores it; a row that misses
+  fills it, and the first job to finish saves it, on pull requests and
+  `main` pushes only. No job waits for another. jextract has its own
+  per-OS cache. `libgit2-snapshot` never saves. The JDK and wrapper are
+  saved only on `main`.
+- One `prune-caches` job in `main.yml` deletes superseded keys; it is the
+  only job with `actions: write`. This keeps the repository under
+  GitHub's 10 GB cache quota.
 
 ## Tests in parallel
 

@@ -103,7 +103,10 @@ cache". Answer: "Own per-OS cache (Recommended)".
 - **No mirror** (Q3, the owner's): CI does not fall back to Google's copy
   of Maven Central after a 429. This closes the throttling question.
 - **Who and when:** agent A, who updates the root AGENTS.md in the
-  implementing PR.
+  implementing PR. Done in
+  [#148](https://github.com/marvinformatics/libgit4j/pull/148), merged as
+  dc454c0, keyed on the git blob ids of every `pom.xml`; see
+  [CI and caching](../concepts/ci-and-caching.md).
 
 ## Replaced
 
