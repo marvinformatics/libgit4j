@@ -68,7 +68,7 @@ final class PushCommand {
       return git.fetchOptions();
     }
     if (git.fetchOptions().usesCredentialHelper()) {
-      return options.fetchOptions().withCredentialHelper();
+      return options.fetchOptions().withCredentialHelper(git.fetchOptions().credentialHelperConfigs());
     }
     return options.fetchOptions();
   }

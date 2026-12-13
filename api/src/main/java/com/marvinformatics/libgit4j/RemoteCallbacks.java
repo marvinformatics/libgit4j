@@ -49,6 +49,7 @@ final class RemoteCallbacks {
   private String sentUsername;
   private String helperUrl;
   private Credential helperAnswer;
+  private Credential sentFromHelper;
   private String rejectedUrl;
   private String refusedUrl;
   private String unansweredUrl;
@@ -152,6 +153,13 @@ final class RemoteCallbacks {
   }
 
   void check(int result) {
+    if (sentFromHelper != null && !cancelled && failure == null) {
+      if (result >= 0) {
+        CredentialHelper.approve(sentFromHelper, options.credentialHelperConfigs());
+      } else if (rejectedUrl != null && result == git2().GIT_EAUTH()) {
+        CredentialHelper.reject(sentFromHelper, options.credentialHelperConfigs());
+      }
+    }
     if (cancelled) {
       Thread.currentThread().interrupt();
       throw Native.newInterruptCancellationException();
@@ -451,6 +459,7 @@ final class RemoteCallbacks {
           urlHasPassword = Urls.hasPassword(challengeUrl);
           return git2().GIT_PASSTHROUGH();
         }
+        sentFromHelper = fromHelper;
         return send(credentialOut, challengeUrl, fromHelper.username(), fromHelper.password());
       }
       if (!Urls.sameOrigin(credentialUrl, challengeUrl)) {
@@ -475,7 +484,9 @@ final class RemoteCallbacks {
     }
     if (helperUrl == null || !Urls.sameOrigin(helperUrl, challengeUrl)) {
       helperUrl = challengeUrl;
-      helperAnswer = CredentialHelper.fill(challengeUrl, Native.readCStringOrNull(usernameFromUrl)).orElse(null);
+      helperAnswer = CredentialHelper.fill(
+              challengeUrl, Native.readCStringOrNull(usernameFromUrl), options.credentialHelperConfigs())
+          .orElse(null);
     }
     return helperAnswer;
   }

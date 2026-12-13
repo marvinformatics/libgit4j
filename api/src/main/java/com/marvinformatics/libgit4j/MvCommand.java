@@ -48,7 +48,7 @@ public final class MvCommand {
 
   /**
    * Moves every source, after checking all of them, so a refused move changes nothing; a move that
-   * fails part way puts back the files already moved.
+   * fails part way puts back the files already moved and the destinations {@link #force()} replaced.
    *
    * @throws GitException {@link ErrorCode#INVALID} if there is no source or destination, several
    *     sources and the destination is not a directory, a path is outside the work tree or under
@@ -99,15 +99,19 @@ public final class MvCommand {
         moves.add(new MvResult.Move(source, target));
       }
       List<MvResult.Move> done = new ArrayList<>();
+      List<Replaced> replaced = new ArrayList<>();
       try {
         for (MvResult.Move move : moves) {
-          move(index, workTree, move);
+          move(index, workTree, move, replaced);
           done.add(move);
         }
         index.write();
       } catch (RuntimeException | Error failure) {
-        Failures.cleanUpAfter(failure, () -> undo(index, workTree, done));
+        Failures.cleanUpAfter(failure, () -> undo(index, workTree, done, replaced));
         throw failure;
+      }
+      for (Replaced file : replaced) {
+        delete(file.aside());
       }
       List<String> arguments = new ArrayList<>(List.of("mv"));
       if (force) {
@@ -157,7 +161,14 @@ public final class MvCommand {
     }
   }
 
-  private static void move(Index index, Path workTree, MvResult.Move move) {
+  private record Replaced(Path destination, Path aside) {}
+
+  private static void move(Index index, Path workTree, MvResult.Move move, List<Replaced> asides) {
+    Path from = workTree.resolve(move.source());
+    Path to = workTree.resolve(move.destination());
+    if (!caseOnlyRename(from, to) && Files.exists(to, LinkOption.NOFOLLOW_LINKS)) {
+      asides.add(new Replaced(to, setAside(to)));
+    }
     List<IndexEntry> entries = tracked(index, move.source());
     index.entry(move.destination())
         .filter(replaced -> !replaced.path().equals(move.source()))
@@ -167,12 +178,33 @@ public final class MvCommand {
       String path = move.destination() + entry.path().substring(move.source().length());
       index.add(new IndexEntry(path, entry.id(), entry.mode(), 0, entry.size(), entry.modified()));
     }
-    rename(workTree.resolve(move.source()), workTree.resolve(move.destination()));
+    rename(from, to);
   }
 
-  private static void undo(Index index, Path workTree, List<MvResult.Move> done) {
+  private static Path setAside(Path file) {
+    try {
+      Path aside = Files.createTempFile(file.getParent(), ".libgit4j-mv-", "");
+      Files.move(file, aside, StandardCopyOption.REPLACE_EXISTING);
+      return aside;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void delete(Path file) {
+    try {
+      Files.delete(file);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void undo(Index index, Path workTree, List<MvResult.Move> done, List<Replaced> replaced) {
     for (MvResult.Move move : done.reversed()) {
       rename(workTree.resolve(move.destination()), workTree.resolve(move.source()));
+    }
+    for (Replaced file : replaced.reversed()) {
+      moveBack(file.aside(), file.destination());
     }
     index.read(true);
   }
@@ -189,8 +221,7 @@ public final class MvCommand {
           throw failure;
         }
       } else {
-        Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
-        Files.deleteIfExists(from);
+        Files.move(from, to);
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);

@@ -66,7 +66,7 @@ public final class Diff extends NativeHandle {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment id = git2().git_oid$allocate(arena);
       Native.check(git2().git_diff_patchid(id, requireOpenPointer(), MemorySegment.NULL));
-      return Native.toOidOrNull(id);
+      return Native.toOid(id);
     }
   }
 

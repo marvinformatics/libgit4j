@@ -139,7 +139,7 @@ overridden; its `open`, `init` and `clone` are the build methods.
 | `withSigner(signer)` | `-c user.signingKey=...` | Signs the commits that ask with `signed()` |
 | `withConfigs(map)` | `-c key=value` | In memory at the highest config level, never written to `.git/config` |
 | `withCredentials(username, password)`, `withFetchOptions(options)` | | Credentials, origin-bound, retries, logging and `allowFileProtocol` for every network command; options without credentials keep those `withCredentials` gave, in either order |
-| `withCredentialHelper()` | `git credential fill` | HTTPS credentials from git's helpers when none are set; the default for `Git.local()` |
+| `withCredentialHelper()` | `git credential fill`, `approve`, `reject` | HTTPS credentials from git's helpers when none are set, stored or erased by them as the server accepts or refuses them; the default for `Git.local()` |
 | `open(path)`, `init(path[, InitOptions])` | `git init` | A `Git` that owns the repository and closes it |
 | `clone(url, dir[, CloneOptions])` | `git clone` | `CloneOptions`: `revision(rev)`, `branch(name)`, `bare()`, `depth(n)`, `fetchOptions(options)`, which the `Git` keeps |
 
@@ -152,7 +152,10 @@ for HTTPS asks git's credential helpers if it comes from `Git.local()` or
 The helpers are asked through `git credential fill`, run in an empty
 directory outside any repository with `GIT_CEILING_DIRECTORIES` set, so only
 the global (`~/.gitconfig` or `GIT_CONFIG_GLOBAL`), XDG, system and
-ProgramData config choose them, never a repository's `.git/config`. git's own
+ProgramData config and the `withConfigs` settings choose them, never a
+repository's `.git/config`. `withConfigs` reaches git as `GIT_CONFIG_COUNT`
+entries after any the process inherited, so a value never shows on a command
+line. git's own
 prompts are off (`GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS` and `SSH_ASKPASS`
 unset, `core.askPass` empty), and Git Credential Manager is told never to
 interact (`GCM_INTERACTIVE=never`, `GCM_GUI_PROMPT=false`). Other helpers
@@ -162,12 +165,10 @@ the thread kills `git credential fill` and every process it started, and
 cancels the command. Without a helper that answers, or without `git` on the
 `PATH`, there are no credentials.
 Each helper answers for the host that asks, so its credentials go only there.
-Credentials the server rejects fail with `AUTH`; libgit4j does not run `git
-credential approve` or `reject`, so helpers such as `store` and `cache` are
-read but never updated. `withConfigs` settings are not passed to `git
-credential fill`. Both are planned as a follow-up after facade PR 2: `git
-credential approve` once the server accepts the credentials, `reject` once it
-refuses them, and `credential.*` settings from `withConfigs` passed to each.
+As the git CLI does, credentials a helper gave are passed to `git credential
+approve` once the operation succeeds, so helpers such as `store` and `cache`
+keep them, and to `git credential reject` once the server refuses them, which
+fails with `AUTH`; credentials from `withCredentials` never reach a helper.
 This is a deliberate deviation from git2-rs, LibGit2Sharp,
 pygit2 and Rugged, which offer a helper only as an opt-in: `Git.local()`
 behaves like the git CLI, and `Git.builder()` opts in with
@@ -193,8 +194,8 @@ or a missing name, fail at `call()` with `INVALID`.
 | `status()` | `git status` | `StatusResult`: `staged()`, `unstaged()`, `untracked()`, `conflicted()` |
 | `submoduleUpdate()` | `git submodule update --init` | `SubmoduleUpdateResult`: `updates()` |
 | `log()` | `git log --oneline` | `LogResult`: `entries()`, each a `LogEntry` with `id()`, `author()`, `committer()`, `message()`, `summary()`; `from(rev)`, `maxCount(n)`, `firstParent()`, `paths(...)` |
-| `show(rev)` | `git show` | `ShowResult`: `id()`, `author()`, `message()`, `stats()`, `patch()`; the commit header and first-parent patch only, with no tag header and no combined diff for a merge; a tag shows the commit it names, a tree or blob fails with `INVALID` |
-| `diff()` | `git diff` | `DiffResult`: `deltas()`, `stats()`, `patch()`; `cached()`, `against(rev)`, `paths(...)` |
+| `show(rev)` | `git show` | `ShowResult`: `id()`, `author()`, `message()`, `stats()`, `patch()`; the commit header and first-parent patch only, renames detected as `diff.renames` says, as git does, with no tag header and no combined diff for a merge; a tag shows the commit it names, a tree or blob fails with `INVALID` |
+| `diff()` | `git diff` | `DiffResult`: `deltas()`, `stats()`, `patch()`; `cached()`, `against(rev)`, `paths(...)`; renames detected as `diff.renames` says, as git does |
 | `branch()`, `branch(name)` | `git branch` | `BranchResult`: `branches()`, `current()`, `id()`; `name(n)`, `startPoint(rev)`, `track()`, `force()`, `delete()` (`-d`, `-D` with `force()`), `list()` |
 | `tag()`, `tag(name)` | `git tag` | `TagResult`: `tags()`, `id()`; `name(n)`, `message(m)` (annotated), `target(rev)`, `force()`, `delete()`, `list()`, `pattern(p)` |
 | `checkout()`, `checkout(name)` | `git switch`, `git checkout <commit>` | `CheckoutResult`: `branch()`, `head()`, `created()`; `name(n)`, `create()` (`-c`), `startPoint(rev)`, `detach()`, `force()` (`--discard-changes`); a name only one remote has creates a tracking branch; local changes in the way fail with `CONFLICT` and change nothing |
@@ -259,7 +260,8 @@ missing from disk, a directory moved into itself, sources that overlap (the
 same path, or one under another, where `git mv` fails part way), and two
 sources for one target; a symbolic link counts as a file, never as the
 directory it points to, so nothing moves out of the work tree where `git mv`
-2.43 would; it renames the case of a file on a case-insensitive file system, and a move that fails part way puts back the files already moved.
+2.43 would; it renames the case of a file on a case-insensitive file system, and a move that fails part way puts back the files already moved and the
+destinations `force()` replaced.
 A hard link of the source is an existing destination, and `force()` replaces
 it and removes the source. This is a deviation from git: `git mv -f` 2.43
 leaves the source on disk as an untracked file.
