@@ -142,10 +142,11 @@ the api already depends on the version. A failed run is therefore fixed by
 re-running it.
 
 `<libgit2.build>` only goes up, with one exception. The snapshot phase used
-builds `4-SNAPSHOT` to `8-SNAPSHOT` of `2.0.0-rc.1` on GitHub Packages only. The
-pull request that ended it set the build to `4`, so the releases on Maven
-Central run `2.0.0-rc.1-1` to `2.0.0-rc.1-4` with no gap. Those snapshots stay
-on GitHub Packages, and a snapshot version never names a release. The next
+build numbers 4 to 8 of `2.0.0-rc.1` for snapshots, some of which were deployed
+to GitHub Packages. The pull request that ended it set the build to `4`, so the
+releases on Maven Central run `2.0.0-rc.1-1` to `2.0.0-rc.1-4` with no gap. The
+deployed snapshots stay on GitHub Packages, and a snapshot version never names
+a release. The next
 change to `libgit2/` makes `2.0.0-rc.1-5`, a release whose contents differ from
 the `2.0.0-rc.1-5-SNAPSHOT` before it.
 
