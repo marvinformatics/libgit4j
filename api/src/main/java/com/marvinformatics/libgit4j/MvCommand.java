@@ -2,6 +2,8 @@ package com.marvinformatics.libgit4j;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -18,6 +20,8 @@ import java.util.Set;
  * git does.
  */
 public final class MvCommand {
+
+  private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
 
   private final Git git;
   private final List<String> sources = new ArrayList<>();
@@ -110,9 +114,7 @@ public final class MvCommand {
         Failures.cleanUpAfter(failure, () -> undo(index, workTree, done, replaced));
         throw failure;
       }
-      for (Replaced file : replaced) {
-        delete(file.aside());
-      }
+      replaced.forEach(file -> deleteOrWarn(file.aside()));
       List<String> arguments = new ArrayList<>(List.of("mv"));
       if (force) {
         arguments.add("-f");
@@ -182,20 +184,27 @@ public final class MvCommand {
   }
 
   private static Path setAside(Path file) {
+    Path aside;
     try {
-      Path aside = Files.createTempFile(file.getParent(), ".libgit4j-mv-", "");
-      Files.move(file, aside, StandardCopyOption.REPLACE_EXISTING);
-      return aside;
+      aside = Files.createTempFile(file.getParent(), ".libgit4j-mv-", "");
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+    try {
+      Files.move(file, aside, StandardCopyOption.REPLACE_EXISTING);
+      return aside;
+    } catch (IOException e) {
+      UncheckedIOException failure = new UncheckedIOException(e);
+      Failures.cleanUpAfter(failure, () -> deleteOrWarn(aside));
+      throw failure;
+    }
   }
 
-  private static void delete(Path file) {
+  private static void deleteOrWarn(Path file) {
     try {
-      Files.delete(file);
+      Files.deleteIfExists(file);
     } catch (IOException e) {
-      throw new UncheckedIOException(e);
+      LOG.log(Level.WARNING, "Cannot delete {0}: {1}", file, e);
     }
   }
 

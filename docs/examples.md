@@ -64,11 +64,11 @@ repository's config. Either builder takes:
   the credentials git itself would use, and the helpers store or erase them
   as git's `approve` and `reject` do. Only the global, XDG, system and
   ProgramData config and `withConfigs` choose the helpers, never a
-  repository's own config, so
-  opening an untrusted checkout cannot run a command through
-  `credential.helper`. git does not prompt on the terminal or run `askpass`,
-  and Git Credential Manager is told never to interact; a helper's own UI,
-  such as the macOS keychain's access dialog, may still appear.
+  repository's own config, so opening an untrusted checkout cannot run a
+  command through `credential.helper`. git does not prompt on the terminal or
+  run `askpass`, and Git Credential Manager is told never to interact; a
+  helper's own UI, such as the macOS keychain's access dialog, may still
+  appear.
 
 A `GitBuilder` is reusable: each `open`, `init` or `clone` takes what is set at
 that moment.

@@ -3,6 +3,8 @@ package com.marvinformatics.libgit4j;
 import static com.marvinformatics.libgit4j.Native.git2;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -290,7 +292,7 @@ public final class FetchOptions {
   FetchOptions withCredentialHelper(Map<String, String> configs) {
     FetchOptions copy = copy();
     copy.credentialHelper = true;
-    copy.credentialHelperConfigs = Map.copyOf(configs);
+    copy.credentialHelperConfigs = Collections.unmodifiableMap(new LinkedHashMap<>(configs));
     return copy;
   }
 

@@ -3,14 +3,28 @@ package com.marvinformatics.libgit4j;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /**
  * Checks the push options {@link FetchOptions} accepts, which libgit2 would send unchecked, and
- * that each SSH key setter replaces the username along with the key.
+ * that each SSH key setter replaces the username along with the key, and the credential helper's
+ * configs in their order.
  */
 class FetchOptionsTest {
+
+  @Test
+  void keepsTheCredentialHelperConfigsInOrderAsGitAsksHelpersInConfigOrder() {
+    Map<String, String> configs = new LinkedHashMap<>();
+    List<String> keys = IntStream.range(0, 16).mapToObj(i -> "credential.https://host" + i + ".helper").toList();
+    keys.forEach(key -> configs.put(key, "store"));
+
+    assertThat(new FetchOptions().withCredentialHelper(configs).credentialHelperConfigs().keySet())
+        .containsExactlyElementsOf(keys);
+  }
 
   @Test
   void keepsPushOptionsThatFitAPktLine() {

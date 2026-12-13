@@ -63,11 +63,19 @@ final class CredentialHelper {
   }
 
   static void approve(Credential credential, Map<String, String> configs) {
-    run("approve", credential.answer() + "\n", configs, System.getenv());
+    tell("approve", credential, configs);
   }
 
   static void reject(Credential credential, Map<String, String> configs) {
-    run("reject", credential.answer() + "\n", configs, System.getenv());
+    tell("reject", credential, configs);
+  }
+
+  private static void tell(String action, Credential credential, Map<String, String> configs) {
+    try {
+      run(action, credential.answer() + "\n", configs, System.getenv());
+    } catch (RuntimeException e) {
+      LOG.log(Level.WARNING, "git credential {0} failed: {1}", action, e);
+    }
   }
 
   private static Optional<String> run(

@@ -155,23 +155,23 @@ the global (`~/.gitconfig` or `GIT_CONFIG_GLOBAL`), XDG, system and
 ProgramData config and the `withConfigs` settings choose them, never a
 repository's `.git/config`. `withConfigs` reaches git as `GIT_CONFIG_COUNT`
 entries after any the process inherited, so a value never shows on a command
-line. git's own
-prompts are off (`GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS` and `SSH_ASKPASS`
-unset, `core.askPass` empty), and Git Credential Manager is told never to
-interact (`GCM_INTERACTIVE=never`, `GCM_GUI_PROMPT=false`). Other helpers
-have no such switch: `osxkeychain` may show the macOS keychain's access
-dialog, and `libsecret` may ask to unlock the desktop keyring. Interrupting
-the thread kills `git credential fill` and every process it started, and
-cancels the command. Without a helper that answers, or without `git` on the
-`PATH`, there are no credentials.
-Each helper answers for the host that asks, so its credentials go only there.
-As the git CLI does, credentials a helper gave are passed to `git credential
-approve` once the operation succeeds, so helpers such as `store` and `cache`
-keep them, and to `git credential reject` once the server refuses them, which
-fails with `AUTH`; credentials from `withCredentials` never reach a helper.
-This is a deliberate deviation from git2-rs, LibGit2Sharp,
-pygit2 and Rugged, which offer a helper only as an opt-in: `Git.local()`
-behaves like the git CLI, and `Git.builder()` opts in with
+line. git's own prompts are off (`GIT_TERMINAL_PROMPT=0`, `GIT_ASKPASS` and
+`SSH_ASKPASS` unset, `core.askPass` empty), and Git Credential Manager is told
+never to interact (`GCM_INTERACTIVE=never`, `GCM_GUI_PROMPT=false`). Other
+helpers have no such switch: `osxkeychain` may show the macOS keychain's
+access dialog, and `libsecret` may ask to unlock the desktop keyring.
+Interrupting the thread kills `git credential fill` and every process it
+started, and cancels the command. Without a helper that answers, or without
+`git` on the `PATH`, there are no credentials. Each helper answers for the
+host that asks, so its credentials go only there. As the git CLI does,
+credentials a helper gave are passed to `git credential approve` once the
+operation succeeds, so helpers such as `store` and `cache` keep them, and to
+`git credential reject` once the server refuses them, which fails with
+`AUTH`; credentials from `withCredentials` never reach a helper. Both are
+best effort: a failure there is logged and never replaces the command's own
+result. Asking the helpers by default is a deliberate deviation from git2-rs,
+LibGit2Sharp, pygit2 and Rugged, which offer a helper only as an opt-in:
+`Git.local()` behaves like the git CLI, and `Git.builder()` opts in with
 `withCredentialHelper()`.
 
 `Git`'s commands return records implementing `GitResult`: `command()`, the
@@ -260,11 +260,12 @@ missing from disk, a directory moved into itself, sources that overlap (the
 same path, or one under another, where `git mv` fails part way), and two
 sources for one target; a symbolic link counts as a file, never as the
 directory it points to, so nothing moves out of the work tree where `git mv`
-2.43 would; it renames the case of a file on a case-insensitive file system, and a move that fails part way puts back the files already moved and the
-destinations `force()` replaced.
-A hard link of the source is an existing destination, and `force()` replaces
-it and removes the source. This is a deviation from git: `git mv -f` 2.43
-leaves the source on disk as an untracked file.
+2.43 would; it renames the case of a file on a case-insensitive file system,
+and a move that fails part way puts back the files already moved and the
+destinations `force()` replaced. A hard link of the source is an existing
+destination, and `force()` replaces it and removes the source. This is a
+deviation from git: `git mv -f` 2.43 leaves the source on disk as an
+untracked file.
 `squash()` writes git's `SQUASH_MSG`, so `git commit --no-edit` takes it. In a
 conflicted file, the marker after a remote-tracking branch is its short name,
 `topic` where git writes `origin/topic`: libgit2 labels the merge that way
