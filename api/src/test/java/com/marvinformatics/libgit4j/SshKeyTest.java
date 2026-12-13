@@ -9,8 +9,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPairGenerator;
+import java.security.spec.ECGenParameterSpec;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,6 +30,8 @@ class SshKeyTest {
   private static final Path ED25519 = HOME.resolve(".ssh").resolve("id_ed25519");
   private static final Path ECDSA = HOME.resolve(".ssh").resolve("id_ecdsa");
   private static final Path RSA = HOME.resolve(".ssh").resolve("id_rsa");
+  private static final String P256 = "2a8648ce3d030107";
+  private static final String SECP256K1 = "2b8104000a";
 
   @Test
   void triesTheAgentThenEd25519ThenEcdsaButNeverRsa() {
@@ -71,8 +75,12 @@ class SshKeyTest {
     Path encryptedOpenSsh = write(directory, "encrypted", openSshKey("aes256-ctr", "bcrypt", "ssh-ed25519"));
     Path plainOpenSsh = write(directory, "plain", openSshKey("none", "none", "ssh-ed25519"));
     Path securityKey = write(directory, "sk", openSshKey("none", "none", "sk-ssh-ed25519@openssh.com"));
-    Path plainPem =
-        write(directory, "plain-pem", "-----BEGIN EC PRIVATE KEY-----\nAAAA\n-----END EC PRIVATE KEY-----\n");
+    Path encryptedSecurityKey =
+        write(directory, "sk-encrypted", openSshKey("aes256-ctr", "bcrypt", "sk-ssh-ed25519@openssh.com"));
+    Path plainPem = write(directory, "plain-pem", sec1(P256));
+    Path otherCurvePem = write(directory, "secp256k1-pem", sec1(SECP256K1));
+    Path stubPem =
+        write(directory, "stub-pem", "-----BEGIN EC PRIVATE KEY-----\nAAAA\n-----END EC PRIVATE KEY-----\n");
     Path encryptedPem = write(directory, "pem", "-----BEGIN EC PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n"
         + "DEK-Info: AES-128-CBC,00\n\nAAAA\n-----END EC PRIVATE KEY-----\n");
     Path encryptedPkcs8 = write(directory, "pkcs8", "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n"
@@ -86,6 +94,9 @@ class SshKeyTest {
     assertThat(SshKey.inspectFile(encryptedPem)).isEqualTo(SshKey.KeyFile.NEEDS_PASSPHRASE);
     assertThat(SshKey.inspectFile(encryptedPkcs8)).isEqualTo(SshKey.KeyFile.NEEDS_PASSPHRASE);
     assertThat(SshKey.inspectFile(securityKey)).isEqualTo(SshKey.KeyFile.UNUSABLE);
+    assertThat(SshKey.inspectFile(encryptedSecurityKey)).isEqualTo(SshKey.KeyFile.UNUSABLE);
+    assertThat(SshKey.inspectFile(otherCurvePem)).isEqualTo(SshKey.KeyFile.UNUSABLE);
+    assertThat(SshKey.inspectFile(stubPem)).isEqualTo(SshKey.KeyFile.UNUSABLE);
     assertThat(SshKey.inspectFile(garbage)).isEqualTo(SshKey.KeyFile.UNUSABLE);
     assertThat(SshKey.inspectFile(directory.resolve("missing"))).isEqualTo(SshKey.KeyFile.UNUSABLE);
   }
@@ -96,7 +107,6 @@ class SshKeyTest {
     Path encryptedRsaOpenSsh = write(directory, "rsa-openssh-encrypted", openSshKey("aes256-ctr", "bcrypt", "ssh-rsa"));
     Path rsaPem = write(directory, "rsa-pem", "-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----\n");
     Path rsaPkcs8 = write(directory, "rsa-pkcs8", pkcs8(KeyPairGenerator.getInstance("RSA")));
-    Path ecPkcs8 = write(directory, "ec-pkcs8", pkcs8(KeyPairGenerator.getInstance("EC")));
     Path garbagePkcs8 =
         write(directory, "garbage-pkcs8", "-----BEGIN PRIVATE KEY-----\n!!\n-----END PRIVATE KEY-----\n");
 
@@ -104,8 +114,23 @@ class SshKeyTest {
     assertThat(SshKey.inspectFile(encryptedRsaOpenSsh)).isEqualTo(SshKey.KeyFile.RSA);
     assertThat(SshKey.inspectFile(rsaPem)).isEqualTo(SshKey.KeyFile.RSA);
     assertThat(SshKey.inspectFile(rsaPkcs8)).isEqualTo(SshKey.KeyFile.RSA);
-    assertThat(SshKey.inspectFile(ecPkcs8)).isEqualTo(SshKey.KeyFile.USABLE);
     assertThat(SshKey.inspectFile(garbagePkcs8)).isEqualTo(SshKey.KeyFile.UNUSABLE);
+  }
+
+  @Test
+  void acceptsOnlyThePkcs8KeyTypesAndCurvesLibssh2Reads(@TempDir Path directory) throws Exception {
+    for (String curve : List.of("secp256r1", "secp384r1", "secp521r1")) {
+      KeyPairGenerator ec = KeyPairGenerator.getInstance("EC");
+      ec.initialize(new ECGenParameterSpec(curve));
+      assertThat(SshKey.inspectFile(write(directory, curve, pkcs8(ec)))).as(curve).isEqualTo(SshKey.KeyFile.USABLE);
+    }
+    Path ed25519 = write(directory, "ed25519", pkcs8(KeyPairGenerator.getInstance("Ed25519")));
+    Path ed448 = write(directory, "ed448", pkcs8(KeyPairGenerator.getInstance("Ed448")));
+    Path x25519 = write(directory, "x25519", pkcs8(KeyPairGenerator.getInstance("X25519")));
+
+    assertThat(SshKey.inspectFile(ed25519)).isEqualTo(SshKey.KeyFile.USABLE);
+    assertThat(SshKey.inspectFile(ed448)).isEqualTo(SshKey.KeyFile.UNUSABLE);
+    assertThat(SshKey.inspectFile(x25519)).isEqualTo(SshKey.KeyFile.UNUSABLE);
   }
 
   @Test
@@ -115,9 +140,22 @@ class SshKeyTest {
     RemoteCallbacks.DefaultSshKeys defaults =
         RemoteCallbacks.defaultSshKeys("Linux", Map.of(), Optional.of(HOME), files::containsKey, files::get);
 
-    assertThat(defaults.keys()).hasSize(1);
+    assertThat(defaults.keys()).extracting(SshKey::toString).containsExactly("the key file " + ECDSA);
     assertThat(defaults.skipped())
         .containsExactly(ED25519 + " is an RSA key, which is only used through FetchOptions.sshKey");
+  }
+
+  private static String sec1(String curveOid) {
+    String oid = "06" + derLength(curveOid) + curveOid;
+    String parameters = "a0" + derLength(oid) + oid;
+    String ecPrivateKey = "020101" + "0420" + "00".repeat(32) + parameters;
+    byte[] der = HexFormat.of().parseHex("30" + derLength(ecPrivateKey) + ecPrivateKey);
+    return "-----BEGIN EC PRIVATE KEY-----\n" + Base64.getMimeEncoder().encodeToString(der)
+        + "\n-----END EC PRIVATE KEY-----\n";
+  }
+
+  private static String derLength(String hexContent) {
+    return "%02x".formatted(hexContent.length() / 2);
   }
 
   private static String pkcs8(KeyPairGenerator generator) {

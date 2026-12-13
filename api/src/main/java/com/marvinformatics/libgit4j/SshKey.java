@@ -12,11 +12,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.IntStream;
 
 /**
  * An SSH key to authenticate with: a private key file, a private key held in memory, or the keys of
@@ -36,10 +36,18 @@ public final class SshKey {
   private static final Pattern PEM_KEY = Pattern.compile(
       "-----BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----(.+?)-----END (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----",
       Pattern.DOTALL);
-  private static final byte[] RSA_ALGORITHM_OID =
-      {0x06, 0x09, 0x2A, (byte) 0x86, 0x48, (byte) 0x86, (byte) 0xF7, 0x0D, 0x01, 0x01, 0x01};
-  private static final int PKCS8_ALGORITHM_WITHIN = 32;
+  private static final byte DER_INTEGER = 0x02;
+  private static final byte DER_OCTET_STRING = 0x04;
+  private static final byte DER_OID = 0x06;
   private static final byte DER_SEQUENCE = 0x30;
+  private static final byte DER_EC_PARAMETERS = (byte) 0xA0;
+  private static final String RSA_OID = "2a864886f70d010101";
+  private static final String EC_PUBLIC_KEY_OID = "2a8648ce3d0201";
+  private static final String ED25519_OID = "2b6570";
+  private static final String P256_OID = "2a8648ce3d030107";
+  private static final String P384_OID = "2b81040022";
+  private static final String P521_OID = "2b81040023";
+  private static final Set<String> LIBSSH2_EC_CURVE_OIDS = Set.of(P256_OID, P384_OID, P521_OID);
   private static final String OPENSSH_RSA = "ssh-rsa";
   private static final Set<String> LIBSSH2_KEY_TYPES =
       Set.of("ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521");
@@ -145,38 +153,79 @@ public final class SshKey {
       if (keyType.equals(OPENSSH_RSA)) {
         return KeyFile.RSA;
       }
-      if (!kdf.equals("none")) {
-        return KeyFile.NEEDS_PASSPHRASE;
+      if (!LIBSSH2_KEY_TYPES.contains(keyType)) {
+        return KeyFile.UNUSABLE;
       }
-      return LIBSSH2_KEY_TYPES.contains(keyType) ? KeyFile.USABLE : KeyFile.UNUSABLE;
+      return kdf.equals("none") ? KeyFile.USABLE : KeyFile.NEEDS_PASSPHRASE;
     } catch (IllegalArgumentException | BufferUnderflowException e) {
       return KeyFile.UNUSABLE;
     }
   }
 
   private static KeyFile inspectPem(String kind, String body) {
-    return switch (kind) {
-      case "RSA " -> KeyFile.RSA;
-      case "ENCRYPTED " -> KeyFile.NEEDS_PASSPHRASE;
-      case "EC " -> body.contains(PEM_ENCRYPTED_HEADER) ? KeyFile.NEEDS_PASSPHRASE : KeyFile.USABLE;
-      default -> inspectPkcs8(body);
+    if (kind.equals("RSA ")) {
+      return KeyFile.RSA;
+    }
+    if (kind.equals("ENCRYPTED ") || body.contains(PEM_ENCRYPTED_HEADER)) {
+      return KeyFile.NEEDS_PASSPHRASE;
+    }
+    try {
+      ByteBuffer key = derContent(ByteBuffer.wrap(Base64.getMimeDecoder().decode(body.strip())), DER_SEQUENCE);
+      return kind.equals("EC ") ? inspectSec1(key) : inspectPkcs8(key);
+    } catch (IllegalArgumentException | BufferUnderflowException e) {
+      return KeyFile.UNUSABLE;
+    }
+  }
+
+  private static KeyFile inspectPkcs8(ByteBuffer privateKeyInfo) {
+    derContent(privateKeyInfo, DER_INTEGER);
+    ByteBuffer algorithm = derContent(privateKeyInfo, DER_SEQUENCE);
+    return switch (derOid(algorithm)) {
+      case RSA_OID -> KeyFile.RSA;
+      case ED25519_OID -> KeyFile.USABLE;
+      case EC_PUBLIC_KEY_OID -> libssh2Curve(algorithm);
+      default -> KeyFile.UNUSABLE;
     };
   }
 
-  private static KeyFile inspectPkcs8(String body) {
-    byte[] der;
-    try {
-      der = Base64.getMimeDecoder().decode(body.strip());
-    } catch (IllegalArgumentException e) {
-      return KeyFile.UNUSABLE;
+  private static KeyFile inspectSec1(ByteBuffer ecPrivateKey) {
+    derContent(ecPrivateKey, DER_INTEGER);
+    derContent(ecPrivateKey, DER_OCTET_STRING);
+    return libssh2Curve(derContent(ecPrivateKey, DER_EC_PARAMETERS));
+  }
+
+  private static KeyFile libssh2Curve(ByteBuffer parameters) {
+    return LIBSSH2_EC_CURVE_OIDS.contains(derOid(parameters)) ? KeyFile.USABLE : KeyFile.UNUSABLE;
+  }
+
+  private static String derOid(ByteBuffer der) {
+    ByteBuffer oid = derContent(der, DER_OID);
+    byte[] bytes = new byte[oid.remaining()];
+    oid.get(bytes);
+    return HexFormat.of().formatHex(bytes);
+  }
+
+  private static ByteBuffer derContent(ByteBuffer der, byte tag) {
+    if (der.get() != tag) {
+      throw new IllegalArgumentException("unexpected DER tag");
     }
-    if (der.length < RSA_ALGORITHM_OID.length || der[0] != DER_SEQUENCE) {
-      return KeyFile.UNUSABLE;
+    int length = der.get() & 0xFF;
+    if (length > 0x7F) {
+      int lengthOctets = length & 0x7F;
+      if (lengthOctets > 3) {
+        throw new IllegalArgumentException("DER length too long");
+      }
+      length = 0;
+      for (int octet = 0; octet < lengthOctets; octet++) {
+        length = (length << 8) | (der.get() & 0xFF);
+      }
     }
-    int searchEnd = Math.min(der.length, PKCS8_ALGORITHM_WITHIN) - RSA_ALGORITHM_OID.length;
-    boolean rsa = IntStream.rangeClosed(0, searchEnd).anyMatch(at -> Arrays.equals(
-        der, at, at + RSA_ALGORITHM_OID.length, RSA_ALGORITHM_OID, 0, RSA_ALGORITHM_OID.length));
-    return rsa ? KeyFile.RSA : KeyFile.USABLE;
+    if (length > der.remaining()) {
+      throw new BufferUnderflowException();
+    }
+    ByteBuffer content = der.slice(der.position(), length);
+    der.position(der.position() + length);
+    return content;
   }
 
   private static byte[] readBytes(ByteBuffer buffer) {

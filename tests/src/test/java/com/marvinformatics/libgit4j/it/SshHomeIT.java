@@ -48,7 +48,7 @@ class SshHomeIT {
 
   @BeforeEach
   void serveRepository() throws IOException, GeneralSecurityException {
-    gitProcessesBefore = gitProcesses();
+    gitProcessesBefore = possibleGitProcesses();
     Path workTree = root.resolve("work");
     git(root, "init", "-q", "-b", "main", workTree.toString());
     git(workTree, "commit", "-q", "--allow-empty", "-m", "one");
@@ -63,7 +63,8 @@ class SshHomeIT {
   void stopServerAndCleanHome() throws IOException {
     try {
       server.close();
-      assertThat(gitProcesses()).as("git processes still running after SshGitServer.close()")
+      assertThat(possibleGitProcesses())
+          .as("git processes, or processes whose command is unknown, still running after SshGitServer.close()")
           .isSubsetOf(gitProcessesBefore);
     } finally {
       Files.deleteIfExists(SSH_DIR.resolve("known_hosts"));
@@ -72,11 +73,11 @@ class SshHomeIT {
     }
   }
 
-  private static Set<Long> gitProcesses() {
+  private static Set<Long> possibleGitProcesses() {
     return ProcessHandle.current().descendants()
         .filter(process -> process.info().command()
             .map(command -> Path.of(command).getFileName().toString().startsWith("git"))
-            .orElse(false))
+            .orElse(true))
         .map(ProcessHandle::pid)
         .collect(Collectors.toSet());
   }

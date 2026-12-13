@@ -89,9 +89,6 @@ jobs:
     name: test ${{ matrix.classifier }}
     needs: [libgit2, rows]
     runs-on: ${{ matrix.runner }}
-    permissions:
-      contents: read
-      packages: read
     strategy:
       fail-fast: false
       matrix:

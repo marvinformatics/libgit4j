@@ -189,8 +189,9 @@ runs reuse what it saved, while other pull requests see only `main`'s. The
 JDK and the wrapper stay per runner and are saved only on `main`, by any
 job whose key missed, so per-branch copies, such as a 750 MB macOS JDK per
 pull request, never fill the quota. jextract is saved by whichever job
-missed it. Release and copy runs restore but never save. Once main's
-repository key is saved, Main's `prune-caches` job, which runs after the build
+missed it, on a pull request or a push to `main`. Release and copy runs
+restore but never save. Once `main`'s repository key is saved, the main
+workflow's `prune-caches` job, which runs after the build
 and is the only job with `actions: write`, deletes the other
 `maven-repository-` keys on `main`, which nothing restores any more, so stale
 copies never fill the quota. Main runs one at a time, so two prunes never
