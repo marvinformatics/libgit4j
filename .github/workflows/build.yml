@@ -80,7 +80,7 @@ jobs:
             ]
         run: |
           echo "Event: ${EVENT}; libgit4j-libgit2 published: ${LIBGIT2_PUBLISHED}"
-          if [[ "${EVENT}" == temporary-all-rows &&"${LIBGIT2_PUBLISHED}" == true ]]; then
+          if [[ "${EVENT}" == pull_request && "${LIBGIT2_PUBLISHED}" == true ]]; then
             ROWS="$(jq '[.[] | select(.classifier == "linux-x86_64")]' <<<"${ROWS}")"
           fi
           echo "rows=$(jq -c . <<<"${ROWS}")" >> "${GITHUB_OUTPUT}"
