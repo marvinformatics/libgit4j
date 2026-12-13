@@ -752,7 +752,7 @@ OpenSSH does by default.
 
 | Option | Default |
 |:-------|:--------|
-| `sshKey(SshKey)`, `sshKey(username, SshKey)` | the ssh-agent's keys, then `~/.ssh/id_ed25519`, then `~/.ssh/id_ecdsa`, each tried only if present; never an RSA key |
+| `sshKey(SshKey)`, `sshKey(username, SshKey)` | the ssh-agent's keys, then `~/.ssh/id_ed25519`, then `~/.ssh/id_ecdsa`, each tried only if present and needing no passphrase; never an RSA key |
 | `hostKeyCheck(Predicate<HostKey>)` | trust only host keys `~/.ssh/known_hosts` lists for the host |
 
 `SshKey.fromFile(path)`, `SshKey.fromMemory(privateKey)` and

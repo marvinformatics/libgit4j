@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
@@ -53,6 +54,7 @@ final class RemoteCallbacks {
   private String unansweredUrl;
   private boolean urlHasPassword;
   private List<SshKey> sshKeys;
+  private List<Path> sshKeysNeedingPassphrase = List.of();
   private int sshKeyAttempts;
   private String sshUser;
   private String sshUnauthenticatedUrl;
@@ -172,7 +174,7 @@ final class RemoteCallbacks {
       String detail = error.detail().equals(WINHTTP_CERTIFICATE_DETAIL)
           ? invalidTlsCertificateHost + " presented a TLS certificate that the system does not trust"
           : error.detail();
-      throw new GitException(ErrorCode.CERTIFICATE, error.errorClass(), detail, false);
+      throw new GitException(ErrorCode.CERTIFICATE, error.errorClass(), detail, error);
     }
     if (untrustedHostKey != null && result == git2().GIT_ECERTIFICATE()) {
       throw new GitException(
@@ -189,10 +191,7 @@ final class RemoteCallbacks {
       throw new GitException(
           ErrorCode.AUTH,
           ErrorClass.SSH,
-          sshKeys.isEmpty()
-              ? sshUnauthenticatedUrl + " asked for an SSH key, and there is no ssh-agent, ~/.ssh/id_ed25519"
-                  + " or ~/.ssh/id_ecdsa; set FetchOptions.sshKey"
-              : sshUnauthenticatedUrl + " accepted none of " + sshKeys + " for user '" + sshUser + "'",
+          sshUnauthenticatedUrl + sshKeyFailure(),
           error);
     }
     boolean authenticationFailed = result == git2().GIT_EAUTH() || isAboutAuthentication(error);
@@ -200,7 +199,7 @@ final class RemoteCallbacks {
       String origin = Urls.origin(credentialUrl);
       throw new GitException(
           ErrorCode.AUTH,
-          ErrorClass.HTTP,
+          authErrorClass(refusedUrl),
           refusedUrl + " asked for credentials, which are only sent to "
               + (origin == null ? "the origin of the operation, and it has none" : origin),
           error);
@@ -208,14 +207,14 @@ final class RemoteCallbacks {
     if (rejectedUrl != null && result == git2().GIT_EAUTH()) {
       throw new GitException(
           ErrorCode.AUTH,
-          ErrorClass.HTTP,
+          authErrorClass(rejectedUrl),
           rejectedUrl + " rejected the credentials for user '" + sentUsername + "'",
           error);
     }
     if (unansweredUrl != null && authenticationFailed) {
       throw new GitException(
           ErrorCode.AUTH,
-          ErrorClass.HTTP,
+          authErrorClass(unansweredUrl),
           unansweredUrl
               + (urlHasPassword
                   ? " asked for credentials beyond those in its URL"
@@ -223,6 +222,24 @@ final class RemoteCallbacks {
           error);
     }
     throw connecting && !reachedServer && error.errorClass() == ErrorClass.OS ? error.unreachable() : error;
+  }
+
+  private String sshKeyFailure() {
+    String needingPassphrase = sshKeysNeedingPassphrase.stream()
+        .map(file -> file + " needs a passphrase")
+        .collect(Collectors.joining(", "));
+    if (sshKeys.isEmpty()) {
+      return needingPassphrase.isEmpty()
+          ? " asked for an SSH key, and there is no ssh-agent, ~/.ssh/id_ed25519 or ~/.ssh/id_ecdsa;"
+              + " set FetchOptions.sshKey"
+          : " asked for an SSH key, and " + needingPassphrase + "; set FetchOptions.sshKey";
+    }
+    String rejected = " accepted none of " + sshKeys + " for user '" + sshUser + "'";
+    return needingPassphrase.isEmpty() ? rejected : rejected + "; " + needingPassphrase + "; set FetchOptions.sshKey";
+  }
+
+  private static ErrorClass authErrorClass(String url) {
+    return Urls.isHttp(url) ? ErrorClass.HTTP : ErrorClass.SSH;
   }
 
   private static boolean isAboutAuthentication(GitException error) {
@@ -244,14 +261,17 @@ final class RemoteCallbacks {
 
   private int nextSshKey(MemorySegment credentialOut, String challengeUrl, String user) {
     if (sshKeys == null) {
-      sshKeys =
+      DefaultSshKeys defaults =
           options.sshKey() != null
-              ? List.of(options.sshKey())
+              ? new DefaultSshKeys(List.of(options.sshKey()), List.of())
               : defaultSshKeys(
                   System.getProperty("os.name"),
                   System.getenv(),
                   Libgit4j.homeSearchPath().stream().filter(Files::isDirectory).findFirst(),
-                  Files::isRegularFile);
+                  Files::isRegularFile,
+                  SshKey::isEncryptedFile);
+      sshKeys = defaults.keys();
+      sshKeysNeedingPassphrase = defaults.needingPassphrase();
     }
     sshUser = user;
     if (sshKeyAttempts >= sshKeys.size()) {
@@ -263,21 +283,33 @@ final class RemoteCallbacks {
     return key.newCredential(arena, credentialOut, user);
   }
 
-  static List<SshKey> defaultSshKeys(
-      String osName, Map<String, String> env, Optional<Path> home, Predicate<Path> isFile) {
+  record DefaultSshKeys(List<SshKey> keys, List<Path> needingPassphrase) {}
+
+  static DefaultSshKeys defaultSshKeys(
+      String osName,
+      Map<String, String> env,
+      Optional<Path> home,
+      Predicate<Path> isFile,
+      Predicate<Path> isEncrypted) {
     List<SshKey> keys = new ArrayList<>();
+    List<Path> needingPassphrase = new ArrayList<>();
     if (env.containsKey("SSH_AUTH_SOCK") || osName.startsWith("Windows")) {
       keys.add(SshKey.fromAgent());
     }
     home.ifPresent(directory -> {
       for (String file : List.of("id_ed25519", "id_ecdsa")) {
         Path key = directory.resolve(".ssh").resolve(file);
-        if (isFile.test(key)) {
+        if (!isFile.test(key)) {
+          continue;
+        }
+        if (isEncrypted.test(key)) {
+          needingPassphrase.add(key);
+        } else {
           keys.add(SshKey.fromFile(key));
         }
       }
     });
-    return keys;
+    return new DefaultSshKeys(List.copyOf(keys), List.copyOf(needingPassphrase));
   }
 
   private int cancelIfInterrupted() {

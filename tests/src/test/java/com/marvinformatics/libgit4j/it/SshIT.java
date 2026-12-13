@@ -140,6 +140,27 @@ class SshIT {
   }
 
   @Test
+  void clonesWithAPasswordTheServerAccepts() {
+    server.acceptPassword("open sesame");
+
+    try (Repository cloned = clone(new FetchOptions().credentials("git", "open sesame").hostKeyCheck(k -> true))) {
+      assertThat(cloned.head().target()).hasValueSatisfying(oid -> assertThat(oid.toString()).isEqualTo(tip));
+    }
+  }
+
+  @Test
+  void failsWithAuthOfClassSshWhenTheServerRejectsThePassword() {
+    server.acceptPassword("open sesame");
+
+    assertThatThrownBy(() -> clone(new FetchOptions().credentials("git", "wrong").hostKeyCheck(k -> true)))
+        .isInstanceOfSatisfying(GitException.class, e -> {
+          assertThat(e.code()).isEqualTo(ErrorCode.AUTH);
+          assertThat(e.errorClass()).isEqualTo(ErrorClass.SSH);
+          assertThat(e.getMessage()).contains("rejected the credentials for user 'git'");
+        });
+  }
+
+  @Test
   void pushesOverSsh() throws Exception {
     Path key = authorizedKeyFile(KeyPairProvider.ECDSA_SHA2_NISTP384, 384, null, target.resolve("id"));
     FetchOptions options = new FetchOptions().sshKey(SshKey.fromFile(key)).hostKeyCheck(k -> true);

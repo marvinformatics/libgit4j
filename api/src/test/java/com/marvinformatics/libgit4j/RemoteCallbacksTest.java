@@ -237,7 +237,10 @@ class RemoteCallbacksTest {
     GitException openSsl = untrustedTlsCertificate("certificate verify failed: self-signed certificate");
 
     assertThat(winHttp.code()).isEqualTo(ErrorCode.CERTIFICATE);
-    assertThat(winHttp).hasMessageStartingWith("host presented a TLS certificate that the system does not trust");
+    assertThat(winHttp)
+        .hasMessageStartingWith("host presented a TLS certificate that the system does not trust")
+        .cause()
+        .hasMessageStartingWith("user cancelled certificate check");
     assertThat(openSsl.code()).isEqualTo(ErrorCode.CERTIFICATE);
     assertThat(openSsl).hasMessageStartingWith("certificate verify failed: self-signed certificate");
   }

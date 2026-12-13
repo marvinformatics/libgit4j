@@ -60,6 +60,7 @@ class SshHomeIT {
     server.close();
     Files.deleteIfExists(SSH_DIR.resolve("known_hosts"));
     Files.deleteIfExists(SSH_DIR.resolve("id_ed25519"));
+    Files.deleteIfExists(SSH_DIR.resolve("id_ecdsa"));
   }
 
   @Test
@@ -83,6 +84,35 @@ class SshHomeIT {
     try (Repository cloned = clone(new FetchOptions().hostKeyCheck(k -> true))) {
       assertThat(cloned.head().target()).isPresent();
     }
+  }
+
+  @Test
+  void skipsAnEncryptedEd25519KeyAndUsesTheEcdsaKeyOfTheHomeDirectory() throws Exception {
+    Files.createDirectories(SSH_DIR);
+    KeyPair encrypted = KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256);
+    server.authorize(encrypted.getPublic());
+    SshGitServer.writePrivateKey(encrypted, "a passphrase", SSH_DIR.resolve("id_ed25519"));
+    KeyPair ecdsa = KeyUtils.generateKeyPair(KeyPairProvider.ECDSA_SHA2_NISTP256, 256);
+    server.authorize(ecdsa.getPublic());
+    SshGitServer.writePrivateKey(ecdsa, null, SSH_DIR.resolve("id_ecdsa"));
+
+    try (Repository cloned = clone(new FetchOptions().hostKeyCheck(k -> true))) {
+      assertThat(cloned.head().target()).isPresent();
+    }
+  }
+
+  @Test
+  void namesTheDefaultKeyThatNeedsAPassphraseWhenNoKeyIsAccepted() throws Exception {
+    Files.createDirectories(SSH_DIR);
+    SshGitServer.writePrivateKey(
+        KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), "a passphrase", SSH_DIR.resolve("id_ed25519"));
+    String agent = OS.WINDOWS.isCurrentOs()
+        ? "accepted none of [the ssh-agent's keys] for user 'git'; "
+        : "asked for an SSH key, and ";
+
+    assertThatThrownBy(() -> clone(new FetchOptions().hostKeyCheck(k -> true)))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
+        .hasMessageContaining(agent + SSH_DIR.resolve("id_ed25519") + " needs a passphrase; set FetchOptions.sshKey");
   }
 
   @Test

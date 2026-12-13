@@ -361,7 +361,8 @@ try (Repository repository =
 ```
 
 Over SSH, without `sshKey` libgit4j tries the ssh-agent, then
-`~/.ssh/id_ed25519` and `~/.ssh/id_ecdsa`; without `hostKeyCheck` it trusts
+`~/.ssh/id_ed25519` and `~/.ssh/id_ecdsa`, skipping a key file that needs a
+passphrase; without `hostKeyCheck` it trusts
 only host keys `~/.ssh/known_hosts` lists. This one also trusts one pinned key.
 
 <!-- DocsExamplesIT#cloneOverSshWithAKeyFile -->

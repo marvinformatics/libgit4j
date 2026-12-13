@@ -43,6 +43,7 @@ final class SshGitServer implements AutoCloseable {
   private final SshServer server;
   private final Set<PublicKey> authorizedKeys = new CopyOnWriteArraySet<>();
   private final List<String> passwordAttempts = new CopyOnWriteArrayList<>();
+  private volatile String acceptedPassword;
 
   SshGitServer(Path root, KeyPair hostKey) throws IOException {
     this(root, hostKey, null);
@@ -62,7 +63,7 @@ final class SshGitServer implements AutoCloseable {
         USER.equals(user) && authorizedKeys.stream().anyMatch(authorized -> KeyUtils.compareKeys(authorized, key)));
     server.setPasswordAuthenticator((user, password, session) -> {
       passwordAttempts.add(user);
-      return false;
+      return USER.equals(user) && password.equals(acceptedPassword);
     });
     server.setCommandFactory((channel, command) -> new GitCommand(command));
     server.start();
@@ -76,7 +77,12 @@ final class SshGitServer implements AutoCloseable {
     authorizedKeys.add(key);
   }
 
-  /** The users that tried a password, which the server offers but never accepts. */
+  /** Accepts this password for {@link #USER}; without one, the server offers passwords but accepts none. */
+  void acceptPassword(String password) {
+    acceptedPassword = password;
+  }
+
+  /** The users that tried a password. */
   List<String> passwordAttempts() {
     return List.copyOf(passwordAttempts);
   }

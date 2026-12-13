@@ -98,7 +98,8 @@ public final class FetchOptions {
    * URL's user or, if it names none, the local user, as {@code ssh} does.
    *
    * <p>Without a key, libgit4j tries the ssh-agent's keys, then {@code ~/.ssh/id_ed25519} and {@code
-   * ~/.ssh/id_ecdsa} if they exist; it never picks an RSA key by itself. libssh2 reads neither {@code
+   * ~/.ssh/id_ecdsa} if they exist and need no passphrase (the error names those that do); it never
+   * picks an RSA key by itself. libssh2 reads neither {@code
    * ~/.ssh/config} nor the system {@code ssh}'s settings, so host aliases, {@code ProxyJump} and FIDO
    * keys do not apply. A server that accepts no key fails the operation with {@link ErrorCode#AUTH}.
    */

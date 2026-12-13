@@ -2,10 +2,19 @@ package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
 
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.nio.BufferUnderflowException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * An SSH key to authenticate with: a private key file, a private key held in memory, or the keys of
@@ -17,6 +26,12 @@ import java.util.Objects;
  * rsa-sha2-256}/{@code 512}), never SHA-1. {@link #toString()} never shows a key or passphrase.
  */
 public final class SshKey {
+
+  private static final String PEM_ENCRYPTED_HEADER = "Proc-Type: 4,ENCRYPTED";
+  private static final String PKCS8_ENCRYPTED_BEGIN = "-----BEGIN ENCRYPTED PRIVATE KEY-----";
+  private static final Pattern OPENSSH_KEY =
+      Pattern.compile("-----BEGIN OPENSSH PRIVATE KEY-----(.*?)-----END OPENSSH PRIVATE KEY-----", Pattern.DOTALL);
+  private static final byte[] OPENSSH_MAGIC = "openssh-key-v1\0".getBytes(StandardCharsets.US_ASCII);
 
   private enum Source {
     FILE,
@@ -65,7 +80,8 @@ public final class SshKey {
     if (source == Source.AGENT) {
       throw new IllegalStateException("ssh-agent keys take no passphrase");
     }
-    return new SshKey(source, privateKeyFile, publicKeyFile, privateKey, Objects.requireNonNull(passphrase));
+    return new SshKey(
+        source, privateKeyFile, publicKeyFile, privateKey, Objects.requireNonNull(passphrase, "passphrase"));
   }
 
   /**
@@ -78,7 +94,45 @@ public final class SshKey {
     if (source != Source.FILE) {
       throw new IllegalStateException("only a key file takes a public key file");
     }
-    return new SshKey(source, privateKeyFile, Objects.requireNonNull(publicKey), privateKey, passphrase);
+    return new SshKey(source, privateKeyFile, Objects.requireNonNull(publicKey, "publicKey"), privateKey, passphrase);
+  }
+
+  static boolean isEncryptedFile(Path file) {
+    String text;
+    try {
+      text = Files.readString(file, StandardCharsets.US_ASCII);
+    } catch (IOException e) {
+      return false;
+    }
+    if (text.contains(PEM_ENCRYPTED_HEADER) || text.contains(PKCS8_ENCRYPTED_BEGIN)) {
+      return true;
+    }
+    Matcher openSsh = OPENSSH_KEY.matcher(text);
+    if (!openSsh.find()) {
+      return false;
+    }
+    try {
+      ByteBuffer key = ByteBuffer.wrap(Base64.getMimeDecoder().decode(openSsh.group(1)));
+      byte[] magic = new byte[OPENSSH_MAGIC.length];
+      key.get(magic);
+      if (!Arrays.equals(magic, OPENSSH_MAGIC)) {
+        return false;
+      }
+      readString(key);
+      return !readString(key).equals("none");
+    } catch (IllegalArgumentException | BufferUnderflowException e) {
+      return false;
+    }
+  }
+
+  private static String readString(ByteBuffer buffer) {
+    int length = buffer.getInt();
+    if (length < 0 || length > buffer.remaining()) {
+      throw new BufferUnderflowException();
+    }
+    byte[] bytes = new byte[length];
+    buffer.get(bytes);
+    return new String(bytes, StandardCharsets.US_ASCII);
   }
 
   int newCredential(Arena arena, MemorySegment out, String username) {
