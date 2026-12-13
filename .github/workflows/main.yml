@@ -64,7 +64,7 @@ jobs:
         if: needs.build.outputs.dependency-assembled == 'true'
         with:
           name: libgit4j-libgit2
-          path: ${{ github.workspace }}/../m2-repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.build.outputs.version }}
+          path: .m2-repository/com/marvinformatics/libgit4j/libgit4j-libgit2/${{ needs.build.outputs.version }}
 
       - uses: ./.github/actions/setup-build
         with:

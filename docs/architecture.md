@@ -153,12 +153,13 @@ The Maven repository cache is keyed by:
 
 When all of them hit, as on most pull requests, the job downloads nothing.
 
-The repository lives in `m2-repository` beside the workspace, and
-`~/.m2/repository` links to it (a junction on Windows). actions/cache stores
-paths relative to the workspace, so the cache holds the same
-`../m2-repository` on Linux, macOS and Windows. On a Windows runner the
-workspace and the home directory sit on different drives, so `~/.m2` itself
-could not be shared. The cache is saved and restored with
+The repository lives in `.m2-repository` in the workspace (git ignores it),
+and `~/.m2/repository` links to it (a junction on Windows). actions/cache
+stores paths relative to the workspace and saves none outside it, so the cache
+holds the same `.m2-repository` on Linux, macOS and Windows. On a Windows
+runner the workspace and the home directory sit on different drives, so
+`~/.m2` itself could not be shared. The key's `pom.xml` hash leaves out the
+POMs inside `.m2-repository`. The cache is saved and restored with
 `enableCrossOsArchive`, and its contents are plain jars and POMs. jextract,
 which differs by OS and architecture, has its own small cache, keyed by its
 pinned version and the runner's OS and architecture. Only the libgit2 module's
@@ -173,7 +174,9 @@ one integration test, so the test plugins resolve too. That fill step is the
 only place a build talks to Maven Central, through the resolver's own
 429 and `Retry-After` handling, with the ten retries `.mvn/maven.config` sets;
 every build after it runs offline. It is also the one step that logs each
-download, so a job's log shows what it fetched from Central.
+download, so a job's log shows what it fetched from Central. Maven 4 hides
+transfers when it detects CI, so the fill runs with `--force-interactive`,
+the only switch that brings them back.
 
 Any job that missed the Maven repository key and filled it saves it, on a
 pull request or on `main`. No job waits for another: the first to finish

@@ -34,7 +34,7 @@ runs:
         JDK: ${{ inputs.jdk }}
         JDK_DIRECTORY: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
         WRAPPER_KEY: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
-        REPOSITORY_HASH: ${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/settings.xml', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
+        REPOSITORY_HASH: ${{ hashFiles('**/pom.xml', '!.m2-repository/**', '.mvn/maven.config', '.mvn/settings.xml', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
         ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         JEXTRACT: ${{ inputs.jextract == 'true' || inputs.module == 'libgit2' }}
         SAVE: ${{ inputs.save == 'true' && inputs.module == 'api' }}
@@ -54,10 +54,10 @@ runs:
           echo "save=${SAVE}"
         } >> "${GITHUB_OUTPUT}"
 
-    - name: Keep the Maven repository beside the workspace, at the same relative path on every OS, so one cache serves them all
+    - name: Keep the Maven repository in the workspace, at the same relative path on every OS, so one cache serves them all
       shell: bash
       run: |
-        repository="$(dirname "$(pwd)")/m2-repository"
+        repository="$(pwd)/.m2-repository"
         link="${HOME}/.m2/repository"
         if [[ -e "${link}" || -L "${link}" ]]; then
           echo "::error::${link} already exists; the Maven repository must live in ${repository}"
@@ -112,7 +112,7 @@ runs:
       id: repository
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ../m2-repository
+        path: .m2-repository
         key: ${{ steps.keys.outputs.repository-key }}
         restore-keys: ${{ steps.keys.outputs.repository-prefix }}
         enableCrossOsArchive: true
@@ -123,7 +123,7 @@ runs:
       env:
         MVNW: ${{ inputs.mvnw }}
         GITHUB_TOKEN: ${{ github.token }}
-        MAVEN_ARGS: ''
+        MAVEN_ARGS: --force-interactive
       run: |
         "${MVNW}" -B -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
         "${MVNW}" -B -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
@@ -142,7 +142,7 @@ runs:
       id: saved
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ../m2-repository
+        path: .m2-repository
         key: ${{ steps.keys.outputs.repository-key }}
         enableCrossOsArchive: true
         lookup-only: true
@@ -158,7 +158,7 @@ runs:
       if: steps.keys.outputs.save == 'true' && steps.repository.outputs.cache-hit != 'true' && steps.saved.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ../m2-repository
+        path: .m2-repository
         key: ${{ steps.keys.outputs.repository-key }}
         enableCrossOsArchive: true
 
@@ -188,7 +188,7 @@ runs:
       id: jextract
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ../m2-repository/.cache/download-maven-plugin
+        path: .m2-repository/.cache/download-maven-plugin
         key: ${{ steps.keys.outputs.jextract-key }}
 
     - name: Download this runner's jextract
@@ -196,14 +196,14 @@ runs:
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
-        MAVEN_ARGS: ''
+        MAVEN_ARGS: --force-interactive
       run: '"${MVNW}" -B -Plibgit2 -pl libgit2 initialize'
 
     - name: Save this runner's jextract
       if: steps.keys.outputs.jextract == 'true' && steps.jextract.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ../m2-repository/.cache/download-maven-plugin
+        path: .m2-repository/.cache/download-maven-plugin
         key: ${{ steps.keys.outputs.jextract-key }}
 
     - name: Download every dependency and plugin the libgit2 jobs use beyond the shared repository
@@ -211,7 +211,7 @@ runs:
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
-        MAVEN_ARGS: ''
+        MAVEN_ARGS: --force-interactive
       run: |
         "${MVNW}" -B -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
         "${MVNW}" -B -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip \
