@@ -1,27 +1,17 @@
 name: Deploy Documentation
 
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "docs/**"
-      - "api/**"
-      - "pom.xml"
-      - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "docs/**"
       - "api/**"
       - "pom.xml"
       - ".github/workflows/docs.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -29,18 +19,36 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      javadoc: ${{ steps.dependency.outputs.published }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Find whether the libgit4j-libgit2 the api compiles against is published
+        id: dependency
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          FORK_PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          version="$(.github/scripts/pom-property.sh libgit4j-libgit2.version)"
+          published="$(.github/scripts/libgit2-published.sh "${version}")"
+          echo "published=${published}" >> "${GITHUB_OUTPUT}"
+          if [[ "${published}" != true ]]; then
+            echo "::notice::libgit4j-libgit2 ${version} is not published yet, so this build skips the Javadoc"
+          fi
+
       - uses: ./.github/actions/setup-build
+        if: steps.dependency.outputs.published == 'true'
         with:
           platform: linux
           save: 'false'
 
       - name: Build the libgit4j-api Javadoc into the site's api directory
+        if: steps.dependency.outputs.published == 'true'
         run: |
           ./mvnw -B -ntp -o -pl api compile org.apache.maven.plugins:maven-javadoc-plugin:javadoc
           cp -r api/target/reports/apidocs docs/api
@@ -57,10 +65,13 @@ jobs:
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.build.outputs.javadoc == 'true'
     permissions:
       pages: write
       id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

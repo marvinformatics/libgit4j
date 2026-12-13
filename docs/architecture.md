@@ -194,8 +194,9 @@ libgit4j-libgit2 that this run assembled never saves, as the cache must hold
 only published files.
 The jobs that build the api and lfs snapshots on `main` and the release jars
 run the same action, so they build offline too, normally from the cache
-`main`'s rows saved. The `ci` job needs every test row, and is the one
-required check.
+`main`'s rows saved. So does the docs build, which only restores, and which
+`main.yml` runs last, once the libgit4j-libgit2 the api compiles against is
+published. The `ci` job needs every test row, and is the one required check.
 
 A macOS job that GitHub cancels because no hosted runner ever picked it up is
 re-run, with its dependent jobs, by `macos-runner-retry.yml`, at most three
