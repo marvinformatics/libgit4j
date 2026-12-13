@@ -15,6 +15,7 @@ public final class RevertCommand {
   private boolean noCommit;
   private Integer mainline;
   private boolean resume;
+  private boolean skip;
   private boolean abort;
 
   RevertCommand(Git git) {
@@ -49,6 +50,15 @@ public final class RevertCommand {
   }
 
   /**
+   * {@code --skip}: drops the stopped revert's changes, as {@code git reset --merge} does, and goes on
+   * with the rest of the sequence; the way on after {@link RevertResult.Outcome#EMPTY}.
+   */
+  public RevertCommand skip() {
+    skip = true;
+    return this;
+  }
+
+  /**
    * {@code --abort}: moves HEAD back to where the sequence started and, as {@code git reset --merge}
    * does, resets only the paths it touched, so a local change to any other file survives. If HEAD
    * moved since the sequence stopped, it only drops the sequence, logs a warning as git does, and
@@ -65,27 +75,27 @@ public final class RevertCommand {
    * Reverts each commit and commits the result as the {@link Git}'s identity, with git's message
    * {@code Revert "<summary>"} and {@code This reverts commit <id>.}. A content conflict stops the
    * sequence with {@link RevertResult.Outcome#CONFLICTS}, leaving the conflicts in the index and the
-   * work tree, as git does.
+   * work tree, as git does; a revert that changes nothing stops it with {@link
+   * RevertResult.Outcome#EMPTY}, for {@link #skip()} or {@link #abort()}.
    *
    * @throws GitException {@link ErrorCode#INVALID} if the settings contradict each other, such as
-   *     commits with {@link #resume()}, or no commits; {@link ErrorCode#CONFLICT} if local changes
-   *     would be overwritten, before the commit that hit them changes anything; {@link
-   *     ErrorCode#UNMERGED} if {@link #resume()} finds conflicts left; {@link ErrorCode#NOT_FOUND} if
-   *     there is nothing to resume or abort
+   *     commits with {@link #resume()}, or no commits, or {@link #skip()} finds no stopped commit;
+   *     {@link ErrorCode#CONFLICT} if local changes would be overwritten, before the commit that hit
+   *     them changes anything; {@link ErrorCode#UNMERGED} if {@link #resume()} finds conflicts left;
+   *     {@link ErrorCode#NOT_FOUND} if there is nothing to resume, skip or abort
    */
   public RevertResult call() {
-    Sequencer sequencer = new Sequencer(git, Sequencer.Action.REVERT);
+    List<String> controls = Sequences.controls(resume, skip, abort);
     List<String> arguments = Sequences.arguments(
-        Sequencer.Action.REVERT, revisions, noCommit, mainline, resume, abort, ErrorClass.REVERT);
-    Sequencer.Outcome outcome = resume ? sequencer.resume()
-        : abort ? sequencer.abort()
-        : sequencer.start(
-            Sequences.commits(git, revisions), new Sequencer.Options(noCommit, mainline == null ? 0 : mainline));
-    RevertResult.Outcome result = outcome.aborted() && !outcome.rewound()
-        ? RevertResult.Outcome.ABORTED_WITHOUT_REWINDING
-        : outcome.aborted() ? RevertResult.Outcome.ABORTED
-        : outcome.conflicts().isEmpty() ? RevertResult.Outcome.REVERTED
-        : RevertResult.Outcome.CONFLICTS;
+        Sequencer.Action.REVERT, revisions, noCommit, mainline, controls, ErrorClass.REVERT);
+    Sequencer.Outcome outcome = Sequences.run(git, Sequencer.Action.REVERT, revisions, noCommit, mainline, controls);
+    RevertResult.Outcome result = switch (outcome.end()) {
+      case DONE -> RevertResult.Outcome.REVERTED;
+      case CONFLICTS -> RevertResult.Outcome.CONFLICTS;
+      case EMPTY -> RevertResult.Outcome.EMPTY;
+      case ABORTED -> RevertResult.Outcome.ABORTED;
+      case ABORTED_WITHOUT_REWINDING -> RevertResult.Outcome.ABORTED_WITHOUT_REWINDING;
+    };
     return new RevertResult(GitCommandLine.git(arguments), result, outcome.commits(), outcome.conflicts());
   }
 }

@@ -15,6 +15,7 @@ public final class CherryPickCommand {
   private boolean noCommit;
   private Integer mainline;
   private boolean resume;
+  private boolean skip;
   private boolean abort;
 
   CherryPickCommand(Git git) {
@@ -49,6 +50,15 @@ public final class CherryPickCommand {
   }
 
   /**
+   * {@code --skip}: drops the stopped commit's changes, as {@code git reset --merge} does, and goes on
+   * with the rest of the sequence; the way on after {@link CherryPickResult.Outcome#EMPTY}.
+   */
+  public CherryPickCommand skip() {
+    skip = true;
+    return this;
+  }
+
+  /**
    * {@code --abort}: moves HEAD back to where the sequence started and, as {@code git reset --merge}
    * does, resets only the paths it touched, so a local change to any other file survives. If HEAD
    * moved since the sequence stopped, it only drops the sequence, logs a warning as git does, and
@@ -64,27 +74,27 @@ public final class CherryPickCommand {
   /**
    * Applies each commit and commits it with its author and message and the {@link Git}'s committer.
    * A content conflict stops the sequence with {@link CherryPickResult.Outcome#CONFLICTS}, leaving
-   * the conflicts in the index and the work tree, as git does.
+   * the conflicts in the index and the work tree, as git does; a commit whose changes HEAD already
+   * has stops it with {@link CherryPickResult.Outcome#EMPTY}, for {@link #skip()} or {@link #abort()}.
    *
    * @throws GitException {@link ErrorCode#INVALID} if the settings contradict each other, such as
-   *     commits with {@link #resume()}, or no commits; {@link ErrorCode#CONFLICT} if local changes
-   *     would be overwritten, before the commit that hit them changes anything; {@link
-   *     ErrorCode#UNMERGED} if {@link #resume()} finds conflicts left; {@link ErrorCode#NOT_FOUND} if
-   *     there is nothing to resume or abort
+   *     commits with {@link #resume()}, or no commits, or {@link #skip()} finds no stopped commit;
+   *     {@link ErrorCode#CONFLICT} if local changes would be overwritten, before the commit that hit
+   *     them changes anything; {@link ErrorCode#UNMERGED} if {@link #resume()} finds conflicts left;
+   *     {@link ErrorCode#NOT_FOUND} if there is nothing to resume, skip or abort
    */
   public CherryPickResult call() {
-    Sequencer sequencer = new Sequencer(git, Sequencer.Action.PICK);
+    List<String> controls = Sequences.controls(resume, skip, abort);
     List<String> arguments = Sequences.arguments(
-        Sequencer.Action.PICK, revisions, noCommit, mainline, resume, abort, ErrorClass.CHERRYPICK);
-    Sequencer.Outcome outcome = resume ? sequencer.resume()
-        : abort ? sequencer.abort()
-        : sequencer.start(
-            Sequences.commits(git, revisions), new Sequencer.Options(noCommit, mainline == null ? 0 : mainline));
-    CherryPickResult.Outcome result = outcome.aborted() && !outcome.rewound()
-        ? CherryPickResult.Outcome.ABORTED_WITHOUT_REWINDING
-        : outcome.aborted() ? CherryPickResult.Outcome.ABORTED
-        : outcome.conflicts().isEmpty() ? CherryPickResult.Outcome.PICKED
-        : CherryPickResult.Outcome.CONFLICTS;
+        Sequencer.Action.PICK, revisions, noCommit, mainline, controls, ErrorClass.CHERRYPICK);
+    Sequencer.Outcome outcome = Sequences.run(git, Sequencer.Action.PICK, revisions, noCommit, mainline, controls);
+    CherryPickResult.Outcome result = switch (outcome.end()) {
+      case DONE -> CherryPickResult.Outcome.PICKED;
+      case CONFLICTS -> CherryPickResult.Outcome.CONFLICTS;
+      case EMPTY -> CherryPickResult.Outcome.EMPTY;
+      case ABORTED -> CherryPickResult.Outcome.ABORTED;
+      case ABORTED_WITHOUT_REWINDING -> CherryPickResult.Outcome.ABORTED_WITHOUT_REWINDING;
+    };
     return new CherryPickResult(GitCommandLine.git(arguments), result, outcome.commits(), outcome.conflicts());
   }
 }

@@ -19,6 +19,11 @@ public record RevertResult(String command, Outcome outcome, List<CommitResult> c
     REVERTED,
     /** A content conflict stopped it; resolve, add and {@link RevertCommand#resume()}. */
     CONFLICTS,
+    /**
+     * A revert came out empty because HEAD no longer has the changes; the sequence stays in progress,
+     * as git leaves it, for {@link RevertCommand#skip()} or {@link RevertCommand#abort()}.
+     */
+    EMPTY,
     /** It was aborted. */
     ABORTED,
     /**

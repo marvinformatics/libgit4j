@@ -19,6 +19,11 @@ public record CherryPickResult(String command, Outcome outcome, List<CommitResul
     PICKED,
     /** A content conflict stopped it; resolve, add and {@link CherryPickCommand#resume()}. */
     CONFLICTS,
+    /**
+     * A commit came out empty because HEAD already has its changes; the sequence stays in progress,
+     * as git leaves it, for {@link CherryPickCommand#skip()} or {@link CherryPickCommand#abort()}.
+     */
+    EMPTY,
     /** It was aborted. */
     ABORTED,
     /**

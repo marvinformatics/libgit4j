@@ -44,12 +44,9 @@ final class Sequencer {
 
   record Options(boolean noCommit, int mainline) {}
 
-  record Outcome(List<CommitResult> commits, List<String> conflicts, boolean aborted, boolean rewound) {
+  enum End { DONE, CONFLICTS, EMPTY, ABORTED, ABORTED_WITHOUT_REWINDING }
 
-    Outcome(List<CommitResult> commits, List<String> conflicts) {
-      this(commits, conflicts, false, false);
-    }
-  }
+  record Outcome(List<CommitResult> commits, List<String> conflicts, End end) {}
 
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
 
@@ -95,15 +92,40 @@ final class Sequencer {
     }
     if (pending.isPresent()) {
       if (!options.noCommit()) {
+        if (indexMatchesHead()) {
+          return new Outcome(done, List.of(), End.EMPTY);
+        }
         done.add(commit(pending.get(), Messages.prettifyWithoutComments(repository.message().orElseThrow(), "#")));
       }
       clearPending();
     }
     if (!sequence) {
-      return new Outcome(done, List.of());
+      return new Outcome(done, List.of(), End.DONE);
     }
     Oid head = readId(directory.resolve("head")).orElseThrow();
     return run(todo.subList(1, todo.size()), options, head, true, done);
+  }
+
+  Outcome skip() {
+    Repository repository = git.repo();
+    boolean sequence = Files.exists(directory.resolve("todo"));
+    if (!Files.exists(repository.gitDir().resolve(action.headFile))) {
+      throw Git.error(sequence ? ErrorCode.INVALID : ErrorCode.NOT_FOUND, action.errorClass,
+          sequence ? "nothing to skip; the stopped commit is no longer pending, resume() instead"
+              : "no " + action.command + " in progress");
+    }
+    List<Oid> rest = sequence ? readTodo() : List.of();
+    Options options = sequence ? readOptions() : new Options(false, 0);
+    Optional<Oid> head = sequence ? readId(directory.resolve("head")) : Optional.empty();
+    MergeReset.to(git, git.head());
+    clearPending();
+    if (rest.size() <= 1) {
+      deleteSequence();
+      return new Outcome(List.of(), List.of(), End.DONE);
+    }
+    rest = rest.subList(1, rest.size());
+    writeSequence(rest, options, head.orElseThrow());
+    return run(rest, options, head.orElseThrow(), true, new ArrayList<>());
   }
 
   Outcome abort() {
@@ -123,7 +145,7 @@ final class Sequencer {
       clearPending();
     }
     deleteSequence();
-    return new Outcome(List.of(), List.of(), true, rewound);
+    return new Outcome(List.of(), List.of(), rewound ? End.ABORTED : End.ABORTED_WITHOUT_REWINDING);
   }
 
   private Outcome run(List<Oid> commits, Options options, Oid head, boolean sequence, List<CommitResult> done) {
@@ -134,28 +156,47 @@ final class Sequencer {
       git.reloadIndex();
       try {
         apply(repository, commit, options);
-      } catch (GitException failure) {
+      } catch (RuntimeException failure) {
         if (sequence && (i > 0 || !done.isEmpty())) {
           Failures.cleanUpAfter(failure, () -> writeSequence(rest, options, head));
         }
         throw failure;
       }
-      git.reloadIndex();
-      try (Index index = git.index()) {
-        if (index.hasConflicts()) {
+      try {
+        git.reloadIndex();
+        try (Index index = git.index()) {
+          if (index.hasConflicts()) {
+            if (sequence) {
+              writeSequence(rest, options, head);
+            }
+            return new Outcome(done, index.conflicts().stream().map(IndexConflict::path).toList(), End.CONFLICTS);
+          }
+        }
+        if (!options.noCommit() && indexMatchesHead()) {
           if (sequence) {
             writeSequence(rest, options, head);
           }
-          return new Outcome(done, index.conflicts().stream().map(IndexConflict::path).toList());
+          return new Outcome(done, List.of(), End.EMPTY);
         }
-      }
-      if (!options.noCommit()) {
-        done.add(commit(commit, message(commit, options.mainline())));
-        clearPending();
+        if (!options.noCommit()) {
+          done.add(commit(commit, message(commit, options.mainline())));
+          clearPending();
+        }
+      } catch (RuntimeException failure) {
+        if (sequence) {
+          Failures.cleanUpAfter(failure, () -> writeSequence(rest, options, head));
+        }
+        throw failure;
       }
     }
     deleteSequence();
-    return new Outcome(done, List.of());
+    return new Outcome(done, List.of(), End.DONE);
+  }
+
+  private boolean indexMatchesHead() {
+    try (Index index = git.index()) {
+      return index.writeTree().equals(treeOf(git.repo(), git.head()));
+    }
   }
 
   private void apply(Repository repository, Oid commit, Options options) {

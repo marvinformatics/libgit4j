@@ -3,6 +3,7 @@ package com.marvinformatics.libgit4j;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -51,11 +52,12 @@ public final class MvCommand {
    *
    * @throws GitException {@link ErrorCode#INVALID} if there is no source or destination, several
    *     sources and the destination is not a directory, a path is outside the work tree or under
-   *     {@code .git}, a directory would move into itself, or two sources would land on one target;
-   *     {@link ErrorCode#NOT_FOUND} if a source is not under version control or the destination's
-   *     directory does not exist; {@link
+   *     {@code .git} or beyond a symbolic link, a directory would move into itself, or two sources
+   *     would land on one target; {@link ErrorCode#NOT_FOUND} if a source is not under version
+   *     control or missing from the work tree, or the destination's directory does not exist; {@link
    *     ErrorCode#EXISTS} if a destination exists and {@link #force()} is not set, or is a directory
-   *     a source would replace; {@link ErrorCode#BARE_REPO} in a bare repository
+   *     a source would replace; a symbolic link counts as a file, never as the directory it points
+   *     to; {@link ErrorCode#BARE_REPO} in a bare repository
    */
   public MvResult call() {
     if (sources.isEmpty() || destination == null) {
@@ -69,7 +71,8 @@ public final class MvCommand {
     String to = inWorkTree(workTree, destination);
     boolean caseOnlyRename =
         sources.size() == 1 && sameFile(workTree.resolve(sources.getFirst()), workTree.resolve(to));
-    boolean intoDirectory = !caseOnlyRename && (to.isEmpty() || Files.isDirectory(workTree.resolve(to)));
+    boolean intoDirectory = !caseOnlyRename
+        && (to.isEmpty() || Files.isDirectory(workTree.resolve(to), LinkOption.NOFOLLOW_LINKS));
     if (sources.size() > 1 && !intoDirectory) {
       throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX, "destination '" + destination + "' is not a directory");
     }
@@ -122,15 +125,25 @@ public final class MvCommand {
         throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX, "invalid path '" + target + "'");
       }
     }
+    if (!Files.exists(workTree.resolve(source), LinkOption.NOFOLLOW_LINKS)) {
+      throw Git.error(ErrorCode.NOT_FOUND, ErrorClass.INDEX,
+          "bad source, source=" + source + ", destination=" + target);
+    }
     Path to = workTree.resolve(target);
-    if (!Files.isDirectory(to.toAbsolutePath().getParent())) {
+    for (Path parent = to.getParent(); !parent.equals(workTree); parent = parent.getParent()) {
+      if (Files.isSymbolicLink(parent)) {
+        throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX,
+            "'" + target + "' is beyond a symbolic link, source=" + source + ", destination=" + target);
+      }
+    }
+    if (!Files.isDirectory(to.getParent(), LinkOption.NOFOLLOW_LINKS)) {
       throw Git.error(ErrorCode.NOT_FOUND, ErrorClass.INDEX,
           "destination directory does not exist, source=" + source + ", destination=" + target);
     }
     if (sameFile(workTree.resolve(source), to)) {
       return;
     }
-    if (Files.isDirectory(to) || (Files.exists(to) && !force)) {
+    if (Files.isDirectory(to, LinkOption.NOFOLLOW_LINKS) || (Files.exists(to, LinkOption.NOFOLLOW_LINKS) && !force)) {
       throw Git.error(ErrorCode.EXISTS, ErrorClass.INDEX,
           "destination exists, source=" + source + ", destination=" + target);
     }
@@ -172,7 +185,9 @@ public final class MvCommand {
 
   private static boolean sameFile(Path source, Path destination) {
     try {
-      return Files.exists(source) && Files.exists(destination) && Files.isSameFile(source, destination);
+      return Files.exists(source) && Files.exists(destination)
+          && !Files.isSymbolicLink(source) && !Files.isSymbolicLink(destination)
+          && Files.isSameFile(source, destination);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

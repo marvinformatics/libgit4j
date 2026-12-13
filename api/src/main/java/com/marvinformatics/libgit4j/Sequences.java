@@ -11,17 +11,17 @@ final class Sequences {
   private Sequences() {}
 
   static List<String> arguments(
-      Sequencer.Action action, List<String> revisions, boolean noCommit, Integer mainline, boolean resume,
-      boolean abort, ErrorClass errorClass) {
+      Sequencer.Action action, List<String> revisions, boolean noCommit, Integer mainline, List<String> controls,
+      ErrorClass errorClass) {
     if (mainline != null && mainline < 1) {
       throw Git.error(ErrorCode.INVALID, errorClass, "-m takes a parent number from 1, not " + mainline);
     }
-    if (resume || abort) {
-      if ((resume && abort) || !revisions.isEmpty() || noCommit || mainline != null) {
+    if (!controls.isEmpty()) {
+      if (controls.size() > 1 || !revisions.isEmpty() || noCommit || mainline != null) {
         throw Git.error(ErrorCode.INVALID, errorClass,
-            "--continue and --abort take nothing else and exclude each other");
+            "--continue, --skip and --abort take nothing else and exclude each other");
       }
-      return List.of(action.command(), resume ? "--continue" : "--abort");
+      return List.of(action.command(), controls.getFirst());
     }
     if (revisions.isEmpty()) {
       throw Git.error(ErrorCode.INVALID, errorClass, action.command() + " needs a commit");
@@ -38,6 +38,33 @@ final class Sequences {
     }
     arguments.addAll(revisions);
     return arguments;
+  }
+
+  static List<String> controls(boolean resume, boolean skip, boolean abort) {
+    List<String> controls = new ArrayList<>();
+    if (resume) {
+      controls.add("--continue");
+    }
+    if (skip) {
+      controls.add("--skip");
+    }
+    if (abort) {
+      controls.add("--abort");
+    }
+    return controls;
+  }
+
+  static Sequencer.Outcome run(
+      Git git, Sequencer.Action action, List<String> revisions, boolean noCommit, Integer mainline,
+      List<String> controls) {
+    Sequencer sequencer = new Sequencer(git, action);
+    return switch (controls.isEmpty() ? "" : controls.getFirst()) {
+      case "--continue" -> sequencer.resume();
+      case "--skip" -> sequencer.skip();
+      case "--abort" -> sequencer.abort();
+      default -> sequencer.start(
+          commits(git, revisions), new Sequencer.Options(noCommit, mainline == null ? 0 : mainline));
+    };
   }
 
   static String output(List<CommitResult> commits, List<String> conflicts) {

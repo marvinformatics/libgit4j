@@ -21,8 +21,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -571,6 +575,48 @@ class GitIntegrationIT {
   }
 
   @Test
+  void stopsOnACommitThatComesOutEmptyThenAbortsOrSkipsLikeGitCherryPick() throws IOException {
+    commit(work, "f1.txt", "one\n", "t1 already applied");
+    copyBranchToTwin("main");
+    String start = git(work, "rev-parse", "HEAD");
+    try (Git git = Git.local().open(work)) {
+      CherryPickResult empty = git.cherryPick().commits("origin/topic~2", "origin/topic").call();
+      assertThatThrownBy(() -> git(twin, "cherry-pick", "origin/topic~2", "origin/topic"))
+          .isInstanceOf(IllegalStateException.class);
+
+      assertThat(empty.outcome()).isEqualTo(CherryPickResult.Outcome.EMPTY);
+      assertThat(empty.commits()).isEmpty();
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin))
+          .containsExactly("CHERRY_PICK_HEAD", "MERGE_MSG", "sequencer");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain")).isEmpty();
+
+      assertThat(git.cherryPick().resume().call().outcome()).isEqualTo(CherryPickResult.Outcome.EMPTY);
+      assertThatThrownBy(() -> git(twin, "cherry-pick", "--continue")).isInstanceOf(IllegalStateException.class);
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin));
+
+      assertThat(git.cherryPick().abort().call().outcome()).isEqualTo(CherryPickResult.Outcome.ABORTED);
+      git(twin, "cherry-pick", "--abort");
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD")).isEqualTo(start);
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin)).isEmpty();
+
+      git.cherryPick().commits("origin/topic~2", "origin/topic").call();
+      assertThatThrownBy(() -> git(twin, "cherry-pick", "origin/topic~2", "origin/topic"))
+          .isInstanceOf(IllegalStateException.class);
+      CherryPickResult skipped = git.cherryPick().skip().call();
+      git(twin, "cherry-pick", "--skip");
+
+      assertThat(skipped.outcome()).isEqualTo(CherryPickResult.Outcome.PICKED);
+      assertThat(skipped.command()).isEqualTo("git cherry-pick --skip");
+      assertThat(skipped.commits()).hasSize(1);
+      assertThat(git(work, HISTORY.split(" "))).isEqualTo(git(twin, HISTORY.split(" ")));
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin)).isEmpty();
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain")).isEmpty();
+      assertThatThrownBy(() -> git.cherryPick().skip().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+  }
+
+  @Test
   void refusesToRebaseOverAnyLocalChangeLikeGitRebase() throws IOException {
     for (Path clone : new Path[] {work, twin}) {
       git(clone, "checkout", "-q", "-b", "feature", "origin/topic~2");
@@ -732,13 +778,18 @@ class GitIntegrationIT {
       assertThat(work.resolve("renamed.txt")).exists();
 
       Files.delete(work.resolve("sub/d.txt"));
+      Files.delete(twin.resolve("sub/d.txt"));
       String indexBefore = git(work, "ls-files", "-s");
       assertThatThrownBy(() -> git.mv().paths("sub/c.txt", "sub/d.txt").to("moved").call())
-          .isInstanceOf(UncheckedIOException.class);
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND))
+          .hasMessageContaining("bad source");
+      assertThatThrownBy(() -> git(twin, "mv", "sub/c.txt", "sub/d.txt", "moved"))
+          .isInstanceOf(IllegalStateException.class);
       assertThat(work.resolve("sub/c.txt")).exists();
       assertThat(work.resolve("moved/c.txt")).doesNotExist();
-      assertThat(git(work, "ls-files", "-s")).isEqualTo(indexBefore);
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(indexBefore).isEqualTo(git(twin, "ls-files", "-s"));
       git(work, "checkout", "--", "sub/d.txt");
+      git(twin, "checkout", "--", "sub/d.txt");
       assertThatThrownBy(() -> git(twin, "mv", "renamed.txt", "sub/keep.txt"))
           .isInstanceOf(IllegalStateException.class);
       assertThat(git(work, "status", "--porcelain")).isEqualTo(before);
@@ -747,6 +798,57 @@ class GitIntegrationIT {
       git(twin, "mv", "-f", "renamed.txt", "sub/keep.txt");
       assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
       assertThat(work.resolve("sub/keep.txt")).hasContent("main");
+    }
+  }
+
+  @Test
+  void treatsASymbolicLinkAsAFileAndRefusesToMoveBeyondOne() throws IOException {
+    Path outside = Files.createDirectories(scratch.resolve("outside"));
+    try {
+      Files.createSymbolicLink(work.resolve("link"), Path.of("../outside"));
+    } catch (UnsupportedOperationException | IOException unavailable) {
+      assumeTrue(false, "symbolic links are not available: " + unavailable);
+    }
+    git(work, "add", "link");
+    git(work, "commit", "-q", "-m", "link");
+    copyBranchToTwin("main");
+
+    try (Git git = Git.local().open(work)) {
+      assertThatThrownBy(() -> git.mv("a.txt", "link"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.EXISTS));
+      assertThatThrownBy(() -> git(twin, "mv", "a.txt", "link")).isInstanceOf(IllegalStateException.class);
+      assertThatInvalid(() -> git.mv("a.txt", "link/escaped.txt"));
+      assertThat(outside).isEmptyDirectory();
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+
+      git.mv().paths("a.txt").to("link").force().call();
+      git(twin, "mv", "-f", "a.txt", "link");
+      assertThat(Files.isSymbolicLink(work.resolve("link"))).isFalse();
+      assertThat(work.resolve("link")).hasContent("main");
+      assertThat(outside).isEmptyDirectory();
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+    }
+  }
+
+  @Test
+  void putsBackTheFilesAlreadyMovedWhenAMoveFailsPartWay() throws IOException {
+    assumeTrue(Files.getFileStore(work).supportsFileAttributeView(PosixFileAttributeView.class),
+        "the file system has no POSIX permissions");
+    Path sub = Files.createDirectories(work.resolve("sub"));
+    Files.createDirectories(work.resolve("target"));
+    commit(work, "sub/c.txt", "c\n", "c");
+    Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(sub);
+    Files.setPosixFilePermissions(sub, PosixFilePermissions.fromString("r-xr-xr-x"));
+    try (Git git = Git.local().open(work)) {
+      String indexBefore = git(work, "ls-files", "-s");
+      assertThatThrownBy(() -> git.mv().paths("a.txt", "sub/c.txt").to("target").call())
+          .isInstanceOf(UncheckedIOException.class);
+      assertThat(work.resolve("a.txt")).hasContent("main");
+      assertThat(work.resolve("target/a.txt")).doesNotExist();
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(indexBefore);
+    } finally {
+      Files.setPosixFilePermissions(sub, permissions);
     }
   }
 
