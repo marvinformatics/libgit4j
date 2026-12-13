@@ -69,7 +69,7 @@ jobs:
           }
           base_version="$(base_property libgit2.version)-$(base_property libgit2.build)"
           if [[ -n "${changed}" && "${base_version}" == "${VERSION}" ]]; then
-            echo "::error::The libgit2 module changed, but libgit4j-libgit2 ${VERSION} is already the version on ${BASE_REF}: ${changed//$'\n'/, }. Increment <libgit2.build> in pom.xml; the libgit2 build bump workflow opens a PR that does it."
+            echo "::error::The libgit2 module changed, but libgit4j-libgit2 ${VERSION} is already the version on ${BASE_REF}: ${changed//$'\n'/, }. Increment <libgit2.build> in pom.xml; the libgit2 build bump workflow opens a PR that does it, unless another open PR already moves the libgit4j-libgit2 version: then this change waits for that release PR, so fold it in there, or update this branch once it merges."
             exit 1
           fi
 
