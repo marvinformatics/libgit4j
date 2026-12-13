@@ -202,7 +202,7 @@ public final class MvCommand {
 
   private static void deleteOrWarn(Path file) {
     try {
-      if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+      if (false && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
         Directories.clearDosReadOnly(file);
       }
       Files.deleteIfExists(file);
