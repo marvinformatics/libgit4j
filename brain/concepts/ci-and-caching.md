@@ -66,15 +66,18 @@ labels say `arm64`.
 - One cross-OS Maven repository cache (#148), keyed on every `pom.xml`,
   the `.mvn` config (`maven.config`, `settings.xml`, the wrapper
   properties) and the `setup-build` action, kept in the workspace's
-  `.m2-repository` and saved with `enableCrossOsArchive`. Every row
-  restores it; a row that misses fills it, and the first api job to
-  finish filling it saves it, on pull requests and `main` pushes only.
-  libgit2 jobs never save it. No job waits for another. jextract has its
-  own per-OS cache. `libgit2-snapshot` never saves the Maven repository. The JDK and wrapper
-  are saved only on `main`.
-- One `prune-caches` job in `main.yml` deletes superseded keys; it is the
-  only job in `main.yml` with `actions: write`. This keeps the repository
-  under GitHub's 10 GB cache quota.
+  `.m2-repository` and saved with `enableCrossOsArchive`. Every job
+  restores it; an api job that misses fills it, and the first api job
+  to finish filling it saves it, on pull requests and `main` pushes
+  only. libgit2 jobs, `libgit2-snapshot` and a job holding an
+  unpublished libgit4j-libgit2 never save it. No job waits for another.
+- jextract has its own per-OS cache, restored by the libgit2 jobs and,
+  while libgit4j-libgit2 is unpublished, by the api rows too. The JDK
+  and wrapper are saved only on `main`.
+- One `prune-caches` job in `main.yml` deletes the superseded Maven
+  repository keys on `main`; it is the only job in `main.yml` with
+  `actions: write`. This keeps the repository under GitHub's 10 GB cache
+  quota.
 
 ## Tests in parallel
 

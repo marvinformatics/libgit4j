@@ -107,7 +107,8 @@ cache". Answer: "Own per-OS cache (Recommended)".
   implementing PR. Done in
   [#148](https://github.com/marvinformatics/libgit4j/pull/148), merged as
   dc454c0, keyed on every `pom.xml`, the `.mvn` config and the
-  `setup-build` action; see
+  `setup-build` action. While libgit4j-libgit2 is unpublished, the api
+  rows restore jextract too (`build.yml`). See
   [CI and caching](../concepts/ci-and-caching.md).
 
 ## Replaced
