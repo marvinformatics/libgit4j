@@ -1,12 +1,9 @@
 name: Set up the build
-description: Set up the JDK, the Maven wrapper, the Maven repository and jextract caches, fetching only what the saved caches lack, so the build itself runs offline
+description: Set up the JDK, jextract and the Maven cache, the repository and the wrapper's Maven distribution, which the run's fill job alone downloads, so every other build runs offline
 
 inputs:
-  platform:
-    description: The Maven wrapper cache family, one per runner layout whose wrapper path differs
-    required: true
   module:
-    description: "api: the api and tests build; libgit2: the libgit2 module's -Plibgit2 build; deploy: only deploy:deploy-file, which never resolves the reactor"
+    description: "api: the api and tests build; libgit2: the libgit2 module's -Plibgit2 build; both restore the run's Maven cache and download nothing. fill: the one job per run that downloads and saves the Maven cache when it is missing. deploy: only deploy:deploy-file, which never resolves the reactor"
     default: api
   mvnw:
     description: The Maven wrapper to run
@@ -15,11 +12,11 @@ inputs:
     description: The setup-java distribution
     default: temurin
   jextract:
-    description: Restore this runner's jextract too, which the libgit2 module's builds need; always on for module libgit2
+    description: Restore this runner's jextract too, which the libgit2 module's builds need; always on for modules libgit2 and fill
     default: 'false'
-  save:
-    description: Save the Maven repository when this job filled it, on a pull request or a push to main; off for a job whose repository holds an unpublished libgit4j-libgit2
-    default: 'true'
+  dependency-assembled:
+    description: For module fill, true when the api's libgit4j-libgit2 is unpublished, so the fill builds it without native libraries and leaves it out of the cache
+    default: 'false'
 
 runs:
   using: composite
@@ -30,11 +27,10 @@ runs:
       env:
         JDK: ${{ inputs.jdk }}
         JDK_DIRECTORY: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
-        WRAPPER_KEY: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
         ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        JEXTRACT: ${{ inputs.jextract == 'true' || inputs.module == 'libgit2' }}
+        JEXTRACT: ${{ inputs.jextract == 'true' || inputs.module == 'libgit2' || inputs.module == 'fill' }}
         SAVING_EVENT: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-        SAVE: ${{ inputs.save == 'true' && inputs.module == 'api' }}
+        RESTORE_NEAREST: ${{ inputs.module == 'fill' || inputs.module == 'deploy' }}
       run: |
         jdk_version="$(tr -d '\r\n' < .java-version)"
         jextract_version="$(.github/scripts/pom-property.sh jextract.version libgit2/pom.xml)"
@@ -42,31 +38,32 @@ runs:
         {
           echo "jdk-directory=${JDK_DIRECTORY}"
           echo "jdk-key=jdk-${JDK}-${jdk_version}-${RUNNER_OS}-${RUNNER_ARCH}"
-          echo "wrapper-key=${WRAPPER_KEY}"
-          echo "repository-prefix=maven-repository-"
-          echo "repository-key=$(.github/scripts/maven-repository-key.sh)"
+          echo "maven-key=$(.github/scripts/maven-repository-key.sh)"
+          echo "maven-restore-keys=$([[ "${RESTORE_NEAREST}" == true ]] && echo maven-repository- || true)"
           echo "jextract-key=jextract-${jextract_version}+${jextract_build}-${RUNNER_OS}-${RUNNER_ARCH}"
           echo "jextract=${JEXTRACT}"
           echo "on-main=${ON_MAIN}"
           echo "saving-event=${SAVING_EVENT}"
-          echo "save=$([[ "${SAVE}" == true && "${SAVING_EVENT}" == true ]] && echo true || echo false)"
         } >> "${GITHUB_OUTPUT}"
 
-    - name: Keep the Maven repository in the workspace, at the same relative path on every OS, so one cache serves them all
+    - name: Keep the Maven repository and wrapper in the workspace, at the same relative paths on every OS, so one cache serves them all
       shell: bash
       run: |
-        repository="$(pwd)/.m2-repository"
-        link="${HOME}/.m2/repository"
-        if [[ -e "${link}" || -L "${link}" ]]; then
-          echo "::error::${link} already exists; the Maven repository must live in ${repository}"
-          exit 1
-        fi
-        mkdir -p "${repository}" "${HOME}/.m2"
-        if [[ "${RUNNER_OS}" == Windows ]]; then
-          cmd //c mklink //J "$(cygpath -w "${link}")" "$(cygpath -w "${repository}")"
-        else
-          ln -s "${repository}" "${link}"
-        fi
+        mkdir -p "${HOME}/.m2"
+        for dir in repository wrapper; do
+          target="$(pwd)/.m2-${dir}"
+          link="${HOME}/.m2/${dir}"
+          if [[ -e "${link}" || -L "${link}" ]]; then
+            echo "::error::${link} already exists; it must live in ${target}"
+            exit 1
+          fi
+          mkdir -p "${target}"
+          if [[ "${RUNNER_OS}" == Windows ]]; then
+            cmd //c mklink //J "$(cygpath -w "${link}")" "$(cygpath -w "${target}")"
+          else
+            ln -s "${target}" "${link}"
+          fi
+        done
 
     - name: Restore the JDK
       id: jdk
@@ -87,86 +84,38 @@ runs:
         path: ${{ steps.keys.outputs.jdk-directory }}
         key: ${{ steps.keys.outputs.jdk-key }}
 
-    - name: Restore the Maven wrapper distribution
-      id: wrapper
+    - name: Restore the Maven cache every OS shares, or for a fill the nearest saved one, so only what changed since comes from Maven Central
+      id: maven
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.m2/wrapper
-        key: ${{ steps.keys.outputs.wrapper-key }}
-
-    - name: Download the Maven wrapper distribution
-      if: steps.wrapper.outputs.cache-hit != 'true'
-      shell: bash
-      run: ${{ inputs.mvnw }} -B --version
-
-    - name: Save the Maven wrapper distribution
-      if: steps.keys.outputs.on-main == 'true' && steps.wrapper.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.m2/wrapper
-        key: ${{ steps.keys.outputs.wrapper-key }}
-
-    - name: Restore the Maven repository every OS shares, or the nearest saved one so only what changed since comes from Maven Central
-      id: repository
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: .m2-repository
-        key: ${{ steps.keys.outputs.repository-key }}
-        restore-keys: ${{ steps.keys.outputs.repository-prefix }}
+        path: |
+          .m2-repository
+          .m2-wrapper
+        key: ${{ steps.keys.outputs.maven-key }}
+        restore-keys: ${{ steps.keys.outputs.maven-restore-keys }}
         enableCrossOsArchive: true
 
-    - name: Download every dependency and plugin the api test, snapshot and release builds use
-      if: inputs.module == 'api' && steps.repository.outputs.cache-hit != 'true'
+    - name: Require the Maven cache the run's fill job saved, so this job downloads nothing
+      if: (inputs.module == 'api' || inputs.module == 'libgit2') && steps.maven.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MAVEN_KEY: ${{ steps.keys.outputs.maven-key }}
+      run: |
+        echo "::error::No Maven cache ${MAVEN_KEY}. The run's fill job saves it before any other Maven job starts; a job that runs Maven outside such a run uses module fill or deploy."
+        exit 1
+
+    - name: Check that the wrapper runs the cached Maven distribution rather than downloading one
+      if: inputs.module == 'api' || inputs.module == 'libgit2'
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
-        GITHUB_TOKEN: ${{ github.token }}
-        MAVEN_ARGS: --force-interactive
       run: |
-        "${MVNW}" -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
-          -Dit.test=FirstLibgit2CallIT -Dfailsafe.failIfNoSpecifiedTests=false
-
-    - name: Download the deploy plugin here, so deploy:deploy-file is online only to upload, and nothing that needs the libgit4j-libgit2 this run may deploy
-      if: inputs.module == 'deploy' && steps.repository.outputs.cache-hit != 'true'
-      shell: bash
-      env:
-        MVNW: ${{ inputs.mvnw }}
-        MAVEN_ARGS: --force-interactive
-      run: '"${MVNW}" -N deploy:help'
-
-    - name: Leave libgit4j's own artifacts out of the saved repository, except a published libgit4j-libgit2
-      if: steps.keys.outputs.save == 'true' && steps.repository.outputs.cache-hit != 'true'
-      shell: bash
-      run: |
-        project="${HOME}/.m2/repository/com/marvinformatics/libgit4j"
-        find "${project}" -path "${project}/libgit4j-libgit2" -prune -o -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
-
-    - name: Check whether another job saved the Maven repository first
-      if: steps.keys.outputs.save == 'true' && steps.repository.outputs.cache-hit != 'true'
-      id: saved
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: .m2-repository
-        key: ${{ steps.keys.outputs.repository-key }}
-        enableCrossOsArchive: true
-        lookup-only: true
-
-    - name: Leave the Maven repository to the job that saved it first
-      if: steps.saved.outputs.cache-hit == 'true'
-      shell: bash
-      env:
-        REPOSITORY_KEY: ${{ steps.keys.outputs.repository-key }}
-      run: echo "::notice::Another job saved ${REPOSITORY_KEY} first; an 'Unable to reserve cache' from a concurrent save means the same"
-
-    - name: Save the Maven repository for every OS
-      if: steps.keys.outputs.save == 'true' && steps.repository.outputs.cache-hit != 'true' && steps.saved.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: .m2-repository
-        key: ${{ steps.keys.outputs.repository-key }}
-        enableCrossOsArchive: true
+        cached="$(find .m2-wrapper/dists -mindepth 2 -maxdepth 2 | sort)"
+        "${MVNW}" -B --version
+        if [[ "$(find .m2-wrapper/dists -mindepth 2 -maxdepth 2 | sort)" != "${cached}" ]]; then
+          echo "::error::${MVNW} downloaded its Maven distribution, which the run's fill job should have cached for it"
+          exit 1
+        fi
 
     - name: Restore this runner's jextract
       if: steps.keys.outputs.jextract == 'true'
@@ -191,14 +140,79 @@ runs:
         path: .m2-repository/.cache/download-maven-plugin
         key: ${{ steps.keys.outputs.jextract-key }}
 
-    - name: Download every dependency and plugin the libgit2 jobs use beyond the shared repository
-      if: inputs.module == 'libgit2'
+    - name: Download the Maven distribution, unpacked where both mvnw and mvnw.cmd look for it
+      if: inputs.module == 'fill' && steps.maven.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MVNW: ${{ inputs.mvnw }}
+      run: |
+        "${MVNW}" -B --version
+        url="$(sed -n 's/^distributionUrl=//p' .mvn/wrapper/maven-wrapper.properties | tr -d '\r')"
+        name="${url##*/}"
+        dists=".m2-wrapper/dists/${name%-bin.zip}"
+        windows="$(printf '%s' "${url}" | sha256sum | cut -d ' ' -f 1)"
+        for unix in "${dists}"/*; do
+          if [[ ! -d "${dists}/${windows}" && "${unix##*/}" != "${windows}" ]]; then
+            cp -R "${unix}" "${dists}/${windows}"
+          fi
+        done
+        ls "${dists}"
+
+    - name: Download every dependency and plugin of every build in the run, the libgit2 module's included
+      if: inputs.module == 'fill' && steps.maven.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MVNW: ${{ inputs.mvnw }}
+        GITHUB_TOKEN: ${{ github.token }}
+        MAVEN_ARGS: --force-interactive
+        DEPENDENCY_ASSEMBLED: ${{ inputs.dependency-assembled }}
+      run: |
+        fill_libgit2() {
+          "${MVNW}" -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+          "${MVNW}" -Plibgit2,release -pl libgit2 "$1" -Dlibgit2.native.skip \
+            -Dtest=NativeLibraryTest -Dsurefire.failIfNoSpecifiedTests=false \
+            || { grep -v ': warning: ' libgit2/target/jextract/dump-includes.log; exit 1; }
+        }
+        fill_api() {
+          "${MVNW}" -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+          "${MVNW}" clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false -DskipITs
+        }
+        if [[ "${DEPENDENCY_ASSEMBLED}" == true ]]; then
+          fill_libgit2 install
+          fill_api
+        else
+          fill_api
+          fill_libgit2 verify
+        fi
+        "${MVNW}" -N deploy:help
+
+    - name: Download the deploy plugin here, so deploy:deploy-file is online only to upload, and nothing that needs the libgit4j-libgit2 this run may deploy
+      if: inputs.module == 'deploy' && steps.maven.outputs.cache-hit != 'true'
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
         MAVEN_ARGS: --force-interactive
+      run: '"${MVNW}" -N deploy:help'
+
+    - name: Leave libgit4j's own artifacts, except a published libgit4j-libgit2, and this runner's jextract out of the cache
+      if: inputs.module == 'fill' && steps.maven.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        DEPENDENCY_ASSEMBLED: ${{ inputs.dependency-assembled }}
       run: |
-        "${MVNW}" -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip \
-          -Dtest=NativeLibraryTest -Dsurefire.failIfNoSpecifiedTests=false \
-          || { grep -v ': warning: ' libgit2/target/jextract/dump-includes.log; exit 1; }
+        project=.m2-repository/com/marvinformatics/libgit4j
+        find "${project}" -path "${project}/libgit4j-libgit2" -prune -o -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
+        if [[ "${DEPENDENCY_ASSEMBLED}" == true ]]; then
+          rm -rf "${project}/libgit4j-libgit2/$(.github/scripts/pom-property.sh libgit4j-libgit2.version)"
+        fi
+        rm -rf .m2-repository/.cache/download-maven-plugin
+
+    - name: Save the Maven cache for every job of the run, on every OS
+      if: inputs.module == 'fill' && steps.maven.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          .m2-repository
+          .m2-wrapper
+        key: ${{ steps.keys.outputs.maven-key }}
+        enableCrossOsArchive: true

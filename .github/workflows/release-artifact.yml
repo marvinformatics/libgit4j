@@ -85,8 +85,6 @@ jobs:
       - name: Restore the JDK, Maven wrapper and dependencies the build saved, so a Maven Central hiccup cannot stop the release
         if: needs.registries.outputs.source == 'build'
         uses: ./.github/actions/setup-build
-        with:
-          platform: linux
 
       - name: Build the jar, its sources and Javadoc, and its consumer POM offline
         if: needs.registries.outputs.source == 'build'
