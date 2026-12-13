@@ -217,16 +217,15 @@ sources:
   as the first consumer moved to the facade. The first consumer now uses
   `Git.builder()`.
 
-  Approve and reject are in
-  [#151](https://github.com/marvinformatics/libgit4j/pull/151), open,
-  agent B, with the manager's decisions:
-  - approve and reject run only for helper-supplied credentials: approve
-    when the network call succeeds, reject on the server's refusal,
-    matching the CLI;
-  - `withConfigs` reaches the helper through `GIT_CONFIG_COUNT`
+  [#151](https://github.com/marvinformatics/libgit4j/pull/151), agent B,
+  merged as b28f610, contains, as the manager's decisions:
+  - credential approve and reject, run only for helper-supplied
+    credentials: approve when the network call succeeds, reject on the
+    server's refusal, matching the CLI;
+  - `withConfigs` reaching the helper through `GIT_CONFIG_COUNT`
     environment entries, not `-c`, so values stay off the command line;
-  - `mv` `force()` sets replaced destinations aside and restores them on
-    failure.
+  - separately, `mv` `force()` setting replaced destinations aside and
+    restoring them on failure.
 
   PR 2, [#141](https://github.com/marvinformatics/libgit4j/pull/141),
   merged as b496b8a: log, show, diff, tag, branch, checkout, restore and

@@ -1330,9 +1330,13 @@ Append-only. One entry per ingest, newest last.
   "Admin bypass, PRs only (Recommended)": the repository admin role
   (`RepositoryRole` id 5) is the ruleset's bypass actor in mode
   `pull_request`, so an admin can merge a PR past a failing check but
-  nobody can push or force-push to `main`; it is used only for PRs that
-  fix `main`, and linear history and squash-only stay enforced. Done:
-  #150 merged with it as 1b6cb2e. #152 is agent B's fix for the Windows
+  nobody can push or force-push to `main`, and linear history and
+  squash-only stay enforced. The question said "only for main-fix PRs",
+  the manager's mistake: it left out the owner's macOS exception. Owner
+  dialog, asked which should stand: "Both cases (Recommended)": the
+  bypass is used for the PR that fixes a red `main` and for a PR whose
+  only failures are macOS jobs that never got a runner; only the bypass
+  mode is new. Done: #150 merged with it as 1b6cb2e. #152 is agent B's fix for the Windows
   case-only `mv` failure, in review.
   [Protect main](decisions/protect-main.md), the root AGENTS.md's ruleset
   description, and the SSH keys, facade and faster-build rows follow.
@@ -1359,12 +1363,10 @@ Append-only. One entry per ingest, newest last.
   [Git facade](decisions/git-facade.md), [conflicts.md](conflicts.md)
   under changed orders, and the master plan's interactive rebase,
   facade, agent B, 0.3.0 and "Still needed for 0.3.0" parts follow.
-- Agent B found the working-directory issue's cause in libgit2: a failed
-  first submodule clone could clean up outside the superproject. Manager's
-  decisions: the api never lets libgit2 clone a submodule (libgit4j
-  creates the repository, then libgit2 only fetches and checks out); the
-  sideband line is capped at 65516 bytes; both fixes go in one PR,
-  [#153](https://github.com/marvinformatics/libgit4j/pull/153), open.
+- Security follow-ups: libgit2 removing its working directory is worked
+  around in [#153](https://github.com/marvinformatics/libgit4j/pull/153),
+  open, which also caps the sideband line at 65516 characters (manager's
+  decisions, both in one PR).
   Owner dialog, asked whether agent B's draft report should go to
   libgit2's private security channel: "You send it privately
   (Recommended)": the owner reads the draft and sends it under their own
@@ -1373,4 +1375,5 @@ Append-only. One entry per ingest, newest last.
   [Upstream fixes](decisions/upstream-libgit2-fixes.md) and the two
   security rows follow.
 - Manager: `main` is green again. Main run 49097899560 on fc97c12 (#152)
-  passed every row, Windows included. The facade row follows.
+  passed every row, Windows included. #151 merged as b28f610, so
+  credential approve and reject are done. The facade row follows.
