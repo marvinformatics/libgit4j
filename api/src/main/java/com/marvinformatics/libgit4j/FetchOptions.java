@@ -86,6 +86,10 @@ public final class FetchOptions {
    * fails with {@link ErrorCode#AUTH}. Redirects to another host are not followed. Those on the same
    * host are, except on Windows, where libgit2's transport follows only redirects to {@code https://}
    * and fails any other with "too many redirects or authentication replays".
+   *
+   * <p>Over SSH, without an {@link #sshKey}, they log in with a password as this user when the URL
+   * names none; a URL that names another user fails with {@link ErrorCode#AUTH} without sending the
+   * password.
    */
   public FetchOptions credentials(String username, String password) {
     this.username = Objects.requireNonNull(username, "username");

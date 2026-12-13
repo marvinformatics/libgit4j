@@ -73,6 +73,11 @@ final class SshGitServer implements AutoCloseable {
     return List.of(BuiltinSignatures.rsa);
   }
 
+  /** ed25519 for the host key, and only {@code rsa-sha2-256}/{@code 512} for RSA client keys. */
+  static List<NamedFactory<Signature>> sha2Only() {
+    return List.of(BuiltinSignatures.ed25519, BuiltinSignatures.rsaSHA256, BuiltinSignatures.rsaSHA512);
+  }
+
   void authorize(PublicKey key) {
     authorizedKeys.add(key);
   }

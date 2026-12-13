@@ -57,10 +57,13 @@ class SshHomeIT {
 
   @AfterEach
   void stopServerAndCleanHome() throws IOException {
-    server.close();
-    Files.deleteIfExists(SSH_DIR.resolve("known_hosts"));
-    Files.deleteIfExists(SSH_DIR.resolve("id_ed25519"));
-    Files.deleteIfExists(SSH_DIR.resolve("id_ecdsa"));
+    try {
+      server.close();
+    } finally {
+      Files.deleteIfExists(SSH_DIR.resolve("known_hosts"));
+      Files.deleteIfExists(SSH_DIR.resolve("id_ed25519"));
+      Files.deleteIfExists(SSH_DIR.resolve("id_ecdsa"));
+    }
   }
 
   @Test

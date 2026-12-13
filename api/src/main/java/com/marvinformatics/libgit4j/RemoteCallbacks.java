@@ -58,6 +58,7 @@ final class RemoteCallbacks {
   private int sshKeyAttempts;
   private String sshUser;
   private String sshUnauthenticatedUrl;
+  private String sshUserMismatchUrl;
   private HostKey untrustedHostKey;
   private String invalidTlsCertificateHost;
   private boolean connecting;
@@ -187,6 +188,14 @@ final class RemoteCallbacks {
                   : ", which the host key check rejected"),
           error);
     }
+    if (sshUserMismatchUrl != null && result == git2().GIT_EAUTH()) {
+      throw new GitException(
+          ErrorCode.AUTH,
+          ErrorClass.SSH,
+          sshUserMismatchUrl + " names user '" + sshUser + "', but the credentials are for user '"
+              + options.username() + "'; the password was not sent",
+          error);
+    }
     if (sshUnauthenticatedUrl != null && result == git2().GIT_EAUTH()) {
       throw new GitException(
           ErrorCode.AUTH,
@@ -251,12 +260,19 @@ final class RemoteCallbacks {
     return fromTheTransport && AUTHENTICATION_MESSAGES.stream().anyMatch(error.detail()::contains);
   }
 
-  private String sshUser(MemorySegment usernameFromUrl) {
+  private String sshUser(String challengeUrl, MemorySegment usernameFromUrl) {
     String fromUrl = Native.readCStringOrNull(usernameFromUrl);
     if (fromUrl != null) {
       return fromUrl;
     }
+    if (credentialsApplyOverSsh(challengeUrl)) {
+      return options.username();
+    }
     return options.sshUsername() != null ? options.sshUsername() : System.getProperty("user.name");
+  }
+
+  private boolean credentialsApplyOverSsh(String challengeUrl) {
+    return options.username() != null && options.sshKey() == null && Urls.sameOrigin(credentialUrl, challengeUrl);
   }
 
   private int nextSshKey(MemorySegment credentialOut, String challengeUrl, String user) {
@@ -409,14 +425,21 @@ final class RemoteCallbacks {
       }
       String challengeUrl = Native.readCStringOrNull(url);
       if (allowedCredentialTypes == git2().GIT_CREDENTIAL_USERNAME()) {
-        return git2().git_credential_username_new(credentialOut, arena.allocateFrom(sshUser(usernameFromUrl)));
+        return git2().git_credential_username_new(
+            credentialOut, arena.allocateFrom(sshUser(challengeUrl, usernameFromUrl)));
       }
       boolean userPassword = (allowedCredentialTypes & git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT()) != 0;
       int sshKeyTypes = git2().GIT_CREDENTIAL_SSH_KEY() | git2().GIT_CREDENTIAL_SSH_MEMORY();
-      boolean passwordInstead = options.username() != null && options.sshKey() == null && userPassword
-          && Urls.sameOrigin(credentialUrl, challengeUrl);
+      boolean passwordInstead = userPassword && credentialsApplyOverSsh(challengeUrl);
       if ((allowedCredentialTypes & sshKeyTypes) != 0 && !passwordInstead) {
-        return nextSshKey(credentialOut, challengeUrl, sshUser(usernameFromUrl));
+        return nextSshKey(credentialOut, challengeUrl, sshUser(challengeUrl, usernameFromUrl));
+      }
+      String userFromUrl = Native.readCStringOrNull(usernameFromUrl);
+      if (passwordInstead && !Urls.isHttp(challengeUrl) && userFromUrl != null
+          && !userFromUrl.equals(options.username())) {
+        sshUserMismatchUrl = Urls.redact(challengeUrl);
+        sshUser = userFromUrl;
+        return git2().GIT_EAUTH();
       }
       if (options.username() == null) {
         Credential fromHelper = userPassword ? helperCredential(challengeUrl, usernameFromUrl) : null;

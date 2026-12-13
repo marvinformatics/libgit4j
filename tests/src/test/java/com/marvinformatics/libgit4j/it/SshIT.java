@@ -149,6 +149,45 @@ class SshIT {
   }
 
   @Test
+  void logsInAsTheCredentialsUserWhenTheUrlNamesNone() {
+    server.acceptPassword("open sesame");
+    String withoutUser = "ssh://127.0.0.1:" + server.port() + "/repo.git";
+
+    try (Repository cloned = new CloneBuilder()
+        .fetchOptions(new FetchOptions().credentials("git", "open sesame").hostKeyCheck(k -> true))
+        .clone(withoutUser, target.resolve("clone"))) {
+      assertThat(cloned.head().target()).hasValueSatisfying(oid -> assertThat(oid.toString()).isEqualTo(tip));
+    }
+  }
+
+  @Test
+  void sendsNoPasswordWhenTheUrlNamesAnotherUserThanTheCredentials() {
+    server.acceptPassword("open sesame");
+    String asAlice = "ssh://alice@127.0.0.1:" + server.port() + "/repo.git";
+
+    assertThatThrownBy(() -> new CloneBuilder()
+        .fetchOptions(new FetchOptions().credentials("git", "open sesame").hostKeyCheck(k -> true))
+        .clone(asAlice, target.resolve("clone")))
+        .isInstanceOfSatisfying(GitException.class, e -> {
+          assertThat(e.code()).isEqualTo(ErrorCode.AUTH);
+          assertThat(e.errorClass()).isEqualTo(ErrorClass.SSH);
+          assertThat(e.getMessage()).contains("names user 'alice', but the credentials are for user 'git'");
+        });
+    assertThat(server.passwordAttempts()).isEmpty();
+  }
+
+  @Test
+  void signsWithAnRsaClientKeyUsingSha2AgainstAServerThatRefusesSha1() throws Exception {
+    server.close();
+    server = new SshGitServer(root.resolve("served"), hostKey, SshGitServer.sha2Only());
+    Path key = authorizedKeyFile(KeyPairProvider.SSH_RSA, 3072, null, target.resolve("id_rsa"));
+
+    try (Repository cloned = clone(new FetchOptions().sshKey(SshKey.fromFile(key)).hostKeyCheck(k -> true))) {
+      assertThat(cloned.head().target()).hasValueSatisfying(oid -> assertThat(oid.toString()).isEqualTo(tip));
+    }
+  }
+
+  @Test
   void failsWithAuthOfClassSshWhenTheServerRejectsThePassword() {
     server.acceptPassword("open sesame");
 

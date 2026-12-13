@@ -769,7 +769,7 @@ libgit2's verdict against `known_hosts`. A host key that is not trusted fails
 the operation with `CERTIFICATE` and class `SSH`, naming the fingerprint.
 
 `~` is libgit2's home directory: `HOME`, or on Windows the first of `HOME`,
-`HOMEDRIVE``HOMEPATH` and `USERPROFILE` that exists, unless
+`HOMEDRIVE` followed by `HOMEPATH`, and `USERPROFILE` that exists, unless
 `Libgit4j.setHomeDirectory(path)` sets another (`GIT_OPT_SET_HOMEDIR`).
 `Libgit4j.homeSearchPath()` lists the directories in use.
 
