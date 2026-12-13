@@ -30,7 +30,7 @@ public final class Git2Generator {
   private static final Pattern FIELD_CALLBACK_APPLY = Pattern.compile("^            (\\S.*?) apply\\((.*)\\);");
   private static final Pattern FUNCTION_INTERFACE = Pattern.compile("^\\s+public interface Function \\{");
   private static final Pattern FIELD_C_SIGNATURE =
-      Pattern.compile("^     \\* .*\\(\\*([A-Za-z_][A-Za-z0-9_]*)\\)\\((.*)\\)$");
+      Pattern.compile("^     \\* .*?\\(\\*([A-Za-z_][A-Za-z0-9_]*)\\)\\((.*)\\)$");
   private static final Map<Pattern, String> PLATFORM_WIDTH_TYPES =
       Map.of(Pattern.compile("(?:const\\s+)?mode_t(?:\\s+[A-Za-z_][A-Za-z0-9_]*)?"), "int");
   private static final Predicate<String> ALIAS =
@@ -240,7 +240,8 @@ public final class Git2Generator {
       String owner, List<String> lines, Map<String, Member> members, Map<String, Member> callbacks) {
     String nested = null;
     String field = null;
-    Matcher cSignature = null;
+    String signatureField = null;
+    List<String> signatureParams = List.of();
     Optional<List<String>> fieldCSignature = Optional.empty();
     Member fieldCallback = null;
     List<Member> fieldMembers = new ArrayList<>();
@@ -252,16 +253,14 @@ public final class Git2Generator {
       }
       Matcher signature = FIELD_C_SIGNATURE.matcher(line);
       if (field == null && signature.matches()) {
-        cSignature = signature;
+        signatureField = signature.group(1);
+        signatureParams = cParams(signature.group(2));
         continue;
       }
       Matcher fieldClass = FIELD_CALLBACK_CLASS.matcher(line);
       if (fieldClass.matches() && !owner.equals("git2_h")) {
         field = fieldClass.group(1);
-        fieldCSignature =
-            cSignature != null && cSignature.group(1).equals(field)
-                ? Optional.of(cParams(cSignature.group(2)))
-                : Optional.empty();
+        fieldCSignature = field.equals(signatureField) ? Optional.of(signatureParams) : Optional.empty();
         continue;
       }
       if (field != null) {
