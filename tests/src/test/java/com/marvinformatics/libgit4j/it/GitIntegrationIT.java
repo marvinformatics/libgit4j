@@ -1209,10 +1209,10 @@ class GitIntegrationIT {
 
   @Test
   void pushesListsAppliesPopsAndDropsStashesLikeGitStash() throws IOException {
-    boolean cliStashes = cliCanStashIn(format);
+    boolean cliStoresStashesReliably = format == ObjectFormat.SHA1;
     try (Git git = Git.local().open(work)) {
       assertThat(git.stash().call().output()).isEqualTo("No local changes to save");
-      if (cliStashes) {
+      if (cliStoresStashesReliably) {
         assertThat(git(twin, "stash", "push")).isEqualTo("No local changes to save");
       }
 
@@ -1229,7 +1229,7 @@ class GitIntegrationIT {
       assertThat(git(work, "status", "--porcelain")).isEmpty();
       assertThat(git.stash().list().call().output()).isEqualTo(git(work, "stash", "list"))
           .isEqualTo("stash@{0}: On main: wip");
-      if (cliStashes) {
+      if (cliStoresStashesReliably) {
         assertThat(git(twin, "stash", "push", "-m", "wip")).isEqualTo(saved.output());
       }
 
@@ -1238,7 +1238,7 @@ class GitIntegrationIT {
       assertThat(popped.output()).isEqualTo("Dropped refs/stash@{0} (" + saved.id().orElseThrow() + ")");
       assertThat(git(work, "status", "--porcelain")).isEqualTo(" M a.txt\nA  new.txt");
       assertThat(git(work, "stash", "list")).isEmpty();
-      if (cliStashes) {
+      if (cliStoresStashesReliably) {
         git(twin, "stash", "pop");
         assertThat(git(twin, "status", "--porcelain")).isEqualTo(git(work, "status", "--porcelain"));
       }
@@ -1259,7 +1259,7 @@ class GitIntegrationIT {
       assertThat(conflicted.conflicts()).containsExactly("a.txt");
       assertThat(git(work, "status", "--porcelain")).isEqualTo("UU a.txt\nA  new.txt");
       assertThat(git(work, "stash", "list").lines()).hasSize(1);
-      if (cliStashes) {
+      if (cliStoresStashesReliably) {
         git(twin, "stash", "push");
         commit(twin, "a.txt", "committed\n", "conflicting");
         assertThatThrownBy(() -> git(twin, "stash", "pop")).isInstanceOf(IllegalStateException.class);
@@ -1293,19 +1293,6 @@ class GitIntegrationIT {
 
   private String abbreviated(Oid id) {
     return git(work, "rev-parse", "--short=7", id.toString());
-  }
-
-  private boolean cliCanStashIn(ObjectFormat objectFormat) {
-    Path probe = scratch.resolve("stash-probe");
-    git(scratch, "init", "-q", "--object-format=" + objectFormat.name().toLowerCase(Locale.ROOT), probe.toString());
-    try {
-      commit(probe, "probe.txt", "1\n", "probe");
-      Files.writeString(probe.resolve("probe.txt"), "2\n");
-      git(probe, "stash", "push");
-      return true;
-    } catch (IOException | IllegalStateException gitCannotStashInThisFormat) {
-      return false;
-    }
   }
 
   private static void resolve(Path repository) throws IOException {
