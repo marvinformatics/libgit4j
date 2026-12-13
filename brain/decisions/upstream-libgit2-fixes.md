@@ -1,9 +1,10 @@
 ---
 type: decision
 title: libgit2 bugs are fixed upstream, never patched locally
-updated: 2026-12-12
+updated: 2026-12-13
 sources:
   - owner 2026-12-12 "Why pushing sha 256 can't be done?"
+  - owner dialog 2026-12-13 "You send it privately (Recommended)"
   - owner dialog 2026-12-12 "Upstream only, wait"
   - owner 2026-12-12 "Five 5 prs on libgit2.... Damn"
   - owner dialogs 2026-12-12 "Can we group them?" and "Two PRs, go"
@@ -55,6 +56,13 @@ sources:
   libgit2#7568 is "SHA-256 fixes: push object-format, commit-graph, pack
   index and multi-pack-index" (four commits), and libgit2#7569 is "remote
   rename: several fetch refspecs and escaped config values" (two commits).
+- **Security reports go privately** (owner, 2026-12-13). Asked whether a
+  security report on libgit2 2.0.0-rc.1, which libgit4j works around in
+  [#153](https://github.com/marvinformatics/libgit4j/pull/153), should be
+  sent through libgit2's private security channel: "You send it privately
+  (Recommended)". The owner reads the draft and sends it under their own
+  name; agents send nothing. The report is pending. The brain keeps the
+  mechanism out until the report is public.
 
 ## How it is applied
 

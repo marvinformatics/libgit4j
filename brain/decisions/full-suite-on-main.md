@@ -14,6 +14,7 @@ sources:
   - owner dialog 2026-12-12 "Except docs and brain only prs"
   - owner 2026-12-12 "Do PR speed up first"
   - owner dialog 2026-12-12 "Keep -T off (Recommended)"
+  - https://github.com/marvinformatics/libgit4j/pull/145
 ---
 
 # Full suite on main, one Ubuntu row on PRs, red main fails every PR

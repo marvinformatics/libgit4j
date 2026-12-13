@@ -1,9 +1,12 @@
 ---
 type: decision
 title: 0.1.0, 0.2.0 from main as it stood, then JGit parity as one big 0.3.0
-updated: 2026-12-12
+updated: 2026-12-13
 sources:
   - owner dialog 2026-12-10 "v0.1.0 after #15"
+  - owner dialog 2026-12-13 "Both security fixes, not -i (Recommended)"
+  - owner 2026-12-13 "For now, let's no implement interactive support"
+  - owner dialog 2026-12-13 "Keep #105, nothing more (Recommended)"
   - owner dialog 2026-12-11 "One big release"
   - owner dialog 2026-12-11 "Release 0.2.0 now (Recommended)"
   - owner dialog 2026-12-12 "After the next PR (Recommended)"
@@ -67,7 +70,26 @@ sources:
   and edit are in if they can be built on libgit2's rebase API; only exec is
   out. libgit2's rebase plan only creates pick steps and runs no commands, so
   exec would mean libgit4j running arbitrary shell commands, out of scope
-  like external diff and merge tools.
+  like external diff and merge tools. Squash and fixup on the core API are
+  done (#105). The owner narrowed this on 2026-12-13 (below).
+- **Interactive rebase narrowed to #105** (owner, 2026-12-13): "For now,
+  let's no implement interactive support". Asked what happens to what
+  #105 already merged: "Keep #105, nothing more (Recommended)". Squash and
+  fixup on the core Rebase API stay and ship in 0.3.0; no further
+  interactive work (no facade `rebase -i`, no todo editing, no reword or
+  edit) until the owner says so. This narrows the decision above; it
+  does not reverse it.
+- **Both security follow-ups, not the facade's `rebase -i`** (owner,
+  2026-12-13). Question: "For the 0.3.0 release (the one the first
+  consumer waits for), three items are still open. Interactive rebase
+  (rebase -i) in the Git facade. Security follow-up 1: RemoteCallbacks
+  collects the server's progress text in an unbounded buffer, so a
+  hostile server could fill memory. Security follow-up 2: libgit2 can
+  remove its working directory. Which of these must land before 0.3.0?
+  Musl builds and the generator PR are already planned for 0.3.0."
+  Answer: "Both security fixes, not -i (Recommended)": both fixes land
+  before 0.3.0, in one PR (manager's decision), and `rebase -i` in the
+  [Git facade](git-facade.md) is not in 0.3.0.
 - libgit4j-libgit2 keeps its own cycle; see
   [libgit2 versioning](libgit2-versioning.md).
 

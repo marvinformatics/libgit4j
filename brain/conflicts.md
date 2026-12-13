@@ -257,6 +257,15 @@ must not rise. See [Javadoc and the comment ratio](decisions/javadoc-and-comment
 
 These extend or adjust an earlier order without contradicting it.
 
+- **Full JGit parity, then interactive rebase stops at #105.** Dialog,
+  2026-12-12: "Full JGit parity first (Recommended)", from which the
+  manager put interactive rebase (squash, fixup, reword, edit) in 0.3.0.
+  2026-12-13: "For now, let's no implement interactive support"; asked
+  what happens to #105's merged squash and fixup, the owner answered
+  "Keep #105, nothing more (Recommended)". The owner narrowed the earlier
+  decision, not reversed it: #105 ships in 0.3.0, with no further
+  interactive work until the owner says so. See
+  [one big release](decisions/one-big-release.md).
 - **No retries, then one re-run of #110's fill step.** AGENTS.md (Code
   style): "No retries, `@Disabled` or timeout bumps for flaky tests; fix
   the mechanism." Dialog, 2026-12-12, after Maven Central rate-limited
