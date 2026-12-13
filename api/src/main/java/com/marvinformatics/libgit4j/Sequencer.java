@@ -40,6 +40,10 @@ final class Sequencer {
     String command() {
       return command;
     }
+
+    Action other() {
+      return this == PICK ? REVERT : PICK;
+    }
   }
 
   record Options(boolean noCommit, int mainline) {}
@@ -76,6 +80,10 @@ final class Sequencer {
 
   Outcome resume() {
     Repository repository = git.repo();
+    if (otherActionInProgress()) {
+      throw Git.error(ErrorCode.INVALID, action.errorClass,
+          "cannot " + action.command + " during a " + action.other().command + ".");
+    }
     Optional<Oid> pending = readId(repository.gitDir().resolve(action.headFile));
     boolean sequence = Files.exists(directory.resolve("todo"));
     if (pending.isEmpty() && !sequence) {
@@ -94,25 +102,59 @@ final class Sequencer {
             "Committing is not possible because you have unmerged files.");
       }
     }
+    if (pending.isEmpty() && !indexMatchesHead()) {
+      throw Git.error(ErrorCode.CONFLICT, action.errorClass,
+          "your local changes would be overwritten by " + action.command + ".");
+    }
+    Oid head = sequence ? sequenceHead() : null;
     if (pending.isPresent()) {
       if (!options.noCommit()) {
         if (indexMatchesHead()) {
           return new Outcome(done, List.of(), End.EMPTY);
         }
-        done.add(commit(pending.get(), Messages.prettifyWithoutComments(repository.message().orElseThrow(), "#")));
+        String message = repository.message().orElseThrow(() -> Git.error(
+            ErrorCode.INVALID, action.errorClass, "Aborting commit due to empty commit message."));
+        done.add(commit(pending.get(), Messages.prettifyWithoutComments(message, "#")));
       }
       clearPending();
     }
     if (!sequence) {
       return new Outcome(done, List.of(), End.DONE);
     }
-    Oid head = readId(directory.resolve("head")).orElseThrow();
     return run(todo.subList(1, todo.size()), options, head, true, done);
+  }
+
+  private Oid sequenceHead() {
+    return readId(directory.resolve("head")).orElseThrow(() -> Git.error(
+        ErrorCode.NOT_FOUND, action.errorClass, "could not read '.git/sequencer/head'"));
+  }
+
+  private boolean otherActionInProgress() {
+    if (Files.exists(git.repo().gitDir().resolve(action.other().headFile))) {
+      return true;
+    }
+    Path todo = directory.resolve("todo");
+    if (!Files.exists(todo)) {
+      return false;
+    }
+    try (Stream<String> lines = Files.lines(todo)) {
+      return lines.map(String::strip)
+          .filter(line -> !line.isEmpty() && !line.startsWith("#"))
+          .findFirst()
+          .map(line -> line.split("\\s+", 2)[0])
+          .filter(verb -> action == Action.PICK ? verb.equals("revert") : List.of("pick", "p").contains(verb))
+          .isPresent();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   Outcome skip() {
     Repository repository = git.repo();
     boolean sequence = Files.exists(directory.resolve("todo"));
+    if (otherActionInProgress()) {
+      throw Git.error(ErrorCode.NOT_FOUND, action.errorClass, "no " + action.command + " in progress");
+    }
     if (!Files.exists(repository.gitDir().resolve(action.headFile))) {
       throw Git.error(sequence ? ErrorCode.INVALID : ErrorCode.NOT_FOUND, action.errorClass,
           sequence ? "nothing to skip; the stopped commit is no longer pending, resume() instead"
@@ -120,7 +162,7 @@ final class Sequencer {
     }
     List<Oid> rest = sequence ? readTodo() : List.of();
     Options options = sequence ? readOptions() : new Options(false, 0);
-    Optional<Oid> head = sequence ? readId(directory.resolve("head")) : Optional.empty();
+    Optional<Oid> head = sequence ? Optional.of(sequenceHead()) : Optional.empty();
     MergeReset.to(git, git.head());
     clearPending();
     if (rest.size() <= 1) {
@@ -134,10 +176,11 @@ final class Sequencer {
 
   Outcome abort() {
     Repository repository = git.repo();
-    boolean pending = Files.exists(repository.gitDir().resolve(action.headFile));
+    boolean pending = Files.exists(repository.gitDir().resolve(action.headFile))
+        || Files.exists(repository.gitDir().resolve(action.other().headFile));
     boolean sequence = Files.exists(directory.resolve("head"));
     if (!pending && !sequence) {
-      throw Git.error(ErrorCode.NOT_FOUND, action.errorClass, "no " + action.command + " in progress");
+      throw Git.error(ErrorCode.NOT_FOUND, action.errorClass, "no cherry-pick or revert in progress");
     }
     boolean rewound = !sequence || readId(directory.resolve("abort-safety")).equals(Optional.of(git.head()));
     if (!sequence) {
@@ -361,6 +404,7 @@ final class Sequencer {
     Path gitDir = git.repo().gitDir();
     try {
       Files.deleteIfExists(gitDir.resolve(action.headFile));
+      Files.deleteIfExists(gitDir.resolve(action.other().headFile));
       Files.deleteIfExists(gitDir.resolve("MERGE_MSG"));
     } catch (IOException e) {
       throw new UncheckedIOException(e);

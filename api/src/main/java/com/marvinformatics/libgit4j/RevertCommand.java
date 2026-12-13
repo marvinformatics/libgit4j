@@ -42,7 +42,9 @@ public final class RevertCommand {
 
   /**
    * {@code --continue}: commits the resolved revert and goes on with the rest of the sequence,
-   * whether libgit4j or git stopped it.
+   * whether libgit4j or git stopped it. Like git, it refuses a cherry-pick in progress with {@link
+   * ErrorCode#INVALID}, and staged changes when no commit is pending with {@link
+   * ErrorCode#CONFLICT}.
    */
   public RevertCommand resume() {
     resume = true;
@@ -59,7 +61,8 @@ public final class RevertCommand {
   }
 
   /**
-   * {@code --abort}: moves HEAD back to where the sequence started and, as {@code git reset --merge}
+   * {@code --abort}, which, as in git, also aborts a cherry-pick: moves HEAD back to where the sequence
+   * started and, as {@code git reset --merge}
    * does, resets only the paths it touched, so a local change to any other file survives. If HEAD
    * moved since the sequence stopped, it only drops the sequence, logs a warning as git does, and
    * ends with {@link RevertResult.Outcome#ABORTED_WITHOUT_REWINDING}. It

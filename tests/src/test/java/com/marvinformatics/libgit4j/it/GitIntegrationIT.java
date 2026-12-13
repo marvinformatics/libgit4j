@@ -13,6 +13,7 @@ import com.marvinformatics.libgit4j.MergeResult;
 import com.marvinformatics.libgit4j.MvResult;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Oid;
+import com.marvinformatics.libgit4j.RebaseCommand;
 import com.marvinformatics.libgit4j.RebaseResult;
 import com.marvinformatics.libgit4j.RemoteResult;
 import com.marvinformatics.libgit4j.RevertResult;
@@ -538,6 +539,95 @@ class GitIntegrationIT {
   }
 
   @Test
+  void refusesToContinueTheOtherActionsSequenceLikeGit() throws IOException {
+    try (Git git = Git.local().open(work)) {
+      git.cherryPick().commits("origin/topic~2", "origin/topic~1", "origin/topic").call();
+      assertThatThrownBy(() -> git(twin, "cherry-pick", "origin/topic~2", "origin/topic~1", "origin/topic"))
+          .isInstanceOf(IllegalStateException.class);
+      String state = sequenceState(work);
+
+      assertThatThrownBy(() -> git.revert().resume().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+          .hasMessageContaining("cannot revert during a cherry-pick.");
+      assertThatThrownBy(() -> git.revert().skip().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+      assertThatThrownBy(() -> git(twin, "revert", "--continue")).isInstanceOf(IllegalStateException.class);
+      assertThatThrownBy(() -> git(twin, "revert", "--skip")).isInstanceOf(IllegalStateException.class);
+      assertThat(sequenceState(work)).isEqualTo(state);
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin));
+
+      assertThat(git.revert().abort().call().outcome()).isEqualTo(RevertResult.Outcome.ABORTED);
+      git(twin, "revert", "--abort");
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin)).isEmpty();
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD"));
+    }
+
+    commit(work, "b.txt", "1\n", "c1");
+    commit(work, "b.txt", "2\n", "c2");
+    copyBranchToTwin("main");
+    try (Git git = Git.local().open(work)) {
+      assertThat(git.revert().commits("HEAD~1", "HEAD").call().outcome()).isEqualTo(RevertResult.Outcome.CONFLICTS);
+      assertThatThrownBy(() -> git(twin, "revert", "--no-edit", "HEAD~1", "HEAD"))
+          .isInstanceOf(IllegalStateException.class);
+      String state = sequenceState(work);
+
+      assertThatThrownBy(() -> git.cherryPick().resume().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+          .hasMessageContaining("cannot cherry-pick during a revert.");
+      assertThatThrownBy(() -> git(twin, "cherry-pick", "--continue")).isInstanceOf(IllegalStateException.class);
+      assertThat(sequenceState(work)).isEqualTo(state);
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin)).contains("REVERT_HEAD", "sequencer");
+    }
+  }
+
+  @Test
+  void refusesToContinueOverStagedChangesOrMissingStateFilesLikeGit() throws IOException {
+    try (Git git = Git.local().open(work)) {
+      git.cherryPick().commits("origin/topic~2", "origin/topic~1", "origin/topic").call();
+      assertThatThrownBy(() -> git(twin, "cherry-pick", "origin/topic~2", "origin/topic~1", "origin/topic"))
+          .isInstanceOf(IllegalStateException.class);
+      for (Path clone : new Path[] {work, twin}) {
+        resolve(clone);
+        git(clone, "commit", "-q", "--no-edit");
+        Files.writeString(clone.resolve("staged.txt"), "staged\n");
+        git(clone, "add", "staged.txt");
+      }
+      String state = sequenceState(work);
+
+      assertThatThrownBy(() -> git.cherryPick().resume().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT))
+          .hasMessageContaining("your local changes would be overwritten by cherry-pick.");
+      assertThatThrownBy(() -> git(twin, "cherry-pick", "--continue")).isInstanceOf(IllegalStateException.class);
+      assertThat(sequenceState(work)).isEqualTo(state);
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+      git.cherryPick().abort().call();
+      git(work, "reset", "-q", "--hard", "origin/main");
+
+      git.cherryPick().commits("origin/topic~2", "origin/topic~1", "origin/topic").call();
+      resolve(work);
+      Files.delete(work.resolve(".git/MERGE_MSG"));
+      assertThatInvalid(() -> git.cherryPick().resume().call());
+      Files.delete(work.resolve(".git/sequencer/head"));
+      assertThatThrownBy(() -> git.cherryPick().resume().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND))
+          .hasMessageContaining("could not read '.git/sequencer/head'");
+      assertThatThrownBy(() -> git.cherryPick().skip().call())
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+  }
+
+  private static String sequenceState(Path clone) throws IOException {
+    StringBuilder state = new StringBuilder(git(clone, "rev-parse", "HEAD")).append('\n')
+        .append(git(clone, "status", "--porcelain")).append('\n')
+        .append(String.join(",", stateFiles(clone))).append('\n');
+    Path todo = clone.resolve(".git/sequencer/todo");
+    if (Files.exists(todo)) {
+      state.append(Files.readString(todo));
+    }
+    return state.toString();
+  }
+
+  @Test
   void chainsRevertsAndPicksWithoutCommittingLikeGit() throws IOException {
     commit(work, "b.txt", "1\n", "c1");
     commit(work, "c.txt", "2\n", "c2");
@@ -681,6 +771,57 @@ class GitIntegrationIT {
       assertThat(work.resolve("shared.txt")).hasContent("v2");
       assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain")).isEmpty();
     }
+  }
+
+  @Test
+  void keepsDroppingWhatTheUpstreamHasAfterAStopInAnOntoRebaseLikeGitRebase() throws IOException {
+    git(work, "checkout", "-q", "-b", "upstream", "origin/main~1");
+    commit(work, "c.txt", "c\n", "upstream copy of c");
+    git(work, "checkout", "-q", "-b", "target", "origin/main~1");
+    commit(work, "conflict.txt", "target\n", "target change");
+    git(work, "checkout", "-q", "-b", "feature", "origin/main~1");
+    commit(work, "conflict.txt", "feature\n", "feature change");
+    commit(work, "c.txt", "c\n", "c");
+    for (String branch : new String[] {"upstream", "target", "feature"}) {
+      git(twin, "fetch", "-q", work.toString(), "+refs/heads/" + branch + ":refs/heads/" + branch);
+    }
+    git(twin, "checkout", "-q", "feature");
+
+    try (Git git = Git.local().open(work)) {
+      RebaseResult stopped = git.rebase().onto("target").upstream("upstream").call();
+      assertThatThrownBy(() -> git(twin, "rebase", "--onto", "target", "upstream"))
+          .isInstanceOf(IllegalStateException.class);
+      assertThat(stopped.outcome()).isEqualTo(RebaseResult.Outcome.CONFLICTS);
+
+      for (Path clone : new Path[] {work, twin}) {
+        Files.writeString(clone.resolve("conflict.txt"), "resolved\n");
+        git(clone, "add", "conflict.txt");
+      }
+      RebaseResult resumed = git.rebase().resume().call();
+      git(twin, "-c", "core.editor=true", "rebase", "--continue");
+
+      assertThat(resumed.outcome()).isEqualTo(RebaseResult.Outcome.REBASED);
+      assertThat(git(work, HISTORY.split(" "))).isEqualTo(git(twin, HISTORY.split(" ")));
+      assertThat(git(work, "log", "-2", "--format=%s")).isEqualTo("feature change\ntarget change");
+      assertThat(work.resolve("c.txt")).doesNotExist();
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain")).isEmpty();
+    }
+  }
+
+  @Test
+  void refusesToTakeOverARebaseTheCliStarted() {
+    assertThatThrownBy(() -> git(twin, "rebase", "origin/topic")).isInstanceOf(IllegalStateException.class);
+    try (Git git = Git.local().open(twin)) {
+      String head = git(twin, "rev-parse", "HEAD");
+      String status = git(twin, "status", "--porcelain");
+      for (RebaseCommand control : List.of(git.rebase().resume(), git.rebase().skip(), git.rebase().abort())) {
+        assertThatInvalid(control::call);
+      }
+      assertThat(git(twin, "rev-parse", "HEAD")).isEqualTo(head);
+      assertThat(git(twin, "status", "--porcelain")).isEqualTo(status);
+      assertThat(twin.resolve(".git/rebase-merge/git-rebase-todo")).exists();
+    }
+    git(twin, "rebase", "--abort");
   }
 
   @Test

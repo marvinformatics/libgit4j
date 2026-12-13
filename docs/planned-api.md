@@ -228,7 +228,15 @@ git stopped; `todo` names commits by their full id. A revert's message is
 git's, `Reapply "<subject>"` for a revert of a revert included. A commit whose
 changes HEAD already has stops the sequence with `EMPTY`, keeping its state as
 git does; `resume()` stops there again, and `skip()` (`--skip`) or `abort()`
-go on. `rebase()`
+go on. As in git, `revert().resume()` refuses a cherry-pick in progress
+("cannot revert during a cherry-pick.") and the reverse, `skip()` finds no
+operation of its own kind, and `abort()` aborts either; `resume()` with
+nothing pending refuses staged changes ("your local changes would be
+overwritten"), and a missing `MERGE_MSG` or `sequencer/head` fails with
+`GitException`. `rebase()` keeps its upstream in
+`rebase-merge/libgit4j-upstream`, so `resume()` and `skip()` drop the same
+commits as the first run, `--onto` included, and it refuses to resume, skip
+or abort a rebase the git CLI started. `rebase()`
 keeps its state in libgit2's `.git/rebase-merge`, which only libgit4j resumes:
 it has no `git-rebase-todo`, so `git rebase --continue` refuses it.
 `merge().abort()` and the sequences' `abort()` are `git reset --merge`: they

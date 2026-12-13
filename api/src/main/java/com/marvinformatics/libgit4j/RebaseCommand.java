@@ -1,5 +1,9 @@
 package com.marvinformatics.libgit4j;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -12,6 +16,8 @@ import java.util.Set;
  * the commits the upstream lacks, in order; {@code git rebase -i} is not offered.
  */
 public final class RebaseCommand {
+
+  private static final String UPSTREAM_FILE = "rebase-merge/libgit4j-upstream";
 
   private final Git git;
   private String upstream;
@@ -75,6 +81,11 @@ public final class RebaseCommand {
     Repository repository = git.repo();
     git.reloadIndex();
     String branch = git.headTarget();
+    if ((abort || resume || skip) && (Files.exists(repository.gitDir().resolve("rebase-merge/git-rebase-todo"))
+        || Files.exists(repository.gitDir().resolve("rebase-apply")))) {
+      throw Git.error(ErrorCode.INVALID, ErrorClass.REBASE,
+          "the rebase in progress was started by git; go on with git rebase --continue, --skip or --abort");
+    }
     if (abort) {
       String rebased;
       try (Rebase rebase = repository.openRebase()) {
@@ -93,7 +104,7 @@ public final class RebaseCommand {
         } else {
           commitCurrent(rebase, rewrites);
         }
-        return replay(command, rebase, rewrites, rebase.ontoId().orElseThrow());
+        return replay(command, rebase, rewrites, storedUpstream(repository, rebase));
       }
     }
     if (repository.state() != RepositoryState.CLEAN) {
@@ -112,6 +123,11 @@ public final class RebaseCommand {
     try (AnnotatedCommit upstreamAnnotated = repository.findAnnotatedCommit(upstreamCommit);
         AnnotatedCommit ontoAnnotated = repository.findAnnotatedCommit(ontoCommit);
         Rebase rebase = repository.rebase(null, upstreamAnnotated, ontoAnnotated)) {
+      try {
+        Files.writeString(repository.gitDir().resolve(UPSTREAM_FILE), upstreamCommit + "\n");
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
       return replay(command, rebase, new ArrayList<>(), upstreamCommit);
     }
   }
@@ -161,6 +177,18 @@ public final class RebaseCommand {
         ? RebaseResult.Outcome.FAST_FORWARD
         : RebaseResult.Outcome.REBASED;
     return new RebaseResult(command, outcome, branch, git.headCommit(), rewrites, List.of());
+  }
+
+  private static Oid storedUpstream(Repository repository, Rebase rebase) {
+    Path file = repository.gitDir().resolve(UPSTREAM_FILE);
+    if (!Files.exists(file)) {
+      return rebase.ontoId().orElseThrow();
+    }
+    try {
+      return Oid.fromString(Files.readString(file).strip());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   private static Set<Oid> alreadyUpstream(Repository repository, Rebase rebase, Oid upstream) {
