@@ -12,3 +12,4 @@ libgit2/build/
 .DS_Store
 _site/
 /.m2-repository/
+/.m2-wrapper/
