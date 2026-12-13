@@ -1210,3 +1210,64 @@ Append-only. One entry per ingest, newest last.
   [full suite on main](decisions/full-suite-on-main.md),
   [CI and caching](concepts/ci-and-caching.md) and the master-plan rows
   follow.
+- From #144's review: the Gate paragraph in
+  [CI and caching](concepts/ci-and-caching.md) is re-wrapped, and the
+  faster-build row drops its old gate-detection parenthetical, so the
+  #135 readings say it once.
+- Manager: #145 merged as c26ffa1, implementing #135's review
+  should-fixes as manager's readings: a cancelled Main run is passed over
+  only when none of its test rows ran a step, and the zero-steps-cancelled
+  exception covers macOS rows only.
+  [Full suite on main](decisions/full-suite-on-main.md),
+  [CI and caching](concepts/ci-and-caching.md) and the faster-build row
+  follow. #145 also required Main's `build / changes` to succeed; #146
+  dropped it, because a failed `changes` job leaves the test rows
+  skipped, which already counts as red.
+- Manager's decisions from #110, recorded in
+  [SSH through libssh2](decisions/ssh-libssh2.md) and the SSH keys row:
+  the home getter is `homeSearchPath()`, returning a `List<Path>`, not
+  `homeDirectory`, because on Windows libgit2's home is a search path;
+  `sshKey(username, key)` uses the URL's user when the URL names one, and
+  the given user otherwise, as git and ssh do.
+- Owner dialog. Question: "Maven Central rate-limited (HTTP 429) the SSH
+  keys PR #110's CI fill step for more than 4.6 minutes, even after #140
+  raised Maven to 10 retries. It only failed because it needed two new
+  test dependencies not yet in the cache. How should CI handle Central
+  throttling a runner for that long?" Options: "Google mirror fallback
+  (Recommended)", "Longer waits (15 s interval, about 14 min)", "Accept
+  it". Answer: "Try it now". The manager's reading: a one-off re-run of
+  #110's failed job, an exception to the no-retries rule; recorded in
+  [conflicts.md](conflicts.md) under "Changed, but not conflicts".
+- Owner: "Make sure GHA in the project heavily cache central". Owner
+  dialog, three answers: "One single cache shared by all builds based on
+  pom.xm hash." (the question named AGENTS.md's "Only `main` saves
+  caches", so the owner replaced it knowingly); "Yes, 4 rows
+  (Recommended)"; "No" to a Google mirror after a 429, which closes the
+  throttling question. Agent A implements it and updates AGENTS.md. The
+  new [Maven Central cache](decisions/maven-central-cache.md), a planned
+  master-plan row and [CI and caching](concepts/ci-and-caching.md)
+  record it.
+
+## 2026-12-13
+
+- Owner dialog, asked about Q1 and Q2 pulling apart (one shared cache has
+  no families for four rows to fetch into), with both quoted: "One
+  cross-OS cache (Recommended)": every row restores one cache keyed on the
+  pom.xml hash, each row that misses fills it, the first to finish saves,
+  no job waits, and per-family caches are the fallback if the cross-OS
+  archive doesn't work. Q2's four rows are superseded. And "Own per-OS
+  cache (Recommended)": jextract in a per-platform cache restored only by
+  the libgit2 jobs. Recorded with the cross-OS constraints
+  (`enableCrossOsArchive`, the Maven repository at a workspace-relative
+  path since Windows' `~/.m2` is on another drive) and every
+  `**/pom.xml` as the hashed files, agent A's call. Both cache conflicts
+  are resolved by the owner in [conflicts.md](conflicts.md);
+  [Maven Central cache](decisions/maven-central-cache.md), the master
+  plan, the index and [CI and caching](concepts/ci-and-caching.md)
+  follow.
+- Facade PR 3, [#147](https://github.com/marvinformatics/libgit4j/pull/147)
+  (open): an abort that doesn't rewind is its own outcome,
+  ABORTED_WITHOUT_REWINDING (manager-approved); `-n` never moves HEAD;
+  rebase refuses any local change, like git; `revert -n` keeps
+  `REVERT_HEAD`, as git 2.43 does. [Git facade](decisions/git-facade.md)
+  and the facade row follow.

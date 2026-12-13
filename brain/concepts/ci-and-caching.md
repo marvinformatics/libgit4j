@@ -1,7 +1,7 @@
 ---
 type: concept
 title: CI and caching
-updated: 2026-12-12
+updated: 2026-12-13
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/6
   - https://github.com/marvinformatics/libgit4j/pull/8
@@ -59,8 +59,14 @@ labels say `arm64`.
   Only that cache-fill step talks to Maven Central and GitHub Packages.
   Maven retries an HTTP request 10 times, about 4.6 minutes (#140),
   because resolver 2.0.23's default of 3 retries, about 30 s, was
-  shorter than Central's 429 window.
-- Only `main` saves caches (#27), one row per cache family: linux and
+  shorter than Central's 429 window. Central has still throttled a fill
+  step past that (#110). The owner chose one cross-OS Maven repository
+  cache keyed on the `pom.xml` hash, filled by each row that misses and
+  saved by the first to finish, jextract in its own per-OS cache, and no
+  mirror; this section changes when agent A's PR lands
+  ([Maven Central cache](../decisions/maven-central-cache.md)).
+- Until agent A's caching PR lands, only `main` saves caches (#27), one
+  row per cache family: linux and
   macos, each saved by its x86_64 row, windows-x86_64 and
   windows-aarch64. Each libgit2 native key is saved once per classifier.
   Elsewhere a job restores `main`'s nearest cache and fills the rest
@@ -85,19 +91,18 @@ test fixtures are built with `git fast-import` (#126).
 The `ci` job is the one required check; see
 [protect main](../decisions/protect-main.md). It needs `changes` (which
 detects the light path), `brain`, `rows` (which picks the rows) and
-`test`. The rows are picked by
-whether the api's libgit4j-libgit2 version is already published: if it
-is, which in practice means the PR leaves `libgit2/` alone, the PR runs
-only the linux-x86_64 row; otherwise, and on `main`, every row runs
-(#127). While `main` is red, a step in `ci` fails it on every PR (#135):
-"red" means the latest finished, non-cancelled Main run's tests failed,
-not a failed deploy or publish job or a macOS row cancelled before any
-step ran; a Main run in progress for the PR's base only adds a notice;
-an API failure or a run with no recognisable test jobs fails the gate. A
-PR on
-the light path (only `.md` files, not `docs/examples.md`,
-`docs/introduction.md` or `docs/advanced.md`, nothing under `libgit2/`) is
-exempt; see
+`test`. The rows are picked by whether the api's libgit4j-libgit2 version
+is already published: if it is, which in practice means the PR leaves
+`libgit2/` alone, the PR runs only the linux-x86_64 row; otherwise, and
+on `main`, every row runs (#127). While `main` is red, a step in `ci`
+fails it on every PR (#135, #145): "red" means the latest finished Main
+run's tests failed, passing over a cancelled run only when none of its
+test rows ran a step, and not counting a failed deploy or publish job or
+a macOS row cancelled before any step ran; a Main run in progress for
+the PR's base only adds a notice; an API failure or a run with no
+recognisable test jobs fails the gate. A PR on the light path (only `.md`
+files, not `docs/examples.md`, `docs/introduction.md` or
+`docs/advanced.md`, nothing under `libgit2/`) is exempt; see
 [full suite on main](../decisions/full-suite-on-main.md). macOS jobs that
 GitHub never gives a runner are re-run by `macos-runner-retry.yml`
 ([macOS runner capacity](../decisions/macos-runner-capacity.md)).

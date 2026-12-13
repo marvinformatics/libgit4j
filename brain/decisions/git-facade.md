@@ -1,7 +1,7 @@
 ---
 type: decision
 title: The Git facade is the main public API, over the git2-rs core
-updated: 2026-12-12
+updated: 2026-12-13
 sources:
   - owner 2026-12-12 "I would like to fold Index into  Reposity"
   - owner dialog 2026-12-12 "Separate Git facade"
@@ -243,6 +243,13 @@ sources:
     format, so the git CLI and a new `Git` can both continue them;
   - `merge` takes one revision, since libgit2 has no octopus merge;
   - `mv` is a file move plus an index update, since libgit2 has no `mv`.
+
+  From [#147](https://github.com/marvinformatics/libgit4j/pull/147), open:
+  - an abort that doesn't rewind is its own outcome,
+    ABORTED_WITHOUT_REWINDING (manager-approved);
+  - `-n` (no commit) never moves HEAD;
+  - rebase refuses any local change, like git;
+  - `revert -n` keeps `REVERT_HEAD`, as git 2.43 does.
 
   [#142](https://github.com/marvinformatics/libgit4j/pull/142), merged as
   56a785d: `Submodule.setUrl(String)` writes the local config

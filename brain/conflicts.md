@@ -1,9 +1,9 @@
 ---
 type: conflicts
 title: Conflicting and reversed owner orders
-updated: 2026-12-12
+updated: 2026-12-13
 sources:
-  - every libgit4j owner message and dialog answer, 2026-12-10 to 2026-12-12
+  - every libgit4j owner message and dialog answer, 2026-12-10 to 2026-12-13
 ---
 
 # Conflicting and reversed owner orders
@@ -16,6 +16,45 @@ they came from; typed messages carry their time (UTC).
 None.
 
 ## Resolved
+
+### One shared Maven cache, or four rows fetching after a merge
+
+- Dialog, 2026-12-12, Q1 ("Should PRs save their own caches?"): "One
+  single cache shared by all builds based on pom.xm hash."
+- Dialog, 2026-12-12, Q2 ("Should only the 4 rows that save caches fetch,
+  with the 2 aarch64 rows reusing what their family saved?"): "Yes, 4 rows
+  (Recommended)". One shared cache has no families. The manager first
+  resolved this alone, reading Q2 as other rows waiting for one saving
+  job, which would bring back the warm-up job the owner removed ("Yes,
+  same runner"); a brain review flagged it and the manager asked.
+- Dialog, 2026-12-13, the manager's question quoting both answers; the
+  owner answered "One cross-OS cache
+  (Recommended)" ("a single cache keyed on the pom.xml hash, restored by
+  every row on every OS. On a miss each row fills itself, and the first
+  to finish saves; no job waits for another. Falls back to per-family if
+  the cross-OS archive doesn't work.").
+
+**Resolution (owner, 2026-12-13):** Q1 wins as one cross-OS cache; Q2's
+four-row answer is superseded, and no job waits for another. jextract
+gets its own per-OS cache ("Own per-OS cache (Recommended)"). See
+[Maven Central cache](decisions/maven-central-cache.md).
+
+### Only `main` saves caches, or one cache any build saves
+
+- AGENTS.md (Build and test): "Only `main` saves caches, from one job per
+  cache key."
+- Dialog, 2026-12-12, Q1, asked "Should PRs save their own caches?",
+  naming that rule: "One single cache shared by all builds based on pom.xm
+  hash."
+- Dialog, 2026-12-13, Q4: "One cross-OS cache (Recommended)" ("On a miss
+  each row fills itself, and the first to finish saves; no job waits for
+  another.").
+
+**Resolution (owner, 2026-12-13):** the owner replaced the rule knowingly,
+since Q1 named it: one cross-OS Maven repository cache keyed on the
+`pom.xml` hash, which the first row to finish after a miss saves, on PRs
+and `main` alike. Agent A updates AGENTS.md. See
+[Maven Central cache](decisions/maven-central-cache.md).
 
 ### Fold `Index` into `Repository`, or keep the git2-rs-shaped core
 
@@ -218,6 +257,16 @@ must not rise. See [Javadoc and the comment ratio](decisions/javadoc-and-comment
 
 These extend or adjust an earlier order without contradicting it.
 
+- **No retries, then one re-run of #110's fill step.** AGENTS.md (Code
+  style): "No retries, `@Disabled` or timeout bumps for flaky tests; fix
+  the mechanism." Dialog, 2026-12-12, after Maven Central rate-limited
+  #110's CI fill step for more than 4.6 minutes even with #140's 10
+  retries, asked how CI should handle that (options: "Google mirror
+  fallback (Recommended)", "Longer waits", "Accept it"): the owner's order
+  was "Try it now". The manager's reading: a one-off re-run of #110's
+  failed job, an exception to the no-retries rule, which stands. The
+  lasting answer is the owner's cache decision; see
+  [Maven Central cache](decisions/maven-central-cache.md).
 - **Central, then GitHub Packages too.** 2026-12-10T09:24: "github release to
   generate jar releases targeting central"; 2026-12-11T15:09: "please
   manually release to ghrc for me"; 2026-12-11T17:04: "GitHub Packages and
