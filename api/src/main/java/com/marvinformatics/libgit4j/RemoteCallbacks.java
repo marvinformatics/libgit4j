@@ -320,6 +320,7 @@ final class RemoteCallbacks {
         switch (inspect.apply(key)) {
           case USABLE -> keys.add(SshKey.fromFile(key));
           case NEEDS_PASSPHRASE -> skipped.add(key + " needs a passphrase");
+          case RSA -> skipped.add(key + " is an RSA key, which is only used through FetchOptions.sshKey");
           case UNUSABLE -> skipped.add(key + " is not a private key libssh2 can read");
         }
       }

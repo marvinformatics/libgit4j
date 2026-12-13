@@ -171,7 +171,9 @@ class SshIT {
         .isInstanceOfSatisfying(GitException.class, e -> {
           assertThat(e.code()).isEqualTo(ErrorCode.AUTH);
           assertThat(e.errorClass()).isEqualTo(ErrorClass.SSH);
-          assertThat(e.getMessage()).contains("names user 'alice', but the credentials are for user 'git'");
+          assertThat(e.getMessage())
+              .contains("names user 'alice', but the credentials are for user 'git'")
+              .contains("the password was not sent, and it");
         });
     assertThat(server.passwordAttempts()).isEmpty();
   }

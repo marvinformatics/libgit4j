@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPairGenerator;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -72,8 +73,8 @@ class SshKeyTest {
     Path securityKey = write(directory, "sk", openSshKey("none", "none", "sk-ssh-ed25519@openssh.com"));
     Path plainPem =
         write(directory, "plain-pem", "-----BEGIN EC PRIVATE KEY-----\nAAAA\n-----END EC PRIVATE KEY-----\n");
-    Path encryptedPem = write(directory, "pem", "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n"
-        + "DEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----\n");
+    Path encryptedPem = write(directory, "pem", "-----BEGIN EC PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n"
+        + "DEK-Info: AES-128-CBC,00\n\nAAAA\n-----END EC PRIVATE KEY-----\n");
     Path encryptedPkcs8 = write(directory, "pkcs8", "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n"
         + "-----END ENCRYPTED PRIVATE KEY-----\n");
     Path garbage = write(
@@ -87,6 +88,41 @@ class SshKeyTest {
     assertThat(SshKey.inspectFile(securityKey)).isEqualTo(SshKey.KeyFile.UNUSABLE);
     assertThat(SshKey.inspectFile(garbage)).isEqualTo(SshKey.KeyFile.UNUSABLE);
     assertThat(SshKey.inspectFile(directory.resolve("missing"))).isEqualTo(SshKey.KeyFile.UNUSABLE);
+  }
+
+  @Test
+  void tellsRsaKeysInEveryFormatFromOtherKeys(@TempDir Path directory) throws Exception {
+    Path rsaOpenSsh = write(directory, "rsa-openssh", openSshKey("none", "none", "ssh-rsa"));
+    Path encryptedRsaOpenSsh = write(directory, "rsa-openssh-encrypted", openSshKey("aes256-ctr", "bcrypt", "ssh-rsa"));
+    Path rsaPem = write(directory, "rsa-pem", "-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----\n");
+    Path rsaPkcs8 = write(directory, "rsa-pkcs8", pkcs8(KeyPairGenerator.getInstance("RSA")));
+    Path ecPkcs8 = write(directory, "ec-pkcs8", pkcs8(KeyPairGenerator.getInstance("EC")));
+    Path garbagePkcs8 =
+        write(directory, "garbage-pkcs8", "-----BEGIN PRIVATE KEY-----\n!!\n-----END PRIVATE KEY-----\n");
+
+    assertThat(SshKey.inspectFile(rsaOpenSsh)).isEqualTo(SshKey.KeyFile.RSA);
+    assertThat(SshKey.inspectFile(encryptedRsaOpenSsh)).isEqualTo(SshKey.KeyFile.RSA);
+    assertThat(SshKey.inspectFile(rsaPem)).isEqualTo(SshKey.KeyFile.RSA);
+    assertThat(SshKey.inspectFile(rsaPkcs8)).isEqualTo(SshKey.KeyFile.RSA);
+    assertThat(SshKey.inspectFile(ecPkcs8)).isEqualTo(SshKey.KeyFile.USABLE);
+    assertThat(SshKey.inspectFile(garbagePkcs8)).isEqualTo(SshKey.KeyFile.UNUSABLE);
+  }
+
+  @Test
+  void leavesOutAnRsaKeySavedUnderADefaultName() {
+    Map<Path, SshKey.KeyFile> files = Map.of(ED25519, SshKey.KeyFile.RSA, ECDSA, SshKey.KeyFile.USABLE);
+
+    RemoteCallbacks.DefaultSshKeys defaults =
+        RemoteCallbacks.defaultSshKeys("Linux", Map.of(), Optional.of(HOME), files::containsKey, files::get);
+
+    assertThat(defaults.keys()).hasSize(1);
+    assertThat(defaults.skipped())
+        .containsExactly(ED25519 + " is an RSA key, which is only used through FetchOptions.sshKey");
+  }
+
+  private static String pkcs8(KeyPairGenerator generator) {
+    String body = Base64.getMimeEncoder().encodeToString(generator.generateKeyPair().getPrivate().getEncoded());
+    return "-----BEGIN PRIVATE KEY-----\n" + body + "\n-----END PRIVATE KEY-----\n";
   }
 
   private static List<SshKey> defaultKeys(
