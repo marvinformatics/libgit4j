@@ -19,7 +19,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.stream.Stream;
 
 /**
  * git's credential helpers, asked through {@code git credential fill} as the git CLI asks them for an
@@ -131,6 +130,7 @@ final class CredentialHelper {
     } catch (IOException noGit) {
       return Optional.empty();
     }
+    ProcessTree tree = new ProcessTree(process);
     try {
       CompletableFuture<String> stdout = readInBackground(process.getInputStream());
       try (OutputStream stdin = process.getOutputStream()) {
@@ -145,7 +145,7 @@ final class CredentialHelper {
     } catch (ExecutionException unreadable) {
       return Optional.empty();
     } finally {
-      stop(process);
+      stop(tree);
     }
   }
 
@@ -164,9 +164,8 @@ final class CredentialHelper {
     environment.put("GIT_CONFIG_COUNT", Integer.toString(count));
   }
 
-  private static void stop(Process process) {
-    List<ProcessHandle> started = Stream.concat(process.descendants(), Stream.of(process.toHandle())).toList();
-    started.forEach(ProcessHandle::destroyForcibly);
+  private static void stop(ProcessTree tree) {
+    List<ProcessHandle> started = tree.destroyForcibly();
     boolean interrupted = Thread.interrupted();
     try {
       CompletableFuture.allOf(started.stream().map(ProcessHandle::onExit).toArray(CompletableFuture[]::new))

@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -74,6 +75,26 @@ class CredentialHelperTest {
     environment.put("GIT_CONFIG_VALUE_0", ANSWERING_HELPER);
     assertThat(CredentialHelper.fill(URL, null, Map.of("credential.useHttpPath", "false"), environment))
         .hasValueSatisfying(credential -> assertThat(credential.username()).isEqualTo("jane"));
+  }
+
+  @Test
+  void leavesNoProcessAliveThatTheHelperStartedInTheBackground(@TempDir Path scratch) throws IOException {
+    Path childPid = scratch.resolve("child-pid");
+    String helper = "!f() { sleep 600 </dev/null >/dev/null 2>&1 & child=$!; "
+        + "if test -r /proc/$child/winpid; then child=$(cat /proc/$child/winpid); fi; "
+        + "echo $child > '" + childPid.toString().replace('\\', '/') + "'; "
+        + "sleep 1; echo username=jane; echo password=s3cret; }; f";
+    Map<String, String> environment = isolatedFrom(scratch, scratch.resolve("gitconfig"));
+
+    Optional<Credential> credential =
+        CredentialHelper.fill(URL, null, Map.of("credential.helper", helper), environment);
+    Optional<ProcessHandle> child = ProcessHandle.of(Long.parseLong(Files.readString(childPid).strip()));
+    try {
+      assertThat(credential).isPresent();
+      assertThat(child.filter(ProcessHandle::isAlive)).isEmpty();
+    } finally {
+      child.ifPresent(ProcessHandle::destroyForcibly);
+    }
   }
 
   private static Map<String, String> isolatedFrom(Path home, Path globalConfig) {
