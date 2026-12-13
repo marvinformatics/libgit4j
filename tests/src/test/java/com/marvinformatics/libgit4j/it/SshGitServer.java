@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.PublicKey;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -28,6 +29,7 @@ import org.apache.sshd.server.ExitCallback;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.server.channel.ChannelSession;
 import org.apache.sshd.server.command.Command;
+import org.junit.jupiter.api.condition.OS;
 
 /**
  * Serves the bare repositories under a root over SSH on an ephemeral port of 127.0.0.1, running
@@ -38,6 +40,7 @@ final class SshGitServer implements AutoCloseable {
 
   static final String USER = "git";
 
+  private static final Duration WINDOWS_RELEASES_AN_EXITED_GITS_DIRECTORY_WITHIN = Duration.ofSeconds(1);
   private static final Pattern GIT_COMMAND = Pattern.compile("git[- ](upload-pack|receive-pack) '/?([^'/][^']*)'");
 
   private final Path root;
@@ -119,6 +122,13 @@ final class SshGitServer implements AutoCloseable {
       List<ProcessHandle> tree = Stream.concat(process.descendants(), Stream.of(process.toHandle())).toList();
       tree.forEach(ProcessHandle::destroyForcibly);
       tree.forEach(running -> running.onExit().join());
+    }
+    if (OS.WINDOWS.isCurrentOs() && !gitProcesses.isEmpty()) {
+      try {
+        Thread.sleep(WINDOWS_RELEASES_AN_EXITED_GITS_DIRECTORY_WITHIN);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
     }
   }
 

@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Checks how {@link CredentialHelper} reads git's answer and what it refuses to ask. */
@@ -108,7 +109,7 @@ class CredentialHelperTest {
       assertThat(exitsWithin(hanging, Duration.ofSeconds(10)))
           .as("the hanging helper %d exits once killed", hanging)
           .isTrue();
-      if (!System.getProperty("os.name").startsWith("Windows")) {
+      if (!OS.WINDOWS.isCurrentOs()) {
         assertThat(exitsWithin(child, Duration.ofSeconds(10)))
             .as("the helper's background child %d exits once killed", child)
             .isTrue();
