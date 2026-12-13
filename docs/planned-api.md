@@ -202,8 +202,8 @@ or a missing name, fail at `call()` with `INVALID`.
 | `reset()` | `git reset` | `ResetResult`: `head()`, `paths()`; `soft()`, `hard()`, `target(rev)`, `paths(...)`; `--mixed HEAD` by default; with `paths(...)` the target may be any tree-ish; on a branch with no commit yet it resets to nothing, as git does |
 | `merge()`, `merge(rev)` | `git merge` | `MergeResult`: `outcome()` (`UP_TO_DATE`, `FAST_FORWARD`, `MERGED`, `SQUASHED`, `STOPPED_BEFORE_COMMIT`, `CONFLICTS`, `ABORTED`), `before()`, `head()`, `conflicts()`; `revision(rev)`, `noFastForward()`, `fastForwardOnly()`, `squash()`, `noCommit()`, `message(m)`, `abort()`; one revision, as libgit2 has no octopus merge |
 | `rebase()`, `rebase(upstream)` | `git rebase` | `RebaseResult`: `outcome()` (`UP_TO_DATE`, `FAST_FORWARD`, `REBASED`, `CONFLICTS`, `ABORTED`), `branch()`, `head()`, `rewrites()`, `conflicts()`; `upstream(rev)`, `onto(rev)`, `resume()` (`--continue`), `skip()`, `abort()` |
-| `cherryPick()`, `cherryPick(rev)` | `git cherry-pick` | `CherryPickResult`: `outcome()` (`PICKED`, `CONFLICTS`, `ABORTED`), `commits()`, `conflicts()`; `commits(revs...)`, `noCommit()`, `mainline(n)`, `resume()` (`--continue`), `abort()` |
-| `revert()`, `revert(rev)` | `git revert --no-edit` | `RevertResult`: `outcome()` (`REVERTED`, `CONFLICTS`, `ABORTED`), `commits()`, `conflicts()`; the same settings as `cherryPick()` |
+| `cherryPick()`, `cherryPick(rev)` | `git cherry-pick` | `CherryPickResult`: `outcome()` (`PICKED`, `CONFLICTS`, `ABORTED`, `ABORTED_WITHOUT_REWINDING`), `commits()`, `conflicts()`; `commits(revs...)`, `noCommit()`, `mainline(n)`, `resume()` (`--continue`), `abort()` |
+| `revert()`, `revert(rev)` | `git revert --no-edit` | `RevertResult`: `outcome()` (`REVERTED`, `CONFLICTS`, `ABORTED`, `ABORTED_WITHOUT_REWINDING`), `commits()`, `conflicts()`; the same settings as `cherryPick()` |
 | `stash()` | `git stash` | `StashResult`: `outcome()` (`SAVED`, `NOTHING_TO_SAVE`, `APPLIED`, `DROPPED`, `LISTED`, `CONFLICTS`), `id()`, `entries()`, `conflicts()`; `push` by default with `message(m)`, `includeUntracked()`, `keepIndex()`, `paths(...)`; `pop()`, `apply()`, `drop()` with `index(n)` and `restoreIndex()` (`--index`); `list()` |
 | `remote()`, `remote(name, url)` | `git remote`, `git remote add` | `RemoteResult`: `remotes()`, each a name, URL and push URL with credentials redacted, `keptRefspecs()`; `-v` listing by default; `add()`, `remove()`, `rename()` with `newName(n)`, `setUrl()` with `push()`; `name(n)`, `url(u)` |
 | `mv()`, `mv(source, destination)` | `git mv` | `MvResult`: `moves()`; `paths(...)`, `to(destination)`, `force()`; moves the files and renames their index entries, as libgit2 has no move |
@@ -214,7 +214,9 @@ A content conflict in `merge`, `rebase`, `cherryPick`, `revert`, or a stash
 `pop` or `apply`, is not an exception: the result's outcome is `CONFLICTS`,
 with the paths in `conflicts()`, and the operation stays in progress, as git
 leaves it. Local changes the operation would overwrite fail with `CONFLICT`
-and change nothing. `resume()` is `--continue`, a name Java leaves free.
+and change nothing. Like `git rebase`, `rebase()` fails with `CONFLICT` and
+changes nothing when the index or any tracked file has a change, even one the
+rebase would not touch. `resume()` is `--continue`, a name Java leaves free.
 
 `cherryPick()` and `revert()` keep a stopped sequence of several commits in
 `.git/sequencer` (`todo`, `head`, `abort-safety`, `opts`) as git does, so `git
@@ -228,13 +230,16 @@ reset only the paths the operation touched, conflicted or staged, and keep a
 local change to any other file; like git, they fail with `CONFLICT` and change
 nothing when one of the touched paths has an unstaged change. If HEAD moved
 since a sequence stopped, the sequence's `abort()` only drops it and logs a
-warning, as git does. `noCommit()` applies each commit onto the index, so
-several commits add up there, and leaves the state files git leaves:
+warning, as git does, and the outcome is `ABORTED_WITHOUT_REWINDING`.
+`noCommit()` merges each commit into the index in memory and never moves HEAD,
+so several commits add up there and no reflog entry is written; it leaves the
+state files git leaves:
 `MERGE_MSG`, and `REVERT_HEAD` for a revert, never `CHERRY_PICK_HEAD`. A merge
 that stops keeps `message(m)` in `MERGE_MSG`. `mv()` refuses a path outside
 the work tree or under `.git`, a directory moved into itself, and two sources
 for one target; it renames the case of a file on a case-insensitive file
-system, and a move that fails part way puts back the files already moved. `squash()` writes no `SQUASH_MSG`. In a
+system, and a move that fails part way puts back the files already moved.
+`squash()` writes git's `SQUASH_MSG`, so `git commit --no-edit` takes it. In a
 conflicted file, the marker after a remote-tracking branch is its short name,
 `topic` where git writes `origin/topic`: libgit2 labels the merge that way
 whether the commit comes from the reference, a revision or `FETCH_HEAD`.

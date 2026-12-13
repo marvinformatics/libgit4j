@@ -51,7 +51,8 @@ public final class RevertCommand {
   /**
    * {@code --abort}: moves HEAD back to where the sequence started and, as {@code git reset --merge}
    * does, resets only the paths it touched, so a local change to any other file survives. If HEAD
-   * moved since the sequence stopped, it only drops the sequence and logs a warning, as git does. It
+   * moved since the sequence stopped, it only drops the sequence, logs a warning as git does, and
+   * ends with {@link RevertResult.Outcome#ABORTED_WITHOUT_REWINDING}. It
    * fails with {@link ErrorCode#CONFLICT} and changes nothing if a path it would reset has an
    * unstaged change.
    */
@@ -80,7 +81,9 @@ public final class RevertCommand {
         : abort ? sequencer.abort()
         : sequencer.start(
             Sequences.commits(git, revisions), new Sequencer.Options(noCommit, mainline == null ? 0 : mainline));
-    RevertResult.Outcome result = outcome.aborted() ? RevertResult.Outcome.ABORTED
+    RevertResult.Outcome result = outcome.aborted() && !outcome.rewound()
+        ? RevertResult.Outcome.ABORTED_WITHOUT_REWINDING
+        : outcome.aborted() ? RevertResult.Outcome.ABORTED
         : outcome.conflicts().isEmpty() ? RevertResult.Outcome.REVERTED
         : RevertResult.Outcome.CONFLICTS;
     return new RevertResult(GitCommandLine.git(arguments), result, outcome.commits(), outcome.conflicts());

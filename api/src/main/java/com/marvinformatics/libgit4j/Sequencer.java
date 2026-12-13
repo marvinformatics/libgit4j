@@ -44,7 +44,12 @@ final class Sequencer {
 
   record Options(boolean noCommit, int mainline) {}
 
-  record Outcome(List<CommitResult> commits, List<String> conflicts, boolean aborted) {}
+  record Outcome(List<CommitResult> commits, List<String> conflicts, boolean aborted, boolean rewound) {
+
+    Outcome(List<CommitResult> commits, List<String> conflicts) {
+      this(commits, conflicts, false, false);
+    }
+  }
 
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
 
@@ -95,7 +100,7 @@ final class Sequencer {
       clearPending();
     }
     if (!sequence) {
-      return new Outcome(done, List.of(), false);
+      return new Outcome(done, List.of());
     }
     Oid head = readId(directory.resolve("head")).orElseThrow();
     return run(todo.subList(1, todo.size()), options, head, true, done);
@@ -108,16 +113,17 @@ final class Sequencer {
     if (!pending && !sequence) {
       throw Git.error(ErrorCode.NOT_FOUND, action.errorClass, "no " + action.command + " in progress");
     }
+    boolean rewound = !sequence || readId(directory.resolve("abort-safety")).equals(Optional.of(git.head()));
     if (!sequence) {
       MergeReset.to(git, git.head());
-    } else if (readId(directory.resolve("abort-safety")).equals(Optional.of(git.head()))) {
+    } else if (rewound) {
       MergeReset.to(git, readId(directory.resolve("head")).orElseThrow());
     } else {
       LOG.log(Level.WARNING, "You seem to have moved HEAD. Not rewinding, check your HEAD!");
       clearPending();
     }
     deleteSequence();
-    return new Outcome(List.of(), List.of(), true);
+    return new Outcome(List.of(), List.of(), true, rewound);
   }
 
   private Outcome run(List<Oid> commits, Options options, Oid head, boolean sequence, List<CommitResult> done) {
@@ -140,7 +146,7 @@ final class Sequencer {
           if (sequence) {
             writeSequence(rest, options, head);
           }
-          return new Outcome(done, index.conflicts().stream().map(IndexConflict::path).toList(), false);
+          return new Outcome(done, index.conflicts().stream().map(IndexConflict::path).toList());
         }
       }
       if (!options.noCommit()) {
@@ -149,7 +155,7 @@ final class Sequencer {
       }
     }
     deleteSequence();
-    return new Outcome(done, List.of(), false);
+    return new Outcome(done, List.of());
   }
 
   private void apply(Repository repository, Oid commit, Options options) {
@@ -157,29 +163,36 @@ final class Sequencer {
       applyOntoHead(repository, commit, options);
       return;
     }
-    Oid head = git.head();
-    String headTarget = git.headTarget();
-    Signature committer = git.authorAndCommitter().get(1);
-    Oid indexTree;
-    try (Index index = git.index()) {
-      indexTree = index.writeTree();
+    Oid changed;
+    Oid parent;
+    try (Commit original = repository.findCommit(commit)) {
+      List<Oid> parents = original.parentIds();
+      if (parents.size() > 1 && options.mainline() == 0) {
+        throw Git.error(ErrorCode.INVALID, action.errorClass,
+            "commit " + commit + " is a merge but no mainline() was given");
+      }
+      changed = original.treeId();
+      parent = parents.isEmpty() ? null : treeOf(repository, parents.get(Math.max(options.mainline(), 1) - 1));
     }
-    repository.setHeadDetached(repository.commit(null, committer, committer, "index", indexTree, List.of(head)));
+    try (Index index = git.index();
+        Index applied = action == Action.PICK
+            ? repository.mergeTrees(parent, index.writeTree(), changed, new MergeOptions())
+            : repository.mergeTrees(changed, index.writeTree(), parent, new MergeOptions())) {
+      repository.checkoutIndex(applied, new CheckoutOptions().allowConflicts(true).baselineIndex(index));
+    }
     try {
-      applyOntoHead(repository, commit, options);
-    } finally {
-      if (headTarget.equals("HEAD")) {
-        repository.setHeadDetached(head);
-      } else {
-        repository.setHead(headTarget);
+      Files.writeString(repository.gitDir().resolve("MERGE_MSG"), message(commit, options.mainline()));
+      if (action == Action.REVERT) {
+        Files.writeString(repository.gitDir().resolve(action.headFile), commit + "\n");
       }
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
-    if (action == Action.PICK) {
-      try {
-        Files.deleteIfExists(repository.gitDir().resolve(action.headFile));
-      } catch (IOException e) {
-        throw new UncheckedIOException(e);
-      }
+  }
+
+  private static Oid treeOf(Repository repository, Oid commit) {
+    try (Commit found = repository.findCommit(commit)) {
+      return found.treeId();
     }
   }
 

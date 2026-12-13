@@ -20,7 +20,12 @@ public record RevertResult(String command, Outcome outcome, List<CommitResult> c
     /** A content conflict stopped it; resolve, add and {@link RevertCommand#resume()}. */
     CONFLICTS,
     /** It was aborted. */
-    ABORTED
+    ABORTED,
+    /**
+     * It was aborted without rewinding, because HEAD moved since the sequence stopped: the sequence
+     * is dropped and HEAD, the index and the work tree are left as they are, as git does.
+     */
+    ABORTED_WITHOUT_REWINDING
   }
 
   /** Copies the lists. */

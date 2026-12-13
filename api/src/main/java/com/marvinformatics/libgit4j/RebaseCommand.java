@@ -61,8 +61,9 @@ public final class RebaseCommand {
    *
    * @throws GitException {@link ErrorCode#INVALID} if the settings contradict each other, such as two
    *     modes, a mode with an upstream, or no upstream, or another operation is in progress; {@link
-   *     ErrorCode#UNMERGED} if {@link #resume()} finds conflicts left; {@link ErrorCode#CONFLICT} if
-   *     local changes would be overwritten; {@link ErrorCode#NOT_FOUND} if there is no rebase in
+   *     ErrorCode#UNMERGED} if {@link #resume()} finds conflicts left; {@link ErrorCode#CONFLICT},
+   *     changing nothing, if the index or a tracked file has any change, whether or not the rebased
+   *     commits touch it, as {@code git rebase} refuses; {@link ErrorCode#NOT_FOUND} if there is no rebase in
    *     progress to resume, skip or abort, or a revision matches nothing
    */
   public RebaseResult call() {
@@ -96,6 +97,7 @@ public final class RebaseCommand {
           "another operation is in progress; finish or abort it before rebasing");
     }
     Oid head = git.head();
+    rejectLocalChanges(repository, head);
     Oid upstreamCommit = commitOf(repository, upstream);
     Oid ontoCommit = onto == null ? upstreamCommit : commitOf(repository, onto);
     Optional<Oid> base = repository.mergeBase(head, upstreamCommit);
@@ -107,6 +109,25 @@ public final class RebaseCommand {
         AnnotatedCommit ontoAnnotated = repository.findAnnotatedCommit(ontoCommit);
         Rebase rebase = repository.rebase(null, upstreamAnnotated, ontoAnnotated)) {
       return replay(command, rebase, new ArrayList<>());
+    }
+  }
+
+  private static void rejectLocalChanges(Repository repository, Oid head) {
+    Oid headTree;
+    try (Commit commit = repository.findCommit(head)) {
+      headTree = commit.treeId();
+    }
+    try (Diff unstaged = repository.diffIndexToWorkTree(new DiffOptions().ignoreSubmodules(true));
+        Diff staged = repository.diffTreeToIndex(headTree, new DiffOptions().ignoreSubmodules(true))) {
+      boolean dirtyIndex = !staged.deltas().isEmpty();
+      if (!unstaged.deltas().isEmpty()) {
+        throw Git.error(ErrorCode.CONFLICT, ErrorClass.REBASE, "cannot rebase: You have unstaged changes."
+            + (dirtyIndex ? " Additionally, your index contains uncommitted changes." : ""));
+      }
+      if (dirtyIndex) {
+        throw Git.error(ErrorCode.CONFLICT, ErrorClass.REBASE,
+            "cannot rebase: Your index contains uncommitted changes.");
+      }
     }
   }
 

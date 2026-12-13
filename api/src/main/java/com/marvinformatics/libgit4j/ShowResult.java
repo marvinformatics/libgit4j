@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 public record ShowResult(String command, Oid id, Signature author, String message, DiffStats stats, String patch)
     implements GitResult {
 
-  private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEE MMM d HH:mm:ss yyyy Z", Locale.ROOT);
+  static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEE MMM d HH:mm:ss yyyy Z", Locale.ROOT);
 
   /**
    * The commit header, the indented message and the first-parent patch; no tag header and no

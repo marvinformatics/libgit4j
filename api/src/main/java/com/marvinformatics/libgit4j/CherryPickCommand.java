@@ -51,7 +51,8 @@ public final class CherryPickCommand {
   /**
    * {@code --abort}: moves HEAD back to where the sequence started and, as {@code git reset --merge}
    * does, resets only the paths it touched, so a local change to any other file survives. If HEAD
-   * moved since the sequence stopped, it only drops the sequence and logs a warning, as git does. It
+   * moved since the sequence stopped, it only drops the sequence, logs a warning as git does, and
+   * ends with {@link CherryPickResult.Outcome#ABORTED_WITHOUT_REWINDING}. It
    * fails with {@link ErrorCode#CONFLICT} and changes nothing if a path it would reset has an
    * unstaged change.
    */
@@ -79,7 +80,9 @@ public final class CherryPickCommand {
         : abort ? sequencer.abort()
         : sequencer.start(
             Sequences.commits(git, revisions), new Sequencer.Options(noCommit, mainline == null ? 0 : mainline));
-    CherryPickResult.Outcome result = outcome.aborted() ? CherryPickResult.Outcome.ABORTED
+    CherryPickResult.Outcome result = outcome.aborted() && !outcome.rewound()
+        ? CherryPickResult.Outcome.ABORTED_WITHOUT_REWINDING
+        : outcome.aborted() ? CherryPickResult.Outcome.ABORTED
         : outcome.conflicts().isEmpty() ? CherryPickResult.Outcome.PICKED
         : CherryPickResult.Outcome.CONFLICTS;
     return new CherryPickResult(GitCommandLine.git(arguments), result, outcome.commits(), outcome.conflicts());

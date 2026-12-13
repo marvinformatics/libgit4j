@@ -292,9 +292,14 @@ class GitIntegrationIT {
       assertThat(squashed.command()).isEqualTo("git merge --squash t1");
       assertThat(work.resolve(".git/MERGE_HEAD")).doesNotExist();
       assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain")).isNotEmpty();
+      assertThat(work.resolve(".git/SQUASH_MSG")).hasSameTextualContentAs(twin.resolve(".git/SQUASH_MSG"));
+      git(work, "commit", "-q", "--no-edit");
+      git(twin, "commit", "-q", "--no-edit");
+      assertThat(git(work, "log", "-1", "--format=%B")).isEqualTo(git(twin, "log", "-1", "--format=%B"))
+          .startsWith("Squashed commit of the following:");
 
-      git(work, "reset", "-q", "--hard");
-      git(twin, "reset", "-q", "--hard");
+      git(work, "reset", "-q", "--hard", "HEAD~1");
+      git(twin, "reset", "-q", "--hard", "HEAD~1");
       MergeResult stopped = git.merge().noCommit().revision("t1").call();
       git(twin, "merge", "-q", "--no-commit", "t1");
       assertThat(stopped.outcome()).isEqualTo(MergeResult.Outcome.STOPPED_BEFORE_COMMIT);
@@ -478,9 +483,15 @@ class GitIntegrationIT {
     commit(work, "c.txt", "2\n", "c2");
     copyBranchToTwin("main");
 
+    String reflog = git(work, "reflog", "--format=%H %gs");
+    String twinReflog = git(twin, "reflog", "--format=%H %gs");
+    String branchReflog = git(work, "reflog", "--format=%H %gs", "main");
     try (Git git = Git.local().open(work)) {
       CherryPickResult picked = git.cherryPick().noCommit().commits("origin/topic~2", "origin/topic").call();
       git(twin, "cherry-pick", "-n", "origin/topic~2", "origin/topic");
+      assertThat(git(work, "reflog", "--format=%H %gs")).isEqualTo(reflog);
+      assertThat(git(twin, "reflog", "--format=%H %gs")).isEqualTo(twinReflog);
+      assertThat(git(work, "reflog", "--format=%H %gs", "main")).isEqualTo(branchReflog);
 
       assertThat(picked.outcome()).isEqualTo(CherryPickResult.Outcome.PICKED);
       assertThat(picked.commits()).isEmpty();
@@ -528,7 +539,8 @@ class GitIntegrationIT {
       git(work, "commit", "-q", "--no-edit");
       String moved = git(work, "rev-parse", "HEAD");
 
-      assertThat(git.cherryPick().abort().call().outcome()).isEqualTo(CherryPickResult.Outcome.ABORTED);
+      assertThat(git.cherryPick().abort().call().outcome())
+          .isEqualTo(CherryPickResult.Outcome.ABORTED_WITHOUT_REWINDING);
       assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(moved);
       assertThat(work.resolve(".git/sequencer")).doesNotExist();
       assertThat(git(work, "status", "--porcelain")).isEmpty();
@@ -546,7 +558,7 @@ class GitIntegrationIT {
       git.cherryPick().commits("origin/topic~2", "origin/topic~1", "origin/topic").call();
       String stoppedAt = git(work, "rev-parse", "HEAD");
       Files.delete(work.resolve(".git/sequencer/abort-safety"));
-      git.cherryPick().abort().call();
+      assertThat(git.revert().abort().call().outcome()).isEqualTo(RevertResult.Outcome.ABORTED_WITHOUT_REWINDING);
       assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(stoppedAt);
       assertThat(work.resolve(".git/sequencer")).doesNotExist();
 
@@ -555,6 +567,35 @@ class GitIntegrationIT {
       Files.writeString(work.resolve(".git/sequencer/todo"), "# nothing left\n");
       resolve(work);
       assertThatInvalid(() -> git.cherryPick().resume().call());
+    }
+  }
+
+  @Test
+  void refusesToRebaseOverAnyLocalChangeLikeGitRebase() throws IOException {
+    for (Path clone : new Path[] {work, twin}) {
+      git(clone, "checkout", "-q", "-b", "feature", "origin/topic~2");
+      Files.writeString(clone.resolve("f1.txt"), "edited, not touched by the rebase\n");
+    }
+    String head = git(work, "rev-parse", "HEAD");
+    try (Git git = Git.local().open(work)) {
+      assertThatThrownBy(() -> git.rebase("origin/main"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT))
+          .hasMessageContaining("cannot rebase: You have unstaged changes.");
+      assertThatThrownBy(() -> git(twin, "rebase", "origin/main")).isInstanceOf(IllegalStateException.class);
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD")).isEqualTo(head);
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+          .isEqualTo(" M f1.txt");
+
+      git(work, "add", "f1.txt");
+      git(twin, "add", "f1.txt");
+      assertThatThrownBy(() -> git.rebase("origin/main"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONFLICT))
+          .hasMessageContaining("cannot rebase: Your index contains uncommitted changes.");
+      assertThatThrownBy(() -> git(twin, "rebase", "origin/main")).isInstanceOf(IllegalStateException.class);
+      assertThat(git(work, "rev-parse", "HEAD")).isEqualTo(git(twin, "rev-parse", "HEAD")).isEqualTo(head);
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+          .isEqualTo("M  f1.txt");
+      assertThat(work.resolve(".git/rebase-merge")).doesNotExist();
     }
   }
 

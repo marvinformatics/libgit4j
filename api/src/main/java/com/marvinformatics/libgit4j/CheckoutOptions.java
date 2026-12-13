@@ -17,6 +17,7 @@ public final class CheckoutOptions {
   private int strategy;
   private boolean force;
   private List<String> paths = List.of();
+  private Index baselineIndex;
 
   /** {@code git checkout --force}: overwrites local changes and untracked files in the way. */
   public CheckoutOptions force(boolean force) {
@@ -30,6 +31,11 @@ public final class CheckoutOptions {
    */
   public CheckoutOptions paths(List<String> paths) {
     this.paths = List.copyOf(paths);
+    return this;
+  }
+
+  CheckoutOptions baselineIndex(Index baselineIndex) {
+    this.baselineIndex = baselineIndex;
     return this;
   }
 
@@ -91,6 +97,9 @@ public final class CheckoutOptions {
         options, strategy | (force ? git2().GIT_CHECKOUT_FORCE() : git2().GIT_CHECKOUT_SAFE()));
     if (!paths.isEmpty()) {
       git2().git_checkout_options$paths(options, Native.allocateGitStrarrayOrNull(arena, paths));
+    }
+    if (baselineIndex != null) {
+      git2().git_checkout_options$baseline_index(options, baselineIndex.requireOpenPointer());
     }
     return options;
   }

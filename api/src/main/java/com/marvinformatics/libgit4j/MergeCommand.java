@@ -55,7 +55,10 @@ public final class MergeCommand {
     return this;
   }
 
-  /** {@code --squash}: stages the merged result without committing it or recording a merge. */
+  /**
+   * {@code --squash}: stages the merged result without committing it or recording a merge, and
+   * writes git's {@code SQUASH_MSG} listing the squashed commits.
+   */
   public MergeCommand squash() {
     squash = true;
     return this;
@@ -106,7 +109,9 @@ public final class MergeCommand {
       throw Git.error(ErrorCode.INVALID, ErrorClass.MERGE,
           "You have not concluded your merge or other operation; commit or abort it first.");
     }
+    Oid theirsId;
     try (AnnotatedCommit theirs = annotatedCommit(repository)) {
+      theirsId = theirs.id();
       Set<MergeAnalysis> analysis = repository.mergeAnalysis(List.of(theirs)).analysis();
       if (analysis.contains(MergeAnalysis.UP_TO_DATE)) {
         return new MergeResult(command, MergeResult.Outcome.UP_TO_DATE, before, before, List.of());
@@ -132,6 +137,7 @@ public final class MergeCommand {
     }
     if (squash) {
       repository.stateCleanup();
+      writeSquashMessage(repository, theirsId);
     }
     if (!conflicts.isEmpty()) {
       return new MergeResult(command, MergeResult.Outcome.CONFLICTS, before, before, conflicts);
@@ -175,6 +181,31 @@ public final class MergeCommand {
     String branch = GitCommandLine.shortName(git.headTarget());
     String into = branch.equals("main") || branch.equals("master") ? "" : " into " + branch;
     return "Merge " + kind + " '" + revision + "'" + into;
+  }
+
+  private static void writeSquashMessage(Repository repository, Oid merged) {
+    StringBuilder squash = new StringBuilder("Squashed commit of the following:\n");
+    try (Revwalk walk = repository.revwalk().push(merged).hideHead().sorting(Set.of(Sort.TIME))) {
+      for (Oid id : walk) {
+        try (Commit commit = repository.findCommit(id)) {
+          squash.append("\ncommit ").append(id).append('\n');
+          if (commit.parentIds().size() > 1) {
+            squash.append("Merge:");
+            commit.parentIds().forEach(parent -> squash.append(' ').append(GitCommandLine.shortId(parent)));
+            squash.append('\n');
+          }
+          Signature author = commit.author();
+          squash.append("Author: ").append(author.name()).append(" <").append(author.email()).append(">\n")
+              .append("Date:   ").append(ShowResult.DATE.format(author.when())).append("\n\n");
+          commit.message().stripTrailing().lines().forEach(line -> squash.append("    ").append(line).append('\n'));
+        }
+      }
+    }
+    try {
+      Files.writeString(repository.gitDir().resolve("SQUASH_MSG"), squash);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   private static void replaceSubject(Repository repository, String subject) {
