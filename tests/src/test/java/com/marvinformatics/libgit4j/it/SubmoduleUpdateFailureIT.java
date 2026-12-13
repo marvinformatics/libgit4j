@@ -18,9 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/**
- * A submodule update whose first clone fails only cleans up inside the superproject.
- */
+/** A submodule update whose first clone fails only cleans up inside the superproject. */
 class SubmoduleUpdateFailureIT {
 
   @TempDir Path scratch;
@@ -56,9 +54,12 @@ class SubmoduleUpdateFailureIT {
   }
 
   private static void deleteRecursively(Path directory) throws IOException {
+    if (Files.notExists(directory)) {
+      return;
+    }
     try (Stream<Path> files = Files.walk(directory)) {
       for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
-        Files.delete(file);
+        Files.deleteIfExists(file);
       }
     }
   }

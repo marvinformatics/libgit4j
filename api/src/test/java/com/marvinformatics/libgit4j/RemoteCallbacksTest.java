@@ -28,6 +28,23 @@ class RemoteCallbacksTest {
 
   @Test
   void wrapsARemoteLineAtThePktLineLimitSoEndlessProgressCannotGrowTheBuffer() {
+    int chunks = 256;
+    String chunk = "x".repeat(64 * 1024);
+
+    List<String> lines = remoteLines(chunks, chunk);
+
+    assertThat(lines).hasSize(chunks * chunk.length() / RemoteCallbacks.PKT_LINE_PAYLOAD_LIMIT);
+    assertThat(lines).allSatisfy(line -> assertThat(line).hasSize(RemoteCallbacks.PKT_LINE_PAYLOAD_LIMIT));
+  }
+
+  @Test
+  void keepsTheSpacesAroundAWrapSoNothingIsLost() {
+    String head = "x".repeat(RemoteCallbacks.PKT_LINE_PAYLOAD_LIMIT - 1) + " ";
+
+    assertThat(remoteLines(1, head + " tail \n")).containsExactly(head, " tail");
+  }
+
+  private static List<String> remoteLines(int chunks, String chunk) {
     List<String> lines = new ArrayList<>();
     Logger logger =
         new Logger() {
@@ -40,26 +57,22 @@ class RemoteCallbacksTest {
           protected void log(Operation operation, String format, Object... args) {}
         };
     FetchOptions options = new FetchOptions().logger(logger);
-    byte[] chunk = "x".repeat(64 * 1024).getBytes(StandardCharsets.UTF_8);
-    int chunks = 256;
-
+    byte[] bytes = chunk.getBytes(StandardCharsets.UTF_8);
     NetworkOperationRunner.runWithRetriesAndLogging(
         OPERATION,
         options,
         runner -> {
           try (Arena arena = Arena.ofConfined()) {
             RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, URL);
-            MemorySegment text = arena.allocateFrom(JAVA_BYTE, chunk);
+            MemorySegment text = arena.allocateFrom(JAVA_BYTE, bytes);
             for (int i = 0; i < chunks; i++) {
-              assertThat(callbacks.reportSidebandLines(text, chunk.length, MemorySegment.NULL)).isZero();
+              assertThat(callbacks.reportSidebandLines(text, bytes.length, MemorySegment.NULL)).isZero();
             }
             return List.of();
           }
         },
         () -> {});
-
-    assertThat(lines).hasSize(chunks * chunk.length / RemoteCallbacks.LONGEST_REMOTE_LINE);
-    assertThat(lines).allSatisfy(line -> assertThat(line).hasSize(RemoteCallbacks.LONGEST_REMOTE_LINE));
+    return lines;
   }
 
   @Test

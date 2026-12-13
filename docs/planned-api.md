@@ -872,7 +872,7 @@ the same operation:
 
 - the equivalent command, with the URL redacted;
 - the server's `remote:` lines, a line longer than 65516 characters (the
-  largest sideband packet) split there;
+  pkt-line payload limit) split there;
 - "Receiving objects" and "Updating files" progress, at most once per second;
 - `HEAD is now at <abbreviated id> <subject>` after a clone;
 - `warning: ...`, such as a depth ignored for a local clone;
