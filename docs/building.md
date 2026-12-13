@@ -374,7 +374,9 @@ harder to maintain. Maven dependencies, GitHub Actions and the manylinux
 images are updated by Dependabot. Its Docker updates of `libgit2/` and
 `.github/alpine/` come grouped, as one pull request a day, and for that pull
 request the build bump workflow opens the one pull request that increments
-`<libgit2.build>`.
+`<libgit2.build>`. The only Maven group is surefire and failsafe, which
+Apache releases together from one project; every other dependency comes on
+its own.
 
 ## Secrets
 
