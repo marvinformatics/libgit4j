@@ -289,7 +289,9 @@ pinned version and verified against its sha256:
   `$invoke` and `$descriptor`. A parameter whose C type differs in width
   between OS families, such as `mode_t` in `git_refdb_backend`'s `init` (an
   `int` on Linux, a `short` on macOS and Windows), takes the widest Java type
-  in `Git2`, and each `Git2Impl` narrows it to its own.
+  in `Git2`, and each `Git2Impl` narrows it to its own. `mode_t` is widened
+  from its C type even when only one family is built, so a local `-Plibgit2`
+  build on macOS or Windows has the same `Git2` as the published jar.
 - Generated sources stay in `target/` and are never edited or committed.
 
 The api calls `Git2Loader.git2().git_repository_open(...)`. The `Git2`
