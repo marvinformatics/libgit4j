@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+echo "Building libgit2 for ${1:-this host}"
 
 module_dir="$(cd "$(dirname "$0")" && pwd)"
 source_dir="${module_dir}/libgit2"
