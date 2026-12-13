@@ -59,7 +59,9 @@ sources:
   ([SSH through libssh2](ssh-libssh2.md)), and goes to Central and GitHub
   Packages with signatures checked on both, together with that
   libgit4j-libgit2, `2.0.0-rc.1-4`: once no other 0.3.0 task is left,
-  the docs PR #156, then #178, which ends the snapshot phase, then the
+  the docs PR #156 (merged as d5dcab6), then a fix to #180's cache key
+  (manager's order; #184, merged as acdbd8c), then #178, which ends
+  the snapshot phase, then the
   owner's `v0.3.0`, back to back ("If no tasks left, merge 178" and
   "156 before 178"; [snapshot phase](snapshot-phase.md)). #40 to #49
   are merged; the remaining tasks from `docs/coming-from-jgit.md`

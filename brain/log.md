@@ -1598,3 +1598,95 @@ Append-only. One entry per ingest, newest last.
 - Manager: #173 (head ef36e01) names the 1 s Windows-only grace in the
   SSH test server's `close()` (#182) as the no-timeout-bumps rule's
   second exception in AGENTS.md. [conflicts.md](conflicts.md) follows.
+- Brain PR #183 merged as c048cf3. Its review's should-fix: one blank
+  line, not two, before the first entry under changed orders in
+  [conflicts.md](conflicts.md).
+- Manager: #173 merged as cf10bdf: the Windows-only 1 s grace in
+  `SshGitServer.close()`, the AGENTS.md second exception and #177's two
+  should-fixes. The Windows row is done; #182 stays open for the real
+  fix. No 0.3.0 task is left before #156 and #178; the release order
+  follows.
+- Manager: #156 merged as d5dcab6; its docs job restores the Maven
+  cache as an api job on a push and fills it otherwise, checks out
+  submodules only for its own fill, and takes the assembled
+  libgit4j-libgit2 from the run's artifact. #178's review found that
+  #180's cache key ignores whether libgit4j-libgit2 was assembled, so
+  after #178's merge run the `v0.3.0` release and later offline builds
+  would miss `2.0.0-rc.1-4`. Agent C fixes it in its own PR, merged
+  before #178; agent B fixes #178's past tense in `docs/building.md`,
+  then merges main once C's fix is in. Release order: C's cache-key
+  fix, then #178, then `v0.3.0`. The master plan,
+  [one big release](decisions/one-big-release.md) and
+  [snapshot phase](decisions/snapshot-phase.md) follow.
+- Manager: C's cache-key fix is #184, merged as acdbd8c.
+  `maven-repository-key.sh` appends `-assembled` when the run
+  assembles the libgit4j-libgit2 the api depends on; every Maven job
+  in a run that can assemble passes the flag, and prune treats the
+  suffix like any key. Proven on throwaway draft #185, now closed.
+  [CI and caching](concepts/ci-and-caching.md),
+  [Maven Central cache](decisions/maven-central-cache.md) and the
+  release order follow; #178 is next.
+- Manager: #178 merged as dbffaf7. The snapshot phase is over, and
+  `2.0.0-rc.1-4` is releasing from `main`. Next, the owner publishes
+  `v0.3.0`, then the six snapshot versions are deleted from GitHub
+  Packages. [Snapshot phase](decisions/snapshot-phase.md) and the
+  master plan follow.
+- Owner: "Start telling support agents to finish their tasks and
+  stop". The coding and support agents wrap up; the brain agent keeps
+  running (manager's reading). Once the owner publishes `v0.3.0`, the
+  held batch is rebased, records `v0.3.0` and goes to a PR.
+- Manager: run 49173864970's attempt 2, a re-run after a Central 429
+  on attempt 1, released libgit4j-libgit2 `2.0.0-rc.1-4` to Central,
+  GitHub Packages and the `libgit2-v2.0.0-rc.1-4` GitHub release, with
+  `compare-registries` green. Owner dialog on the docs site deploy,
+  which failed because the re-run left two `github-pages` artifacts in
+  one run (a bug in #156's wiring): "Fix PR + manual run
+  (Recommended)". The manager ran `docs.yml` on `main` by hand; agent
+  B opens a PR naming the Pages artifact per run attempt.
+  [Docs site](decisions/docs-site.md), [snapshot
+  phase](decisions/snapshot-phase.md) and the master plan follow.
+  Next: the owner publishes `v0.3.0`.
+- Manager: #186 merged as 09b4f37. The docs build names its Pages
+  artifact `github-pages-<attempt>` and passes the name to the deploy
+  job, so a full or deploy-only re-run deploys exactly one artifact.
+  The manual `docs.yml` run deployed the site with the rc.1-4 Javadoc.
+  [Docs site](decisions/docs-site.md) and the docs-site row (done)
+  follow. Next: the owner publishes `v0.3.0`.
+- Owner: "Publish 0.3.0". Agent B creates the `v0.3.0` GitHub release
+  on `main` (manager's reading). Once it is on Central, the held batch
+  is rebased, records `v0.3.0` and goes to a PR.
+- Manager: `v0.3.0` was tagged on 09b4f37. libgit4j-lfs 0.3.0 is on
+  Central and GitHub Packages; libgit4j-api 0.3.0 is on neither. The
+  release run 49184975051 and a Release run by hand, 49187935889, both
+  stopped at the probe that asks Central whether the version exists,
+  after about 4 minutes of HTTP 429.
+- Owner dialog, asked what next for the unpublished api: "Give me the
+  URL for pom on central?", a question back, no decision yet.
+- Owner dialog: "After a v* release nothing moves main to the next
+  version; after 0.2.0 that was a hand-made PR. Which version should
+  main move to after 0.3.0?" Answer: "0.4.0-SNAPSHOT (Recommended)".
+  A PR moves `main` once the api is out.
+  [Releasing](concepts/release-and-publish.md) and the master plan
+  follow.
+- Owner dialog, after the owner's Central Portal screenshot showed
+  deployments for libgit4j-lfs 0.3.0 and libgit4j-libgit2 rc.1-4, none
+  for libgit4j-api 0.3.0, and the banner "Monthly publishing limits
+  are now in effect": "How do we get api 0.3.0 out?" Answer: "Fix the
+  check, then re-run (Recommended)". Agent C's PR makes the "is it on
+  Central?" probes ask the authenticated Central Portal API instead of
+  the public directory, a truly unknown answer still failing safe, and
+  checks the monthly limits; after it merges, the manager runs Release
+  by hand for `v0.3.0`. [Releasing](concepts/release-and-publish.md)
+  and the master plan follow.
+- Manager: `v0.3.0` is fully published. #188 merged as 76179d4: the
+  Central probes ask the Publisher API (`central-state.sh`), and a
+  by-hand Release run takes its scripts from `main`. The by-hand
+  Release run 49196800610 published libgit4j-api 0.3.0 to Central and
+  GitHub Packages with no 429s and `compare-registries` green; the api
+  jars are attached to the release, and Central served both the api
+  and lfs 0.3.0 poms. Agent C's #189 (#188's remaining should-fixes)
+  and #190 (`main` to `0.4.0-SNAPSHOT`) are in review. Next: the
+  snapshot deletion and #190.
+  [Releasing](concepts/release-and-publish.md),
+  [snapshot phase](decisions/snapshot-phase.md) and the master plan
+  follow.

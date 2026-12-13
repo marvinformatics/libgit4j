@@ -284,7 +284,6 @@ style), after runner capacity.
 
 These extend or adjust an earlier order without contradicting it.
 
-
 - **No job waits on a cache miss, then one fill job on a miss.** Dialog,
   2026-12-13, Q4: "One cross-OS cache (Recommended)" ("On a miss each row
   fills itself, and the first to finish saves; no job waits for

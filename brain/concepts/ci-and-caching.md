@@ -17,6 +17,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/148
   - docs/architecture.md
   - https://github.com/marvinformatics/libgit4j/pull/180
+  - https://github.com/marvinformatics/libgit4j/pull/184
 ---
 
 # CI and caching
@@ -76,7 +77,11 @@ labels say `arm64`.
   the workspace's `.m2-repository` and saved with
   `enableCrossOsArchive`. The same entry holds the wrapper's Maven
   distribution in `.m2-wrapper`, unpacked under both the `mvnw` and the
-  `mvnw.cmd` directory names (#180). Only the fill job saves it, on
+  `mvnw.cmd` directory names (#180). `maven-repository-key.sh` appends
+  `-assembled` when the run assembles the libgit4j-libgit2 the api
+  depends on, and every Maven job in a run that can assemble passes
+  that flag, so a run that assembles it and one that resolves it from
+  a registry never share a key (#184). Only the fill job saves it, on
   pull requests and `main` alike, without the project's own unpublished
   artifacts or jextract
   ([Maven Central cache](../decisions/maven-central-cache.md)).
