@@ -30,14 +30,18 @@ parent pom's modules. See
 
 ## Snapshot phase
 
-Until every example planned for 0.3.0 works, libgit4j publishes snapshots
-only, and only to GitHub Packages: `<libgit2.build>` ends in `-SNAPSHOT`, such
-as `4-SNAPSHOT`, and the api depends on that same snapshot. Every merge into
-`main` deploys `libgit4j-api` and `libgit4j-lfs` at `<revision>`, and a merge
-that builds a new libgit4j-libgit2 deploys it first. Nothing goes to Maven
-Central, and no `libgit2-v<version>` GitHub release or bump pull request is
-made. Releases already on Central, such as `2.0.0-rc.1-3`, stay as they are.
-Outside the phase, a merge deploys no snapshot.
+The snapshot phase ended with libgit4j-libgit2 `2.0.0-rc.1-4`, before 0.3.0;
+`main` is outside it, so a merge deploys no snapshot. The rest of this
+section describes the phase, should a later one start.
+
+Until every example planned for 0.3.0 worked, libgit4j published snapshots
+only, and only to GitHub Packages: `<libgit2.build>` ended in `-SNAPSHOT`,
+such as `4-SNAPSHOT`, and the api depended on that same snapshot. Every merge
+into `main` deployed `libgit4j-api` and `libgit4j-lfs` at `<revision>`, and a
+merge that built a new libgit4j-libgit2 deployed it first. Nothing went to
+Maven Central, and no `libgit2-v<version>` GitHub release or bump pull request
+was made. Releases already on Central, such as `2.0.0-rc.1-3`, stayed as they
+were.
 
 GitHub Packages asks for a token even for public packages. The project's
 settings, `.mvn/settings.xml`, which Maven 4 reads besides `~/.m2/settings.xml`,
@@ -143,6 +147,14 @@ Steps 2 and 3 are skipped when already done: each upload when its registry
 has the version, the release when it exists, the pull request when one is open or
 the api already depends on the version. A failed run is therefore fixed by
 re-running it.
+
+`<libgit2.build>` only goes up, with one exception. The snapshot phase used
+build numbers 4 to 8 of `2.0.0-rc.1` for snapshots, some of which were deployed
+to GitHub Packages. The pull request that ended it set the build to `4`, so the
+releases on Maven Central run `2.0.0-rc.1-1` to `2.0.0-rc.1-4` with no gap. The
+deployed snapshots stay on GitHub Packages, and a snapshot version never names
+a release. The next change to `libgit2/` makes `2.0.0-rc.1-5`, a release whose
+contents differ from the `2.0.0-rc.1-5-SNAPSHOT` before it.
 
 ## libgit4j-libgit2
 
