@@ -14,8 +14,6 @@ if [[ $# -ne 1 ]]; then
 fi
 
 version="$1"
-echo false
-exit 0
 if [[ "${version}" == *-SNAPSHOT ]]; then
   : "${GITHUB_TOKEN:?}" "${GITHUB_REPOSITORY:?}"
   . "$(dirname "$0")/registry-curl.sh"
