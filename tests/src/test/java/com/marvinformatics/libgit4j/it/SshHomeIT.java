@@ -16,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.common.config.keys.PublicKeyEntry;
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
@@ -42,9 +44,11 @@ class SshHomeIT {
   private KeyPair hostKey;
   private SshGitServer server;
   private String tip;
+  private Set<Long> gitProcessesBefore;
 
   @BeforeEach
   void serveRepository() throws IOException, GeneralSecurityException {
+    gitProcessesBefore = gitProcesses();
     Path workTree = root.resolve("work");
     git(root, "init", "-q", "-b", "main", workTree.toString());
     git(workTree, "commit", "-q", "--allow-empty", "-m", "one");
@@ -59,11 +63,22 @@ class SshHomeIT {
   void stopServerAndCleanHome() throws IOException {
     try {
       server.close();
+      assertThat(gitProcesses()).as("git processes still running after SshGitServer.close()")
+          .isSubsetOf(gitProcessesBefore);
     } finally {
       Files.deleteIfExists(SSH_DIR.resolve("known_hosts"));
       Files.deleteIfExists(SSH_DIR.resolve("id_ed25519"));
       Files.deleteIfExists(SSH_DIR.resolve("id_ecdsa"));
     }
+  }
+
+  private static Set<Long> gitProcesses() {
+    return ProcessHandle.current().descendants()
+        .filter(process -> process.info().command()
+            .map(command -> Path.of(command).getFileName().toString().startsWith("git"))
+            .orElse(false))
+        .map(ProcessHandle::pid)
+        .collect(Collectors.toSet());
   }
 
   @Test
