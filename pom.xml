@@ -76,7 +76,7 @@
     <download-plugin.version>1.13.0</download-plugin.version>
     <enforcer-plugin.version>3.7.0</enforcer-plugin.version>
     <exec-plugin.version>3.8.0</exec-plugin.version>
-    <failsafe-plugin.version>3.6.1</failsafe-plugin.version>
+    <failsafe-plugin.version>3.7.0</failsafe-plugin.version>
     <install-plugin.version>3.2.0</install-plugin.version>
     <build-helper-plugin.version>3.9.0</build-helper-plugin.version>
     <jar-plugin.version>3.5.1</jar-plugin.version>
