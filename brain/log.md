@@ -1259,11 +1259,24 @@ Append-only. One entry per ingest, newest last.
   third closes the throttling question. Agent A updates AGENTS.md in the
   implementing PR. [conflicts.md](conflicts.md), the master plan, the
   index and [CI and caching](concepts/ci-and-caching.md) follow.
-- Manager's reading of Q2 against Q1: Q2 assumed per-family caches, which
-  the single cache removes. Q2's intent was fewer Central fetches after a
-  merge, so with one shared cache, on `main` only the job that saves the
-  cache fills it, and the other rows wait for or restore it. If agent A
-  finds something OS-specific that forces per-family caches, Q2's
-  four-row form applies as answered, and the manager takes it to the
-  owner first. [Maven Central cache](decisions/maven-central-cache.md)
-  and the master-plan row follow.
+- Q1 and Q2 pulled apart: one shared cache has no families for four rows
+  to fetch into. The manager first resolved it alone; a review of #149
+  flagged that, and the manager asked the owner, quoting both. 2026-12-13
+  dialog: "One cross-OS cache (Recommended)" (every row restores one cache
+  keyed on the pom.xml hash; on a miss each row fills it and the first to
+  finish saves; no job waits; per-family fallback if the cross-OS archive
+  doesn't work), superseding Q2's four rows; and "Own per-OS cache
+  (Recommended)" for jextract, restored only by the libgit2 jobs.
+  Recorded with the cross-OS constraints (`enableCrossOsArchive`, the
+  Maven repository at a workspace-relative path since Windows' `~/.m2` is
+  on another drive) and every `**/pom.xml` as the hashed files, agent A's
+  call. The re-run and "Only `main` saves caches" entries move to
+  Resolved in [conflicts.md](conflicts.md), with the Q1/Q2 conflict.
+  [Maven Central cache](decisions/maven-central-cache.md), the master
+  plan, the index and [CI and caching](concepts/ci-and-caching.md) follow.
+- Facade PR 3, [#147](https://github.com/marvinformatics/libgit4j/pull/147)
+  (open): an abort that doesn't rewind is its own outcome,
+  ABORTED_WITHOUT_REWINDING (manager-approved); `-n` never moves HEAD;
+  rebase refuses any local change, like git; `revert -n` keeps
+  `REVERT_HEAD`, as git 2.43 does. [Git facade](decisions/git-facade.md)
+  and the facade row follow.

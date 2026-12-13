@@ -1,7 +1,7 @@
 ---
 type: concept
 title: CI and caching
-updated: 2026-12-12
+updated: 2026-12-13
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/6
   - https://github.com/marvinformatics/libgit4j/pull/8
@@ -60,9 +60,10 @@ labels say `arm64`.
   Maven retries an HTTP request 10 times, about 4.6 minutes (#140),
   because resolver 2.0.23's default of 3 retries, about 30 s, was
   shorter than Central's 429 window. Central has still throttled a fill
-  step past that (#110). The owner chose one Maven repository cache keyed
-  on the `pom.xml` hash, saved by any build that misses, and no mirror;
-  this section changes when agent A's PR lands
+  step past that (#110). The owner chose one cross-OS Maven repository
+  cache keyed on the `pom.xml` hash, filled by each row that misses and
+  saved by the first to finish, jextract in its own per-OS cache, and no
+  mirror; this section changes when agent A's PR lands
   ([Maven Central cache](../decisions/maven-central-cache.md)).
 - Only `main` saves caches (#27), one row per cache family: linux and
   macos, each saved by its x86_64 row, windows-x86_64 and
