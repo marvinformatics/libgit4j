@@ -216,6 +216,11 @@ GitHub Pages:
   made one), so the deploy never races it;
 - on a manual run.
 
+Each attempt of a run uploads its site under a name of its own,
+`github-pages-<attempt>`, and deploys that one. Re-running a failed `main`
+run, such as one whose Central release hit HTTP 429, then deploys the site
+its own attempt built, beside the artifact an earlier attempt left.
+
 Pull requests that change `docs/`, `api/`, the parent POM or the workflow only
 build the site, as a check.
 
