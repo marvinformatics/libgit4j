@@ -171,9 +171,9 @@ never to interact (`GCM_INTERACTIVE=never`, `GCM_GUI_PROMPT=false`). Other
 helpers have no such switch: `osxkeychain` may show the macOS keychain's
 access dialog, and `libsecret` may ask to unlock the desktop keyring.
 Interrupting the thread kills `git credential fill` and every process it
-started, and cancels the command. Each `git credential` call also leaves no
-process behind: a helper's background child is stopped when the call returns,
-even once its parent has exited. Without a helper that answers, or without
+started, and cancels the command. A call that completes leaves what a helper
+started in the background, such as `credential-cache`'s daemon, running, as
+the git CLI does. Without a helper that answers, or without
 `git` on the `PATH`, there are no credentials. Each helper answers for the
 host that asks, so its credentials go only there. As the git CLI does,
 credentials a helper gave are passed to `git credential approve` once the

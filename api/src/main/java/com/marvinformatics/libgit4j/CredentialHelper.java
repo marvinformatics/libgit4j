@@ -19,6 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Stream;
 
 /**
  * git's credential helpers, asked through {@code git credential fill} as the git CLI asks them for an
@@ -28,7 +29,9 @@ import java.util.concurrent.TimeoutException;
  * GIT_CONFIG_COUNT} entries, choose the helpers, never a repository's own config. git
  * neither prompts on the terminal nor runs an {@code askpass} program, and Git Credential Manager is
  * told never to interact; a helper's own UI, such as the macOS keychain's access dialog, is beyond
- * its reach. An interrupted thread stops it and every process it started, and gets no credentials.
+ * its reach. An interrupted thread stops it and every process it started, and gets no credentials; a
+ * call that completes leaves a helper's background processes, such as a cache daemon, running, as
+ * the git CLI does.
  */
 final class CredentialHelper {
 
@@ -62,16 +65,21 @@ final class CredentialHelper {
   }
 
   static void approve(Credential credential, Map<String, String> configs) {
-    tell("approve", credential, configs);
+    approve(credential, configs, System.getenv());
+  }
+
+  static void approve(Credential credential, Map<String, String> configs, Map<String, String> inherited) {
+    tell("approve", credential, configs, inherited);
   }
 
   static void reject(Credential credential, Map<String, String> configs) {
-    tell("reject", credential, configs);
+    tell("reject", credential, configs, System.getenv());
   }
 
-  private static void tell(String action, Credential credential, Map<String, String> configs) {
+  private static void tell(
+      String action, Credential credential, Map<String, String> configs, Map<String, String> inherited) {
     try {
-      run(action, credential.answer() + "\n", configs, System.getenv());
+      run(action, credential.answer() + "\n", configs, inherited);
     } catch (RuntimeException e) {
       LOG.log(Level.WARNING, "git credential {0} failed: {1}", action, e);
     }
@@ -130,7 +138,6 @@ final class CredentialHelper {
     } catch (IOException noGit) {
       return Optional.empty();
     }
-    ProcessTree tree = new ProcessTree(process);
     try {
       CompletableFuture<String> stdout = readInBackground(process.getInputStream());
       try (OutputStream stdin = process.getOutputStream()) {
@@ -145,7 +152,9 @@ final class CredentialHelper {
     } catch (ExecutionException unreadable) {
       return Optional.empty();
     } finally {
-      stop(tree);
+      if (process.isAlive()) {
+        abandon(process);
+      }
     }
   }
 
@@ -164,8 +173,9 @@ final class CredentialHelper {
     environment.put("GIT_CONFIG_COUNT", Integer.toString(count));
   }
 
-  private static void stop(ProcessTree tree) {
-    List<ProcessHandle> started = tree.destroyForcibly();
+  private static void abandon(Process process) {
+    List<ProcessHandle> started = Stream.concat(process.descendants(), Stream.of(process.toHandle())).toList();
+    started.forEach(ProcessHandle::destroyForcibly);
     boolean interrupted = Thread.interrupted();
     try {
       CompletableFuture.allOf(started.stream().map(ProcessHandle::onExit).toArray(CompletableFuture[]::new))
