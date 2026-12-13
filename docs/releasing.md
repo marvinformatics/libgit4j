@@ -205,9 +205,10 @@ warning.
 
 `.github/workflows/docs.yml` builds this site from `docs/` and deploys it to
 GitHub Pages:
-- on every push to `main`, which `main.yml` runs once the libgit4j-libgit2 the
-  api depends on is published (after its snapshot deploy or its Central
-  release, when the push made one), so the deploy never races it;
+- on every push to `main` whose build passed, so the site follows green `main`
+  only. `main.yml` runs it once the libgit4j-libgit2 the api depends on is
+  published (after its snapshot deploy or its Central release, when the push
+  made one), so the deploy never races it;
 - on a manual run.
 
 Pull requests that change `docs/`, `api/`, the parent POM or the workflow only

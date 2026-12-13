@@ -229,8 +229,10 @@ jobs:
 
   docs:
     name: deploy the site once the libgit4j-libgit2 the api compiles against is published
-    needs: [libgit2-snapshot, release]
-    if: ${{ !cancelled() && needs.libgit2-snapshot.result != 'failure' && needs.release.result != 'failure' }}
+    needs: [build, libgit2-snapshot, release]
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.libgit2-snapshot.result != 'failure'
+      && needs.release.result != 'failure' }}
     uses: ./.github/workflows/docs.yml
     permissions:
       contents: read
