@@ -37,7 +37,7 @@ class SubmoduleUpdateFailureIT {
     git(superproject, "commit", "-q", "-m", "add lib");
     Path clone = scratch.resolve("clone");
     git(scratch, "clone", "-q", superproject.toString(), clone.toString());
-    deleteRecursively(lib);
+    Files.move(lib, scratch.resolve("moved-away"));
     Path outside = Files.createDirectories(Path.of("").toAbsolutePath().resolve(path));
     Path precious = Files.writeString(outside.resolve("precious.txt"), "keep me\n");
 
