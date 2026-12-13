@@ -6,7 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Checks the push options {@link FetchOptions} accepts, which libgit2 would send unchecked. */
+/**
+ * Checks the push options {@link FetchOptions} accepts, which libgit2 would send unchecked, and
+ * that each SSH key setter replaces the username along with the key.
+ */
 class FetchOptionsTest {
 
   @Test
@@ -43,5 +46,15 @@ class FetchOptionsTest {
     assertThatThrownBy(() -> options.pushOptions(List.of("new", "bad\n"))).isInstanceOf(IllegalArgumentException.class);
 
     assertThat(options.pushOptions()).containsExactly("kept");
+  }
+
+  @Test
+  void dropsTheSshUsernameOfAnEarlierKeyWhenAKeyIsSetWithoutOne() {
+    SshKey key = SshKey.fromAgent();
+
+    FetchOptions options = new FetchOptions().sshKey("deploy", key).sshKey(key);
+
+    assertThat(options.sshUsername()).isNull();
+    assertThat(new FetchOptions().sshKey(key).sshKey("deploy", key).sshUsername()).isEqualTo("deploy");
   }
 }

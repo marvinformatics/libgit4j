@@ -11,6 +11,7 @@ import java.security.KeyPair;
 import java.security.PublicKey;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -41,6 +42,7 @@ final class SshGitServer implements AutoCloseable {
   private final Path root;
   private final SshServer server;
   private final Set<PublicKey> authorizedKeys = new CopyOnWriteArraySet<>();
+  private final List<String> passwordAttempts = new CopyOnWriteArrayList<>();
 
   SshGitServer(Path root, KeyPair hostKey) throws IOException {
     this(root, hostKey, null);
@@ -58,6 +60,10 @@ final class SshGitServer implements AutoCloseable {
     }
     server.setPublickeyAuthenticator((user, key, session) ->
         USER.equals(user) && authorizedKeys.stream().anyMatch(authorized -> KeyUtils.compareKeys(authorized, key)));
+    server.setPasswordAuthenticator((user, password, session) -> {
+      passwordAttempts.add(user);
+      return false;
+    });
     server.setCommandFactory((channel, command) -> new GitCommand(command));
     server.start();
   }
@@ -68,6 +74,11 @@ final class SshGitServer implements AutoCloseable {
 
   void authorize(PublicKey key) {
     authorizedKeys.add(key);
+  }
+
+  /** The users that tried a password, which the server offers but never accepts. */
+  List<String> passwordAttempts() {
+    return List.copyOf(passwordAttempts);
   }
 
   /** Writes {@code key} as an OpenSSH private key file, encrypted with AES-256 if a passphrase is given. */

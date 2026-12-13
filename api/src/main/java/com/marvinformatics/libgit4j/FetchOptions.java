@@ -104,6 +104,7 @@ public final class FetchOptions {
    */
   public FetchOptions sshKey(SshKey key) {
     this.sshKey = Objects.requireNonNull(key, "key");
+    this.sshUsername = null;
     return this;
   }
 
@@ -112,8 +113,10 @@ public final class FetchOptions {
    * and ssh.
    */
   public FetchOptions sshKey(String username, SshKey key) {
-    this.sshUsername = Objects.requireNonNull(username, "username");
-    return sshKey(key);
+    Objects.requireNonNull(username, "username");
+    sshKey(key);
+    this.sshUsername = username;
+    return this;
   }
 
   /**

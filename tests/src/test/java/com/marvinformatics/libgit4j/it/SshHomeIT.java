@@ -22,6 +22,7 @@ import org.apache.sshd.common.keyprovider.KeyPairProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
 
@@ -40,12 +41,14 @@ class SshHomeIT {
 
   private KeyPair hostKey;
   private SshGitServer server;
+  private String tip;
 
   @BeforeEach
   void serveRepository() throws IOException, GeneralSecurityException {
     Path workTree = root.resolve("work");
     git(root, "init", "-q", "-b", "main", workTree.toString());
     git(workTree, "commit", "-q", "--allow-empty", "-m", "one");
+    tip = git(workTree, "rev-parse", "HEAD");
     Path served = Files.createDirectories(root.resolve("served"));
     git(root, "clone", "-q", "--bare", workTree.toString(), served.resolve("repo.git").toString());
     hostKey = KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256);
@@ -83,14 +86,38 @@ class SshHomeIT {
   }
 
   @Test
-  void offersNoAgentKeysBecauseTheTestsRunWithoutSshAuthSock() throws Exception {
+  void offersTheAgentOnlyOnWindowsBecauseTheTestsRunWithoutSshAuthSock() throws Exception {
     Files.createDirectories(SSH_DIR);
     SshGitServer.writePrivateKey(
         KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), null, SSH_DIR.resolve("id_ed25519"));
+    String agent = OS.WINDOWS.isCurrentOs() ? "the ssh-agent's keys, " : "";
 
     assertThatThrownBy(() -> clone(new FetchOptions().hostKeyCheck(k -> true)))
         .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
-        .hasMessageContaining("accepted none of [the key file " + SSH_DIR.resolve("id_ed25519") + "]");
+        .hasMessageContaining("accepted none of [" + agent + "the key file " + SSH_DIR.resolve("id_ed25519") + "]");
+  }
+
+  @Test
+  void triesTheDefaultKeyForAnSshSubmoduleWhenTheCredentialsAreForTheParentsHttpsOrigin() throws Exception {
+    Files.createDirectories(SSH_DIR);
+    authorizedKeyFile(SSH_DIR.resolve("id_ed25519"));
+    Path parent = root.resolve("parent");
+    git(root, "init", "-q", "-b", "main", parent.toString());
+    Files.writeString(parent.resolve(".gitmodules"),
+        "[submodule \"lib\"]\n\tpath = lib\n\turl = " + server.url("repo.git") + "\n", StandardCharsets.UTF_8);
+    git(parent, "add", ".gitmodules");
+    git(parent, "update-index", "--add", "--cacheinfo", "160000," + tip + ",lib");
+    git(parent, "commit", "-q", "-m", "lib over ssh");
+    git(parent, "remote", "add", "origin", "https://127.0.0.1:1/parent.git");
+    Files.createDirectories(parent.resolve("lib"));
+
+    try (Repository repository = Repository.open(parent)) {
+      repository.submodules().getFirst()
+          .update(new FetchOptions().credentials("git", "for the parent").hostKeyCheck(k -> true));
+    }
+
+    assertThat(git(parent.resolve("lib"), "rev-parse", "HEAD")).isEqualTo(tip);
+    assertThat(server.passwordAttempts()).isEmpty();
   }
 
   private Repository clone(FetchOptions options) {

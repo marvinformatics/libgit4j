@@ -177,9 +177,11 @@ public final class Libgit4j {
 
   /**
    * {@code GIT_OPT_SET_HOMEDIR}: the home directory, process-wide, whose {@code .ssh/known_hosts}
-   * SSH host keys are checked against and whose {@code .ssh/id_ed25519} and {@code .ssh/id_ecdsa}
-   * are the default SSH keys (pygit2 {@code settings.homedir}). By default libgit2 takes it from
-   * {@code HOME}, or {@code USERPROFILE} on Windows.
+   * SSH host keys are checked against, whose {@code .ssh/id_ed25519} and {@code .ssh/id_ecdsa} are
+   * the default SSH keys, and that a leading {@code ~/} in config expands to, as in {@code
+   * include.path}, {@code includeIf "gitdir:~/..."} and {@code core.excludesFile} (pygit2 {@code
+   * settings.homedir}). By default it is {@code HOME}; on Windows,
+   * the first of the directories {@link #homeSearchPath()} lists.
    *
    * @throws IllegalArgumentException if {@code directory} contains the path separator or {@code
    *     $PATH}, like {@link #setConfigSearchPath}
@@ -211,7 +213,8 @@ public final class Libgit4j {
   /**
    * {@code GIT_OPT_GET_HOMEDIR}: the directories libgit2 looks in, in order, for files in the home
    * directory. After {@link #setHomeDirectory} it is that one directory; by default on Windows it is
-   * {@code HOME}, {@code HOMEDRIVE}{@code HOMEPATH} and {@code USERPROFILE}.
+   * those of {@code HOME}, {@code HOMEDRIVE}{@code HOMEPATH} and {@code USERPROFILE} that exist, in
+   * that order.
    */
   public static List<Path> homeSearchPath() {
     try (Arena arena = Arena.ofConfined()) {

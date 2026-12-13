@@ -24,6 +24,7 @@ final class RemoteCallbacks {
 
   private static final int UNAUTHORIZED = 401;
   private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
+  private static final String WINHTTP_CERTIFICATE_DETAIL = "user cancelled certificate check";
   private static final List<String> AUTHENTICATION_MESSAGES =
       List.of(
           "too many redirects or authentication replays",
@@ -56,7 +57,7 @@ final class RemoteCallbacks {
   private String sshUser;
   private String sshUnauthenticatedUrl;
   private HostKey untrustedHostKey;
-  private boolean invalidTlsCertificate;
+  private String invalidTlsCertificateHost;
   private boolean connecting;
   private boolean reachedServer;
   private boolean cancelled;
@@ -123,7 +124,7 @@ final class RemoteCallbacks {
     try {
       if (git2().git_cert$cert_type(cert.reinterpret(git2().git_cert$sizeof()))
           != git2().GIT_CERT_HOSTKEY_LIBSSH2()) {
-        invalidTlsCertificate = valid == 0;
+        invalidTlsCertificateHost = valid == 0 ? Native.readCStringOrNull(host) : null;
         return git2().GIT_PASSTHROUGH();
       }
       HostKey key = HostKey.fromNative(cert, Native.readCStringOrNull(host), valid != 0);
@@ -166,8 +167,12 @@ final class RemoteCallbacks {
           false);
     }
     GitException error = Native.lastError(result);
-    if (invalidTlsCertificate && error.code() == ErrorCode.GENERIC) {
-      throw new GitException(ErrorCode.CERTIFICATE, error.errorClass(), error.detail(), false);
+    if (invalidTlsCertificateHost != null
+        && (error.code() == ErrorCode.GENERIC || error.code() == ErrorCode.CERTIFICATE)) {
+      String detail = error.detail().equals(WINHTTP_CERTIFICATE_DETAIL)
+          ? invalidTlsCertificateHost + " presented a TLS certificate that the system does not trust"
+          : error.detail();
+      throw new GitException(ErrorCode.CERTIFICATE, error.errorClass(), detail, false);
     }
     if (untrustedHostKey != null && result == git2().GIT_ECERTIFICATE()) {
       throw new GitException(
@@ -376,7 +381,8 @@ final class RemoteCallbacks {
       }
       boolean userPassword = (allowedCredentialTypes & git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT()) != 0;
       int sshKeyTypes = git2().GIT_CREDENTIAL_SSH_KEY() | git2().GIT_CREDENTIAL_SSH_MEMORY();
-      boolean passwordInstead = options.username() != null && options.sshKey() == null && userPassword;
+      boolean passwordInstead = options.username() != null && options.sshKey() == null && userPassword
+          && Urls.sameOrigin(credentialUrl, challengeUrl);
       if ((allowedCredentialTypes & sshKeyTypes) != 0 && !passwordInstead) {
         return nextSshKey(credentialOut, challengeUrl, sshUser(usernameFromUrl));
       }
