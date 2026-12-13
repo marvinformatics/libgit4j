@@ -130,6 +130,27 @@ class GitHistoryIT {
   }
 
   @Test
+  void diffsAndShowsARenameAsARenameLikeGit() throws IOException {
+    commit(work, "long.txt", "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\n", "long file");
+    git(work, "mv", "long.txt", "renamed.txt");
+
+    try (Git git = Git.local().open(work)) {
+      assertThat(git.diff().cached().call().output())
+          .contains("rename from long.txt")
+          .isEqualTo(git(work, "diff", "--cached"));
+      git(work, "commit", "-q", "-m", "rename");
+      assertThat(git.show("HEAD").output()).isEqualTo(git(work, "show", "HEAD"));
+
+      git(work, "mv", "renamed.txt", "edited.txt");
+      Files.writeString(work.resolve("edited.txt"), "line 1\nline 2\nline 3\nline 4\nline 5\nline six\n");
+      git(work, "add", "edited.txt");
+      assertThat(withoutSimilarityScore(git.diff().cached().call().output()))
+          .contains("rename to edited.txt")
+          .isEqualTo(withoutSimilarityScore(git(work, "diff", "--cached")));
+    }
+  }
+
+  @Test
   void createsListsAndDeletesTagsAndRefusesContradictionsLikeGitTag() {
     try (Git git = Git.local().open(work)) {
       TagResult lightweight = git.tag("v1");
@@ -431,6 +452,10 @@ class GitHistoryIT {
           .isEqualTo("?? a.txt\n?? b.txt");
       assertThat(unborn.resolve("c.txt")).doesNotExist();
     }
+  }
+
+  private static String withoutSimilarityScore(String patch) {
+    return patch.replaceAll("(?m)^similarity index \\d+%$", "similarity index");
   }
 
   private static void assertThatInvalid(ThrowingCallable call) {

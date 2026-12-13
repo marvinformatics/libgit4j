@@ -753,6 +753,21 @@ class GitIT {
       assertThat(lib.headId()).isPresent().isEqualTo(lib.workTreeId());
       assertThat(lib.url()).isEqualTo(server.url("lib-mirror.git"));
       assertThat(git(work, "config", "--file", ".gitmodules", "submodule.lib.url")).isEqualTo(declared);
+      lib.init(false);
+      lib.setUrl(server.url("lib-other.git"));
+      lib.init(false);
+      assertThat(lib.url()).isEqualTo(server.url("lib-other.git"));
+    }
+    Path removed = scratch.resolve("removed");
+    try (Git git = Git.local().withIdentity(JANE).clone(server.url("origin.git"), removed, atLib)) {
+      Submodule lib = git.submodules().getFirst();
+      lib.setUrl(server.url("lib-mirror.git"));
+      git(removed, "rm", "-q", "lib");
+      git(removed, "commit", "-q", "-m", "drop lib");
+
+      assertThatThrownBy(() -> lib.setUrl(server.url("lib-other.git")))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+      assertThat(git(removed, "config", "submodule.lib.url")).isEqualTo(server.url("lib-mirror.git"));
     }
     List<String> requests = server.requests();
     assertThat(requests.subList(requestsBefore, requests.size()))

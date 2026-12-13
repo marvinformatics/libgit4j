@@ -49,6 +49,7 @@ import com.marvinformatics.libgit4j.Logger;
 import com.marvinformatics.libgit4j.MergeAnalysis;
 import com.marvinformatics.libgit4j.MergeAnalysisResult;
 import com.marvinformatics.libgit4j.MergeOptions;
+import com.marvinformatics.libgit4j.MergeResult;
 import com.marvinformatics.libgit4j.NameRevOptions;
 import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.ObjectType;
@@ -63,6 +64,7 @@ import com.marvinformatics.libgit4j.PushUpdate;
 import com.marvinformatics.libgit4j.Rebase;
 import com.marvinformatics.libgit4j.Reference;
 import com.marvinformatics.libgit4j.Remote;
+import com.marvinformatics.libgit4j.RemoteResult;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.ResetType;
 import com.marvinformatics.libgit4j.Retryer;
@@ -73,6 +75,7 @@ import com.marvinformatics.libgit4j.Signature;
 import com.marvinformatics.libgit4j.Signer;
 import com.marvinformatics.libgit4j.Sort;
 import com.marvinformatics.libgit4j.SshKey;
+import com.marvinformatics.libgit4j.StashResult;
 import com.marvinformatics.libgit4j.Status;
 import com.marvinformatics.libgit4j.StatusEntry;
 import com.marvinformatics.libgit4j.StatusResult;
@@ -757,6 +760,31 @@ class DocsExamplesIT {
       assertThat(git.status().call().unstaged()).isEmpty();
       assertThat(git.currentBranch()).contains("refs/heads/topic");
       assertThat(git.head()).isEqualTo(git.show("v1").id());
+    }
+  }
+
+  @Test
+  void mergeStashAndAddARemoteWithGit() throws IOException {
+    try (Git git = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com")).clone(url, directory)) {
+      git.checkout().create().name("topic").startPoint("HEAD~1").call();
+      Files.writeString(directory.resolve("topic.txt"), "topic\n");
+      git.add("topic.txt");
+      git.commit("Add topic");
+      git.checkout("main");
+      Files.writeString(directory.resolve("one"), "scratch\n");
+
+      StashResult stashed = git.stash().message("scratch").call();
+      MergeResult merged = git.merge("topic");
+      git.stash().pop().call();
+      git.remote("upstream", "https://example.com/upstream.git");
+
+      assertThat(stashed.output()).isEqualTo("Saved working directory and index state On main: scratch");
+      assertThat(merged.outcome()).isEqualTo(MergeResult.Outcome.MERGED);
+      assertThat(git.log().maxCount(1).call().entries().getFirst().summary()).isEqualTo("Merge branch 'topic'");
+      assertThat(directory.resolve("one")).hasContent("scratch");
+      assertThat(git.remote().call().remotes())
+          .extracting(RemoteResult.Entry::name)
+          .containsExactly("origin", "upstream");
     }
   }
 

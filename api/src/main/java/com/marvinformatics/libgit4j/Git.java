@@ -312,6 +312,71 @@ public final class Git implements AutoCloseable {
     return new ResetCommand(this);
   }
 
+  /** {@code git remote}, to set up and {@link RemoteCommand#call()}; without a mode it lists the remotes. */
+  public RemoteCommand remote() {
+    return new RemoteCommand(this);
+  }
+
+  /** {@code git remote add <name> <url>}. */
+  public RemoteResult remote(String name, String url) {
+    return remote().add().name(name).url(url).call();
+  }
+
+  /** {@code git cherry-pick}, to set up and {@link CherryPickCommand#call()}. */
+  public CherryPickCommand cherryPick() {
+    return new CherryPickCommand(this);
+  }
+
+  /** {@code git cherry-pick <revision>}. */
+  public CherryPickResult cherryPick(String revision) {
+    return cherryPick().commits(revision).call();
+  }
+
+  /** {@code git revert}, to set up and {@link RevertCommand#call()}. */
+  public RevertCommand revert() {
+    return new RevertCommand(this);
+  }
+
+  /** {@code git revert --no-edit <revision>}. */
+  public RevertResult revert(String revision) {
+    return revert().commits(revision).call();
+  }
+
+  /** {@code git merge}, to set up and {@link MergeCommand#call()}. */
+  public MergeCommand merge() {
+    return new MergeCommand(this);
+  }
+
+  /** {@code git merge <revision>}. */
+  public MergeResult merge(String revision) {
+    return merge().revision(revision).call();
+  }
+
+  /** {@code git rebase}, to set up and {@link RebaseCommand#call()}. */
+  public RebaseCommand rebase() {
+    return new RebaseCommand(this);
+  }
+
+  /** {@code git rebase <upstream>}. */
+  public RebaseResult rebase(String upstream) {
+    return rebase().upstream(upstream).call();
+  }
+
+  /** {@code git stash}, to set up and {@link StashCommand#call()}; without a mode it pushes. */
+  public StashCommand stash() {
+    return new StashCommand(this);
+  }
+
+  /** {@code git mv}, to set up and {@link MvCommand#call()}. */
+  public MvCommand mv() {
+    return new MvCommand(this);
+  }
+
+  /** {@code git mv <source> <destination>}. */
+  public MvResult mv(String source, String destination) {
+    return mv().paths(source).to(destination).call();
+  }
+
   /** {@code git tag}, to set up and {@link TagCommand#call()}. */
   public TagCommand tag() {
     return new TagCommand(this);

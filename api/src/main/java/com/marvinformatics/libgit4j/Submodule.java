@@ -68,22 +68,26 @@ public final class Submodule {
 
   /**
    * {@code git config submodule.<name>.url <url>}: the URL the next {@link #update} clones from,
-   * written to the repository's own config after {@link #init} if the submodule is not initialized
-   * yet, so a later {@code init} or {@link Git#submoduleUpdate()} keeps it. {@code .gitmodules} is
+   * written to the repository's own config after {@link #init}, which leaves a URL already set alone,
+   * so a later {@code init} or {@link Git#submoduleUpdate()} keeps it. {@code .gitmodules} is
    * untouched, unlike git2-rs {@code Repository::submodule_set_url} ({@code git_submodule_set_url}),
    * which writes there. A submodule already cloned keeps fetching from its own {@code origin}, as
    * with git.
    *
-   * @throws GitException {@link ErrorCode#NOT_FOUND} if the repository has no such submodule
+   * @throws GitException {@link ErrorCode#NOT_FOUND} if neither HEAD, the index nor {@code
+   *     .gitmodules} has the submodule, even when the config still names it
    */
   public void setUrl(String url) {
     Objects.requireNonNull(url, "url");
-    String key = "submodule." + name + ".url";
+    try (Index index = repository.index()) {
+      index.read(false);
+    }
+    if (!withLookedUpSubmodule(Submodule::isDeclared)) {
+      throw new GitException(ErrorCode.NOT_FOUND, ErrorClass.SUBMODULE, "No submodule named '" + name + "'", false);
+    }
+    init(false);
     try (Config config = repository.config()) {
-      if (config.get(key).isEmpty()) {
-        init(false);
-      }
-      config.set(key, url);
+      config.set("submodule." + name + ".url", url);
     }
   }
 
@@ -468,6 +472,16 @@ public final class Submodule {
   @Override
   public String toString() {
     return "submodule " + name;
+  }
+
+  private static boolean isDeclared(MemorySegment submodule) {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment location = arena.allocate(ValueLayout.JAVA_INT);
+      Native.check(git2().git_submodule_location(location, submodule));
+      int declared = git2().GIT_SUBMODULE_STATUS_IN_HEAD() | git2().GIT_SUBMODULE_STATUS_IN_INDEX()
+          | git2().GIT_SUBMODULE_STATUS_IN_CONFIG();
+      return (location.get(ValueLayout.JAVA_INT, 0) & declared) != 0;
+    }
   }
 
   private <T> T withLookedUpSubmodule(Function<MemorySegment, T> action) {

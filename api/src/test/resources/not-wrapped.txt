@@ -125,7 +125,6 @@ git_diff_index_to_index # not wrapped yet
 git_diff_init_options # deprecated in libgit2 (deprecated.h)
 git_diff_is_sorted_icase # not wrapped yet
 git_diff_num_deltas_of_type # not wrapped yet
-git_diff_patchid # not wrapped yet
 git_diff_patchid_options_init # not wrapped yet
 git_diff_print # not wrapped yet; Diff.toText returns the same text in one piece
 git_diff_print_callback__to_buf # not wrapped yet
@@ -462,7 +461,6 @@ git_submodule_dup # not wrapped yet
 git_submodule_fetch_recurse_submodules # not wrapped yet
 git_submodule_ignore # not wrapped yet
 git_submodule_index_id # not wrapped yet
-git_submodule_location # not wrapped yet
 git_submodule_owner # not wrapped yet
 git_submodule_reload # not wrapped yet
 git_submodule_resolve_url # not wrapped yet

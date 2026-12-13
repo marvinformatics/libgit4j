@@ -200,8 +200,79 @@ or a missing name, fail at `call()` with `INVALID`.
 | `checkout()`, `checkout(name)` | `git switch`, `git checkout <commit>` | `CheckoutResult`: `branch()`, `head()`, `created()`; `name(n)`, `create()` (`-c`), `startPoint(rev)`, `detach()`, `force()` (`--discard-changes`); a name only one remote has creates a tracking branch; local changes in the way fail with `CONFLICT` and change nothing |
 | `restore()`, `restore(paths...)` | `git restore` | `RestoreResult`: `paths()`; `staged()`, `worktree()`, `source(rev)`, `paths(...)`; a pathspec that matches nothing in the index or the source fails with `NOT_FOUND` and nothing is restored |
 | `reset()` | `git reset` | `ResetResult`: `head()`, `paths()`; `soft()`, `hard()`, `target(rev)`, `paths(...)`; `--mixed HEAD` by default; with `paths(...)` the target may be any tree-ish; on a branch with no commit yet it resets to nothing, as git does |
+| `merge()`, `merge(rev)` | `git merge` | `MergeResult`: `outcome()` (`UP_TO_DATE`, `FAST_FORWARD`, `MERGED`, `SQUASHED`, `STOPPED_BEFORE_COMMIT`, `CONFLICTS`, `ABORTED`), `before()`, `head()`, `conflicts()`; `revision(rev)`, `noFastForward()`, `fastForwardOnly()`, `squash()`, `noCommit()`, `message(m)`, `abort()`; one revision, as libgit2 has no octopus merge |
+| `rebase()`, `rebase(upstream)` | `git rebase` | `RebaseResult`: `outcome()` (`UP_TO_DATE`, `FAST_FORWARD`, `REBASED`, `CONFLICTS`, `ABORTED`), `branch()`, `head()`, `rewrites()`, `conflicts()`; `upstream(rev)`, `onto(rev)`, `resume()` (`--continue`), `skip()`, `abort()` |
+| `cherryPick()`, `cherryPick(rev)` | `git cherry-pick` | `CherryPickResult`: `outcome()` (`PICKED`, `CONFLICTS`, `EMPTY`, `ABORTED`, `ABORTED_WITHOUT_REWINDING`), `commits()`, `conflicts()`; `commits(revs...)`, `noCommit()`, `mainline(n)`, `resume()` (`--continue`), `skip()`, `abort()` |
+| `revert()`, `revert(rev)` | `git revert --no-edit` | `RevertResult`: `outcome()` (`REVERTED`, `CONFLICTS`, `EMPTY`, `ABORTED`, `ABORTED_WITHOUT_REWINDING`), `commits()`, `conflicts()`; the same settings as `cherryPick()` |
+| `stash()` | `git stash` | `StashResult`: `outcome()` (`SAVED`, `NOTHING_TO_SAVE`, `APPLIED`, `DROPPED`, `LISTED`, `CONFLICTS`), `id()`, `entries()`, `conflicts()`; `push` by default with `message(m)`, `includeUntracked()`, `keepIndex()`, `paths(...)`; `pop()`, `apply()`, `drop()` with `index(n)` and `restoreIndex()` (`--index`); `list()` |
+| `remote()`, `remote(name, url)` | `git remote`, `git remote add` | `RemoteResult`: `remotes()`, each a name, URL and push URL with credentials redacted, `keptRefspecs()`; `-v` listing by default; `add()`, `remove()`, `rename()` with `newName(n)`, `setUrl()` with `push()`; `name(n)`, `url(u)` |
+| `mv()`, `mv(source, destination)` | `git mv` | `MvResult`: `moves()`; `paths(...)`, `to(destination)`, `force()`; moves the files and renames their index entries, as libgit2 has no move |
 | `submodules()`, `head()`, `currentBranch()`, `isShallow()`, `objectFormat()` | `git submodule status`, `git rev-parse`, `git branch --show-current` | The submodules to `init`, the HEAD commit and branch, whether shallow, SHA-1 or SHA-256 |
 | `repo()` | | The `Repository`, owned by the `Git` |
+
+A content conflict in `merge`, `rebase`, `cherryPick`, `revert`, or a stash
+`pop` or `apply`, is not an exception: the result's outcome is `CONFLICTS`,
+with the paths in `conflicts()`, and the operation stays in progress, as git
+leaves it. Local changes the operation would overwrite fail with `CONFLICT`
+and change nothing. Like `git rebase`, `rebase()` fails with `CONFLICT` and
+changes nothing when the index or any tracked file has a change, even one the
+rebase would not touch. Like git, it drops a commit whose patch id the
+upstream already has, even if a later upstream commit edited the same lines,
+which libgit2's rebase alone would replay. `resume()` is `--continue`, a name
+Java leaves free.
+
+`cherryPick()` and `revert()` keep a stopped sequence of several commits in
+`.git/sequencer` (`todo`, `head`, `abort-safety`, `opts`) as git does, so `git
+cherry-pick --continue` finishes a sequence libgit4j stopped and `resume()` one
+git stopped; `todo` names commits by their full id. A revert's message is
+git's, `Reapply "<subject>"` for a revert of a revert included. A commit whose
+changes HEAD already has stops the sequence with `EMPTY`, keeping its state as
+git does; `resume()` stops there again, and `skip()` (`--skip`) or `abort()`
+go on. As in git, `revert().resume()` refuses a cherry-pick in progress
+("cannot revert during a cherry-pick.") and the reverse, `skip()` finds no
+operation of its own kind, and `abort()` aborts either; `resume()` with
+nothing pending refuses staged changes ("your local changes would be
+overwritten"), and a missing `MERGE_MSG` or `sequencer/head` fails with
+`GitException`, as does a damaged `opts` or a `mainline(n)` the commit has no
+parent for ("commit X does not have parent N"). A deviation from git: a
+negative `mainline` in `opts` is refused, where git 2.43 accepts it and goes
+on. `rebase()` keeps its upstream in
+`rebase-merge/libgit4j-upstream`, so `resume()` and `skip()` drop the same
+commits as the first run, `--onto` included, and it refuses to resume, skip
+or abort a rebase the git CLI started. `rebase()`
+keeps its state in libgit2's `.git/rebase-merge`, which only libgit4j resumes:
+it has no `git-rebase-todo`, so `git rebase --continue` refuses it.
+`merge().abort()` and the sequences' `abort()` are `git reset --merge`: they
+reset only the paths the operation touched, conflicted or staged, and keep a
+local change to any other file; like git, they fail with `CONFLICT` and change
+nothing when one of the touched paths has an unstaged change. If HEAD moved
+since a sequence stopped, the sequence's `abort()` only drops it and logs a
+warning, as git does, and the outcome is `ABORTED_WITHOUT_REWINDING`.
+`noCommit()` merges each commit into the index in memory and never moves HEAD,
+so several commits add up there and no reflog entry is written; it leaves the
+state files git leaves: `MERGE_MSG`, and `REVERT_HEAD` for a revert, never
+`CHERRY_PICK_HEAD`. As in git, a leftover `REVERT_HEAD` does not block the next
+`noCommit()` call, so they chain; only a sequence, a merge or a rebase does. A
+merge that stops keeps `message(m)` in `MERGE_MSG`. `mv()` refuses a path
+outside the work tree, under `.git` or beyond a symbolic link, a source
+missing from disk, a directory moved into itself, sources that overlap (the
+same path, or one under another, where `git mv` fails part way), and two
+sources for one target; a symbolic link counts as a file, never as the
+directory it points to, so nothing moves out of the work tree where `git mv`
+2.43 would; it renames the case of a file on a case-insensitive file system, and a move that fails part way puts back the files already moved.
+A hard link of the source is an existing destination, and `force()` replaces
+it and removes the source. This is a deviation from git: `git mv -f` 2.43
+leaves the source on disk as an untracked file.
+`squash()` writes git's `SQUASH_MSG`, so `git commit --no-edit` takes it. In a
+conflicted file, the marker after a remote-tracking branch is its short name,
+`topic` where git writes `origin/topic`: libgit2 labels the merge that way
+whether the commit comes from the reference, a revision or `FETCH_HEAD`.
+git 2.43 cannot `git stash push` in a SHA-256 repository ("Cannot save the
+current status"); `stash()` can.
+
+{: .planned }
+> `rebase -i` in `Git`: a typed todo list (`pick`, `reword`, `squash`,
+> `fixup`) on top of `RebaseSquash`; `Rebase` already does each step by hand.
 
 `push()` is git's `push.default=simple`: the current branch to the branch of
 the same name it tracks, else to `origin` under its own name; a detached HEAD
@@ -555,7 +626,9 @@ pygit2 and Rugged do. `includeUntracked(false)`, `includeIgnored(true)`,
 `AutoCloseable`. `deltas()` lists a `DiffDelta` per file (a `Delta` status,
 the old and new `DiffFile` with path, id, size and `FileMode`, and the rename
 similarity); `stats()` is `--shortstat`; `toText(DiffFormat)` prints `PATCH`,
-`PATCH_HEADER`, `RAW`, `NAME_ONLY`, `NAME_STATUS` or `PATCH_ID`.
+`PATCH_HEADER`, `RAW`, `NAME_ONLY`, `NAME_STATUS` or `PATCH_ID`; `patchId()`
+is `git patch-id`'s id of the diff, the same for two commits making the same
+change.
 `findSimilar()` and `findSimilar(DiffFindOptions)` turn deletes and adds into
 renames and copies (`-M`, `-C`, `-B`), following `diff.renames` when nothing
 is set. `DiffFindOptions` thresholds are percentages, 1 to 100; libgit2 reads
@@ -871,11 +944,13 @@ key with an entry that has no value, such as a bare `active` line, fails
 `name`, `path`, `url` (the configured URL, else `.gitmodules`), `headId`,
 `workTreeId`, `init(overwrite)`, `update()` and `update(FetchOptions)`, like
 `git submodule update --init`. `setUrl(url)` is `git config
-submodule.<name>.url <url>`, after `init` if the submodule is not initialized;
-unlike git2-rs `submodule_set_url`, it leaves `.gitmodules` alone. A URL
-changed with it, or with `config().set`, takes effect on the next update. Like `git submodule update`, it fails with `EXISTS` when
-the submodule is not cloned yet and its path holds files, so a retry never
-removes files that were there before. Before a retry, and when the update
+submodule.<name>.url <url>`, after an `init` that keeps a URL already set;
+unlike git2-rs `submodule_set_url`, it leaves `.gitmodules` alone, and it fails
+with `NOT_FOUND` when neither HEAD, the index nor `.gitmodules` has the
+submodule. A URL changed with it, or with `config().set`, takes effect on the
+next update. Like `git submodule update`, it fails with `EXISTS` when the
+submodule is not cloned yet and its path holds files, so a retry never removes
+files that were there before. Before a retry, and when the update
 fails for good, it removes what it created in the submodule's path and in
 `.git/modules/<path>`, so the next update starts clean. A submodule without a
 URL fails with `NOT_FOUND`.
