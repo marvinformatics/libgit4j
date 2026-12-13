@@ -42,8 +42,8 @@ ssh-agent, `~/.ssh/id_ed25519` or `~/.ssh/id_ecdsa`, and check `~/.ssh/known_hos
 
 ## Platforms
 
-One jar carries libgit2 for Linux x86_64 and aarch64, macOS x86_64 and aarch64, and Windows x86_64 and aarch64; the
-library for the running OS and architecture is picked and extracted on first use. Every platform builds and passes the
+One jar carries libgit2 for eight platforms: Linux with glibc and with musl (Alpine), macOS and Windows, each on x86_64
+and aarch64. The library for the running OS, C library and architecture is picked and extracted on first use. Every platform builds and passes the
 integration tests on its own runner before a release.
 
 ## Documentation
@@ -66,4 +66,5 @@ brings it to Java.
 
 ## License
 
-Apache License 2.0. `libgit4j-libgit2` includes libgit2's own license, and OpenSSL's for the Linux binaries.
+Apache License 2.0. `libgit4j-libgit2` includes the licenses of libgit2, OpenSSL and libssh2, which it bundles on every
+platform.

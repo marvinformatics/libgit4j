@@ -38,6 +38,7 @@ jobs:
       - uses: ./.github/actions/setup-build
         with:
           platform: linux
+          save: 'false'
 
       - name: Build the libgit4j-api Javadoc into the site's api directory
         run: |
