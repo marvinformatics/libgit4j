@@ -40,7 +40,7 @@ final class SshGitServer implements AutoCloseable {
 
   static final String USER = "git";
 
-  private static final Duration WINDOWS_RELEASES_AN_EXITED_GITS_DIRECTORY_WITHIN = Duration.ofSeconds(1);
+  private static final Duration WINDOWS_HANDLE_RELEASE_GRACE =Duration.ofSeconds(1);
   private static final Pattern GIT_COMMAND = Pattern.compile("git[- ](upload-pack|receive-pack) '/?([^'/][^']*)'");
 
   private final Path root;
@@ -125,7 +125,7 @@ final class SshGitServer implements AutoCloseable {
     }
     if (OS.WINDOWS.isCurrentOs() && !gitProcesses.isEmpty()) {
       try {
-        Thread.sleep(WINDOWS_RELEASES_AN_EXITED_GITS_DIRECTORY_WITHIN);
+        Thread.sleep(WINDOWS_HANDLE_RELEASE_GRACE);
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
       }

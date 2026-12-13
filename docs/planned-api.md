@@ -176,16 +176,16 @@ starts in the background is no longer under it, so it keeps running. A call
 that completes leaves what a helper started in the background, such as
 `credential-cache`'s daemon, running, as the git CLI does. Without a helper
 that answers, or without `git` on the `PATH`, there are no credentials. Each
-helper answers for the host that asks, so its credentials go only there. As the git CLI does,
-credentials a helper gave are passed to `git credential approve` once the
-operation succeeds, so helpers such as `store` and `cache` keep them, and to
-`git credential reject` once the server refuses them, which fails with
-`AUTH`; credentials from `withCredentials` never reach a helper. Both are
-best effort: a failure there is logged and never replaces the command's own
-result. Asking the helpers by default is a deliberate deviation from git2-rs,
-LibGit2Sharp, pygit2 and Rugged, which offer a helper only as an opt-in:
-`Git.local()` behaves like the git CLI, and `Git.builder()` opts in with
-`withCredentialHelper()`.
+helper answers for the host that asks, so its credentials go only there.
+As the git CLI does, credentials a helper gave are passed to
+`git credential approve` once the operation succeeds, so helpers such as
+`store` and `cache` keep them, and to `git credential reject` once the server
+refuses them, which fails with `AUTH`; credentials from `withCredentials`
+never reach a helper. Both are best effort: a failure there is logged and
+never replaces the command's own result. Asking the helpers by default is a
+deliberate deviation from git2-rs, LibGit2Sharp, pygit2 and Rugged, which
+offer a helper only as an opt-in: `Git.local()` behaves like the git CLI, and
+`Git.builder()` opts in with `withCredentialHelper()`.
 
 `Git`'s commands return records implementing `GitResult`: `command()`, the
 equivalent git command line, quoted for a POSIX shell, and `output()`, broadly
