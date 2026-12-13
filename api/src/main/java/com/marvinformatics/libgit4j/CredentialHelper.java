@@ -37,6 +37,8 @@ final class CredentialHelper {
 
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
   private static final Duration EXIT_TIMEOUT = Duration.ofSeconds(10);
+  private static final boolean KILLED_DESCENDANTS_EXIT_WITHOUT_A_REAPER =
+      System.getProperty("os.name").startsWith("Windows");
   private static final List<String> COMMAND = List.of("git", "-c", "core.askPass=", "credential");
   private static final List<String> REPOSITORY_VARIABLES =
       List.of("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_ASKPASS", "SSH_ASKPASS");
@@ -176,9 +178,11 @@ final class CredentialHelper {
   private static void abandon(Process process) {
     List<ProcessHandle> started = Stream.concat(process.descendants(), Stream.of(process.toHandle())).toList();
     started.forEach(ProcessHandle::destroyForcibly);
+    List<ProcessHandle> awaited = KILLED_DESCENDANTS_EXIT_WITHOUT_A_REAPER ? started : List.of(process.toHandle());
     boolean interrupted = Thread.interrupted();
     try {
-      process.onExit().get(EXIT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+      CompletableFuture.allOf(awaited.stream().map(ProcessHandle::onExit).toArray(CompletableFuture[]::new))
+          .get(EXIT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
     } catch (InterruptedException e) {
       interrupted = true;
     } catch (ExecutionException | TimeoutException e) {
