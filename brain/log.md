@@ -1595,3 +1595,6 @@ Append-only. One entry per ingest, newest last.
   (`2.0.0-rc.1-4-SNAPSHOT` and so on), and the `2.0.0-rc.1-4` release
   stays. The Windows row states the traced cause only, and the 1 s
   sleep moves to [conflicts.md](conflicts.md)'s Resolved section.
+- Manager: #173 (head ef36e01) names the 1 s Windows-only grace in the
+  SSH test server's `close()` (#182) as the no-timeout-bumps rule's
+  second exception in AGENTS.md. [conflicts.md](conflicts.md) follows.

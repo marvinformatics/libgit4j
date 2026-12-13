@@ -277,7 +277,8 @@ only when the server started a git process
 ([#173](https://github.com/marvinformatics/libgit4j/pull/173)), and
 [#182](https://github.com/marvinformatics/libgit4j/issues/182) records
 the cause. It replaces "Investigate further first". The rule stands
-otherwise; AGENTS.md does not name the exception yet.
+otherwise; #173 names this as its second exception in AGENTS.md (Code
+style), after runner capacity.
 
 ## Changed, but not conflicts
 
