@@ -57,7 +57,11 @@ repository's config. Either builder takes:
   `.git/config`;
 - `withCredentials` or `withFetchOptions`, used by every network command of
   the `Git`. They go only to the origin of the remote each command talks to,
-  stay in memory and are dropped on `close()`;
+  stay in memory and are dropped on `close()`. Over SSH, `FetchOptions` takes
+  a key with `sshKey(SshKey.fromFile(path))` and a host key check with
+  `hostKeyCheck(...)`; by default the ssh-agent, `~/.ssh/id_ed25519` and
+  `~/.ssh/id_ecdsa` are tried and host keys are checked against
+  `~/.ssh/known_hosts`;
 - `withCredentialHelper()`, which asks git's credential helpers for HTTPS
   credentials when none are set, as `git credential fill` does. `Git.local()`
   asks them by default, so a clone or an opened HTTPS repository pushes with

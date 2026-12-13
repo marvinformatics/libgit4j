@@ -23,7 +23,6 @@ import java.util.function.Predicate;
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
 
-  static final int PKT_LINE_PAYLOAD_LIMIT = 65516;
   private static final int UNAUTHORIZED = 401;
   private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
   private static final String WINHTTP_CERTIFICATE_DETAIL = "user cancelled certificate check";
@@ -378,10 +377,8 @@ final class RemoteCallbacks {
           reportRemoteLine(c == '\r');
         } else {
           remoteLine.append(c);
-          if (remoteLine.length() == PKT_LINE_PAYLOAD_LIMIT) {
-            runner.logRemoteMessageThrottlingProgress(remoteLine.toString(), false);
-            remoteLine.setLength(0);
-            remoteLineContinues = true;
+          if (remoteLine.length() == PktLine.PAYLOAD_LIMIT) {
+            reportRemoteLinePart();
           }
         }
       }
@@ -389,6 +386,22 @@ final class RemoteCallbacks {
     } catch (Throwable e) {
       failure = e;
       return git2().GIT_EUSER();
+    }
+  }
+
+  private void reportRemoteLinePart() {
+    int end = remoteLine.length();
+    if (Character.isHighSurrogate(remoteLine.charAt(end - 1))) {
+      end--;
+    }
+    String part = remoteLine.substring(0, end);
+    remoteLine.delete(0, end);
+    if (!remoteLineContinues) {
+      part = part.stripLeading();
+    }
+    if (!part.isEmpty()) {
+      runner.logRemoteMessageThrottlingProgress(part, false);
+      remoteLineContinues = true;
     }
   }
 

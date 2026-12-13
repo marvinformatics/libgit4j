@@ -22,8 +22,6 @@ import java.util.function.Predicate;
  */
 public final class FetchOptions {
 
-  static final int MAX_PUSH_OPTION_BYTES = 65516;
-
   static final Retryer DEFAULT_RETRYER = Retryer.NEVER;
   static final Logger DEFAULT_LOGGER = new Logger.SystemLogger();
   static final Logger.Level DEFAULT_LOG_LEVEL = Logger.Level.FULL;
@@ -166,9 +164,9 @@ public final class FetchOptions {
         throw new IllegalArgumentException("A push option cannot hold a newline or a NUL");
       }
       int bytes = option.getBytes(StandardCharsets.UTF_8).length;
-      if (bytes > MAX_PUSH_OPTION_BYTES) {
+      if (bytes > PktLine.PAYLOAD_LIMIT) {
         throw new IllegalArgumentException(
-            "A push option is at most " + MAX_PUSH_OPTION_BYTES + " UTF-8 bytes, not " + bytes);
+            "A push option is at most " + PktLine.PAYLOAD_LIMIT + " UTF-8 bytes, not " + bytes);
       }
     }
     this.pushOptions = List.copyOf(pushOptions);

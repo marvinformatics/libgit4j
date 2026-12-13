@@ -116,7 +116,14 @@ run; see [Secrets](#secrets):
    branch that increments `<libgit2.build>`. It runs on `pull_request`, not
    `pull_request_target`, which GitHub blocks on public repositories by
    default. It acts only on branches of this repository, which get the bot
-   secrets; fork pull requests get no secrets and are skipped.
+   secrets; fork pull requests get no secrets and are skipped. Only one
+   change of the libgit4j-libgit2 version is open at a time: when another
+   open pull request already moves `<libgit2.version>` or `<libgit2.build>`,
+   such as the bump pull request of another branch, the workflow opens none
+   and leaves a notice naming it, so no two pull requests claim the same
+   build. Fold the change into that one, or update the branch once it
+   merges, which runs the workflow again. Its runs queue one at a time, so
+   two pull requests opened together cannot both claim the next build.
 2. When it merges into `main`, `.github/workflows/main.yml` runs the build,
    which builds libgit2 and its bindings on all eight platforms once, tests
    them and assembles one jar. Two independent jobs publish exactly that jar,
@@ -196,6 +203,13 @@ Linux bindings: jextract output depends on the OS and its type sizes, which
 are the same. musl builds are tested on GitHub's Ubuntu runners inside an
 Alpine image, `.github/alpine/Dockerfile`, Temurin's pinned JDK 25 image plus
 git and ssh-keygen at pinned versions, through `.github/scripts/on-alpine.sh`.
+Alpine serves only the latest revision of each package, so a security release
+of git or OpenSSH removes the pinned one and `apk add` fails. Dependabot bumps
+the base image; the daily `Alpine apk bump` workflow runs
+`.github/scripts/alpine-apk-bump.sh`, which reads the package index of the
+image's Alpine release for x86_64 and aarch64, and opens a pull request moving
+each pin to the version served now. That pull request runs the musl rows. To
+do it by hand, run the script and commit the Dockerfile.
 
 On every platform, SSH goes through libssh2, built statically with OpenSSL as
 its crypto backend. OpenSSL is also built statically, and on Linux it serves
@@ -356,10 +370,11 @@ version, and its sha256 in the pom is verified before it is unpacked.
 
 CI installs nothing on its runners: the test rows use the git, curl and unzip
 that ship on each GitHub-hosted runner, and fail with a clear error if that git
-is older than 2.29. Each row fills its own Maven caches and builds on the same
-runner, with no separate warm-up job. All rows share one Maven repository
-cache across Linux, macOS and Windows, keyed by the POMs; on a miss each row
-fills it, and the first to finish saves it.
+is older than 2.29. All rows share one Maven cache, the repository and the
+wrapper's Maven distribution, across Linux, macOS and Windows, keyed by the
+POMs and wrapper files. On a hit each row restores it and builds at once; on
+a miss one Linux job fills and saves it, the rows wait for that job, and no
+row downloads anything from Maven Central.
 
 ## libgit2 updates
 
@@ -376,9 +391,11 @@ A scheduled workflow, `.github/workflows/libgit2-release.yml`, runs daily at
 
 Renovate with a regex manager is the alternative if the workflow proves
 harder to maintain. Maven dependencies, GitHub Actions and the manylinux
-images are updated by Dependabot; for a Dependabot PR to `libgit2/Dockerfile`,
-the build bump workflow opens the pull request that increments
-`<libgit2.build>`.
+images are updated by Dependabot. Its Docker updates of `libgit2/` come
+grouped, as one pull request a day, and for that pull request the build bump
+workflow opens the one pull request that increments `<libgit2.build>`. The
+only Maven group is surefire and failsafe, which Apache releases together
+from one project; every other dependency comes on its own.
 
 ## Secrets
 

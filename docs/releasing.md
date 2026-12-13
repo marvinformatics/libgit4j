@@ -101,9 +101,13 @@ GitHub's runners share addresses, so CI asks Central only what it must:
 - After an upload, `publish-to-central.sh` checks once a minute whether
   Central serves the version.
 - Test rows, the snapshot deploys and the release build run Maven offline;
-  `deploy:deploy-file` goes online only to upload. Each job's cache-fill step
-  reaches Central only when the saved dependency cache misses: it restores
-  the nearest saved repository and fetches the difference.
+  `deploy:deploy-file` goes online only to upload. The run's fill job
+  reaches Central only when the saved Maven cache misses: it restores the
+  nearest saved repository and fetches the difference. A Release run by hand
+  runs no build, so its package job is that fill, and it saves nothing. Two
+  more downloads happen outside it: the deploy-mode jobs fetch the deploy
+  plugin with `-N deploy:help` when their cache misses, and a runner whose
+  jextract cache misses downloads jextract.
 - A 429 is not a failure yet. Every request to Central or GitHub Packages but
   one goes through `registry_curl` (`.github/scripts/registry-curl.sh`),
   curl with `--retry 8 --retry-max-time 300`. curl treats 429, 408 and 5xx as
@@ -205,11 +209,28 @@ warning.
 ## Documentation
 
 `.github/workflows/docs.yml` builds this site from `docs/` and deploys it to
-GitHub Pages on a push to `main` that changes `docs/` or the workflow, and on a
-manual run; pull requests only build it, as a check. Publishing on releases
-comes with the aggregated Javadoc, at
-[`/libgit4j/api/`]({{ site.baseurl }}{% link api/index.md %}), once the Maven
-build exists.
+GitHub Pages:
+- on every push to `main` whose build passed, so the site follows green `main`
+  only. `main.yml` runs it once the libgit4j-libgit2 the api depends on is
+  published (after its snapshot deploy or its Central release, when the push
+  made one), so the deploy never races it;
+- on a manual run.
+
+Pull requests that change `docs/`, `api/`, the parent POM or the workflow only
+build the site, as a check.
+
+The `libgit4j-api` Javadoc is built first, with the `maven-javadoc-plugin`'s
+`javadoc` goal after `compile`, and published at
+[`/libgit4j/api/`]({{ site.baseurl }}/api/). So the API reference describes
+`main`, as the rest of the site does. The api compiles against
+libgit4j-libgit2, so the Javadoc needs that version published:
+- When it is not, as on a pull request that bumps `<libgit2.build>`, the build
+  skips the Javadoc with a notice.
+- On `main` it then also skips the deploy, so the live site never loses its API
+  reference.
+
+The Javadoc of each release is also on Maven Central, as
+`libgit4j-api-<version>-javadoc.jar`.
 
 ## Dependency updates
 

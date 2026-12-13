@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.DosFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -1163,6 +1164,30 @@ class GitIntegrationIT {
       }
     } finally {
       Files.setPosixFilePermissions(sub, permissions);
+    }
+  }
+
+  @Test
+  void forcesAMoveOntoAReadOnlyFileAndLeavesNoSetAsideCopyLikeGitMv() throws IOException {
+    for (Path repository : List.of(work, twin)) {
+      Path readOnly = Files.writeString(repository.resolve("b.txt"), "read-only\n");
+      PosixFileAttributeView posix = Files.getFileAttributeView(readOnly, PosixFileAttributeView.class);
+      if (posix != null) {
+        posix.setPermissions(PosixFilePermissions.fromString("r--r--r--"));
+      } else {
+        Files.getFileAttributeView(readOnly, DosFileAttributeView.class).setReadOnly(true);
+      }
+    }
+    try (Git git = Git.local().open(work)) {
+      git.mv().paths("a.txt").to("b.txt").force().call();
+    }
+    git(twin, "mv", "-f", "a.txt", "b.txt");
+
+    assertThat(work.resolve("b.txt")).hasContent(Files.readString(twin.resolve("b.txt")));
+    assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+    assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"));
+    try (Stream<Path> files = Files.list(work)) {
+      assertThat(files.map(file -> file.getFileName().toString())).noneMatch(name -> name.startsWith(".libgit4j-mv-"));
     }
   }
 

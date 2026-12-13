@@ -90,6 +90,12 @@ and `main` alike. Agent A updates AGENTS.md. See
 publish snapshots to GitHub Packages only; libgit4j-libgit2 goes to Central
 together with libgit4j 0.3.0. See [snapshot phase](decisions/snapshot-phase.md).
 
+Kept on 2026-12-13: asked, with this resolution quoted, when the
+snapshot-end PR #178 should merge, since it publishes libgit4j-libgit2
+while 0.3.0 still waits, the owner answered "If no tasks left, merge
+178", then "156 before 178". Once no other 0.3.0 task is left, the docs
+PR #156, #178 and `v0.3.0` go back to back.
+
 ### 0.3.0 after #50, or once every JGit task libgit2 can do works
 
 - Dialog, 2026-12-11: "for libgit4j if it is feature compatible with jgit
@@ -253,9 +259,50 @@ from then on. This also matches AGENTS.md: `main` is never force-pushed. See
 "run wild" was for that session only and has ended. Implementation comments
 must not rise. See [Javadoc and the comment ratio](decisions/javadoc-and-comment-ratio.md).
 
+### No timeout bumps, then a 1 s sleep in the Windows SSH test cleanup
+
+- AGENTS.md (Code style): "No retries, `@Disabled` or timeout bumps for
+  flaky tests; fix the mechanism."
+- Dialog, 2026-12-13, asked whether a bounded wait in
+  `SshGitServer.close()` fits that rule: "Investigate further first".
+- Dialog, 2026-12-13, after file tracing proved the Windows kernel
+  closes a dead git process's handle on `repo.git` 47 to 77 ms after
+  it exits: "Screw windows. Raise an issue, but leave as is". Asked
+  what happens when that known failure is the only red row, with the
+  rule quoted: "Can we just thread sleep 1 s?"
+
+**Resolution (owner, 2026-12-13):** a narrow exception, in test code
+only. `SshGitServer.close()` sleeps a fixed 1 s, only on Windows and
+only when the server started a git process
+([#173](https://github.com/marvinformatics/libgit4j/pull/173)), and
+[#182](https://github.com/marvinformatics/libgit4j/issues/182) records
+the cause. It replaces "Investigate further first". The rule stands
+otherwise; #173 names this as its second exception in AGENTS.md (Code
+style), after runner capacity.
+
 ## Changed, but not conflicts
 
 These extend or adjust an earlier order without contradicting it.
+
+
+- **No job waits on a cache miss, then one fill job on a miss.** Dialog,
+  2026-12-13, Q4: "One cross-OS cache (Recommended)" ("On a miss each row
+  fills itself, and the first to finish saves; no job waits for
+  another."), after the owner's "Yes, same runner" had removed the
+  warm-up jobs. Dialog, 2026-12-13, Q6, after three Central 429s, with
+  that design named in the question: "One fill job, only on a miss
+  (Recommended)". The owner changed the miss case knowingly: one Linux
+  job fills and saves while the other rows wait; on a hit nothing waits,
+  as before. See [Maven Central cache](decisions/maven-central-cache.md).
+
+- **Every `libgit2/` change bumps the build, then rc.1-4 once.** Root
+  AGENTS.md (Modules): "Any change under `libgit2/` must increment
+  `<libgit2.build>`". Dialog, 2026-12-13, asked which version the
+  snapshot-end PR releases to Central, with the exception named in the
+  option ("the rule that every libgit2/ change bumps the number gets an
+  exception"): "Renumber to rc.1-4". A one-time exception the owner set
+  knowingly; the rule stands. See
+  [snapshot phase](decisions/snapshot-phase.md).
 
 - **Full JGit parity, then interactive rebase stops at #105.** Dialog,
   2026-12-12: "Full JGit parity first (Recommended)", from which the
@@ -276,6 +323,14 @@ These extend or adjust an earlier order without contradicting it.
   failed job, an exception to the no-retries rule, which stands. The
   lasting answer is the owner's cache decision; see
   [Maven Central cache](decisions/maven-central-cache.md).
+- **No retries, then one re-run on the first shared-cache run.** The
+  same AGENTS.md rule. Dialog, 2026-12-13, after the first Main run
+  with #148's shared cache found no saved cache, five OS rows each
+  downloaded all 724 Maven files from Central at once, and Central
+  rate-limited the Linux row (HTTP 429): "Re-run that job once
+  (Recommended)", a one-off re-run of the failed linux-x86_64 job, an
+  exception to the no-retries rule for this first cache switch only. It
+  went unused: the next Main run, on ba86d2c, passed first.
 - **Central, then GitHub Packages too.** 2026-12-10T09:24: "github release to
   generate jar releases targeting central"; 2026-12-11T15:09: "please
   manually release to ghrc for me"; 2026-12-11T17:04: "GitHub Packages and

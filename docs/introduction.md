@@ -11,9 +11,9 @@ nav_order: 2
 
 ---
 
-{: .planned }
-> The first-pass API is under review and not published yet; names may still
-> change before a release.
+{: .note }
+> libgit4j is in its 0.x releases on Maven Central; names may still change
+> before 1.0.
 
 ## Getting started
 
@@ -52,11 +52,18 @@ try (Git bare = jane.clone(url, origin, new CloneOptions().bare());
 
 ## Two layers
 
-`Git` runs git's everyday commands, `add`, `rm`, `commit`, `status`, `push`,
-`fetch`, `pull` and `submodule update`, on one repository, with the identity,
-signer, configs and credentials given once to its `GitBuilder`. Each returns a
-result that prints as the git command line and its output; see the
-[Examples]({{ site.baseurl }}{% link examples.md %}).
+`Git` runs git's commands on one repository, with the identity, signer,
+configs and credentials given once to its `GitBuilder`:
+
+- `add`, `rm`, `mv`, `commit`, `status`, `log`, `show` and `diff`;
+- `branch`, `tag`, `checkout`, `restore` and `reset`;
+- `merge`, `rebase`, `cherry-pick`, `revert` and `stash`;
+- `remote`, `clone`, `fetch`, `pull`, `push` and `submodule update`, over
+  HTTPS with credentials or git's credential helpers, and over SSH with the
+  ssh-agent or a key, checking host keys against `~/.ssh/known_hosts`.
+
+Each returns a result that prints as the git command line and its output; see
+the [Examples]({{ site.baseurl }}{% link examples.md %}).
 
 Under it, `git.repo()` is the `Repository`: the whole of libgit2 in the
 git2-rs model below, with handles to close, one thread per repository and

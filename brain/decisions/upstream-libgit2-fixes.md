@@ -13,6 +13,7 @@ sources:
   - https://github.com/libgit2/libgit2/pull/7571 (closed into 7568)
   - https://github.com/libgit2/libgit2/pull/7572 (closed into 7568)
   - owner dialog 2026-12-13 "You send it privately (Recommended)"
+  - owner dialog 2026-12-13 "You report it privately (Recommended)"
 ---
 
 # libgit2 bugs are fixed upstream, never patched locally
@@ -63,6 +64,13 @@ sources:
   (Recommended)". The owner reads the draft and sends it under their own
   name; agents send nothing. The report is pending. The brain keeps the
   mechanism out until the report is public.
+- **The same for git** (owner, 2026-12-13). git 2.43 can't reliably
+  stash in a SHA-256 repository; a private report to git is pending.
+  Asked whether git should be told: "You report it privately
+  (Recommended)": it goes to git's private security list under the
+  owner's name, an agent drafts the text into a local file outside
+  every repository, agents send nothing, and the public docs stay vague
+  until it's fixed.
 
 ## How it is applied
 

@@ -1405,3 +1405,196 @@ Append-only. One entry per ingest, newest last.
   done: a remote's sideband line is split at 65516 characters (the
   pkt-line payload limit), and libgit2 removing its working directory is
   worked around. The two security rows follow.
+- Brain PR #157 merged as ba86d2c.
+- Manager's decision, deviating from the owner's Q5 answer ("Own per-OS
+  cache (Recommended)", jextract restored only by the libgit2 jobs):
+  while libgit4j-libgit2 is unpublished, the api rows restore jextract
+  too, because in that phase they build libgit2 themselves and need it.
+  The owner was told on 2026-12-13.
+  [Maven Central cache](decisions/maven-central-cache.md) follows.
+- Manager: #158 merged as 4144f6d. The default SSH key check allow-lists
+  what libssh2 reads: PKCS#8 and SEC1 EC keys on P-256, P-384 and P-521
+  are usable; PKCS#8 Ed25519, Ed448, X25519, other curves and malformed
+  keys are skipped and named. libssh2 signs Ed25519 key files only in
+  OpenSSH format. It also carries #148's should-fixes: the prune
+  script's here-string, `save: false` in `publish.yml`, and the
+  duplicate permissions block dropped.
+  [SSH through libssh2](decisions/ssh-libssh2.md),
+  [CI and caching](concepts/ci-and-caching.md) and the SSH keys row
+  follow.
+- Manager's decision on the 0.3.0 release order: #156 (the 0.3.0 docs,
+  README and site Javadoc, with the review follow-ups for `mv`,
+  credential helpers and remote lines) passed review and merges right
+  before `v0.3.0` is cut, after the snapshot-end PR, so `main` never
+  advertises an unpublished 0.3.0 on Central. Agent B drafted the
+  snapshot-end PR locally; it waits for musl (#111) and the generator
+  PR, then for the owner's go. The master plan's 0.3.0 row and "Still
+  needed for 0.3.0" follow.
+- Owner dialog: the first Main run with #148's shared cache found no
+  saved cache, five OS rows each downloaded all 724 Maven files from
+  Central at once, and Central rate-limited the Linux row (HTTP 429),
+  turning `main` red. The cache is saved now (115 MB). Answer: "Re-run
+  that job once (Recommended)", a one-off re-run of the failed
+  linux-x86_64 job, an exception to the no-retries rule for this first
+  cache switch only. It went unused: the next Main run, on ba86d2c,
+  passed first. [conflicts.md](conflicts.md) under changed orders
+  follows.
+- Owner dialog: git 2.43 can't reliably stash in a SHA-256 repository.
+  Answer: "You report it privately (Recommended)": the owner sends a
+  report to git's private security list under their own name, an agent
+  drafts it into a local file outside every repository, agents send
+  nothing, and the public docs stay vague until it's fixed. The report
+  is pending. #159 (in review) compares the stash test with the CLI on
+  SHA-1 only. [Upstream fixes](decisions/upstream-libgit2-fixes.md) and
+  the stash row follow.
+- Manager: #156 passed its re-review; its should-fixes add the eight
+  platforms to the README and `save: false` to the docs job. "Still
+  needed for 0.3.0" follows.
+- Owner: "Please get me a new agent reviewing and merging dependabot
+  PRs". The manager's reading: a standing Dependabot agent reviews
+  Dependabot PRs and merges each on `APPROVE` plus green CI, as the
+  root AGENTS.md's merge rules say; bumps of the `libgit2/` images are
+  out of its scope and go into the combined images PR. The master
+  plan's agent list follows.
+- Owner: "Seems there are several PRs open for -7-SNAPSHOT, should be
+  just one". The manager's reading: one batch of `libgit2/` updates
+  produces exactly one PR; Dependabot groups the libgit2 image bumps,
+  and `libgit2-build-bump.yml` never opens a second release PR or
+  claims a build number already in use. The eight duplicates (#160 to
+  #162, #164, #167 to #170) are closed in favour of one combined images
+  PR at `8-SNAPSHOT`, #175.
+  [libgit2 versioning](decisions/libgit2-versioning.md) and the agent
+  list follow.
+- Owner: "Why build 8 and 9? Do we have that many releases? Since
+  when?" Owner dialog: Central has rc.1-1 to rc.1-3, and builds 4 to 8
+  were snapshots only, one per change to the `libgit2/` packaging.
+  Asked which version the snapshot-end PR releases to Central: "Renumber
+  to rc.1-4". The snapshot phase ends by releasing libgit4j-libgit2
+  `2.0.0-rc.1-4`, not rc.1-8: a one-time exception to "every `libgit2/`
+  change increments `<libgit2.build>`", which the option named. The
+  snapshots `4-SNAPSHOT` to `8-SNAPSHOT` on GitHub Packages were never
+  released, and rc.1-4 sorts below them.
+  [Snapshot phase](decisions/snapshot-phase.md),
+  [libgit2 versioning](decisions/libgit2-versioning.md),
+  [conflicts.md](conflicts.md) under changed orders and the master
+  plan's 0.3.0 parts follow.
+- Owner dialog on the Windows SSH test cleanup: the test SSH server's
+  repository folder stays locked for 1 to 12 ms after every git process
+  has exited, with no process holding it and Defender ruled out, so the
+  cleanup fails at random. Asked whether a bounded wait in
+  `SshGitServer.close()` fits "no retries, fix the mechanism":
+  "Investigate further first". No bounded wait yet; the holder is named
+  first with a pinned Sysinternals handle tool on the Windows runners,
+  and `main` stays red at random meanwhile. A new master-plan row
+  follows.
+- Manager: merged since the last batch update: #174 as 8e072a3 (only the
+  deploy plugin is filled in the jobs that deploy a libgit4j-libgit2
+  the api depends on), #165 as 6250b10 (failsafe 3.7.0), #163 as 940303b
+  (bcpkix 1.87) and #175 as 84d74b9 (the combined images PR, at
+  `8-SNAPSHOT`). [libgit2 versioning](decisions/libgit2-versioning.md)
+  and the Dependabot agent entry follow.
+- Owner dialog, after Central rate-limited CI three times (#166, #176
+  and `main`) when a pom change missed the shared cache and about 17
+  jobs downloaded from Central at once: "One fill job, only on a miss
+  (Recommended)". A quick check first sees whether the cache key
+  exists; on a hit nothing changes and no job waits; on a miss, one
+  Linux job downloads and saves, and the other rows wait for it, then
+  build offline. This replaces Q4's "on a miss each row fills itself,
+  and the first to finish saves; no job waits for another" for the miss
+  case only. Agent C implements it. Also merged: #166 as 46f5068
+  (surefire 3.7.0).
+  [Maven Central cache](decisions/maven-central-cache.md),
+  [conflicts.md](conflicts.md) under changed orders,
+  [CI and caching](concepts/ci-and-caching.md) and the heavy-caching
+  row follow.
+- Owner: "Make sure to cache mvnw download too". The manager's reading:
+  in the one-fill-job design, the Maven wrapper's distribution download
+  is cached and filled the same way as the Maven repository, so no row
+  downloads it on a hit.
+  [Maven Central cache](decisions/maven-central-cache.md) and the
+  heavy-caching row follow.
+- Owner dialog, asked with the 2026-12-12 "together" resolution quoted
+  when the snapshot-end PR #178 (approved, every row green) should
+  merge, since it publishes libgit4j-libgit2 `2.0.0-rc.1-4` to Central
+  while 0.3.0 still waits: "If no tasks left, merge 178". #178 merges
+  only once no other 0.3.0 task is left (the manager's list: the
+  Windows SSH cleanup, the one-fill-job caching, #177, #172 and #176),
+  then #156, then the owner's `v0.3.0`, back to back, which keeps the
+  2026-12-12 resolution. [Snapshot phase](decisions/snapshot-phase.md),
+  [one big release](decisions/one-big-release.md),
+  [conflicts.md](conflicts.md) and the master plan's snapshot,
+  release-order and 0.3.0 parts follow.
+- Owner: "156 before 178". The release order becomes the remaining
+  0.3.0 tasks, then #156 (docs), then #178 (snapshot end, rc.1-4), then
+  the owner's `v0.3.0`. [Snapshot phase](decisions/snapshot-phase.md),
+  [one big release](decisions/one-big-release.md),
+  [conflicts.md](conflicts.md) and the master plan follow.
+- Manager: #159 merged as 73e2475; the stash test compares with the CLI
+  on SHA-1 only. The stash row follows.
+- Brain PR #179 merged as 16b96d4. Its review's should-fix:
+  [Maven Central cache](decisions/maven-central-cache.md) credits the
+  fill job to Q6 and "pull requests and `main` alike" to Q1.
+- Owner: "Why number of snapshots not going down?" Owner dialog, asked
+  whether to delete the snapshots nothing will use after 0.3.0: "Delete
+  after v0.3.0 (Recommended)". After `v0.3.0` is published and `main`
+  no longer depends on any snapshot, an agent deletes six snapshot
+  versions from GitHub Packages: libgit4j-libgit2
+  `2.0.0-rc.1-4-SNAPSHOT`, `2.0.0-rc.1-5-SNAPSHOT`,
+  `2.0.0-rc.1-7-SNAPSHOT` and `2.0.0-rc.1-8-SNAPSHOT`, and libgit4j-api
+  and libgit4j-lfs `0.3.0-SNAPSHOT`. Releases stay, including the
+  `2.0.0-rc.1-4` release; deleting is permanent.
+  [Snapshot phase](decisions/snapshot-phase.md) and the master plan's
+  release order follow.
+- Manager: agent C's #180 (in review) implements one fill job on a
+  miss. The version job looks up the key; on a miss one Linux job
+  fills and saves the Maven cache while every other Maven job waits,
+  then restores the exact key and never downloads; on a hit the fill
+  is skipped and nothing waits. The Maven wrapper distribution is
+  cached in the same entry under one cross-OS key. On #180 and the
+  closed proof draft #181, only the fill job downloaded on a miss, and
+  no job downloaded on a hit. The heavy-caching row follows.
+- Manager: #172 merged as 74c4494 (a bump workflow for Alpine's apk
+  packages) and #176 as 1f7ca72 (Dependabot grouping, and one libgit2
+  release PR at a time).
+  [libgit2 versioning](decisions/libgit2-versioning.md) and the master
+  plan's release order follow.
+- Manager: #177 merged as 931d334. A credential helper call is killed
+  only when it is abandoned, as the git CLI does, with tests; on
+  Windows, a process that Git for Windows' shell starts in the
+  background escapes an abandoned call.
+  [Git facade](decisions/git-facade.md) and the facade row follow.
+- Owner dialogs on the Windows SSH test cleanup. File tracing proved
+  the cause: the test server's own git process exits normally (code
+  0), Java is told, and the Windows kernel closes that dead process's
+  handle on `repo.git` 47 to 77 ms later, with no other holder and no
+  signal to Java. Answer: "Screw windows. Raise an issue, but leave as
+  is". Then, asked what happens when that failure is the only red row:
+  "Can we just thread sleep 1 s?" A GitHub issue records the lock and
+  its cause; `SshGitServer.close()` sleeps a fixed 1 s on Windows after
+  its git processes exit (only on Windows, the manager's reading), the
+  owner's own exception to "no timeout bumps, fix the mechanism", in
+  test code only. Agent A does it in #173. [conflicts.md](conflicts.md)
+  under changed orders and the Windows row follow.
+- Manager: the Windows lock issue is #182. #173 sleeps 1 s only on
+  Windows and only when the server started a git process. The Windows
+  row and [conflicts.md](conflicts.md) link both. This supersedes the
+  earlier "Investigate further first" entry and its "No bounded wait
+  yet": the investigation is done, and the 1 s sleep is the bounded
+  wait.
+- Manager: #180 merged as 7ecaee5. On a hit nothing waits; on a miss
+  one Linux fill job downloads and saves; the wrapper's distribution
+  shares the same cross-OS cache entry; prune keeps a superseded key
+  for a day; a manual Release run fills for itself and saves nothing.
+  [CI and caching](concepts/ci-and-caching.md),
+  [Maven Central cache](decisions/maven-central-cache.md) and the
+  heavy-caching row (done) follow.
+- Manager: #156 dropped its `save: 'false'` on the docs job when it
+  merged main (head ae65a7a), since #180 removed that input. The
+  release order follows.
+- #183's review: the snapshots to delete are spelled out in full
+  (`2.0.0-rc.1-4-SNAPSHOT` and so on), and the `2.0.0-rc.1-4` release
+  stays. The Windows row states the traced cause only, and the 1 s
+  sleep moves to [conflicts.md](conflicts.md)'s Resolved section.
+- Manager: #173 (head ef36e01) names the 1 s Windows-only grace in the
+  SSH test server's `close()` (#182) as the no-timeout-bumps rule's
+  second exception in AGENTS.md. [conflicts.md](conflicts.md) follows.
