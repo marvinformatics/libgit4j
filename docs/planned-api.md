@@ -888,8 +888,9 @@ protected constructor. The default text looks like what the git CLI prints for
 the same operation:
 
 - the equivalent command, with the URL redacted;
-- the server's `remote:` lines, a line longer than 65516 characters (the
-  pkt-line payload limit) split there;
+- the server's `remote:` lines, a line longer than 65516 characters split
+  there: the pkt-line payload limit, counted in characters rather than bytes,
+  never between the two halves of a surrogate pair;
 - "Receiving objects" and "Updating files" progress, at most once per second;
 - `HEAD is now at <abbreviated id> <subject>` after a clone;
 - `warning: ...`, such as a depth ignored for a local clone;
