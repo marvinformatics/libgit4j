@@ -21,9 +21,9 @@ class Git2GeneratorTest {
   private static final String APPLY = "int apply(MemorySegment _x0, MemorySegment _x1, int _x2, int _x3);";
   private static final String REFDB_INIT = "int (*init)(git_refdb_backend *, const char *, mode_t, uint32_t)";
   private static final String REFDB_INIT_PARAMS = "MemorySegment _x0, MemorySegment _x1, MODE_T _x2, int _x3";
-  private static final String ODB_FOREACH =
-      "int (*foreach)(git_odb_backend *, int (*cb)(const git_oid *, void *), mode_t)";
-  private static final String ODB_FOREACH_PARAMS = "MemorySegment _x0, MemorySegment _x1, MODE_T _x2";
+  private static final String SYNTHETIC_VISIT =
+      "int (*visit)(synthetic_backend *, int (*cb)(const synthetic_item *, void *), mode_t)";
+  private static final String SYNTHETIC_VISIT_PARAMS = "MemorySegment _x0, MemorySegment _x1, MODE_T _x2";
 
   @TempDir Path directory;
 
@@ -56,10 +56,11 @@ class Git2GeneratorTest {
     assertThat(out.resolve("Git2.java"))
         .content()
         .contains(
-            "int git_odb_backend$foreach$invoke(MemorySegment funcPtr, MemorySegment _x0, MemorySegment _x1, int _x2);");
+            "int synthetic_backend$visit$invoke("
+                + "MemorySegment funcPtr, MemorySegment _x0, MemorySegment _x1, int _x2);");
     assertThat(out.resolve("macos/Git2Impl.java"))
         .content()
-        .contains("return git_odb_backend.foreach.invoke(funcPtr, _x0, _x1, (short) _x2);");
+        .contains("return synthetic_backend.visit.invoke(funcPtr, _x0, _x1, (short) _x2);");
   }
 
   private Path generate(String... families) throws IOException, InterruptedException {
@@ -71,12 +72,12 @@ class Git2GeneratorTest {
           dir.resolve("git_refdb_backend.java"),
           backend(os, "git_refdb_backend", "init", REFDB_INIT, REFDB_INIT_PARAMS, modeT));
       Files.writeString(
-          dir.resolve("git_odb_backend.java"),
-          backend(os, "git_odb_backend", "foreach", ODB_FOREACH, ODB_FOREACH_PARAMS, modeT));
+          dir.resolve("synthetic_backend.java"),
+          backend(os, "synthetic_backend", "visit", SYNTHETIC_VISIT, SYNTHETIC_VISIT_PARAMS, modeT));
     }
     Path includes =
         Files.writeString(
-            run.resolve("includes.txt"), "--include-struct git_refdb_backend\n--include-struct git_odb_backend\n");
+            run.resolve("includes.txt"), "--include-struct git_refdb_backend\n--include-struct synthetic_backend\n");
     Path out = run.resolve("out");
     Process generator =
         new ProcessBuilder(
