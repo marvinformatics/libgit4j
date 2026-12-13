@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Loads libgit2 from {@code LIBGIT4J_LIBRARY_PATH}, else the user cache, else a temporary directory. */
 final class NativeLibrary {
@@ -28,6 +29,7 @@ final class NativeLibrary {
 
   private static final String RESOURCE_ROOT = "/com/marvinformatics/libgit4j/native/";
   private static final String JDK_UNKNOWN_HOME = "?";
+  private static final Path PROCESS_MAPPINGS = Path.of("/proc/self/maps");
 
   private static final Logger LOG = System.getLogger("com.marvinformatics.libgit4j");
 
@@ -70,7 +72,21 @@ final class NativeLibrary {
   }
 
   static String platform() {
-    return os() + "-" + arch(System.getProperty("os.arch"));
+    String os = os();
+    boolean musl = os.equals("linux") && isMusl(PROCESS_MAPPINGS);
+    return platform(os, musl, System.getProperty("os.arch"));
+  }
+
+  static String platform(String os, boolean musl, String osArch) {
+    return os + (musl ? "-musl-" : "-") + arch(osArch);
+  }
+
+  static boolean isMusl(Path processMappings) {
+    try (Stream<String> mappings = Files.lines(processMappings)) {
+      return mappings.anyMatch(line -> line.contains("/ld-musl-") || line.contains("/libc.musl-"));
+    } catch (IOException | UncheckedIOException unreadable) {
+      return false;
+    }
   }
 
   static String os() {

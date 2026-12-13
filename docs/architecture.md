@@ -87,6 +87,8 @@ number the builds of one release differently.
 |:---------|:-----------|:-------|
 | Linux x86_64 | `linux-x86_64` | `ubuntu-24.04` |
 | Linux aarch64 | `linux-aarch64` | `ubuntu-24.04-arm` |
+| Linux x86_64, musl (Alpine) | `linux-musl-x86_64` | `ubuntu-24.04`, tests in an Alpine container |
+| Linux aarch64, musl (Alpine) | `linux-musl-aarch64` | `ubuntu-24.04-arm`, tests in an Alpine container |
 | macOS aarch64 | `macos-aarch64` | `macos-latest` |
 | macOS x86_64 | `macos-x86_64` | `macos-15-intel` |
 | Windows x86_64 | `windows-x86_64` | `windows-2025` |

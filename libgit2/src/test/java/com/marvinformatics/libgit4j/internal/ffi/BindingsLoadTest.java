@@ -61,8 +61,14 @@ class BindingsLoadTest {
   void negotiatesThroughGssFrameworkOnMacosAndSspiOnWindowsOnly() {
     boolean negotiate = (git2.git_libgit2_features() & git2.GIT_FEATURE_AUTH_NEGOTIATE()) != 0;
     switch (System.getProperty("libgit2.os")) {
-      case "macos" -> assertThat(backend(git2.GIT_FEATURE_AUTH_NEGOTIATE())).isEqualTo("gssframework");
-      case "windows" -> assertThat(backend(git2.GIT_FEATURE_AUTH_NEGOTIATE())).isEqualTo("sspi");
+      case "macos" -> {
+        assertThat(negotiate).isTrue();
+        assertThat(backend(git2.GIT_FEATURE_AUTH_NEGOTIATE())).isEqualTo("gssframework");
+      }
+      case "windows" -> {
+        assertThat(negotiate).isTrue();
+        assertThat(backend(git2.GIT_FEATURE_AUTH_NEGOTIATE())).isEqualTo("sspi");
+      }
       default -> assertThat(negotiate).isFalse();
     }
   }

@@ -84,6 +84,8 @@ jobs:
         include:
           - { classifier: linux-x86_64, os: linux, runner: ubuntu-24.04, mvnw: ./mvnw, bindings: true }
           - { classifier: linux-aarch64, os: linux, runner: ubuntu-24.04-arm, mvnw: ./mvnw }
+          - { classifier: linux-musl-x86_64, os: linux, runner: ubuntu-24.04, mvnw: ./mvnw, musl: true, host: linux-x86_64 }
+          - { classifier: linux-musl-aarch64, os: linux, runner: ubuntu-24.04-arm, mvnw: ./mvnw, musl: true, host: linux-aarch64 }
           - { classifier: macos-aarch64, os: macos, runner: macos-latest, mvnw: ./mvnw, bindings: true }
           - { classifier: macos-x86_64, os: macos, runner: macos-15-intel, mvnw: ./mvnw }
           - { classifier: windows-x86_64, os: windows, runner: windows-2025, mvnw: ./mvnw.cmd, bindings: true }
@@ -106,7 +108,7 @@ jobs:
           test "${tagged}" = "${actual}"
 
       - name: Build libgit2
-        run: libgit2/build.sh
+        run: libgit2/build.sh ${{ matrix.musl && matrix.classifier || '' }}
 
       - name: Inspect libgit2, and fail on a runtime dependency beyond the system's base libraries
         timeout-minutes: 5
@@ -115,9 +117,9 @@ jobs:
           ls -l "${out}"
           case "${RUNNER_OS}" in
             Linux)
-              ldd "${out}/libgit2.so"
-              objdump -T "${out}/libgit2.so" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
-              extra="$(objdump -p "${out}/libgit2.so" | awk '/NEEDED/ {print $2}' | grep -vxE 'lib(c|pthread|dl|rt|m)\.so\.[0-9]+|ld-linux.*' || true)"
+              objdump -p "${out}/libgit2.so" | grep NEEDED
+              objdump -T "${out}/libgit2.so" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1 || true
+              extra="$(objdump -p "${out}/libgit2.so" | awk '/NEEDED/ {print $2}' | grep -vxE 'lib(c|pthread|dl|rt|m)\.so\.[0-9]+|ld-linux.*|libc\.musl-.*\.so\.1' || true)"
               ;;
             macOS)
               otool -L "${out}/libgit2.dylib"
@@ -159,12 +161,19 @@ jobs:
       - uses: ./.github/actions/setup-build
         with:
           module: libgit2
-          platform: host-${{ matrix.classifier }}
+          platform: host-${{ matrix.host || matrix.classifier }}
           mvnw: ${{ matrix.mvnw }}
           jdk: ${{ matrix.jdk || 'temurin' }}
 
       - name: Generate the ${{ matrix.os }} bindings and test them against this libgit2
+        if: ${{ !matrix.musl }}
         run: ${{ matrix.mvnw }} -B -ntp -o -Plibgit2 -pl libgit2 verify -Dlibgit2.native.skip
+
+      - name: Generate the linux bindings, then test them against this libgit2 on Alpine
+        if: matrix.musl
+        run: |
+          ./mvnw -B -ntp -o -Plibgit2 -pl libgit2 test-compile -Dlibgit2.native.skip
+          .github/scripts/on-alpine.sh ./mvnw -B -ntp -o -Plibgit2 -pl libgit2 surefire:test
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

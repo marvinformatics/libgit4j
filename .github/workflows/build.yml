@@ -73,6 +73,8 @@ jobs:
             [
               { "classifier": "linux-x86_64", "runner": "ubuntu-24.04", "cache-platform": "linux", "mvnw": "./mvnw" },
               { "classifier": "linux-aarch64", "runner": "ubuntu-24.04-arm", "cache-platform": "linux", "mvnw": "./mvnw" },
+              { "classifier": "linux-musl-x86_64", "runner": "ubuntu-24.04", "cache-platform": "linux", "mvnw": "./mvnw", "alpine": true },
+              { "classifier": "linux-musl-aarch64", "runner": "ubuntu-24.04-arm", "cache-platform": "linux", "mvnw": "./mvnw", "alpine": true },
               { "classifier": "macos-aarch64", "runner": "macos-latest", "cache-platform": "macos", "mvnw": "./mvnw" },
               { "classifier": "macos-x86_64", "runner": "macos-15-intel", "cache-platform": "macos", "mvnw": "./mvnw" },
               { "classifier": "windows-x86_64", "runner": "windows-2025", "cache-platform": "windows-x86_64", "mvnw": "./mvnw.cmd" },
@@ -137,7 +139,12 @@ jobs:
           echo "LIBGIT4J_IT_TRUSTED_CA_DIR=${RUNNER_TEMP}/test-ca" >> "${GITHUB_ENV}"
 
       - name: Build and run all tests
+        if: ${{ !matrix.alpine }}
         run: ${{ matrix.mvnw }} -B -ntp -o clean install -Pdev
+
+      - name: Build and run all tests on Alpine, so against the musl libgit2
+        if: matrix.alpine
+        run: .github/scripts/on-alpine.sh ./mvnw -B -ntp -o clean install -Pdev
 
       - name: Remove the test CA from the runner's trust store
         if: always() && runner.os != 'Linux'
@@ -155,6 +162,7 @@ jobs:
         env:
           VERSION: ${{ needs.libgit2.outputs.version }}
           MAVEN_ARGS: -o
+          TESTS_ON_ALPINE: ${{ matrix.alpine || false }}
         run: .github/scripts/test-libgit2-jar.sh "${RUNNER_TEMP}/libgit4j-libgit2/libgit4j-libgit2-${VERSION}.jar" "${{ matrix.mvnw }}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

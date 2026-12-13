@@ -12,11 +12,12 @@ fi
 files="$1" group="$2" artifact="$3" version="$4"
 : "${CENTRAL_TOKEN_USERNAME:?}" "${CENTRAL_TOKEN_PASSWORD:?}"
 script_dir="$(dirname "$0")"
+. "${script_dir}/registry-curl.sh"
 "${script_dir}/verify-signatures.sh" "${files}" "${artifact}" "${version}"
 api=https://central.sonatype.com/api/v1/publisher
 auth="Authorization: Bearer $(printf '%s:%s' "${CENTRAL_TOKEN_USERNAME}" "${CENTRAL_TOKEN_PASSWORD}" | base64 -w0)"
 
-published="$(curl -sS --fail-with-body -H "${auth}" "${api}/published?namespace=${group}&name=${artifact}&version=${version}" | jq -r .published)"
+published="$(registry_curl -sS --fail-with-body -H "${auth}" "${api}/published?namespace=${group}&name=${artifact}&version=${version}" | jq -r .published)"
 if [[ "${published}" == true ]]; then
   echo "${group}:${artifact}:${version} is already published on Maven Central"
   exit 0
@@ -41,12 +42,12 @@ deployment="$(curl -sS --fail-with-body -H "${auth}" \
 echo "deployment ${deployment}"
 
 for _ in $(seq 1 120); do
-  state="$(curl -sS --fail-with-body -X POST -H "${auth}" "${api}/status?id=${deployment}" | jq -r .deploymentState)"
+  state="$(registry_curl -sS --fail-with-body -X POST -H "${auth}" "${api}/status?id=${deployment}" | jq -r .deploymentState)"
   echo "deployment ${deployment}: ${state}"
   case "${state}" in
     PUBLISHED) break ;;
     FAILED)
-      curl -sS -X POST -H "${auth}" "${api}/status?id=${deployment}" | jq .errors >&2
+      registry_curl -sS -X POST -H "${auth}" "${api}/status?id=${deployment}" | jq .errors >&2
       exit 1
       ;;
   esac
