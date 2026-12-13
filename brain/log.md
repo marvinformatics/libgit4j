@@ -1377,3 +1377,31 @@ Append-only. One entry per ingest, newest last.
 - Manager: `main` is green again. Main run 49097899560 on fc97c12 (#152)
   passed every row, Windows included. #151 merged as b28f610, so
   credential approve and reject are done. The facade row follows.
+- Brain PR #154 merged as 51c4456. Its review's should-fixes:
+  [Git facade](decisions/git-facade.md) adds #151's never-null
+  `Diff.patchId()`; the working-directory security row drops its
+  repeated title; the facade row's status cell keeps only status and
+  links, since its decisions live in the Git facade page.
+- Manager: #148 merged as dc454c0. One cross-OS Maven repository cache,
+  keyed on every `pom.xml`, the `.mvn` config (`maven.config`,
+  `settings.xml`, the wrapper properties) and the `setup-build` action,
+  restored by every job and saved by the first api job to finish
+  filling it, on pull requests and `main` pushes only; libgit2 jobs,
+  `libgit2-snapshot` and a job holding an unpublished libgit4j-libgit2
+  never save it; a per-OS jextract cache, restored by the libgit2 jobs
+  and, while libgit4j-libgit2 is unpublished, by the api rows; one
+  `prune-caches` job, deleting superseded Maven repository keys on
+  `main`, the only job in `main.yml` with `actions: write`.
+  [CI and caching](concepts/ci-and-caching.md),
+  [Maven Central cache](decisions/maven-central-cache.md) and the
+  caching rows follow.
+- Manager: #155 merged as 4f457c2. Unreadable or encrypted default SSH
+  keys are skipped and named, an RSA key under a default name is
+  skipped, and on a URL-user mismatch the keys are tried as the URL's
+  user with the password never sent.
+  [SSH through libssh2](decisions/ssh-libssh2.md) and the SSH keys row
+  follow.
+- Manager: #153 merged as 7af2e5f, so both 0.3.0 security follow-ups are
+  done: a remote's sideband line is split at 65516 characters (the
+  pkt-line payload limit), and libgit2 removing its working directory is
+  worked around. The two security rows follow.
