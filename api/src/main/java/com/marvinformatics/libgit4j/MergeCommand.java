@@ -140,10 +140,10 @@ public final class MergeCommand {
       writeSquashMessage(repository, theirsId);
     }
     if (!conflicts.isEmpty()) {
-      return new MergeResult(command, MergeResult.Outcome.CONFLICTS, before, before, conflicts);
+      return new MergeResult(command, MergeResult.Outcome.CONFLICTS, before, before, conflicts, squash);
     }
     if (squash) {
-      return new MergeResult(command, MergeResult.Outcome.SQUASHED, before, before, List.of());
+      return new MergeResult(command, MergeResult.Outcome.SQUASHED, before, before, List.of(), true);
     }
     if (noCommit) {
       return new MergeResult(command, MergeResult.Outcome.STOPPED_BEFORE_COMMIT, before, before, List.of());

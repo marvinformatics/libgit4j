@@ -1,9 +1,11 @@
 package com.marvinformatics.libgit4j;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * {@code git rebase}, from {@link Git#rebase()}: name the upstream, then {@link #call()}. It replays
@@ -53,8 +55,10 @@ public final class RebaseCommand {
   }
 
   /**
-   * Rebases, keeping each commit's author and message, with the {@link Git}'s committer, and drops a
-   * commit the upstream already has. A content conflict ends with {@link
+   * Rebases, keeping each commit's author and message, with the {@link Git}'s committer. Like git, it
+   * drops a commit whose change the upstream already has under another id, found by {@link
+   * Diff#patchId()}, even if a later upstream commit edited the same lines, and a commit that comes
+   * out empty. A content conflict ends with {@link
    * RebaseResult.Outcome#CONFLICTS}, the conflicts in the index and the work tree and the rebase in
    * progress in libgit2's {@code .git/rebase-merge}, to {@link #resume()}, {@link #skip()} or {@link
    * #abort()}.
@@ -89,7 +93,7 @@ public final class RebaseCommand {
         } else {
           commitCurrent(rebase, rewrites);
         }
-        return replay(command, rebase, rewrites);
+        return replay(command, rebase, rewrites, rebase.ontoId().orElseThrow());
       }
     }
     if (repository.state() != RepositoryState.CLEAN) {
@@ -108,7 +112,7 @@ public final class RebaseCommand {
     try (AnnotatedCommit upstreamAnnotated = repository.findAnnotatedCommit(upstreamCommit);
         AnnotatedCommit ontoAnnotated = repository.findAnnotatedCommit(ontoCommit);
         Rebase rebase = repository.rebase(null, upstreamAnnotated, ontoAnnotated)) {
-      return replay(command, rebase, new ArrayList<>());
+      return replay(command, rebase, new ArrayList<>(), upstreamCommit);
     }
   }
 
@@ -131,9 +135,17 @@ public final class RebaseCommand {
     }
   }
 
-  private RebaseResult replay(String command, Rebase rebase, List<RebaseResult.Rewrite> rewrites) {
+  private RebaseResult replay(String command, Rebase rebase, List<RebaseResult.Rewrite> rewrites, Oid upstream) {
     String branch = rebase.originalHeadName().orElse("HEAD");
+    Repository repository = git.repo();
+    Set<Oid> alreadyUpstream = alreadyUpstream(repository, rebase, upstream);
     while (rebase.next().isPresent()) {
+      if (alreadyUpstream.contains(rebase.operation(rebase.currentOperation().orElseThrow()).id())) {
+        try (GitObject head = repository.revParse("HEAD")) {
+          repository.checkoutTree(head, new CheckoutOptions().force(true));
+        }
+        continue;
+      }
       git.reloadIndex();
       try (Index index = git.index()) {
         if (index.hasConflicts()) {
@@ -149,6 +161,36 @@ public final class RebaseCommand {
         ? RebaseResult.Outcome.FAST_FORWARD
         : RebaseResult.Outcome.REBASED;
     return new RebaseResult(command, outcome, branch, git.headCommit(), rewrites, List.of());
+  }
+
+  private static Set<Oid> alreadyUpstream(Repository repository, Rebase rebase, Oid upstream) {
+    Set<Oid> upstreamPatches = new HashSet<>();
+    try (Revwalk walk = repository.revwalk().push(upstream).hide(rebase.originalHeadId().orElseThrow())) {
+      for (Oid id : walk) {
+        patchId(repository, id).ifPresent(upstreamPatches::add);
+      }
+    }
+    Set<Oid> dropped = new HashSet<>();
+    for (long i = 0; i < rebase.operationCount(); i++) {
+      Oid id = rebase.operation(i).id();
+      patchId(repository, id).filter(upstreamPatches::contains).ifPresent(patch -> dropped.add(id));
+    }
+    return dropped;
+  }
+
+  private static Optional<Oid> patchId(Repository repository, Oid commit) {
+    try (Commit found = repository.findCommit(commit)) {
+      if (found.parentIds().size() != 1) {
+        return Optional.empty();
+      }
+      Oid parentTree;
+      try (Commit parent = repository.findCommit(found.parentIds().getFirst())) {
+        parentTree = parent.treeId();
+      }
+      try (Diff diff = repository.diffTreeToTree(parentTree, found.treeId(), new DiffOptions())) {
+        return Optional.of(diff.patchId());
+      }
+    }
   }
 
   private void commitCurrent(Rebase rebase, List<RebaseResult.Rewrite> rewrites) {

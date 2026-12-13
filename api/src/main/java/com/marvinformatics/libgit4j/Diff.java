@@ -58,6 +58,18 @@ public final class Diff extends NativeHandle {
     }
   }
 
+  /**
+   * {@code git patch-id}: an id of this diff's content that ignores line numbers and whitespace, so
+   * two commits making the same change share it ({@code git_diff_patchid}, git2-rs {@code patchid}).
+   */
+  public Oid patchId() {
+    try (Arena arena = Arena.ofConfined()) {
+      MemorySegment id = git2().git_oid$allocate(arena);
+      Native.check(git2().git_diff_patchid(id, requireOpenPointer(), MemorySegment.NULL));
+      return Native.toOidOrNull(id);
+    }
+  }
+
   /** Pairs files as renames and copies the way {@code diff.renames} says; see {@link DiffFindOptions}. */
   public Diff findSimilar() {
     return findSimilar(new DiffFindOptions());

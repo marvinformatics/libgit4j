@@ -216,7 +216,10 @@ with the paths in `conflicts()`, and the operation stays in progress, as git
 leaves it. Local changes the operation would overwrite fail with `CONFLICT`
 and change nothing. Like `git rebase`, `rebase()` fails with `CONFLICT` and
 changes nothing when the index or any tracked file has a change, even one the
-rebase would not touch. `resume()` is `--continue`, a name Java leaves free.
+rebase would not touch. Like git, it drops a commit whose patch id the
+upstream already has, even if a later upstream commit edited the same lines,
+which libgit2's rebase alone would replay. `resume()` is `--continue`, a name
+Java leaves free.
 
 `cherryPick()` and `revert()` keep a stopped sequence of several commits in
 `.git/sequencer` (`todo`, `head`, `abort-safety`, `opts`) as git does, so `git
@@ -236,14 +239,16 @@ since a sequence stopped, the sequence's `abort()` only drops it and logs a
 warning, as git does, and the outcome is `ABORTED_WITHOUT_REWINDING`.
 `noCommit()` merges each commit into the index in memory and never moves HEAD,
 so several commits add up there and no reflog entry is written; it leaves the
-state files git leaves:
-`MERGE_MSG`, and `REVERT_HEAD` for a revert, never `CHERRY_PICK_HEAD`. A merge
-that stops keeps `message(m)` in `MERGE_MSG`. `mv()` refuses a path outside
-the work tree, under `.git` or beyond a symbolic link, a source missing from
-disk, a directory moved into itself, and two sources for one target; a
-symbolic link counts as a file, never as the directory it points to, so
-nothing moves out of the work tree where `git mv` 2.43 would; it renames the case of a file on a case-insensitive file
-system, and a move that fails part way puts back the files already moved.
+state files git leaves: `MERGE_MSG`, and `REVERT_HEAD` for a revert, never
+`CHERRY_PICK_HEAD`. As in git, a leftover `REVERT_HEAD` does not block the next
+`noCommit()` call, so they chain; only a sequence, a merge or a rebase does. A
+merge that stops keeps `message(m)` in `MERGE_MSG`. `mv()` refuses a path
+outside the work tree, under `.git` or beyond a symbolic link, a source
+missing from disk, a directory moved into itself, sources that overlap (the
+same path, or one under another, where `git mv` fails part way), and two
+sources for one target; a symbolic link counts as a file, never as the
+directory it points to, so nothing moves out of the work tree where `git mv`
+2.43 would; it renames the case of a file on a case-insensitive file system, and a move that fails part way puts back the files already moved.
 `squash()` writes git's `SQUASH_MSG`, so `git commit --no-edit` takes it. In a
 conflicted file, the marker after a remote-tracking branch is its short name,
 `topic` where git writes `origin/topic`: libgit2 labels the merge that way
@@ -607,7 +612,9 @@ pygit2 and Rugged do. `includeUntracked(false)`, `includeIgnored(true)`,
 `AutoCloseable`. `deltas()` lists a `DiffDelta` per file (a `Delta` status,
 the old and new `DiffFile` with path, id, size and `FileMode`, and the rename
 similarity); `stats()` is `--shortstat`; `toText(DiffFormat)` prints `PATCH`,
-`PATCH_HEADER`, `RAW`, `NAME_ONLY`, `NAME_STATUS` or `PATCH_ID`.
+`PATCH_HEADER`, `RAW`, `NAME_ONLY`, `NAME_STATUS` or `PATCH_ID`; `patchId()`
+is `git patch-id`'s id of the diff, the same for two commits making the same
+change.
 `findSimilar()` and `findSimilar(DiffFindOptions)` turn deletes and adds into
 renames and copies (`-M`, `-C`, `-B`), following `diff.renames` when nothing
 is set. `DiffFindOptions` thresholds are percentages, 1 to 100; libgit2 reads

@@ -52,9 +52,10 @@ public final class MvCommand {
    *
    * @throws GitException {@link ErrorCode#INVALID} if there is no source or destination, several
    *     sources and the destination is not a directory, a path is outside the work tree or under
-   *     {@code .git} or beyond a symbolic link, a directory would move into itself, or two sources
-   *     would land on one target; {@link ErrorCode#NOT_FOUND} if a source is not under version
-   *     control or missing from the work tree, or the destination's directory does not exist; {@link
+   *     {@code .git} or beyond a symbolic link, a directory would move into itself, two sources are
+   *     the same path or one lies under the other, or two sources would land on one target; {@link
+   *     ErrorCode#NOT_FOUND} if a source is not under version control or missing from the work tree,
+   *     or the destination's directory does not exist; {@link
    *     ErrorCode#EXISTS} if a destination exists and {@link #force()} is not set, or is a directory
    *     a source would replace; a symbolic link counts as a file, never as the directory it points
    *     to; {@link ErrorCode#BARE_REPO} in a bare repository
@@ -81,6 +82,13 @@ public final class MvCommand {
       Set<String> targets = new HashSet<>();
       for (String typed : sources) {
         String source = inWorkTree(workTree, typed);
+        for (MvResult.Move earlier : moves) {
+          String other = earlier.source();
+          if (other.equals(source) || source.startsWith(other + "/") || other.startsWith(source + "/")) {
+            throw Git.error(ErrorCode.INVALID, ErrorClass.INDEX,
+                "overlapping sources, source=" + source + ", other source=" + other);
+          }
+        }
         String name = source.substring(source.lastIndexOf('/') + 1);
         String target = !intoDirectory ? to : to.isEmpty() ? name : to + "/" + name;
         check(index, workTree, source, target);

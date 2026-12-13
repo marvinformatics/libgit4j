@@ -12,10 +12,18 @@ import java.util.stream.Collectors;
  * @param before the commit HEAD pointed to before; empty on an unborn branch
  * @param head the commit HEAD points to now; empty on an unborn branch
  * @param conflicts the conflicted paths when the merge stopped on conflicts
+ * @param squash whether it was {@code --squash}, which records no merge even when it stops on conflicts
  */
 public record MergeResult(
-    String command, Outcome outcome, Optional<Oid> before, Optional<Oid> head, List<String> conflicts)
+    String command, Outcome outcome, Optional<Oid> before, Optional<Oid> head, List<String> conflicts,
+    boolean squash)
     implements GitResult {
+
+  /** A result of a merge that is not a {@code --squash}. */
+  public MergeResult(
+      String command, Outcome outcome, Optional<Oid> before, Optional<Oid> head, List<String> conflicts) {
+    this(command, outcome, before, head, conflicts, false);
+  }
 
   /** How {@code git merge} ended. */
   public enum Outcome {
@@ -40,7 +48,10 @@ public record MergeResult(
     conflicts = List.copyOf(conflicts);
   }
 
-  /** git's summary line for the outcome, after a {@code CONFLICT} line per conflicted path; no diffstat. */
+  /**
+   * git's summary line for the outcome, after a {@code CONFLICT} line per conflicted path and, for a
+   * {@code --squash}, git's {@code Squash commit} line; no diffstat.
+   */
   @Override
   public String output() {
     return switch (outcome) {
@@ -54,7 +65,9 @@ public record MergeResult(
       case STOPPED_BEFORE_COMMIT -> "Automatic merge went well; stopped before committing as requested";
       case CONFLICTS -> conflicts.stream()
           .map(path -> "CONFLICT (content): Merge conflict in " + path + "\n")
-          .collect(Collectors.joining()) + "Automatic merge failed; fix conflicts and then commit the result.";
+          .collect(Collectors.joining())
+          + (squash ? "Squash commit -- not updating HEAD\n" : "")
+          + "Automatic merge failed; fix conflicts and then commit the result.";
       case ABORTED -> "";
     };
   }

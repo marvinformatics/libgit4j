@@ -62,8 +62,12 @@ final class Sequencer {
 
   Outcome start(List<Oid> commits, Options options) {
     Repository repository = git.repo();
-    if (Files.exists(directory) || Files.exists(repository.gitDir().resolve(action.headFile))
-        || repository.state() != RepositoryState.CLEAN) {
+    RepositoryState state = repository.state();
+    boolean singlePickPending = state == RepositoryState.REVERT || state == RepositoryState.CHERRY_PICK
+        || Files.exists(repository.gitDir().resolve(action.headFile));
+    boolean otherOperation = state != RepositoryState.CLEAN
+        && state != RepositoryState.REVERT && state != RepositoryState.CHERRY_PICK;
+    if (Files.exists(directory) || otherOperation || (singlePickPending && !options.noCommit())) {
       throw Git.error(ErrorCode.INVALID, action.errorClass,
           "a cherry-pick or revert is already in progress; resume or abort it");
     }

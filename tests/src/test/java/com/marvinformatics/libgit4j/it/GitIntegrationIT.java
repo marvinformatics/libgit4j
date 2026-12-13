@@ -356,6 +356,14 @@ class GitIntegrationIT {
       assertThat(git(work, "status", "--porcelain")).isEqualTo(" M a.txt");
       git(work, "checkout", "-q", "--", "a.txt");
 
+      MergeResult squashConflict = git.merge().squash().revision("origin/topic").call();
+      assertThat(squashConflict.outcome()).isEqualTo(MergeResult.Outcome.CONFLICTS);
+      assertThat(squashConflict.output()).isEqualTo("CONFLICT (content): Merge conflict in a.txt\n"
+          + "Squash commit -- not updating HEAD\n"
+          + "Automatic merge failed; fix conflicts and then commit the result.");
+      assertThat(work.resolve(".git/MERGE_HEAD")).doesNotExist();
+      git(work, "reset", "-q", "--hard");
+
       MergeResult conflicted = git.merge("origin/topic");
       assertThatThrownBy(() -> git(twin, "merge", "origin/topic")).isInstanceOf(IllegalStateException.class);
 
@@ -529,6 +537,39 @@ class GitIntegrationIT {
     }
   }
 
+  @Test
+  void chainsRevertsAndPicksWithoutCommittingLikeGit() throws IOException {
+    commit(work, "b.txt", "1\n", "c1");
+    commit(work, "c.txt", "2\n", "c2");
+    copyBranchToTwin("main");
+
+    try (Git git = Git.local().open(work)) {
+      git.revert().noCommit().commits("HEAD").call();
+      RevertResult chained = git.revert().noCommit().commits("HEAD~1").call();
+      git(twin, "revert", "-n", "HEAD");
+      git(twin, "revert", "-n", "HEAD~1");
+
+      assertThat(chained.outcome()).isEqualTo(RevertResult.Outcome.REVERTED);
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin)).containsExactly("REVERT_HEAD", "MERGE_MSG");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+          .isEqualTo("D  b.txt\nD  c.txt");
+
+      git(work, "reset", "-q", "--hard");
+      git(twin, "reset", "-q", "--hard");
+      git.cherryPick().noCommit().commits("origin/topic~2").call();
+      CherryPickResult picked = git.cherryPick().noCommit().commits("origin/topic").call();
+      git(twin, "cherry-pick", "-n", "origin/topic~2");
+      git(twin, "cherry-pick", "-n", "origin/topic");
+
+      assertThat(picked.outcome()).isEqualTo(CherryPickResult.Outcome.PICKED);
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+      assertThat(stateFiles(work)).isEqualTo(stateFiles(twin)).containsExactly("MERGE_MSG");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain"))
+          .isEqualTo("A  f1.txt\nA  f3.txt");
+    }
+  }
+
   private static List<String> stateFiles(Path clone) {
     return Stream.of("CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_HEAD", "MERGE_MSG", "sequencer")
         .filter(name -> Files.exists(clone.resolve(".git").resolve(name)))
@@ -613,6 +654,32 @@ class GitIntegrationIT {
       assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain")).isEmpty();
       assertThatThrownBy(() -> git.cherryPick().skip().call())
           .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+    }
+  }
+
+  @Test
+  void dropsACommitTheUpstreamAlreadyHasEvenWhenLaterEditedLikeGitRebase() throws IOException {
+    git(work, "checkout", "-q", "-b", "feature", "origin/main~1");
+    commit(work, "shared.txt", "v1\n", "shared change");
+    commit(work, "own.txt", "own\n", "own change");
+    git(work, "checkout", "-q", "main");
+    git(work, "cherry-pick", "feature~1");
+    commit(work, "shared.txt", "v2\n", "edits the shared line");
+    copyBranchToTwin("main");
+    git(twin, "fetch", "-q", work.toString(), "+refs/heads/feature:refs/heads/feature");
+    git(work, "checkout", "-q", "feature");
+    git(twin, "checkout", "-q", "feature");
+
+    try (Git git = Git.local().open(work)) {
+      RebaseResult rebased = git.rebase("main");
+      git(twin, "rebase", "main");
+
+      assertThat(rebased.outcome()).isEqualTo(RebaseResult.Outcome.REBASED);
+      assertThat(rebased.rewrites()).hasSize(1);
+      assertThat(git(work, HISTORY.split(" "))).isEqualTo(git(twin, HISTORY.split(" ")));
+      assertThat(git(work, "log", "-3", "--format=%s")).isEqualTo("own change\nedits the shared line\nshared change");
+      assertThat(work.resolve("shared.txt")).hasContent("v2");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo(git(twin, "status", "--porcelain")).isEmpty();
     }
   }
 
@@ -768,6 +835,10 @@ class GitIntegrationIT {
       assertThatInvalid(() -> git.mv("renamed.txt", ".git/hooks/escaped.txt"));
       assertThatInvalid(() -> git.mv("sub", "sub/inner"));
       assertThatInvalid(() -> git.mv().paths("x.txt", "moved/x.txt").to("sub").call());
+      assertThatInvalid(() -> git.mv().paths("moved", "moved/x.txt").to("sub").call());
+      assertThatInvalid(() -> git.mv().paths("x.txt", "./x.txt").to("sub").call());
+      assertThat(work.resolve("moved/x.txt")).exists();
+      assertThat(work.resolve("sub/moved")).doesNotExist();
       assertThatThrownBy(() -> git(twin, "mv", "x.txt", "moved/x.txt", "sub"))
           .isInstanceOf(IllegalStateException.class);
       assertThat(work.resolve("x.txt")).hasContent("root x");
