@@ -9,7 +9,7 @@ import static com.marvinformatics.libgit4j.Native.git2;
 public enum Feature {
   THREADS,
   HTTPS,
-  /** Not included in the bundled builds. */
+  /** SSH transport; the bundled builds use libssh2 on every platform. */
   SSH,
   /** Nanosecond file timestamps in the index. */
   NSEC,

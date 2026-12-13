@@ -74,8 +74,9 @@ public final class GitBuilder {
   }
 
   /**
-   * The credentials, retries, logging and {@code allowFileProtocol} of every network command of the
-   * {@link Git} built from here: clone, fetch, pull, push and submodule update. A copy is kept, so
+   * The credentials, SSH key, host key check, retries, logging and {@code allowFileProtocol} of
+   * every network command of the {@link Git} built from here: clone, fetch, pull, push and
+   * submodule update. A copy is kept, so
    * later changes to {@code fetchOptions} do not reach it. Its depth applies to a clone only. Without
    * credentials of its own, it keeps those {@link #withCredentials} gave, in whichever order they are
    * called; {@link #withCredentialHelper()} stays on.

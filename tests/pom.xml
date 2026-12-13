@@ -34,6 +34,16 @@
       <artifactId>assertj-core</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.apache.sshd</groupId>
+      <artifactId>sshd-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcpkix-jdk18on</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -46,6 +56,9 @@
             <GIT_CONFIG_NOSYSTEM>1</GIT_CONFIG_NOSYSTEM>
             <GIT_CONFIG_GLOBAL>${project.build.directory}/global-gitconfig</GIT_CONFIG_GLOBAL>
           </environmentVariables>
+          <excludedEnvironmentVariables>
+            <excludedEnvironmentVariable>SSH_AUTH_SOCK</excludedEnvironmentVariable>
+          </excludedEnvironmentVariables>
         </configuration>
       </plugin>
     </plugins>

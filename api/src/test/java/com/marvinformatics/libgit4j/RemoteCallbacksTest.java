@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Checks which failures {@link RemoteCallbacks#check} reports as {@link ErrorCode#AUTH} after a
  * credentials request it left unanswered, because the caller gave no credentials or the request
- * came from another origin.
+ * came from another origin, and how it reports a TLS certificate the system does not trust.
  */
 class RemoteCallbacksTest {
 
@@ -229,6 +229,43 @@ class RemoteCallbacksTest {
     assertThat(error.getCause())
         .isInstanceOf(GitException.class)
         .hasMessageStartingWith("unexpected authentication failure");
+  }
+
+  @Test
+  void namesTheHostInsteadOfWinHttpsCancelledCheckForAnUntrustedTlsCertificate() {
+    GitException winHttp = untrustedTlsCertificate("user cancelled certificate check");
+    GitException openSsl = untrustedTlsCertificate("certificate verify failed: self-signed certificate");
+
+    assertThat(winHttp.code()).isEqualTo(ErrorCode.CERTIFICATE);
+    assertThat(winHttp)
+        .hasMessageStartingWith("host presented a TLS certificate that the system does not trust")
+        .cause()
+        .hasMessageStartingWith("user cancelled certificate check");
+    assertThat(openSsl.code()).isEqualTo(ErrorCode.CERTIFICATE);
+    assertThat(openSsl).hasMessageStartingWith("certificate verify failed: self-signed certificate");
+  }
+
+  private static GitException untrustedTlsCertificate(String message) {
+    FetchOptions options = new FetchOptions().logLevel(Logger.Level.NONE);
+    return catchThrowableOfType(
+        GitException.class,
+        () ->
+            NetworkOperationRunner.runWithRetriesAndLogging(
+                OPERATION,
+                options,
+                runner -> {
+                  try (Arena arena = Arena.ofConfined()) {
+                    RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, URL);
+                    MemorySegment cert = arena.allocate(git2().git_cert$sizeof());
+                    git2().git_cert$cert_type(cert, git2().GIT_CERT_X509());
+                    assertThat(callbacks.checkCertificate(cert, 0, arena.allocateFrom("host"), MemorySegment.NULL))
+                        .isEqualTo(git2().GIT_PASSTHROUGH());
+                    git2().git_error_set_str(git2().GIT_ERROR_HTTP(), arena.allocateFrom(message));
+                    callbacks.check(git2().GIT_ECERTIFICATE());
+                    return List.of();
+                  }
+                },
+                () -> {}));
   }
 
   private static int userpass() {

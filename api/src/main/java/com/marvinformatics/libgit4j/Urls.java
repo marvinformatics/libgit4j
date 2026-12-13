@@ -136,6 +136,7 @@ final class Urls {
     return switch (scheme) {
       case "http" -> 80;
       case "https" -> 443;
+      case "ssh" -> 22;
       default -> -1;
     };
   }

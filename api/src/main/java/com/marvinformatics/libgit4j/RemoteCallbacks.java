@@ -8,18 +8,24 @@ import com.marvinformatics.libgit4j.CredentialHelper.Credential;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
 
   private static final int UNAUTHORIZED = 401;
   private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
+  private static final String WINHTTP_CERTIFICATE_DETAIL = "user cancelled certificate check";
   private static final List<String> AUTHENTICATION_MESSAGES =
       List.of(
           "too many redirects or authentication replays",
@@ -47,6 +53,14 @@ final class RemoteCallbacks {
   private String refusedUrl;
   private String unansweredUrl;
   private boolean urlHasPassword;
+  private List<SshKey> sshKeys;
+  private List<Path> sshKeysNeedingPassphrase = List.of();
+  private int sshKeyAttempts;
+  private String sshUser;
+  private String sshUnauthenticatedUrl;
+  private String sshUserMismatchUrl;
+  private HostKey untrustedHostKey;
+  private String invalidTlsCertificateHost;
   private boolean connecting;
   private boolean reachedServer;
   private boolean cancelled;
@@ -105,6 +119,28 @@ final class RemoteCallbacks {
         callbacks, git2().git_transport_message_cb$allocate(this::reportSidebandLines, arena));
     git2().git_remote_callbacks$credentials(
         callbacks, git2().git_credential_acquire_cb$allocate(this::acquireCredentialOnce, arena));
+    git2().git_remote_callbacks$certificate_check(
+        callbacks, git2().git_transport_certificate_check_cb$allocate(this::checkCertificate, arena));
+  }
+
+  int checkCertificate(MemorySegment cert, int valid, MemorySegment host, MemorySegment payload) {
+    try {
+      if (git2().git_cert$cert_type(cert.reinterpret(git2().git_cert$sizeof()))
+          != git2().GIT_CERT_HOSTKEY_LIBSSH2()) {
+        invalidTlsCertificateHost = valid == 0 ? Native.readCStringOrNull(host) : null;
+        return git2().GIT_PASSTHROUGH();
+      }
+      HostKey key = HostKey.fromNative(cert, Native.readCStringOrNull(host), valid != 0);
+      boolean trusted = options.hostKeyCheck() == null ? key.knownHost() : options.hostKeyCheck().test(key);
+      if (trusted) {
+        return 0;
+      }
+      untrustedHostKey = key;
+      return git2().GIT_ECERTIFICATE();
+    } catch (Throwable e) {
+      failure = e;
+      return git2().GIT_EUSER();
+    }
   }
 
   void installCheckoutProgress(MemorySegment checkoutOptions) {
@@ -134,12 +170,45 @@ final class RemoteCallbacks {
           false);
     }
     GitException error = Native.lastError(result);
+    if (invalidTlsCertificateHost != null
+        && (error.code() == ErrorCode.GENERIC || error.code() == ErrorCode.CERTIFICATE)) {
+      String detail = error.detail().equals(WINHTTP_CERTIFICATE_DETAIL)
+          ? invalidTlsCertificateHost + " presented a TLS certificate that the system does not trust"
+          : error.detail();
+      throw new GitException(ErrorCode.CERTIFICATE, error.errorClass(), detail, error);
+    }
+    if (untrustedHostKey != null && result == git2().GIT_ECERTIFICATE()) {
+      throw new GitException(
+          ErrorCode.CERTIFICATE,
+          ErrorClass.SSH,
+          untrustedHostKey.host() + " presented the " + untrustedHostKey.type() + " host key "
+              + untrustedHostKey.fingerprint().orElse("without a SHA-256 fingerprint")
+              + (options.hostKeyCheck() == null
+                  ? ", which ~/.ssh/known_hosts does not list for it"
+                  : ", which the host key check rejected"),
+          error);
+    }
+    if (sshUserMismatchUrl != null && result == git2().GIT_EAUTH()) {
+      throw new GitException(
+          ErrorCode.AUTH,
+          ErrorClass.SSH,
+          sshUserMismatchUrl + " names user '" + sshUser + "', but the credentials are for user '"
+              + options.username() + "'; the password was not sent",
+          error);
+    }
+    if (sshUnauthenticatedUrl != null && result == git2().GIT_EAUTH()) {
+      throw new GitException(
+          ErrorCode.AUTH,
+          ErrorClass.SSH,
+          sshUnauthenticatedUrl + sshKeyFailure(),
+          error);
+    }
     boolean authenticationFailed = result == git2().GIT_EAUTH() || isAboutAuthentication(error);
     if (refusedUrl != null && authenticationFailed) {
       String origin = Urls.origin(credentialUrl);
       throw new GitException(
           ErrorCode.AUTH,
-          ErrorClass.HTTP,
+          authErrorClass(refusedUrl),
           refusedUrl + " asked for credentials, which are only sent to "
               + (origin == null ? "the origin of the operation, and it has none" : origin),
           error);
@@ -147,14 +216,14 @@ final class RemoteCallbacks {
     if (rejectedUrl != null && result == git2().GIT_EAUTH()) {
       throw new GitException(
           ErrorCode.AUTH,
-          ErrorClass.HTTP,
+          authErrorClass(rejectedUrl),
           rejectedUrl + " rejected the credentials for user '" + sentUsername + "'",
           error);
     }
     if (unansweredUrl != null && authenticationFailed) {
       throw new GitException(
           ErrorCode.AUTH,
-          ErrorClass.HTTP,
+          authErrorClass(unansweredUrl),
           unansweredUrl
               + (urlHasPassword
                   ? " asked for credentials beyond those in its URL"
@@ -164,6 +233,24 @@ final class RemoteCallbacks {
     throw connecting && !reachedServer && error.errorClass() == ErrorClass.OS ? error.unreachable() : error;
   }
 
+  private String sshKeyFailure() {
+    String needingPassphrase = sshKeysNeedingPassphrase.stream()
+        .map(file -> file + " needs a passphrase")
+        .collect(Collectors.joining(", "));
+    if (sshKeys.isEmpty()) {
+      return needingPassphrase.isEmpty()
+          ? " asked for an SSH key, and there is no ssh-agent, ~/.ssh/id_ed25519 or ~/.ssh/id_ecdsa;"
+              + " set FetchOptions.sshKey"
+          : " asked for an SSH key, and " + needingPassphrase + "; set FetchOptions.sshKey";
+    }
+    String rejected = " accepted none of " + sshKeys + " for user '" + sshUser + "'";
+    return needingPassphrase.isEmpty() ? rejected : rejected + "; " + needingPassphrase + "; set FetchOptions.sshKey";
+  }
+
+  private static ErrorClass authErrorClass(String url) {
+    return Urls.isHttp(url) ? ErrorClass.HTTP : ErrorClass.SSH;
+  }
+
   private static boolean isAboutAuthentication(GitException error) {
     OptionalInt httpStatus = error.httpStatus();
     if (error.errorClass() == ErrorClass.HTTP && httpStatus.isPresent()) {
@@ -171,6 +258,74 @@ final class RemoteCallbacks {
     }
     boolean fromTheTransport = error.errorClass() == ErrorClass.HTTP || error.errorClass() == ErrorClass.NET;
     return fromTheTransport && AUTHENTICATION_MESSAGES.stream().anyMatch(error.detail()::contains);
+  }
+
+  private String sshUser(String challengeUrl, MemorySegment usernameFromUrl) {
+    String fromUrl = Native.readCStringOrNull(usernameFromUrl);
+    if (fromUrl != null) {
+      return fromUrl;
+    }
+    if (credentialsApplyOverSsh(challengeUrl)) {
+      return options.username();
+    }
+    return options.sshUsername() != null ? options.sshUsername() : System.getProperty("user.name");
+  }
+
+  private boolean credentialsApplyOverSsh(String challengeUrl) {
+    return options.username() != null && options.sshKey() == null && Urls.sameOrigin(credentialUrl, challengeUrl);
+  }
+
+  private int nextSshKey(MemorySegment credentialOut, String challengeUrl, String user) {
+    if (sshKeys == null) {
+      DefaultSshKeys defaults =
+          options.sshKey() != null
+              ? new DefaultSshKeys(List.of(options.sshKey()), List.of())
+              : defaultSshKeys(
+                  System.getProperty("os.name"),
+                  System.getenv(),
+                  Libgit4j.homeSearchPath().stream().filter(Files::isDirectory).findFirst(),
+                  Files::isRegularFile,
+                  SshKey::isEncryptedFile);
+      sshKeys = defaults.keys();
+      sshKeysNeedingPassphrase = defaults.needingPassphrase();
+    }
+    sshUser = user;
+    if (sshKeyAttempts >= sshKeys.size()) {
+      sshUnauthenticatedUrl = Urls.redact(challengeUrl);
+      return git2().GIT_EAUTH();
+    }
+    SshKey key = sshKeys.get(sshKeyAttempts++);
+    runner.logCredentialsSent(Urls.redact(challengeUrl) + " (" + key + ")", user, sshKeyAttempts);
+    return key.newCredential(arena, credentialOut, user);
+  }
+
+  record DefaultSshKeys(List<SshKey> keys, List<Path> needingPassphrase) {}
+
+  static DefaultSshKeys defaultSshKeys(
+      String osName,
+      Map<String, String> env,
+      Optional<Path> home,
+      Predicate<Path> isFile,
+      Predicate<Path> isEncrypted) {
+    List<SshKey> keys = new ArrayList<>();
+    List<Path> needingPassphrase = new ArrayList<>();
+    if (env.containsKey("SSH_AUTH_SOCK") || osName.startsWith("Windows")) {
+      keys.add(SshKey.fromAgent());
+    }
+    home.ifPresent(directory -> {
+      for (String file : List.of("id_ed25519", "id_ecdsa")) {
+        Path key = directory.resolve(".ssh").resolve(file);
+        if (!isFile.test(key)) {
+          continue;
+        }
+        if (isEncrypted.test(key)) {
+          needingPassphrase.add(key);
+        } else {
+          keys.add(SshKey.fromFile(key));
+        }
+      }
+    });
+    return new DefaultSshKeys(List.copyOf(keys), List.copyOf(needingPassphrase));
   }
 
   private int cancelIfInterrupted() {
@@ -269,7 +424,23 @@ final class RemoteCallbacks {
         return git2().GIT_EUSER();
       }
       String challengeUrl = Native.readCStringOrNull(url);
+      if (allowedCredentialTypes == git2().GIT_CREDENTIAL_USERNAME()) {
+        return git2().git_credential_username_new(
+            credentialOut, arena.allocateFrom(sshUser(challengeUrl, usernameFromUrl)));
+      }
       boolean userPassword = (allowedCredentialTypes & git2().GIT_CREDENTIAL_USERPASS_PLAINTEXT()) != 0;
+      int sshKeyTypes = git2().GIT_CREDENTIAL_SSH_KEY() | git2().GIT_CREDENTIAL_SSH_MEMORY();
+      boolean passwordInstead = userPassword && credentialsApplyOverSsh(challengeUrl);
+      if ((allowedCredentialTypes & sshKeyTypes) != 0 && !passwordInstead) {
+        return nextSshKey(credentialOut, challengeUrl, sshUser(challengeUrl, usernameFromUrl));
+      }
+      String userFromUrl = Native.readCStringOrNull(usernameFromUrl);
+      if (passwordInstead && !Urls.isHttp(challengeUrl) && userFromUrl != null
+          && !userFromUrl.equals(options.username())) {
+        sshUserMismatchUrl = Urls.redact(challengeUrl);
+        sshUser = userFromUrl;
+        return git2().GIT_EAUTH();
+      }
       if (options.username() == null) {
         Credential fromHelper = userPassword ? helperCredential(challengeUrl, usernameFromUrl) : null;
         if (cancelIfInterrupted() != 0) {

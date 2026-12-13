@@ -34,6 +34,8 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 | Clone bare | `.setBare(true)` | `new CloneBuilder().bare(true)` |
 | Clone SHA-256 | not supported | nothing to set; detected from the server |
 | Credentials | `.setCredentialsProvider(new UsernamePasswordCredentialsProvider(user, password))` | `new FetchOptions().credentials(user, password)` |
+| SSH key | `.setTransportConfigCallback(...)` with an `SshSessionFactory` | `new FetchOptions().sshKey(SshKey.fromFile(path).passphrase(p))`; by default the ssh-agent, `~/.ssh/id_ed25519` and `~/.ssh/id_ecdsa` |
+| SSH host key check | `ServerKeyDatabase` of the `SshSessionFactory` | `new FetchOptions().hostKeyCheck(hostKey -> ...)`; by default `~/.ssh/known_hosts` |
 | Progress | `.setProgressMonitor(monitor)` | `new FetchOptions().logger(logger)` |
 | Timeouts | `.setTimeout(seconds)` per command | `Libgit4j.setServerConnectTimeout(...)`, `Libgit4j.setServerTimeout(...)`, process-wide |
 | Retries | none | `new FetchOptions().retryer(new Retryer.Default(...))` |
@@ -170,6 +172,12 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
   merges only when `pull.rebase=false` or `pull.ff=false` is set, and fails
   otherwise, as git does; JGit merges. `pull.rebase=true` fails with
   `NOT_SUPPORTED`; rebase with `Repository.rebase` instead.
+- **SSH is libssh2.** Unlike JGit's SSH transports, libgit4j reads no
+  `~/.ssh/config`, so host aliases, `ProxyJump` and
+  `IdentityFile` do not apply; FIDO (`sk-`) keys are not supported. Host keys
+  are checked against `~/.ssh/known_hosts` only, and a server that signs only
+  with SHA-1 `ssh-rsa` is refused. See
+  [SSH]({{ site.baseurl }}{% link planned-api.md %}#ssh).
 - **Renaming some remotes.** libgit2 fails halfway through renaming a remote
   that has its default fetch refspec and others, and writes the remote's
   config values unescaped, breaking `.git/config` when one holds a backslash,
@@ -193,14 +201,6 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
   Java and needs none.
 - **One `Repository` per thread.** Do not share a `Repository` between
   threads.
-
-## Not supported yet
-
-The JGit tasks below have no libgit4j API yet; each is planned:
-
-- SSH keys and credentials through the API. `ssh://` and scp-style URLs go
-  through libssh2, which reads neither `~/.ssh/config` nor the system `ssh`'s
-  keys, so they fail authentication until that API lands
 
 ## Not supported
 
