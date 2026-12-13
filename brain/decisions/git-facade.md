@@ -228,6 +228,12 @@ sources:
     restoring them on failure;
   - `Diff.patchId()` never returns null, an empty diff included.
 
+  [#177](https://github.com/marvinformatics/libgit4j/pull/177), merged
+  as 931d334: a credential helper call is killed only when it is
+  abandoned, as the git CLI does, with tests. On Windows, a process that
+  Git for Windows' shell starts in the background escapes an abandoned
+  call.
+
   PR 2, [#141](https://github.com/marvinformatics/libgit4j/pull/141),
   merged as b496b8a: log, show, diff, tag, branch, checkout, restore and
   reset, with builder flags and INVALID refusals. The manager renamed the

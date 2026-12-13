@@ -16,6 +16,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/140
   - https://github.com/marvinformatics/libgit4j/pull/148
   - docs/architecture.md
+  - https://github.com/marvinformatics/libgit4j/pull/180
 ---
 
 # CI and caching
@@ -51,36 +52,45 @@ labels say `arm64`.
 
 ## Caches (`.github/actions/setup-build`)
 
-- Four caches: the JDK, the Maven wrapper, the Maven repository and
-  jextract. Keys are computed once per job.
-- No warm-up jobs (#125, the owner's "Yes, same runner (Recommended)";
-  see [full suite on main](../decisions/full-suite-on-main.md)). Each job's
-  first step, `setup-build`, restores the caches and, on a miss, fills them
-  by fetching only what is missing; the job then builds offline (`-o`).
-  Only that cache-fill step talks to Maven Central and GitHub Packages.
-  Maven retries an HTTP request 10 times, about 4.6 minutes (#140),
-  because resolver 2.0.23's default of 3 retries, about 30 s, was
-  shorter than Central's 429 window. Central has still throttled a fill
-  step past that (#110); the owner chose the shared cache below and no
-  mirror ([Maven Central cache](../decisions/maven-central-cache.md)).
+- Three caches: the JDK, the Maven repository with the wrapper's
+  Maven distribution, and jextract.
+- No warm-up job on a hit (#125, the owner's "Yes, same runner
+  (Recommended)"; see
+  [full suite on main](../decisions/full-suite-on-main.md)). The
+  `libgit4j-libgit2 version` job, which every Maven job already waits
+  for, looks the Maven cache key up (#180). On a hit nothing waits:
+  every job's `setup-build` restores the exact key and builds offline
+  (`-o`). On a miss one Linux `fill the Maven cache` job downloads and
+  saves, and every other Maven job waits for it. Only the fill (and
+  `module: deploy`'s `deploy:help`) talks to Maven Central and GitHub
+  Packages; any other job fails if the key is missing or if `mvnw`
+  would download Maven. Maven retries an HTTP request 10 times, about
+  4.6 minutes (#140), because resolver 2.0.23's default of 3 retries,
+  about 30 s, was shorter than Central's 429 window. Central has still
+  throttled a fill step past that (#110); the owner chose the shared
+  cache below and no mirror
+  ([Maven Central cache](../decisions/maven-central-cache.md)).
 - One cross-OS Maven repository cache (#148), keyed on every `pom.xml`,
   the `.mvn` config (`maven.config`, `settings.xml`, the wrapper
-  properties) and the `setup-build` action, kept in the workspace's
-  `.m2-repository` and saved with `enableCrossOsArchive`. Every job that
-  runs `setup-build` restores it; an api job that misses fills it, and
-  the first api job to finish filling it saves it, on pull requests and
-  `main` pushes only. libgit2 jobs, `libgit2-snapshot`, `publish.yml`
-  (#158) and a job holding an unpublished libgit4j-libgit2 never save
-  it. No job waits for another
+  properties), `mvnw`, `mvnw.cmd` and the `setup-build` action, kept in
+  the workspace's `.m2-repository` and saved with
+  `enableCrossOsArchive`. The same entry holds the wrapper's Maven
+  distribution in `.m2-wrapper`, unpacked under both the `mvnw` and the
+  `mvnw.cmd` directory names (#180). Only the fill job saves it, on
+  pull requests and `main` alike, without the project's own unpublished
+  artifacts or jextract
   ([Maven Central cache](../decisions/maven-central-cache.md)).
+- A Release run by hand fills the cache for itself and saves nothing,
+  so an old tag's key never lands on `main` (#180).
 - jextract has its own per-OS cache, restored by the libgit2 jobs and,
   while libgit4j-libgit2 is unpublished, by the api rows too (manager's
   decision); a job that misses it saves it, on pull requests and `main`
-  pushes only. The JDK and wrapper are saved only on `main`.
-- One `prune-caches` job in `main.yml` deletes the superseded Maven
-  repository keys on `main`; it is the only job in `main.yml` with
-  `actions: write`. This keeps the repository under GitHub's 10 GB cache
-  quota.
+  pushes only. The JDK is saved only on `main`.
+- One `prune-caches` job in `main.yml` deletes a superseded Maven
+  repository key on `main` a day after the newer key was created, so a
+  run that looked up the old key can still restore it (#180); it is the
+  only job in `main.yml` with `actions: write`. This keeps the
+  repository under GitHub's 10 GB cache quota.
 
 ## Tests in parallel
 

@@ -14,6 +14,8 @@ sources:
   - owner dialog 2026-12-13 "Renumber to rc.1-4"
   - owner dialog 2026-12-13 "If no tasks left, merge 178"
   - owner 2026-12-13 "156 before 178"
+  - owner 2026-12-13 "Why number of snapshots not going down?"
+  - owner dialog 2026-12-13 "Delete after v0.3.0 (Recommended)"
 ---
 
 # Snapshots to GitHub Packages only until 0.3.0's examples are done
@@ -52,6 +54,16 @@ sources:
   0.3.0 still waits: "If no tasks left, merge 178". The tasks left then:
   the Windows SSH cleanup, the one-fill-job caching, #177, #172 and #176
   (manager's list). Then, also on 2026-12-13: "156 before 178".
+- **Afterwards, the snapshots go** (owner, 2026-12-13). After "Why
+  number of snapshots not going down?", asked whether the snapshots
+  nothing will use after 0.3.0 should be deleted: "Delete after v0.3.0
+  (Recommended)". Once `v0.3.0` is published and `main` no longer
+  depends on any snapshot, an agent deletes libgit4j-libgit2
+  `2.0.0-rc.1-4-SNAPSHOT`, `2.0.0-rc.1-5-SNAPSHOT`,
+  `2.0.0-rc.1-7-SNAPSHOT` and `2.0.0-rc.1-8-SNAPSHOT`, and libgit4j-api
+  and libgit4j-lfs `0.3.0-SNAPSHOT`, from GitHub Packages. Releases
+  (libgit4j-libgit2 `2.0.0-rc.1-1` to `2.0.0-rc.1-4`, libgit4j 0.1.0,
+  0.2.0 and 0.3.0) stay. Deleting is permanent.
 - **The release is renumbered to `2.0.0-rc.1-4`** (owner, 2026-12-13).
   Central has rc.1-1 to rc.1-3; builds 4 to 8 were snapshots only, one
   per change to the `libgit2/` packaging. Asked which version the

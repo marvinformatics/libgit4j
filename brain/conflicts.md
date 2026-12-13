@@ -259,9 +259,31 @@ from then on. This also matches AGENTS.md: `main` is never force-pushed. See
 "run wild" was for that session only and has ended. Implementation comments
 must not rise. See [Javadoc and the comment ratio](decisions/javadoc-and-comment-ratio.md).
 
+### No timeout bumps, then a 1 s sleep in the Windows SSH test cleanup
+
+- AGENTS.md (Code style): "No retries, `@Disabled` or timeout bumps for
+  flaky tests; fix the mechanism."
+- Dialog, 2026-12-13, asked whether a bounded wait in
+  `SshGitServer.close()` fits that rule: "Investigate further first".
+- Dialog, 2026-12-13, after file tracing proved the Windows kernel
+  closes a dead git process's handle on `repo.git` 47 to 77 ms after
+  it exits: "Screw windows. Raise an issue, but leave as is". Asked
+  what happens when that known failure is the only red row, with the
+  rule quoted: "Can we just thread sleep 1 s?"
+
+**Resolution (owner, 2026-12-13):** a narrow exception, in test code
+only. `SshGitServer.close()` sleeps a fixed 1 s, only on Windows and
+only when the server started a git process
+([#173](https://github.com/marvinformatics/libgit4j/pull/173)), and
+[#182](https://github.com/marvinformatics/libgit4j/issues/182) records
+the cause. It replaces "Investigate further first". The rule stands
+otherwise; #173 names this as its second exception in AGENTS.md (Code
+style), after runner capacity.
+
 ## Changed, but not conflicts
 
 These extend or adjust an earlier order without contradicting it.
+
 
 - **No job waits on a cache miss, then one fill job on a miss.** Dialog,
   2026-12-13, Q4: "One cross-OS cache (Recommended)" ("On a miss each row

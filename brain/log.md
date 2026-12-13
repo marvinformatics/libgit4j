@@ -1531,3 +1531,70 @@ Append-only. One entry per ingest, newest last.
   [conflicts.md](conflicts.md) and the master plan follow.
 - Manager: #159 merged as 73e2475; the stash test compares with the CLI
   on SHA-1 only. The stash row follows.
+- Brain PR #179 merged as 16b96d4. Its review's should-fix:
+  [Maven Central cache](decisions/maven-central-cache.md) credits the
+  fill job to Q6 and "pull requests and `main` alike" to Q1.
+- Owner: "Why number of snapshots not going down?" Owner dialog, asked
+  whether to delete the snapshots nothing will use after 0.3.0: "Delete
+  after v0.3.0 (Recommended)". After `v0.3.0` is published and `main`
+  no longer depends on any snapshot, an agent deletes six snapshot
+  versions from GitHub Packages: libgit4j-libgit2
+  `2.0.0-rc.1-4-SNAPSHOT`, `2.0.0-rc.1-5-SNAPSHOT`,
+  `2.0.0-rc.1-7-SNAPSHOT` and `2.0.0-rc.1-8-SNAPSHOT`, and libgit4j-api
+  and libgit4j-lfs `0.3.0-SNAPSHOT`. Releases stay, including the
+  `2.0.0-rc.1-4` release; deleting is permanent.
+  [Snapshot phase](decisions/snapshot-phase.md) and the master plan's
+  release order follow.
+- Manager: agent C's #180 (in review) implements one fill job on a
+  miss. The version job looks up the key; on a miss one Linux job
+  fills and saves the Maven cache while every other Maven job waits,
+  then restores the exact key and never downloads; on a hit the fill
+  is skipped and nothing waits. The Maven wrapper distribution is
+  cached in the same entry under one cross-OS key. On #180 and the
+  closed proof draft #181, only the fill job downloaded on a miss, and
+  no job downloaded on a hit. The heavy-caching row follows.
+- Manager: #172 merged as 74c4494 (a bump workflow for Alpine's apk
+  packages) and #176 as 1f7ca72 (Dependabot grouping, and one libgit2
+  release PR at a time).
+  [libgit2 versioning](decisions/libgit2-versioning.md) and the master
+  plan's release order follow.
+- Manager: #177 merged as 931d334. A credential helper call is killed
+  only when it is abandoned, as the git CLI does, with tests; on
+  Windows, a process that Git for Windows' shell starts in the
+  background escapes an abandoned call.
+  [Git facade](decisions/git-facade.md) and the facade row follow.
+- Owner dialogs on the Windows SSH test cleanup. File tracing proved
+  the cause: the test server's own git process exits normally (code
+  0), Java is told, and the Windows kernel closes that dead process's
+  handle on `repo.git` 47 to 77 ms later, with no other holder and no
+  signal to Java. Answer: "Screw windows. Raise an issue, but leave as
+  is". Then, asked what happens when that failure is the only red row:
+  "Can we just thread sleep 1 s?" A GitHub issue records the lock and
+  its cause; `SshGitServer.close()` sleeps a fixed 1 s on Windows after
+  its git processes exit (only on Windows, the manager's reading), the
+  owner's own exception to "no timeout bumps, fix the mechanism", in
+  test code only. Agent A does it in #173. [conflicts.md](conflicts.md)
+  under changed orders and the Windows row follow.
+- Manager: the Windows lock issue is #182. #173 sleeps 1 s only on
+  Windows and only when the server started a git process. The Windows
+  row and [conflicts.md](conflicts.md) link both. This supersedes the
+  earlier "Investigate further first" entry and its "No bounded wait
+  yet": the investigation is done, and the 1 s sleep is the bounded
+  wait.
+- Manager: #180 merged as 7ecaee5. On a hit nothing waits; on a miss
+  one Linux fill job downloads and saves; the wrapper's distribution
+  shares the same cross-OS cache entry; prune keeps a superseded key
+  for a day; a manual Release run fills for itself and saves nothing.
+  [CI and caching](concepts/ci-and-caching.md),
+  [Maven Central cache](decisions/maven-central-cache.md) and the
+  heavy-caching row (done) follow.
+- Manager: #156 dropped its `save: 'false'` on the docs job when it
+  merged main (head ae65a7a), since #180 removed that input. The
+  release order follows.
+- #183's review: the snapshots to delete are spelled out in full
+  (`2.0.0-rc.1-4-SNAPSHOT` and so on), and the `2.0.0-rc.1-4` release
+  stays. The Windows row states the traced cause only, and the 1 s
+  sleep moves to [conflicts.md](conflicts.md)'s Resolved section.
+- Manager: #173 (head ef36e01) names the 1 s Windows-only grace in the
+  SSH test server's `close()` (#182) as the no-timeout-bumps rule's
+  second exception in AGENTS.md. [conflicts.md](conflicts.md) follows.

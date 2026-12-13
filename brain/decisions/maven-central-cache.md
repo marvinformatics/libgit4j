@@ -15,6 +15,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/148
   - owner dialog 2026-12-13 "One fill job, only on a miss (Recommended)"
   - owner 2026-12-13 "Make sure to cache mvnw download too"
+  - https://github.com/marvinformatics/libgit4j/pull/180
 ---
 
 # One cross-OS Maven repository cache keyed on the pom.xml hash, no Central mirror
@@ -107,13 +108,22 @@ it, then build offline."
 - **On a miss, one fill job** (Q6, the owner's, replacing Q4's miss
   case): a quick check first sees whether the cache key exists; on a
   miss, one Linux job downloads and saves, and the other rows wait for
-  it, then build offline. Agent C implements it.
+  it, then build offline. Done in
+  [#180](https://github.com/marvinformatics/libgit4j/pull/180), merged
+  as 7ecaee5, agent C.
 - **The wrapper too** (owner, "Make sure to cache mvnw download too"):
   in that design the Maven wrapper's distribution download is cached
   and filled the same way as the Maven repository, so no row downloads
-  it on a hit (manager's reading).
+  it on a hit (manager's reading). #180 keeps it in the same cross-OS
+  cache entry as the Maven repository.
+- **Pruning waits a day:** a superseded key is deleted on `main` a day
+  after the newer key was created, so a run that looked up the old key
+  before a pom change merged can still restore it (#180).
+- **A manual Release run** fills the cache for itself and saves
+  nothing, so an old tag's key never lands on `main` (#180).
 - **The fill job saves it on a miss**, on pull requests and `main`
-  alike (Q6). This replaces AGENTS.md's "Only `main` saves caches"; Q1
+  alike (Q6 for the fill job; Q1 for pull requests and `main` alike).
+  This replaces AGENTS.md's "Only `main` saves caches"; Q1
   named that rule, so it is the owner's informed change. GitHub scopes a
   cache saved from a PR to that PR, so other PRs see only `main`'s.
 - **Cross-OS constraints:** the cache is saved and restored with
