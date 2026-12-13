@@ -36,10 +36,12 @@ sources:
   `libgit2-build-bump.yml` opens the PR that bumps it.
 - One batch of `libgit2/` updates produces exactly one PR (the
   manager's reading of the 2026-12-13 order): Dependabot groups the
-  libgit2 image bumps, and `libgit2-build-bump.yml` is to never open a
-  second release PR or claim a build number already in use, planned in
-  [#176](https://github.com/marvinformatics/libgit4j/pull/176), not yet
-  on `main`. The eight
+  libgit2 image bumps, and `libgit2-build-bump.yml` never opens a second
+  release PR or claims a build number already in use
+  ([#176](https://github.com/marvinformatics/libgit4j/pull/176), merged
+  as 1f7ca72). Alpine's apk packages get their own bump workflow
+  ([#172](https://github.com/marvinformatics/libgit4j/pull/172), merged
+  as 74c4494). The eight
   duplicates of 2026-12-13 (#160 to #162, #164, #167 to #170) were
   closed in favour of one combined images PR at `8-SNAPSHOT`,
   [#175](https://github.com/marvinformatics/libgit4j/pull/175), merged as

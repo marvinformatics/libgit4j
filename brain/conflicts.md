@@ -263,6 +263,22 @@ must not rise. See [Javadoc and the comment ratio](decisions/javadoc-and-comment
 
 These extend or adjust an earlier order without contradicting it.
 
+- **No timeout bumps, then a 1 s sleep in the Windows SSH test
+  cleanup.** AGENTS.md (Code style): "No retries, `@Disabled` or
+  timeout bumps for flaky tests; fix the mechanism." Dialog, 2026-12-13,
+  after file tracing proved the Windows kernel closes a dead git
+  process's handle on `repo.git` 47 to 77 ms after it exits: "Screw
+  windows. Raise an issue, but leave as is". Asked what happens when
+  that known failure is the only red row, with the rule quoted: "Can we
+  just thread sleep 1 s?" The owner's own exception, in test code only:
+  `SshGitServer.close()` sleeps a fixed 1 s, only on Windows and only
+  when the server started a git process
+  ([#173](https://github.com/marvinformatics/libgit4j/pull/173)), and
+  [#182](https://github.com/marvinformatics/libgit4j/issues/182) records
+  the cause. It replaces the earlier answer to the same question,
+  "Investigate further first", under which no bounded wait was added.
+  The rule stands otherwise.
+
 - **No job waits on a cache miss, then one fill job on a miss.** Dialog,
   2026-12-13, Q4: "One cross-OS cache (Recommended)" ("On a miss each row
   fills itself, and the first to finish saves; no job waits for
