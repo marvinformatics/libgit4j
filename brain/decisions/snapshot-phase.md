@@ -59,9 +59,11 @@ sources:
   nothing will use after 0.3.0 should be deleted: "Delete after v0.3.0
   (Recommended)". Once `v0.3.0` is published and `main` no longer
   depends on any snapshot, an agent deletes libgit4j-libgit2
-  `2.0.0-rc.1-4`, `-5`, `-7` and `-8-SNAPSHOT`, and libgit4j-api and
-  libgit4j-lfs `0.3.0-SNAPSHOT`, from GitHub Packages. Releases
-  (rc.1-1 to rc.1-3, 0.1.0, 0.2.0) stay. Deleting is permanent.
+  `2.0.0-rc.1-4-SNAPSHOT`, `2.0.0-rc.1-5-SNAPSHOT`,
+  `2.0.0-rc.1-7-SNAPSHOT` and `2.0.0-rc.1-8-SNAPSHOT`, and libgit4j-api
+  and libgit4j-lfs `0.3.0-SNAPSHOT`, from GitHub Packages. Releases
+  (libgit4j-libgit2 `2.0.0-rc.1-1` to `2.0.0-rc.1-4`, libgit4j 0.1.0,
+  0.2.0 and 0.3.0) stay. Deleting is permanent.
 - **The release is renumbered to `2.0.0-rc.1-4`** (owner, 2026-12-13).
   Central has rc.1-1 to rc.1-3; builds 4 to 8 were snapshots only, one
   per change to the `libgit2/` packaging. Asked which version the

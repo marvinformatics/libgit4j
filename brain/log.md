@@ -1538,9 +1538,11 @@ Append-only. One entry per ingest, newest last.
   whether to delete the snapshots nothing will use after 0.3.0: "Delete
   after v0.3.0 (Recommended)". After `v0.3.0` is published and `main`
   no longer depends on any snapshot, an agent deletes six snapshot
-  versions from GitHub Packages: libgit4j-libgit2 `2.0.0-rc.1-4`, `-5`,
-  `-7` and `-8-SNAPSHOT`, and libgit4j-api and libgit4j-lfs
-  `0.3.0-SNAPSHOT`. Releases stay; deleting is permanent.
+  versions from GitHub Packages: libgit4j-libgit2
+  `2.0.0-rc.1-4-SNAPSHOT`, `2.0.0-rc.1-5-SNAPSHOT`,
+  `2.0.0-rc.1-7-SNAPSHOT` and `2.0.0-rc.1-8-SNAPSHOT`, and libgit4j-api
+  and libgit4j-lfs `0.3.0-SNAPSHOT`. Releases stay, including the
+  `2.0.0-rc.1-4` release; deleting is permanent.
   [Snapshot phase](decisions/snapshot-phase.md) and the master plan's
   release order follow.
 - Manager: agent C's #180 (in review) implements one fill job on a
@@ -1589,3 +1591,7 @@ Append-only. One entry per ingest, newest last.
 - Manager: #156 dropped its `save: 'false'` on the docs job when it
   merged main (head ae65a7a), since #180 removed that input. The
   release order follows.
+- #183's review: the snapshots to delete are spelled out in full
+  (`2.0.0-rc.1-4-SNAPSHOT` and so on), and the `2.0.0-rc.1-4` release
+  stays. The Windows row states the traced cause only, and the 1 s
+  sleep moves to [conflicts.md](conflicts.md)'s Resolved section.
