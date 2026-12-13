@@ -193,8 +193,9 @@ fetched from Central. Maven 4 hides transfers when it detects CI, so the
 fill runs with `--force-interactive`, the only switch that brings them back.
 
 The fill job saves the cache on any event, as the run's other jobs need it,
-except a Release run by hand, whose old tag's repository would become the
-nearest one other fills restore.
+except a run by hand (workflow_dispatch), which saves nothing: a Release
+run by hand would otherwise make its old tag's repository the nearest one
+other fills restore.
 GitHub scopes a pull request's caches to that pull request, so its later
 runs reuse what it saved, while other pull requests see only `main`'s. The
 JDK stays per runner and is saved only on `main`, by any job whose key
