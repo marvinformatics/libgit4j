@@ -1,9 +1,9 @@
 name: Set up the build
-description: Set up the JDK and the Maven wrapper and dependency caches, fetching only what the saved caches lack, so the build itself runs offline
+description: Set up the JDK, the Maven wrapper, the Maven repository and jextract caches, fetching only what the saved caches lack, so the build itself runs offline
 
 inputs:
   platform:
-    description: The cache family, one per runner layout whose cached paths differ
+    description: The Maven wrapper cache family, one per runner layout whose wrapper path differs
     required: true
   module:
     description: "api: the api and tests build; libgit2: the libgit2 module's -Plibgit2 build"
@@ -14,9 +14,12 @@ inputs:
   jdk:
     description: The setup-java distribution
     default: temurin
-  save:
-    description: "Save the wrapper and dependency caches when this is a push to main; set on one job per cache family, so jobs never race to save one key"
+  jextract:
+    description: Restore this runner's jextract too, which the libgit2 module's builds need; always on for module libgit2
     default: 'false'
+  save:
+    description: Save the Maven repository when this job filled it, on a pull request or a push to main; off for a job whose repository holds an unpublished libgit4j-libgit2
+    default: 'true'
 
 runs:
   using: composite
@@ -28,21 +31,42 @@ runs:
         JDK: ${{ inputs.jdk }}
         JDK_DIRECTORY: ${{ runner.tool_cache }}/Java_${{ inputs.jdk == 'microsoft' && 'Microsoft' || 'Temurin-Hotspot' }}_jdk
         WRAPPER_KEY: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
-        DEPS_PREFIX: maven-deps-${{ inputs.module }}-${{ inputs.platform }}-
-        DEPS_HASH: ${{ hashFiles('**/pom.xml', '.mvn/maven.config', '.mvn/settings.xml', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
         ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        SAVE: ${{ inputs.save }}
+        JEXTRACT: ${{ inputs.jextract == 'true' || inputs.module == 'libgit2' }}
+        SAVING_EVENT: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+        SAVE: ${{ inputs.save == 'true' && inputs.module == 'api' }}
       run: |
         jdk_version="$(tr -d '\r\n' < .java-version)"
+        jextract_version="$(.github/scripts/pom-property.sh jextract.version libgit2/pom.xml)"
+        jextract_build="$(.github/scripts/pom-property.sh jextract.build libgit2/pom.xml)"
         {
           echo "jdk-directory=${JDK_DIRECTORY}"
           echo "jdk-key=jdk-${JDK}-${jdk_version}-${RUNNER_OS}-${RUNNER_ARCH}"
           echo "wrapper-key=${WRAPPER_KEY}"
-          echo "deps-prefix=${DEPS_PREFIX}"
-          echo "deps-key=${DEPS_PREFIX}${DEPS_HASH}"
+          echo "repository-prefix=maven-repository-"
+          echo "repository-key=$(.github/scripts/maven-repository-key.sh)"
+          echo "jextract-key=jextract-${jextract_version}+${jextract_build}-${RUNNER_OS}-${RUNNER_ARCH}"
+          echo "jextract=${JEXTRACT}"
           echo "on-main=${ON_MAIN}"
-          echo "save=$([[ "${ON_MAIN}" == true && "${SAVE}" == true ]] && echo true || echo false)"
+          echo "saving-event=${SAVING_EVENT}"
+          echo "save=$([[ "${SAVE}" == true && "${SAVING_EVENT}" == true ]] && echo true || echo false)"
         } >> "${GITHUB_OUTPUT}"
+
+    - name: Keep the Maven repository in the workspace, at the same relative path on every OS, so one cache serves them all
+      shell: bash
+      run: |
+        repository="$(pwd)/.m2-repository"
+        link="${HOME}/.m2/repository"
+        if [[ -e "${link}" || -L "${link}" ]]; then
+          echo "::error::${link} already exists; the Maven repository must live in ${repository}"
+          exit 1
+        fi
+        mkdir -p "${repository}" "${HOME}/.m2"
+        if [[ "${RUNNER_OS}" == Windows ]]; then
+          cmd //c mklink //J "$(cygpath -w "${link}")" "$(cygpath -w "${repository}")"
+        else
+          ln -s "${repository}" "${link}"
+        fi
 
     - name: Restore the JDK
       id: jdk
@@ -76,69 +100,97 @@ runs:
       run: ${{ inputs.mvnw }} -B --version
 
     - name: Save the Maven wrapper distribution
-      if: steps.keys.outputs.save == 'true' && steps.wrapper.outputs.cache-hit != 'true'
+      if: steps.keys.outputs.on-main == 'true' && steps.wrapper.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/wrapper
         key: ${{ steps.keys.outputs.wrapper-key }}
 
-    - name: Restore the Maven dependencies, or the nearest saved ones so only what changed since comes from Maven Central
-      id: deps
+    - name: Restore the Maven repository every OS shares, or the nearest saved one so only what changed since comes from Maven Central
+      id: repository
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.m2/repository
-        key: ${{ steps.keys.outputs.deps-key }}
-        restore-keys: ${{ steps.keys.outputs.deps-prefix }}
+        path: .m2-repository
+        key: ${{ steps.keys.outputs.repository-key }}
+        restore-keys: ${{ steps.keys.outputs.repository-prefix }}
+        enableCrossOsArchive: true
 
     - name: Download every dependency and plugin the api test, snapshot and release builds use
-      if: inputs.module == 'api' && steps.deps.outputs.cache-hit != 'true'
+      if: inputs.module == 'api' && steps.repository.outputs.cache-hit != 'true'
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
-        PLATFORM: ${{ inputs.platform }}
         GITHUB_TOKEN: ${{ github.token }}
+        MAVEN_ARGS: --force-interactive
       run: |
-        "${MVNW}" -B -ntp -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -B -ntp -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        case "${PLATFORM}" in
-          linux) jextract_profiles=("linux-x86_64,!linux-aarch64" "linux-aarch64,!linux-x86_64") ;;
-          macos) jextract_profiles=("macos-x86_64,!macos-aarch64" "macos-aarch64,!macos-x86_64") ;;
-          windows-*) jextract_profiles=(windows) ;;
-          *) echo "::error::no jextract profiles for cache platform ${PLATFORM}"; exit 1 ;;
-        esac
-        for profiles in "${jextract_profiles[@]}"; do
-          "${MVNW}" -B -ntp "-Plibgit2,${profiles}" -pl libgit2 initialize
-        done
-        "${MVNW}" -B -ntp clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
+        "${MVNW}" -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
           -Dit.test=FirstLibgit2CallIT -Dfailsafe.failIfNoSpecifiedTests=false
 
-    - name: Download every dependency, plugin and the jextract the libgit2 jobs use
-      if: inputs.module == 'libgit2' && steps.deps.outputs.cache-hit != 'true'
+    - name: Leave libgit4j's own artifacts out of the saved repository, except a published libgit4j-libgit2
+      if: steps.keys.outputs.save == 'true' && steps.repository.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        project="${HOME}/.m2/repository/com/marvinformatics/libgit4j"
+        find "${project}" -path "${project}/libgit4j-libgit2" -prune -o -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
+
+    - name: Check whether another job saved the Maven repository first
+      if: steps.keys.outputs.save == 'true' && steps.repository.outputs.cache-hit != 'true'
+      id: saved
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .m2-repository
+        key: ${{ steps.keys.outputs.repository-key }}
+        enableCrossOsArchive: true
+        lookup-only: true
+
+    - name: Leave the Maven repository to the job that saved it first
+      if: steps.saved.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        REPOSITORY_KEY: ${{ steps.keys.outputs.repository-key }}
+      run: echo "::notice::Another job saved ${REPOSITORY_KEY} first; an 'Unable to reserve cache' from a concurrent save means the same"
+
+    - name: Save the Maven repository for every OS
+      if: steps.keys.outputs.save == 'true' && steps.repository.outputs.cache-hit != 'true' && steps.saved.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .m2-repository
+        key: ${{ steps.keys.outputs.repository-key }}
+        enableCrossOsArchive: true
+
+    - name: Restore this runner's jextract
+      if: steps.keys.outputs.jextract == 'true'
+      id: jextract
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .m2-repository/.cache/download-maven-plugin
+        key: ${{ steps.keys.outputs.jextract-key }}
+
+    - name: Download this runner's jextract
+      if: steps.keys.outputs.jextract == 'true' && steps.jextract.outputs.cache-hit != 'true'
       shell: bash
       env:
         MVNW: ${{ inputs.mvnw }}
-      run: |
-        "${MVNW}" -B -ntp -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -B -ntp -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip \
-          -Dtest=NativeLibraryTest -Dsurefire.failIfNoSpecifiedTests=false \
-          || { grep -v ': warning: ' libgit2/target/jextract/dump-includes.log; exit 1; }
+        MAVEN_ARGS: --force-interactive
+      run: '"${MVNW}" -Plibgit2 -pl libgit2 initialize'
 
-    - name: Leave libgit4j's own artifacts out of the saved dependencies, except a published libgit4j-libgit2
-      if: steps.keys.outputs.save == 'true' && steps.deps.outputs.cache-hit != 'true'
-      shell: bash
-      env:
-        MODULE: ${{ inputs.module }}
-      run: |
-        project="${HOME}/.m2/repository/com/marvinformatics/libgit4j"
-        if [[ "${MODULE}" == libgit2 ]]; then
-          rm -rf "${project}"
-        else
-          find "${project}" -path "${project}/libgit4j-libgit2" -prune -o -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
-        fi
-
-    - name: Save the Maven dependencies
-      if: steps.keys.outputs.save == 'true' && steps.deps.outputs.cache-hit != 'true'
+    - name: Save this runner's jextract
+      if: steps.keys.outputs.jextract == 'true' && steps.keys.outputs.saving-event == 'true' && steps.jextract.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.m2/repository
-        key: ${{ steps.keys.outputs.deps-key }}
+        path: .m2-repository/.cache/download-maven-plugin
+        key: ${{ steps.keys.outputs.jextract-key }}
+
+    - name: Download every dependency and plugin the libgit2 jobs use beyond the shared repository
+      if: inputs.module == 'libgit2'
+      shell: bash
+      env:
+        MVNW: ${{ inputs.mvnw }}
+        MAVEN_ARGS: --force-interactive
+      run: |
+        "${MVNW}" -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip \
+          -Dtest=NativeLibraryTest -Dsurefire.failIfNoSpecifiedTests=false \
+          || { grep -v ': warning: ' libgit2/target/jextract/dump-includes.log; exit 1; }

@@ -197,7 +197,10 @@ Negotiate (Kerberos) authentication uses GSS.framework on macOS, and SSPI and
 WinHTTP's own on Windows. It is off on Linux, where it would need the system's
 GSSAPI library. The CI `native` job fails if libgit2 links anything beyond the
 system's base libraries: libc, libpthread, libdl and librt on Linux, `/usr/lib`
-and the system frameworks on macOS, and `C:\Windows` DLLs on Windows. The
+and the system frameworks on macOS, and on Windows the `api-ms-win-*` API sets
+and DLLs in `C:\Windows\System32`, except the Visual C++ runtime
+(`vcruntime*`, `msvcp*`, `concrt*`), which a runner may have installed there
+but a user's machine may not. The
 license texts of OpenSSL (`OPENSSL-LICENSE.txt`) and libssh2
 (`LIBSSH2-COPYING`) ship next to each library.
 
@@ -331,7 +334,9 @@ version, and its sha256 in the pom is verified before it is unpacked.
 CI installs nothing on its runners: the test rows use the git, curl and unzip
 that ship on each GitHub-hosted runner, and fail with a clear error if that git
 is older than 2.29. Each row fills its own Maven caches and builds on the same
-runner, with no separate warm-up job.
+runner, with no separate warm-up job. All rows share one Maven repository
+cache across Linux, macOS and Windows, keyed by the POMs; on a miss each row
+fills it, and the first to finish saves it.
 
 ## libgit2 updates
 
