@@ -15,6 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.apache.sshd.common.NamedFactory;
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyEncryptionContext;
@@ -43,6 +44,7 @@ final class SshGitServer implements AutoCloseable {
   private final SshServer server;
   private final Set<PublicKey> authorizedKeys = new CopyOnWriteArraySet<>();
   private final List<String> passwordAttempts = new CopyOnWriteArrayList<>();
+  private final List<Process> gitProcesses = new CopyOnWriteArrayList<>();
   private volatile String acceptedPassword;
 
   SshGitServer(Path root, KeyPair hostKey) throws IOException {
@@ -118,6 +120,11 @@ final class SshGitServer implements AutoCloseable {
   @Override
   public void close() throws IOException {
     server.stop(true);
+    for (Process process : gitProcesses) {
+      List<ProcessHandle> tree = Stream.concat(process.descendants(), Stream.of(process.toHandle())).toList();
+      tree.forEach(ProcessHandle::destroyForcibly);
+      tree.forEach(running -> running.onExit().join());
+    }
   }
 
   private final class GitCommand implements Command {
@@ -163,6 +170,7 @@ final class SshGitServer implements AutoCloseable {
       ProcessBuilder builder = new ProcessBuilder("git", matcher.group(1), repository.toString());
       builder.environment().putAll(GitCli.isolatedEnv());
       Process process = builder.start();
+      gitProcesses.add(process);
       Thread.ofVirtual().start(() -> copyThenClose(in, process.getOutputStream()));
       Thread.ofVirtual().start(() -> copyThenClose(process.getErrorStream(), err));
       Thread.ofVirtual().start(() -> {

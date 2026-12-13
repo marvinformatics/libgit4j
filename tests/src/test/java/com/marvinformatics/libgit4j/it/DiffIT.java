@@ -1,6 +1,7 @@
 package com.marvinformatics.libgit4j.it;
 
 import static com.marvinformatics.libgit4j.it.GitCli.git;
+import static com.marvinformatics.libgit4j.it.GitCli.gitWithInput;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -108,6 +109,19 @@ class DiffIT {
       assertThat(renamed.newFile().mode()).isEqualTo(FileMode.BLOB);
       assertThat(renamed.similarity()).isEqualTo(100);
       assertThat(diff.stats().filesChanged()).isEqualTo(4);
+    }
+  }
+
+  @Test
+  void patchIdMatchesGitPatchIdAndIsSetForAnEmptyDiff() {
+    try (Repository repository = Repository.open(workTree);
+        Diff diff = repository.diffTreeToTree(firstTree, secondTree, new DiffOptions());
+        Diff empty = repository.diffTreeToTree(firstTree, firstTree, new DiffOptions())) {
+      String cli = gitWithInput(workTree, git(workTree, "diff-tree", "-p", "--no-renames", first, second) + "\n",
+          "patch-id", "--stable");
+
+      assertThat(diff.patchId()).hasToString(cli.substring(0, cli.indexOf(' ')));
+      assertThat(empty.patchId()).isNotNull().isNotEqualTo(diff.patchId());
     }
   }
 

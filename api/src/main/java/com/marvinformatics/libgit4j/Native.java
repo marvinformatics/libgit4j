@@ -122,9 +122,11 @@ final class Native {
   }
 
   static Oid toOidOrNull(MemorySegment nativeOid) {
-    return nativeOid.equals(MemorySegment.NULL)
-        ? null
-        : Oid.fromString(readCStringOrNull(git2().git_oid_tostr_s(nativeOid)));
+    return nativeOid.equals(MemorySegment.NULL) ? null : toOid(nativeOid);
+  }
+
+  static Oid toOid(MemorySegment nativeOid) {
+    return Oid.fromString(readCStringOrNull(git2().git_oid_tostr_s(nativeOid)));
   }
 
   static MemorySegment allocateGitStrarrayOrNull(Arena arena, List<String> elements) {

@@ -17,6 +17,8 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -117,6 +119,47 @@ class CredentialHelperIT {
     assertThatThrownBy(() -> Git.local().clone(url, scratch.resolve("clone")))
         .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
         .hasMessageContaining("rejected the credentials for user '" + USERNAME + "'");
+  }
+
+  @Test
+  void approvesAcceptedAndRejectsRefusedCredentialsLikeGit() throws IOException {
+    for (String password : List.of(PASSWORD, "wrong")) {
+      Path cliLog = scratch.resolve("cli-" + password + ".log");
+      Path libgit4jLog = scratch.resolve("libgit4j-" + password + ".log");
+      boolean cliCloned = clones(() -> git(scratch, "-c", "credential.helper=" + loggingHelper(cliLog, password),
+          "clone", "-q", url, scratch.resolve("cli-" + password).toString()));
+      configure(globalConfig, loggingHelper(libgit4jLog, password));
+      boolean cloned = clones(() -> Git.local().clone(url, scratch.resolve("libgit4j-" + password)).close());
+
+      assertThat(cloned).isEqualTo(cliCloned).isEqualTo(password.equals(PASSWORD));
+      assertThat(Files.readString(libgit4jLog))
+          .isEqualTo(Files.readString(cliLog))
+          .isEqualTo(cloned ? "get\nstore\n" : "get\nerase\n");
+    }
+  }
+
+  @Test
+  void asksTheHelperThatWithConfigsNames() {
+    Map<String, String> helper =
+        Map.of("credential.helper", "store --file=" + forwardSlashes(storedCredentials(PASSWORD)));
+
+    assertThatThrownBy(() -> Git.builder().withCredentialHelper().clone(url, scratch.resolve("without")))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH));
+    Git.builder().withConfigs(helper).withCredentialHelper().clone(url, scratch.resolve("with")).close();
+  }
+
+  private String loggingHelper(Path log, String password) {
+    return "!f() { echo \"$1\" >> '" + forwardSlashes(log) + "'; if test \"$1\" = get; then echo username="
+        + USERNAME + "; echo password=" + password + "; fi; }; f";
+  }
+
+  private static boolean clones(Runnable clone) {
+    try {
+      clone.run();
+      return true;
+    } catch (GitException | IllegalStateException failed) {
+      return false;
+    }
   }
 
   @Test

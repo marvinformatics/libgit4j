@@ -1138,6 +1138,35 @@ class GitIntegrationIT {
   }
 
   @Test
+  void putsBackTheDestinationAForcedMoveReplacedWhenALaterMoveFails() throws IOException {
+    assumeTrue(Files.getFileStore(work).supportsFileAttributeView(PosixFileAttributeView.class),
+        "the file system has no POSIX permissions");
+    Path sub = Files.createDirectories(work.resolve("sub"));
+    Path target = Files.createDirectories(work.resolve("target"));
+    commit(work, "sub/c.txt", "c\n", "c");
+    Files.writeString(target.resolve("a.txt"), "replaced\n");
+    Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(sub);
+    Files.setPosixFilePermissions(sub, PosixFilePermissions.fromString("r-xr-xr-x"));
+    try (Git git = Git.local().open(work)) {
+      String indexBefore = git(work, "ls-files", "-s");
+      assertThatThrownBy(() -> git.mv().paths("a.txt", "sub/c.txt").to("target").force().call())
+          .isInstanceOf(UncheckedIOException.class);
+      assertThat(work.resolve("a.txt")).hasContent("main");
+      assertThat(target.resolve("a.txt")).hasContent("replaced");
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(indexBefore);
+      Files.setPosixFilePermissions(sub, permissions);
+
+      git.mv().paths("a.txt", "sub/c.txt").to("target").force().call();
+      assertThat(target.resolve("a.txt")).hasContent("main");
+      try (Stream<Path> files = Files.list(target)) {
+        assertThat(files.map(file -> file.getFileName().toString())).containsExactlyInAnyOrder("a.txt", "c.txt");
+      }
+    } finally {
+      Files.setPosixFilePermissions(sub, permissions);
+    }
+  }
+
+  @Test
   void renamesOnlyTheCaseOfAFileOnACaseInsensitiveFileSystemLikeGitMv() throws IOException {
     assumeTrue(Files.exists(work.resolve("A.TXT")), "the file system is case-sensitive");
     try (Git git = Git.local().open(work)) {
