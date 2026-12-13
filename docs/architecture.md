@@ -202,10 +202,11 @@ snapshot, are dropped before saving. A job testing or deploying a
 libgit4j-libgit2 that this run assembled never saves, as the cache must hold
 only published files. The jobs that only upload files with
 `deploy:deploy-file`, the libgit4j-libgit2 snapshot deploy and the GitHub
-Packages publication, use the action's `module: deploy`, which never saves
-either: on a miss its fill is just `-N deploy:help`, which fetches the deploy
-plugin. The api's fill would resolve the whole reactor, and the api depends
-on the very libgit4j-libgit2 snapshot such a job is about to deploy.
+Packages publication, use the action's `module: deploy`: it restores the
+caches but never fills or saves the repository, and `deploy:deploy-file`,
+which runs online, fetches its plugin itself. The api's fill would resolve
+the whole reactor, and the api depends on the very libgit4j-libgit2 snapshot
+such a job is about to deploy.
 The jobs that build the api and lfs snapshots on `main` and the release jars
 run the same action, so they build offline too, normally from the cache
 `main`'s rows saved. The `ci` job needs every test row, and is the one
