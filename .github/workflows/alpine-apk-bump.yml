@@ -1,0 +1,55 @@
+name: Alpine apk bump
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alpine-apk-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Move each apk pin of the Alpine test image to the version its Alpine release serves now
+        id: bump
+        run: |
+          .github/scripts/alpine-apk-bump.sh | tee "${RUNNER_TEMP}/bumped.txt"
+          if ! git diff --quiet; then
+            echo "bumped=$(paste -sd ',' "${RUNNER_TEMP}/bumped.txt" | sed 's/,/, /g')" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: steps.bump.outputs.bumped != ''
+        id: app-token
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        if: steps.bump.outputs.bumped != ''
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: alpine-apk/bump
+          title: Move the Alpine test image's apk pins to the versions Alpine serves now
+          commit-message: Move the Alpine test image's apk pins to the versions Alpine serves now
+          body: |
+            Alpine keeps only the latest revision of each package, so `apk add` of an older pin fails and the musl test rows break.
+            ${{ steps.bump.outputs.bumped }}.
+          add-paths: .github/alpine/Dockerfile
+          author: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
+          committer: marvinformatics[bot] <367389640+marvinformatics[bot]@users.noreply.github.com>
+          signoff: true
+          sign-commits: true
+          delete-branch: true
