@@ -146,9 +146,8 @@ build numbers 4 to 8 of `2.0.0-rc.1` for snapshots, some of which were deployed
 to GitHub Packages. The pull request that ended it set the build to `4`, so the
 releases on Maven Central run `2.0.0-rc.1-1` to `2.0.0-rc.1-4` with no gap. The
 deployed snapshots stay on GitHub Packages, and a snapshot version never names
-a release. The next
-change to `libgit2/` makes `2.0.0-rc.1-5`, a release whose contents differ from
-the `2.0.0-rc.1-5-SNAPSHOT` before it.
+a release. The next change to `libgit2/` makes `2.0.0-rc.1-5`, a release whose
+contents differ from the `2.0.0-rc.1-5-SNAPSHOT` before it.
 
 ## libgit4j-libgit2
 
