@@ -66,7 +66,7 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 | Read config | `repository.getConfig().getString("remote", "origin", "url")` | `repository.config().get("remote.origin.url")` |
 | Write config | `config.setString(...)`, then `config.save()` | `config.set("core.autocrlf", "false")`, written at once |
 | Read a config file | `new FileBasedConfig(file, FS.DETECTED)`, then `load()` | `Config.open(path)` |
-| Ignore the user's config | a custom `SystemReader` | `Libgit4j.ignoreSystemConfig()`, `Libgit4j.setConfigSearchPath(...)` |
+| Ignore the user's config | a custom `SystemReader` | `Libgit4j.ignoreSystemConfig()`, `Libgit4j.setConfigSearchPath(...)`, and `Libgit4j.setHomeDirectory(path)` for `~` and `~/.ssh` |
 | Add a remote | `git.remoteAdd().setName("origin").setUri(new URIish(url)).call()` | `git.remote("origin", url)`, or `repository.addRemote("origin", url)` |
 | Look up a remote | `new RemoteConfig(config, "origin")` | `repository.findRemote("origin")` |
 | Fetch | `git.fetch().setRemote("origin").call()` | `remote.fetch()`, or `git.fetch()` for the current branch's remote |

@@ -55,6 +55,16 @@ process-wide too, like git2-rs `opts::set_search_path`:
 The levels are git's: `SYSTEM`, `XDG` and `GLOBAL`. libgit2 2.0 no longer reads
 Windows' ProgramData config, so it has no level here.
 
+The home directory is process-wide too, like pygit2's `settings.homedir`:
+
+- `setHomeDirectory(Path)` sets it (`GIT_OPT_SET_HOMEDIR`), with the same
+  `IllegalArgumentException` as `setConfigSearchPath`.
+- `resetHomeDirectory()` goes back to libgit2's default.
+- `homeSearchPath()` reads the directories in use.
+
+It is where `~/.ssh/known_hosts` and the default SSH keys are read, and what a
+leading `~/` in config expands to.
+
 `registerFilter(String name, Filter filter)` registers a [filter](#filter) for
 the whole process and returns its `FilterRegistration`.
 
@@ -828,7 +838,7 @@ OpenSSH does by default.
 
 | Option | Default |
 |:-------|:--------|
-| `sshKey(SshKey)`, `sshKey(username, SshKey)` | the ssh-agent's keys, then `~/.ssh/id_ed25519`, then `~/.ssh/id_ecdsa`, each tried only if present and needing no passphrase; never an RSA key |
+| `sshKey(SshKey)`, `sshKey(username, SshKey)` | the ssh-agent's keys, then `~/.ssh/id_ed25519`, then `~/.ssh/id_ecdsa`, each tried only if present, needing no passphrase and readable by libssh2; never an RSA key |
 | `hostKeyCheck(Predicate<HostKey>)` | trust only host keys `~/.ssh/known_hosts` lists for the host |
 
 `SshKey.fromFile(path)`, `SshKey.fromMemory(privateKey)` and

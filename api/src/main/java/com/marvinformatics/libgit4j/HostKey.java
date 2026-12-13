@@ -33,7 +33,10 @@ public record HostKey(String host, Type type, byte[] key, byte[] sha256, boolean
     ECDSA_384,
     /** {@code ecdsa-sha2-nistp521}. */
     ECDSA_521,
-    /** {@code rsa-sha2-256} or {@code rsa-sha2-512}; SHA-1 {@code ssh-rsa} is refused. */
+    /**
+     * The {@code ssh-rsa} key type, whose signatures must be {@code rsa-sha2-256} or {@code
+     * rsa-sha2-512}; a server that signs only with SHA-1 {@code ssh-rsa} is refused.
+     */
     RSA,
     /** A type libgit2 does not name. */
     UNKNOWN;
