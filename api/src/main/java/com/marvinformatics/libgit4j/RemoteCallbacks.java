@@ -23,6 +23,7 @@ import java.util.function.Predicate;
 /** The upcalls libgit2 makes during one network call, and the check of that call's result. */
 final class RemoteCallbacks {
 
+  static final int PKT_LINE_PAYLOAD_LIMIT = 65516;
   private static final int UNAUTHORIZED = 401;
   private static final int PROXY_AUTHENTICATION_REQUIRED = 407;
   private static final String WINHTTP_CERTIFICATE_DETAIL = "user cancelled certificate check";
@@ -44,6 +45,7 @@ final class RemoteCallbacks {
   private final FetchOptions options;
   private final String credentialUrl;
   private final StringBuilder remoteLine = new StringBuilder();
+  private boolean remoteLineContinues;
   private final List<String> rejectedReferences = new ArrayList<>();
   private final Map<String, Integer> credentialAttemptsByOrigin = new HashMap<>();
   private String sentUsername;
@@ -367,25 +369,35 @@ final class RemoteCallbacks {
     }
   }
 
-  private int reportSidebandLines(MemorySegment text, int length, MemorySegment payload) {
+  int reportSidebandLines(MemorySegment text, int length, MemorySegment payload) {
     reachedServer = true;
     try {
       String chunk = new String(text.reinterpret(length).toArray(JAVA_BYTE), StandardCharsets.UTF_8);
       for (char c : chunk.toCharArray()) {
         if (c == '\n' || c == '\r') {
-          String line = remoteLine.toString().strip();
-          remoteLine.setLength(0);
-          if (!line.isEmpty()) {
-            runner.logRemoteMessageThrottlingProgress(line, c == '\r');
-          }
+          reportRemoteLine(c == '\r');
         } else {
           remoteLine.append(c);
+          if (remoteLine.length() == PKT_LINE_PAYLOAD_LIMIT) {
+            runner.logRemoteMessageThrottlingProgress(remoteLine.toString(), false);
+            remoteLine.setLength(0);
+            remoteLineContinues = true;
+          }
         }
       }
       return cancelIfInterrupted();
     } catch (Throwable e) {
       failure = e;
       return git2().GIT_EUSER();
+    }
+  }
+
+  private void reportRemoteLine(boolean isProgressLine) {
+    String line = remoteLineContinues ? remoteLine.toString().stripTrailing() : remoteLine.toString().strip();
+    remoteLine.setLength(0);
+    remoteLineContinues = false;
+    if (!line.isEmpty()) {
+      runner.logRemoteMessageThrottlingProgress(line, isProgressLine);
     }
   }
 

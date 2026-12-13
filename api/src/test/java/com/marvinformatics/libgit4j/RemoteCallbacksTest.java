@@ -2,18 +2,22 @@ package com.marvinformatics.libgit4j;
 
 import static com.marvinformatics.libgit4j.Native.git2;
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
  * Checks which failures {@link RemoteCallbacks#check} reports as {@link ErrorCode#AUTH} after a
  * credentials request it left unanswered, because the caller gave no credentials or the request
- * came from another origin, and how it reports a TLS certificate the system does not trust.
+ * came from another origin, how it reports a TLS certificate the system does not trust, and that
+ * it wraps a remote line at the pkt-line limit.
  */
 class RemoteCallbacksTest {
 
@@ -21,6 +25,55 @@ class RemoteCallbacksTest {
   private static final String OTHER_ORIGIN_URL = "https://other.example/repo.git";
   private static final Operation OPERATION = new Operation.LsRemote(URL);
   private static final String UNAUTHORIZED = "request failed with status code: 401";
+
+  @Test
+  void wrapsARemoteLineAtThePktLineLimitSoEndlessProgressCannotGrowTheBuffer() {
+    int chunks = 256;
+    String chunk = "x".repeat(64 * 1024);
+
+    List<String> lines = remoteLines(chunks, chunk);
+
+    assertThat(lines).hasSize(chunks * chunk.length() / RemoteCallbacks.PKT_LINE_PAYLOAD_LIMIT);
+    assertThat(lines).allSatisfy(line -> assertThat(line).hasSize(RemoteCallbacks.PKT_LINE_PAYLOAD_LIMIT));
+  }
+
+  @Test
+  void keepsTheSpacesAroundAWrapSoNothingIsLost() {
+    String head = "x".repeat(RemoteCallbacks.PKT_LINE_PAYLOAD_LIMIT - 1) + " ";
+
+    assertThat(remoteLines(1, head + " tail \n")).containsExactly(head, " tail");
+  }
+
+  private static List<String> remoteLines(int chunks, String chunk) {
+    List<String> lines = new ArrayList<>();
+    Logger logger =
+        new Logger() {
+          @Override
+          protected void logRemoteMessage(Operation operation, String message) {
+            lines.add(message);
+          }
+
+          @Override
+          protected void log(Operation operation, String format, Object... args) {}
+        };
+    FetchOptions options = new FetchOptions().logger(logger);
+    byte[] bytes = chunk.getBytes(StandardCharsets.UTF_8);
+    NetworkOperationRunner.runWithRetriesAndLogging(
+        OPERATION,
+        options,
+        runner -> {
+          try (Arena arena = Arena.ofConfined()) {
+            RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, URL);
+            MemorySegment text = arena.allocateFrom(JAVA_BYTE, bytes);
+            for (int i = 0; i < chunks; i++) {
+              assertThat(callbacks.reportSidebandLines(text, bytes.length, MemorySegment.NULL)).isZero();
+            }
+            return List.of();
+          }
+        },
+        () -> {});
+    return lines;
+  }
 
   @Test
   void keepsLibgit2sErrorAsTheCauseOfAnAuthFailure() {

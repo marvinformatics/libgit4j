@@ -884,7 +884,8 @@ protected constructor. The default text looks like what the git CLI prints for
 the same operation:
 
 - the equivalent command, with the URL redacted;
-- the server's `remote:` lines;
+- the server's `remote:` lines, a line longer than 65516 characters (the
+  pkt-line payload limit) split there;
 - "Receiving objects" and "Updating files" progress, at most once per second;
 - `HEAD is now at <abbreviated id> <subject>` after a clone;
 - `warning: ...`, such as a depth ignored for a local clone;
@@ -965,8 +966,9 @@ next update. Like `git submodule update`, it fails with `EXISTS` when the
 submodule is not cloned yet and its path holds files, so a retry never removes
 files that were there before. Before a retry, and when the update
 fails for good, it removes what it created in the submodule's path and in
-`.git/modules/<path>`, so the next update starts clean. A submodule without a
-URL fails with `NOT_FOUND`.
+`.git/modules/<path>`, so the next update starts clean. libgit4j creates the
+submodule's repository itself before the first clone, so that clean-up stays
+inside the superproject. A submodule without a URL fails with `NOT_FOUND`.
 
 With a depth, like `git submodule update --depth`, the update first fetches at
 that depth only the remote's default branch into a submodule it clones, as
