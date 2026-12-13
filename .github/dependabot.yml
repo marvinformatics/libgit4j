@@ -22,3 +22,6 @@ updates:
       interval: daily
       time: "02:00"
       timezone: America/Sao_Paulo
+    groups:
+      images:
+        patterns: ["*"]

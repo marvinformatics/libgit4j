@@ -10,13 +10,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: libgit2-build-bump-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: libgit2-build-bump
+  cancel-in-progress: false
 
 jobs:
   bump:
     if: github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'libgit2-build/')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Check out the pull request without running any of its code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,6 +31,9 @@ jobs:
         id: bump
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git fetch -q --depth 1 origin "${BASE_SHA}"
           git show "${BASE_SHA}:pom.xml" > "${RUNNER_TEMP}/base-pom.xml"
@@ -40,6 +46,22 @@ jobs:
           build="$(property libgit2.build pom.xml)"
           if [[ "${version}" != "${base_version}" || "${build}" != "${base_build}" ]]; then
             echo "The pull request already moves libgit4j-libgit2 to ${version}-${build}."
+            exit 0
+          fi
+          open="$(gh pr list --repo "${GITHUB_REPOSITORY}" --state open --limit 1000 --json number,headRefName --jq '.[] | "\(.number) \(.headRefName)"')"
+          claims=""
+          while read -r number head; do
+            if [[ "${number}" == "${NUMBER}" || "${head}" == "libgit2-build/${HEAD_REF}" ]]; then
+              continue
+            fi
+            pom_patch="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${number}/files" \
+              --jq '.[] | select(.filename == "pom.xml") | .patch')"
+            if grep -qE '^\+[[:space:]]*<libgit2\.(version|build)>' <<< "${pom_patch}"; then
+              claims+=" #${number}"
+            fi
+          done <<< "${open}"
+          if [[ -n "${claims}" ]]; then
+            echo "::notice::Open pull requests already move libgit4j-libgit2:${claims}. Only one is open at a time, so no second release pull request: fold this change into that one, or update this branch once it merges."
             exit 0
           fi
           suffix=""
