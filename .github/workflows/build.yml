@@ -57,6 +57,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.markdown-only != 'true'
     uses: ./.github/workflows/libgit2.yml
+    permissions:
+      contents: read
+      packages: read
+      actions: write
 
   rows:
     needs: libgit2
@@ -89,6 +93,10 @@ jobs:
     name: test ${{ matrix.classifier }}
     needs: [libgit2, rows]
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: read
+      actions: write
     strategy:
       fail-fast: false
       matrix:

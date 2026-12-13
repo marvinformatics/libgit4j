@@ -78,6 +78,10 @@ jobs:
     needs: version
     if: needs.version.outputs.published == 'false'
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: read
+      actions: write
     strategy:
       fail-fast: false
       matrix:

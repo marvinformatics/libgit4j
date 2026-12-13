@@ -17,6 +17,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      actions: write
 
   libgit2-snapshot:
     name: deploy libgit4j-libgit2 ${{ needs.build.outputs.version }} to GitHub Packages

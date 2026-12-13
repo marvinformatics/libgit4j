@@ -153,14 +153,19 @@ usually nothing. It then fills the rest with the go-offline plugin, with the
 one integration test, so the test plugins resolve too. That fill step is the
 only place a build talks to Maven Central, through the resolver's own
 429 and `Retry-After` handling, with the ten retries `.mvn/maven.config` sets;
-every build after it runs offline.
+every build after it runs offline. It is also the one step that logs each
+download, so a job's log shows what it fetched from Central.
 
 Only pushes to `main` save caches. The wrapper and repository are saved by
 one job per key, so no two jobs race to save them: the x86_64 row of each OS
 saves its family's (the Linux and macOS families also serve the aarch64
 rows). The JDK is saved by every `main` job whose key missed, since its key
 is the runner's own OS and architecture; jobs on the same kind of runner may
-try to save the same JDK key, and only the first save is kept. Pull requests and releases only restore
+try to save the same JDK key, and only the first save is kept. Once a new
+repository key is on `main`, the job that saved it deletes the older keys of
+its family on `main`, which nothing restores any more, so stale copies never
+fill the quota; that job alone has `actions: write`, and its callers grant it.
+Pull requests and releases only restore
 `main`'s, so per-branch copies, such as a 750 MB macOS JDK per pull request,
 never push the repository past its cache quota and evict the entries `main`
 needs. The project's own SNAPSHOTs, except a published libgit4j-libgit2
