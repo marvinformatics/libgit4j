@@ -184,17 +184,16 @@ facade included, until the owner says so.
 Release order: every other 0.3.0 task lands first (the manager's list
 on 2026-12-13: the Windows SSH cleanup, the one-fill-job caching, #177,
 #172 and #176). Then, back to back, so libgit4j-libgit2 and libgit4j
-0.3.0 reach Central together:
-[#178](https://github.com/marvinformatics/libgit4j/pull/178), the
-snapshot-end PR, approved, which releases libgit4j-libgit2 as
-`2.0.0-rc.1-4` (owner's "Renumber to rc.1-4" and "If no tasks left,
-merge 178"); then
+0.3.0 reach Central together (owner's "156 before 178"):
 [#156](https://github.com/marvinformatics/libgit4j/pull/156), the 0.3.0
 docs, README and site Javadoc with the review follow-ups for `mv`,
 credential helpers and remote lines, which passed its re-review (its
 should-fixes add the eight platforms to the README and `save: false` to
-the docs job), so `main` never advertises an unpublished 0.3.0 on
-Central (manager's decision); then the owner's `v0.3.0`.
+the docs job); then
+[#178](https://github.com/marvinformatics/libgit4j/pull/178), the
+snapshot-end PR, approved, which releases libgit4j-libgit2 as
+`2.0.0-rc.1-4` (owner's "Renumber to rc.1-4" and "If no tasks left,
+merge 178"); then the owner's `v0.3.0`.
 
 "Full JGit parity first": 0.3.0 waits until every JGit task libgit2 can do
 works, one PR at a time
@@ -238,7 +237,7 @@ Tasks libgit2 cannot do are listed under
 
 | Area | Status | Where |
 |:-----|:-------|:------|
-| Snapshot phase: libgit4j `0.3.0-SNAPSHOT` and libgit4j-libgit2 snapshots publish to GitHub Packages only, nothing to Central, until every planned 0.3.0 example works; then both go to Central together: [#178](https://github.com/marvinformatics/libgit4j/pull/178), releasing libgit4j-libgit2 `2.0.0-rc.1-4`, merges once no other 0.3.0 task is left, then #156, then the owner's `v0.3.0`, back to back ("If no tasks left, merge 178"). CI change by agent A, before the libssh2 PR | done, live on `main` ([#66](https://github.com/marvinformatics/libgit4j/pull/66), a2b990e; its proof run, [#74](https://github.com/marvinformatics/libgit4j/pull/74), passed all 27 checks) | [snapshot phase](../decisions/snapshot-phase.md) |
+| Snapshot phase: libgit4j `0.3.0-SNAPSHOT` and libgit4j-libgit2 snapshots publish to GitHub Packages only, nothing to Central, until every planned 0.3.0 example works; then both go to Central together: once no other 0.3.0 task is left, #156, then [#178](https://github.com/marvinformatics/libgit4j/pull/178), releasing libgit4j-libgit2 `2.0.0-rc.1-4`, then the owner's `v0.3.0`, back to back ("If no tasks left, merge 178", "156 before 178"). CI change by agent A, before the libssh2 PR | done, live on `main` ([#66](https://github.com/marvinformatics/libgit4j/pull/66), a2b990e; its proof run, [#74](https://github.com/marvinformatics/libgit4j/pull/74), passed all 27 checks) | [snapshot phase](../decisions/snapshot-phase.md) |
 | Docs site on GitHub Pages | done | [#1](https://github.com/marvinformatics/libgit4j/pull/1), [docs site](../decisions/docs-site.md) |
 | Tested examples page and "Coming from JGit" | done | [#15](https://github.com/marvinformatics/libgit4j/pull/15), [#20](https://github.com/marvinformatics/libgit4j/pull/20) |
 | Docs refresh: `index.md`, `roadmap.md` and `architecture.md` still show the spike as in progress and a `libgit4j-jgit` module as planned. `README.md` on `main` still says libgit2 ships "as per-platform native jars", "nothing is published yet", and announces the `libgit4j-jgit` module | planned | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
@@ -333,7 +332,7 @@ Each agent has its own worktree, Maven repository and ports. Each rebases on
 | libgit4j-libgit2 2.0.0-rc.1-3 (SSH exec, [#22](https://github.com/marvinformatics/libgit4j/pull/22)): exposes everything libgit2 offers, the first release that binds every exported symbol | published 2026-12-12 by Main run 48909307494 (on 71196cc, #29's merge) under the flow before #31, with the `libgit2-v2.0.0-rc.1-3` release: signed on Central, and on GitHub Packages without `.asc`. Main run 48912947131 added the `.asc` files to GitHub Packages; its compare passed and all eight files are identical on both registries |
 | libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. Its `.asc` files are to be added there, and it is to be published to Central for the first time, with the same single signing |
 | libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | GitHub release `v0.2.0`, cut at 3b5dd1a against rc.1-2. Published to Central and GitHub Packages by release run 48912961281: all eight files byte-identical, compare passed. The first publish run failed when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip` failed; #31 restores the wrapper from the cache instead. See [one big release](../decisions/one-big-release.md) |
-| libgit4j 0.3.0: JGit parity, interactive rebase narrowed to #105's squash and fixup on the core API (no facade `rebase -i` or other interactive work until the owner says so), both security follow-ups, against the libssh2 build of libgit4j-libgit2, released to Central as `2.0.0-rc.1-4` (owner's "Renumber to rc.1-4", a one-time exception to the build-number rule; [snapshot phase](../decisions/snapshot-phase.md); [SSH through libssh2](../decisions/ssh-libssh2.md)) | #40 to #49 merged. Snapshots go to GitHub Packages only until every planned example works ([snapshot phase](../decisions/snapshot-phase.md)); then `v0.3.0` and libgit4j-libgit2 `2.0.0-rc.1-4` go to Central and GitHub Packages together, signatures checked on both: [#178](https://github.com/marvinformatics/libgit4j/pull/178) once no other 0.3.0 task is left, then #156, then the owner's `v0.3.0`, back to back ([still needed for 0.3.0](#still-needed-for-030)). The 0.3.0 docs ([#156](https://github.com/marvinformatics/libgit4j/pull/156), reviewed) merge right before `v0.3.0` is cut, after the snapshot-end PR (manager's decision). `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
+| libgit4j 0.3.0: JGit parity, interactive rebase narrowed to #105's squash and fixup on the core API (no facade `rebase -i` or other interactive work until the owner says so), both security follow-ups, against the libssh2 build of libgit4j-libgit2, released to Central as `2.0.0-rc.1-4` (owner's "Renumber to rc.1-4", a one-time exception to the build-number rule; [snapshot phase](../decisions/snapshot-phase.md); [SSH through libssh2](../decisions/ssh-libssh2.md)) | #40 to #49 merged. Snapshots go to GitHub Packages only until every planned example works ([snapshot phase](../decisions/snapshot-phase.md)); then `v0.3.0` and libgit4j-libgit2 `2.0.0-rc.1-4` go to Central and GitHub Packages together, signatures checked on both: once no other 0.3.0 task is left, #156, then [#178](https://github.com/marvinformatics/libgit4j/pull/178), then the owner's `v0.3.0`, back to back ([still needed for 0.3.0](#still-needed-for-030)). The 0.3.0 docs ([#156](https://github.com/marvinformatics/libgit4j/pull/156), reviewed) merge before the snapshot-end PR (owner's "156 before 178"). `main` is on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)). See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 
 ## What libgit2 itself cannot do
 

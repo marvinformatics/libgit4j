@@ -1524,3 +1524,8 @@ Append-only. One entry per ingest, newest last.
   [one big release](decisions/one-big-release.md),
   [conflicts.md](conflicts.md) and the master plan's snapshot,
   release-order and 0.3.0 parts follow.
+- Owner: "156 before 178". The release order becomes the remaining
+  0.3.0 tasks, then #156 (docs), then #178 (snapshot end, rc.1-4), then
+  the owner's `v0.3.0`. [Snapshot phase](decisions/snapshot-phase.md),
+  [one big release](decisions/one-big-release.md),
+  [conflicts.md](conflicts.md) and the master plan follow.

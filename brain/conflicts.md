@@ -93,8 +93,8 @@ together with libgit4j 0.3.0. See [snapshot phase](decisions/snapshot-phase.md).
 Kept on 2026-12-13: asked, with this resolution quoted, when the
 snapshot-end PR #178 should merge, since it publishes libgit4j-libgit2
 while 0.3.0 still waits, the owner answered "If no tasks left, merge
-178". #178, the docs PR #156 and `v0.3.0` go back to back once no other
-0.3.0 task is left.
+178", then "156 before 178". Once no other 0.3.0 task is left, the docs
+PR #156, #178 and `v0.3.0` go back to back.
 
 ### 0.3.0 after #50, or once every JGit task libgit2 can do works
 

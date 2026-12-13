@@ -58,12 +58,12 @@ sources:
   can do works, against the libssh2 build of libgit4j-libgit2
   ([SSH through libssh2](ssh-libssh2.md)), and goes to Central and GitHub
   Packages with signatures checked on both, together with that
-  libgit4j-libgit2, `2.0.0-rc.1-4`: #178, which ends the snapshot
-  phase, merges once no other 0.3.0 task is left, then the docs PR #156,
-  then the owner's `v0.3.0`, back to back ("If no tasks left, merge
-  178"; [snapshot phase](snapshot-phase.md)). #40 to #49 are merged;
-  the remaining tasks from `docs/coming-from-jgit.md` follow one PR at
-  a time. The master plan's
+  libgit4j-libgit2, `2.0.0-rc.1-4`: once no other 0.3.0 task is left,
+  the docs PR #156, then #178, which ends the snapshot phase, then the
+  owner's `v0.3.0`, back to back ("If no tasks left, merge 178" and
+  "156 before 178"; [snapshot phase](snapshot-phase.md)). #40 to #49
+  are merged; the remaining tasks from `docs/coming-from-jgit.md`
+  follow one PR at a time. The master plan's
   [0.3.0 work list](../plan/master-plan.md#still-needed-for-030) tracks them.
 - **Interactive rebase is in 0.3.0** (manager's decision, 2026-12-12, based
   on "Full JGit parity first"). "Deferred" came from the "After the next PR"

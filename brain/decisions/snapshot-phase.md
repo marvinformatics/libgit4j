@@ -13,6 +13,7 @@ sources:
   - owner 2026-12-13 "Why build 8 and 9? Do we have that many releases?"
   - owner dialog 2026-12-13 "Renumber to rc.1-4"
   - owner dialog 2026-12-13 "If no tasks left, merge 178"
+  - owner 2026-12-13 "156 before 178"
 ---
 
 # Snapshots to GitHub Packages only until 0.3.0's examples are done
@@ -44,13 +45,13 @@ sources:
   flow, the phase ends with
   [#178](https://github.com/marvinformatics/libgit4j/pull/178), which
   releases libgit4j-libgit2 `2.0.0-rc.1-4`. The two still go to Central
-  together: #178 merges only once no other 0.3.0 task is left, then the
-  docs PR [#156](https://github.com/marvinformatics/libgit4j/pull/156),
-  then the owner's `v0.3.0`, back to back. Asked on 2026-12-13 when #178
-  should merge, given that it publishes libgit4j-libgit2 while 0.3.0
-  still waits: "If no tasks left, merge 178". The tasks left then: the
-  Windows SSH cleanup, the one-fill-job caching, #177, #172 and #176
-  (manager's list).
+  together: once no other 0.3.0 task is left, the docs PR
+  [#156](https://github.com/marvinformatics/libgit4j/pull/156), then
+  #178, then the owner's `v0.3.0`, back to back. Asked on 2026-12-13
+  when #178 should merge, given that it publishes libgit4j-libgit2 while
+  0.3.0 still waits: "If no tasks left, merge 178". The tasks left then:
+  the Windows SSH cleanup, the one-fill-job caching, #177, #172 and #176
+  (manager's list). Then, also on 2026-12-13: "156 before 178".
 - **The release is renumbered to `2.0.0-rc.1-4`** (owner, 2026-12-13).
   Central has rc.1-1 to rc.1-3; builds 4 to 8 were snapshots only, one
   per change to the `libgit2/` packaging. Asked which version the
