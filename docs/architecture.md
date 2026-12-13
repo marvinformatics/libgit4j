@@ -189,13 +189,15 @@ runs reuse what it saved, while other pull requests see only `main`'s. The
 JDK and the wrapper stay per runner and are saved only on `main`, by any
 job whose key missed, so per-branch copies, such as a 750 MB macOS JDK per
 pull request, never fill the quota. jextract is saved by whichever job
-missed it. Once a new repository key is on `main`, the test row that saved it
-deletes the older `maven-repository-` keys on `main`, which nothing restores
-any more, so stale copies never fill the quota. Only the test job has
-`actions: write`, and its callers grant it. The project's own SNAPSHOTs,
-except a published libgit4j-libgit2 snapshot, are dropped before saving. A
-job testing a libgit4j-libgit2 that this run assembled never saves, as the
-cache must hold only published files.
+missed it. Release and copy runs restore but never save. Once main's
+repository key is saved, Main's `prune-caches` job, which runs after the build
+and is the only job with `actions: write`, deletes the other
+`maven-repository-` keys on `main`, which nothing restores any more, so stale
+copies never fill the quota. Main runs one at a time, so two prunes never
+race. The project's own SNAPSHOTs, except a published libgit4j-libgit2
+snapshot, are dropped before saving. A job testing or deploying a
+libgit4j-libgit2 that this run assembled never saves, as the cache must hold
+only published files.
 The jobs that build the api and lfs snapshots on `main` and the release jars
 run the same action, so they build offline too, normally from the cache
 `main`'s rows saved. The `ci` job needs every test row, and is the one

@@ -18,11 +18,8 @@ inputs:
     description: Restore this runner's jextract too, which the libgit2 module's builds need; always on for module libgit2
     default: 'false'
   save:
-    description: Save the Maven repository when this job filled it; off for a job whose repository holds an unpublished libgit4j-libgit2
+    description: Save the Maven repository when this job filled it, on a pull request or a push to main; off for a job whose repository holds an unpublished libgit4j-libgit2
     default: 'true'
-  prune:
-    description: After saving the Maven repository on main, delete the keys it supersedes; the job needs actions write
-    default: 'false'
 
 runs:
   using: composite
@@ -36,23 +33,23 @@ runs:
         WRAPPER_KEY: maven-wrapper-${{ inputs.platform }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
         ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         JEXTRACT: ${{ inputs.jextract == 'true' || inputs.module == 'libgit2' }}
+        SAVING_EVENT: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         SAVE: ${{ inputs.save == 'true' && inputs.module == 'api' }}
       run: |
         jdk_version="$(tr -d '\r\n' < .java-version)"
         jextract_version="$(.github/scripts/pom-property.sh jextract.version libgit2/pom.xml)"
         jextract_build="$(.github/scripts/pom-property.sh jextract.build libgit2/pom.xml)"
-        repository_hash="$(git ls-files --stage -- '*pom.xml' .mvn/maven.config .mvn/settings.xml \
-          .mvn/wrapper/maven-wrapper.properties .github/actions/setup-build/action.yml | sha256sum | cut -d ' ' -f 1)"
         {
           echo "jdk-directory=${JDK_DIRECTORY}"
           echo "jdk-key=jdk-${JDK}-${jdk_version}-${RUNNER_OS}-${RUNNER_ARCH}"
           echo "wrapper-key=${WRAPPER_KEY}"
           echo "repository-prefix=maven-repository-"
-          echo "repository-key=maven-repository-${repository_hash}"
+          echo "repository-key=$(.github/scripts/maven-repository-key.sh)"
           echo "jextract-key=jextract-${jextract_version}+${jextract_build}-${RUNNER_OS}-${RUNNER_ARCH}"
           echo "jextract=${JEXTRACT}"
           echo "on-main=${ON_MAIN}"
-          echo "save=${SAVE}"
+          echo "saving-event=${SAVING_EVENT}"
+          echo "save=$([[ "${SAVE}" == true && "${SAVING_EVENT}" == true ]] && echo true || echo false)"
         } >> "${GITHUB_OUTPUT}"
 
     - name: Keep the Maven repository in the workspace, at the same relative path on every OS, so one cache serves them all
@@ -126,9 +123,9 @@ runs:
         GITHUB_TOKEN: ${{ github.token }}
         MAVEN_ARGS: --force-interactive
       run: |
-        "${MVNW}" -B -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -B -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -B clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
+        "${MVNW}" -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" -Plibgit2 -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false \
           -Dit.test=FirstLibgit2CallIT -Dfailsafe.failIfNoSpecifiedTests=false
 
     - name: Leave libgit4j's own artifacts out of the saved repository, except a published libgit4j-libgit2
@@ -163,27 +160,6 @@ runs:
         key: ${{ steps.keys.outputs.repository-key }}
         enableCrossOsArchive: true
 
-    - name: Delete the Maven repository caches the saved one supersedes, once it is on main
-      if: inputs.prune == 'true' && steps.keys.outputs.on-main == 'true' && steps.keys.outputs.save == 'true' && steps.repository.outputs.cache-hit != 'true' && steps.saved.outputs.cache-hit != 'true'
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-        REPOSITORY_PREFIX: ${{ steps.keys.outputs.repository-prefix }}
-        REPOSITORY_KEY: ${{ steps.keys.outputs.repository-key }}
-      run: |
-        caches="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/caches?ref=refs/heads/main&key=${REPOSITORY_PREFIX}&per_page=100" \
-          --jq '.actions_caches[] | [.id, .key] | @tsv')"
-        if ! cut -f2 <<<"${caches}" | grep -qxF "${REPOSITORY_KEY}"; then
-          echo "::notice::${REPOSITORY_KEY} is not saved on main, so the caches it would supersede stay"
-          exit 0
-        fi
-        while IFS=$'\t' read -r id key; do
-          if [[ "${key}" =~ ^"${REPOSITORY_PREFIX}"[0-9a-f]{64}$ && "${key}" != "${REPOSITORY_KEY}" ]]; then
-            echo "Deleting ${key}"
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/${id}"
-          fi
-        done <<<"${caches}"
-
     - name: Restore this runner's jextract
       if: steps.keys.outputs.jextract == 'true'
       id: jextract
@@ -198,10 +174,10 @@ runs:
       env:
         MVNW: ${{ inputs.mvnw }}
         MAVEN_ARGS: --force-interactive
-      run: '"${MVNW}" -B -Plibgit2 -pl libgit2 initialize'
+      run: '"${MVNW}" -Plibgit2 -pl libgit2 initialize'
 
     - name: Save this runner's jextract
-      if: steps.keys.outputs.jextract == 'true' && steps.jextract.outputs.cache-hit != 'true'
+      if: steps.keys.outputs.jextract == 'true' && steps.keys.outputs.saving-event == 'true' && steps.jextract.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .m2-repository/.cache/download-maven-plugin
@@ -214,7 +190,7 @@ runs:
         MVNW: ${{ inputs.mvnw }}
         MAVEN_ARGS: --force-interactive
       run: |
-        "${MVNW}" -B -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
-        "${MVNW}" -B -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip \
+        "${MVNW}" -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+        "${MVNW}" -Plibgit2,release -pl libgit2 install -Dlibgit2.native.skip \
           -Dtest=NativeLibraryTest -Dsurefire.failIfNoSpecifiedTests=false \
           || { grep -v ': warning: ' libgit2/target/jextract/dump-includes.log; exit 1; }

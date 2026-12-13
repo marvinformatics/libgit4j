@@ -92,7 +92,6 @@ jobs:
     permissions:
       contents: read
       packages: read
-      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -118,7 +117,6 @@ jobs:
           jdk: ${{ matrix.jdk || 'temurin' }}
           jextract: ${{ needs.libgit2.outputs.published == 'false' }}
           save: ${{ needs.libgit2.outputs.dependency-assembled != 'true' }}
-          prune: true
 
       - name: Environment
         run: |
