@@ -1388,7 +1388,7 @@ Append-only. One entry per ingest, newest last.
   restored by every row and saved by the first api job to finish
   filling it, on pull requests and `main` pushes only; libgit2 jobs
   never save it; a per-OS jextract cache; `libgit2-snapshot` never
-  saves; one `prune-caches` job, the only job in `main.yml` with
+  saves the Maven repository; one `prune-caches` job, the only job in `main.yml` with
   `actions: write`. [CI and caching](concepts/ci-and-caching.md),
   [Maven Central cache](decisions/maven-central-cache.md) and the
   caching rows follow.

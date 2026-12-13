@@ -70,7 +70,7 @@ labels say `arm64`.
   restores it; a row that misses fills it, and the first api job to
   finish filling it saves it, on pull requests and `main` pushes only.
   libgit2 jobs never save it. No job waits for another. jextract has its
-  own per-OS cache. `libgit2-snapshot` never saves. The JDK and wrapper
+  own per-OS cache. `libgit2-snapshot` never saves the Maven repository. The JDK and wrapper
   are saved only on `main`.
 - One `prune-caches` job in `main.yml` deletes superseded keys; it is the
   only job in `main.yml` with `actions: write`. This keeps the repository
