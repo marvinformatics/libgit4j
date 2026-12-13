@@ -178,8 +178,8 @@ the same project's musllinux_1_2 image. macOS and Windows build with the host
 toolchain, and use SecureTransport and WinHTTP for HTTPS.
 
 On Linux, `Git2Loader` picks the musl library when the process has musl's
-dynamic loader mapped (`/ld-musl-` in `/proc/self/maps`), and the glibc one
-otherwise. glibc and musl share the Linux bindings: jextract output depends on
+dynamic loader or libc mapped (`/ld-musl-` or `/libc.musl-` in
+`/proc/self/maps`), and the glibc one otherwise. glibc and musl share the Linux bindings: jextract output depends on
 the OS and its type sizes, which are the same. musl builds are tested on
 GitHub's Ubuntu runners inside an Alpine image, `.github/alpine/Dockerfile`,
 Temurin's pinned JDK 25 image plus git and ssh-keygen at pinned versions,
