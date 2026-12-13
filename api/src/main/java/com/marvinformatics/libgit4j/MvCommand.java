@@ -71,7 +71,7 @@ public final class MvCommand {
         .normalize();
     String to = inWorkTree(workTree, destination);
     boolean caseOnlyRename =
-        sources.size() == 1 && sameFile(workTree.resolve(sources.getFirst()), workTree.resolve(to));
+        sources.size() == 1 && caseOnlyRename(workTree.resolve(sources.getFirst()), workTree.resolve(to));
     boolean intoDirectory = !caseOnlyRename
         && (to.isEmpty() || Files.isDirectory(workTree.resolve(to), LinkOption.NOFOLLOW_LINKS));
     if (sources.size() > 1 && !intoDirectory) {
@@ -148,7 +148,7 @@ public final class MvCommand {
       throw Git.error(ErrorCode.NOT_FOUND, ErrorClass.INDEX,
           "destination directory does not exist, source=" + source + ", destination=" + target);
     }
-    if (sameFile(workTree.resolve(source), to)) {
+    if (caseOnlyRename(workTree.resolve(source), to)) {
       return;
     }
     if (Files.isDirectory(to, LinkOption.NOFOLLOW_LINKS) || (Files.exists(to, LinkOption.NOFOLLOW_LINKS) && !force)) {
@@ -179,16 +179,36 @@ public final class MvCommand {
 
   private static void rename(Path from, Path to) {
     try {
-      if (sameFile(from, to)) {
+      if (caseOnlyRename(from, to)) {
         Path aside = from.resolveSibling(from.getFileName() + ".libgit4j-mv");
         Files.move(from, aside);
-        Files.move(aside, to);
+        try {
+          Files.move(aside, to);
+        } catch (IOException | RuntimeException failure) {
+          Failures.cleanUpAfter(failure, () -> moveBack(aside, from));
+          throw failure;
+        }
       } else {
         Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+        Files.deleteIfExists(from);
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private static void moveBack(Path aside, Path from) {
+    try {
+      Files.move(aside, from);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static boolean caseOnlyRename(Path source, Path destination) {
+    return !source.equals(destination)
+        && source.toString().equalsIgnoreCase(destination.toString())
+        && sameFile(source, destination);
   }
 
   private static boolean sameFile(Path source, Path destination) {

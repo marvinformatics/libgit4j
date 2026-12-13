@@ -233,7 +233,8 @@ go on. As in git, `revert().resume()` refuses a cherry-pick in progress
 operation of its own kind, and `abort()` aborts either; `resume()` with
 nothing pending refuses staged changes ("your local changes would be
 overwritten"), and a missing `MERGE_MSG` or `sequencer/head` fails with
-`GitException`. `rebase()` keeps its upstream in
+`GitException`, as does a damaged `opts` or a `mainline(n)` the commit has no
+parent for ("commit X does not have parent N"). `rebase()` keeps its upstream in
 `rebase-merge/libgit4j-upstream`, so `resume()` and `skip()` drop the same
 commits as the first run, `--onto` included, and it refuses to resume, skip
 or abort a rebase the git CLI started. `rebase()`
@@ -257,6 +258,8 @@ same path, or one under another, where `git mv` fails part way), and two
 sources for one target; a symbolic link counts as a file, never as the
 directory it points to, so nothing moves out of the work tree where `git mv`
 2.43 would; it renames the case of a file on a case-insensitive file system, and a move that fails part way puts back the files already moved.
+A hard link of the source is an existing destination, and `force()` replaces
+it and removes the source, which `git mv -f` 2.43 leaves on disk.
 `squash()` writes git's `SQUASH_MSG`, so `git commit --no-edit` takes it. In a
 conflicted file, the marker after a remote-tracking branch is its short name,
 `topic` where git writes `origin/topic`: libgit2 labels the merge that way

@@ -616,6 +616,47 @@ class GitIntegrationIT {
     }
   }
 
+  @Test
+  void refusesAMainlineParentTheCommitDoesNotHaveLikeGit() throws IOException {
+    try (Git git = Git.local().open(work)) {
+      String state = sequenceState(work);
+      for (ThrowingCallable call : List.<ThrowingCallable>of(
+          () -> git.cherryPick().commits("origin/topic").mainline(2).noCommit().call(),
+          () -> git.cherryPick().commits("origin/topic").mainline(2).call(),
+          () -> git.revert().commits("HEAD").mainline(2).noCommit().call(),
+          () -> git.revert().commits("HEAD").mainline(2).call())) {
+        assertThatThrownBy(call)
+            .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+            .hasMessageContaining("does not have parent 2");
+        assertThat(sequenceState(work)).isEqualTo(state);
+      }
+      assertThatThrownBy(() -> git(twin, "cherry-pick", "-n", "-m", "2", "origin/topic"))
+          .isInstanceOf(IllegalStateException.class);
+      assertThatThrownBy(() -> git(twin, "revert", "-n", "-m", "2", "HEAD")).isInstanceOf(IllegalStateException.class);
+      assertThat(sequenceState(twin)).isEqualTo(state);
+    }
+  }
+
+  @Test
+  void refusesToContinueFromADamagedOptionsFileLikeGit() throws IOException {
+    try (Git git = Git.local().open(work)) {
+      git.cherryPick().commits("origin/topic~2", "origin/topic~1", "origin/topic").call();
+      resolve(work);
+      for (String damaged : List.of("mainline = abc", "no-commit = maybe", "mainline = -1")) {
+        Files.writeString(work.resolve(".git/sequencer/opts"), "[options]\n\t" + damaged + "\n");
+        String state = sequenceState(work);
+        assertThatThrownBy(() -> git.cherryPick().resume().call())
+            .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID))
+            .hasMessageContaining("bad ")
+            .hasMessageContaining("in file .git/sequencer/opts");
+        if (!damaged.endsWith("-1")) {
+          assertThatThrownBy(() -> git(work, "cherry-pick", "--continue")).isInstanceOf(IllegalStateException.class);
+        }
+        assertThat(sequenceState(work)).isEqualTo(state);
+      }
+    }
+  }
+
   private static String sequenceState(Path clone) throws IOException {
     StringBuilder state = new StringBuilder(git(clone, "rev-parse", "HEAD")).append('\n')
         .append(git(clone, "status", "--porcelain")).append('\n')
@@ -1061,6 +1102,38 @@ class GitIntegrationIT {
       assertThat(git(work, "ls-files", "-s")).isEqualTo(indexBefore);
     } finally {
       Files.setPosixFilePermissions(sub, permissions);
+    }
+  }
+
+  @Test
+  void refusesToMoveOntoAHardLinkOfTheSourceAndRemovesTheSourceWhenForced() throws IOException {
+    commit(work, "linked.txt", Files.readString(work.resolve("a.txt")), "linked");
+    copyBranchToTwin("main");
+    for (Path clone : new Path[] {work, twin}) {
+      Files.delete(clone.resolve("linked.txt"));
+      try {
+        Files.createLink(clone.resolve("linked.txt"), clone.resolve("a.txt"));
+      } catch (UnsupportedOperationException | IOException unavailable) {
+        assumeTrue(false, "hard links are not available: " + unavailable);
+      }
+    }
+
+    try (Git git = Git.local().open(work)) {
+      String indexBefore = git(work, "ls-files", "-s");
+      assertThatThrownBy(() -> git.mv("a.txt", "linked.txt"))
+          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.EXISTS));
+      assertThatThrownBy(() -> git(twin, "mv", "a.txt", "linked.txt")).isInstanceOf(IllegalStateException.class);
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(indexBefore).isEqualTo(git(twin, "ls-files", "-s"));
+      assertThat(work.resolve("a.txt")).hasContent("main");
+      assertThat(work.resolve("linked.txt")).hasContent("main");
+      assertThat(git(work, "status", "--porcelain")).isEmpty();
+
+      git.mv().paths("a.txt").to("linked.txt").force().call();
+      git(twin, "mv", "-f", "a.txt", "linked.txt");
+      assertThat(git(work, "ls-files", "-s")).isEqualTo(git(twin, "ls-files", "-s"));
+      assertThat(work.resolve("a.txt")).doesNotExist();
+      assertThat(work.resolve("linked.txt")).hasContent("main");
+      assertThat(git(work, "status", "--porcelain")).isEqualTo("D  a.txt");
     }
   }
 

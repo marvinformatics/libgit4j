@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -247,21 +248,17 @@ final class Sequencer {
   }
 
   private void apply(Repository repository, Oid commit, Options options) {
+    Oid changed;
+    Optional<Oid> parentCommit;
+    try (Commit original = repository.findCommit(commit)) {
+      changed = original.treeId();
+      parentCommit = mainlineParent(commit, original.parentIds(), options.mainline());
+    }
     if (!options.noCommit()) {
       applyOntoHead(repository, commit, options);
       return;
     }
-    Oid changed;
-    Oid parent;
-    try (Commit original = repository.findCommit(commit)) {
-      List<Oid> parents = original.parentIds();
-      if (parents.size() > 1 && options.mainline() == 0) {
-        throw Git.error(ErrorCode.INVALID, action.errorClass,
-            "commit " + commit + " is a merge but no mainline() was given");
-      }
-      changed = original.treeId();
-      parent = parents.isEmpty() ? null : treeOf(repository, parents.get(Math.max(options.mainline(), 1) - 1));
-    }
+    Oid parent = parentCommit.map(id -> treeOf(repository, id)).orElse(null);
     try (Index index = git.index();
         Index applied = action == Action.PICK
             ? repository.mergeTrees(parent, index.writeTree(), changed, new MergeOptions())
@@ -276,6 +273,18 @@ final class Sequencer {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private Optional<Oid> mainlineParent(Oid commit, List<Oid> parents, int mainline) {
+    if (parents.size() > 1 && mainline == 0) {
+      throw Git.error(ErrorCode.INVALID, action.errorClass,
+          "commit " + commit + " is a merge but no mainline() was given");
+    }
+    if (mainline > parents.size()) {
+      throw Git.error(ErrorCode.INVALID, action.errorClass,
+          "commit " + commit + " does not have parent " + mainline);
+    }
+    return parents.isEmpty() ? Optional.empty() : Optional.of(parents.get(Math.max(mainline, 1) - 1));
   }
 
   private static Oid treeOf(Repository repository, Oid commit) {
@@ -302,7 +311,7 @@ final class Sequencer {
           ? "Reapply \"" + summary.substring("Revert \"".length())
           : "Revert \"" + summary + "\"";
       String reversing = mainline > 0
-          ? ", reversing\nchanges made to " + original.parentIds().get(mainline - 1)
+          ? ", reversing\nchanges made to " + mainlineParent(commit, original.parentIds(), mainline).orElseThrow()
           : "";
       return subject + "\n\nThis reverts commit " + commit + reversing + ".\n";
     }
@@ -385,8 +394,27 @@ final class Sequencer {
       throw new UncheckedIOException(e);
     }
     return new Options(
-        Config.parseBool(values.getOrDefault("no-commit", "false")),
-        Integer.parseInt(values.getOrDefault("mainline", "0")));
+        option(values, "no-commit", "false", "boolean", Config::parseBool),
+        option(values, "mainline", "0", "numeric", Sequencer::parentNumber));
+  }
+
+  private static int parentNumber(String value) {
+    int number = Integer.parseInt(value);
+    if (number < 0) {
+      throw new NumberFormatException(value);
+    }
+    return number;
+  }
+
+  private static <T> T option(
+      Map<String, String> values, String key, String unset, String type, Function<String, T> parse) {
+    String value = values.getOrDefault(key, unset);
+    try {
+      return parse.apply(value);
+    } catch (GitException | NumberFormatException e) {
+      throw Git.error(ErrorCode.INVALID, ErrorClass.CONFIG,
+          "bad " + type + " config value '" + value + "' for 'options." + key + "' in file .git/sequencer/opts");
+    }
   }
 
   private static Optional<Oid> readId(Path file) {
