@@ -16,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.util.Base64;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.sshd.common.config.keys.KeyUtils;
@@ -44,11 +46,11 @@ class SshHomeIT {
   private KeyPair hostKey;
   private SshGitServer server;
   private String tip;
-  private Set<Long> gitProcessesBefore;
+  private Set<Long> possibleGitProcessesBefore;
 
   @BeforeEach
   void serveRepository() throws IOException, GeneralSecurityException {
-    gitProcessesBefore = gitProcesses();
+    possibleGitProcessesBefore = possibleGitProcesses();
     Path workTree = root.resolve("work");
     git(root, "init", "-q", "-b", "main", workTree.toString());
     git(workTree, "commit", "-q", "--allow-empty", "-m", "one");
@@ -63,8 +65,9 @@ class SshHomeIT {
   void stopServerAndCleanHome() throws IOException {
     try {
       server.close();
-      assertThat(gitProcesses()).as("git processes still running after SshGitServer.close()")
-          .isSubsetOf(gitProcessesBefore);
+      assertThat(possibleGitProcesses())
+          .as("git processes, or processes whose command is unknown, still running after SshGitServer.close()")
+          .isSubsetOf(possibleGitProcessesBefore);
     } finally {
       Files.deleteIfExists(SSH_DIR.resolve("known_hosts"));
       Files.deleteIfExists(SSH_DIR.resolve("id_ed25519"));
@@ -72,11 +75,11 @@ class SshHomeIT {
     }
   }
 
-  private static Set<Long> gitProcesses() {
+  private static Set<Long> possibleGitProcesses() {
     return ProcessHandle.current().descendants()
         .filter(process -> process.info().command()
             .map(command -> Path.of(command).getFileName().toString().startsWith("git"))
-            .orElse(false))
+            .orElse(true))
         .map(ProcessHandle::pid)
         .collect(Collectors.toSet());
   }
@@ -156,6 +159,21 @@ class SshHomeIT {
     assertThatThrownBy(() -> clone(new FetchOptions().hostKeyCheck(k -> true)))
         .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
         .hasMessageContaining(agent + SSH_DIR.resolve("id_ed25519") + " needs a passphrase; set FetchOptions.sshKey");
+  }
+
+  @Test
+  void skipsAndNamesAPkcs8Ed25519KeyBecauseLibssh2SignsOnlyWithOpenSshEd25519Files() throws Exception {
+    Files.createDirectories(SSH_DIR);
+    byte[] pkcs8 = KeyPairGenerator.getInstance("Ed25519").generateKeyPair().getPrivate().getEncoded();
+    Files.writeString(SSH_DIR.resolve("id_ed25519"), "-----BEGIN PRIVATE KEY-----\n"
+        + Base64.getMimeEncoder().encodeToString(pkcs8) + "\n-----END PRIVATE KEY-----\n", StandardCharsets.US_ASCII);
+    String agent = OS.WINDOWS.isCurrentOs()
+        ? "accepted none of [the ssh-agent's keys] for user 'git'; "
+        : "asked for an SSH key, and ";
+
+    assertThatThrownBy(() -> clone(new FetchOptions().hostKeyCheck(k -> true)))
+        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AUTH))
+        .hasMessageContaining(agent + SSH_DIR.resolve("id_ed25519") + " is not a private key libssh2 can read");
   }
 
   @Test

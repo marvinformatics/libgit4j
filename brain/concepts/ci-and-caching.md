@@ -14,6 +14,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/127
   - https://github.com/marvinformatics/libgit4j/pull/135
   - https://github.com/marvinformatics/libgit4j/pull/140
+  - https://github.com/marvinformatics/libgit4j/pull/148
   - docs/architecture.md
 ---
 
@@ -50,8 +51,8 @@ labels say `arm64`.
 
 ## Caches (`.github/actions/setup-build`)
 
-- Three caches: the JDK, the Maven wrapper, the Maven repository. Keys are
-  computed once per job.
+- Four caches: the JDK, the Maven wrapper, the Maven repository and
+  jextract. Keys are computed once per job.
 - No warm-up jobs (#125, the owner's "Yes, same runner (Recommended)";
   see [full suite on main](../decisions/full-suite-on-main.md)). Each job's
   first step, `setup-build`, restores the caches and, on a miss, fills them
@@ -60,20 +61,25 @@ labels say `arm64`.
   Maven retries an HTTP request 10 times, about 4.6 minutes (#140),
   because resolver 2.0.23's default of 3 retries, about 30 s, was
   shorter than Central's 429 window. Central has still throttled a fill
-  step past that (#110). The owner chose one cross-OS Maven repository
-  cache keyed on the `pom.xml` hash, filled by each row that misses and
-  saved by the first to finish, jextract in its own per-OS cache, and no
-  mirror; this section changes when agent A's PR lands
-  ([Maven Central cache](../decisions/maven-central-cache.md)).
-- Until agent A's caching PR lands, only `main` saves caches (#27), one
-  row per cache family: linux and macos, each saved by its x86_64 row,
-  windows-x86_64 and windows-aarch64. Each libgit2 native key is saved
-  once per classifier.
-  Elsewhere a job restores `main`'s nearest cache and fills the rest
-  itself. This keeps the repository under GitHub's 10 GB cache quota and
-  avoids bulk Central downloads.
-- libgit2 jobs get the same treatment with `module: libgit2`, one key per
-  native classifier because jextract differs by OS and arch.
+  step past that (#110); the owner chose the shared cache below and no
+  mirror ([Maven Central cache](../decisions/maven-central-cache.md)).
+- One cross-OS Maven repository cache (#148), keyed on every `pom.xml`,
+  the `.mvn` config (`maven.config`, `settings.xml`, the wrapper
+  properties) and the `setup-build` action, kept in the workspace's
+  `.m2-repository` and saved with `enableCrossOsArchive`. Every job that
+  runs `setup-build` restores it; an api job that misses fills it, and
+  the first api job to finish filling it saves it, on pull requests and
+  `main` pushes only. libgit2 jobs, `libgit2-snapshot` and a job holding
+  an unpublished libgit4j-libgit2 never save it. No job waits for
+  another.
+- jextract has its own per-OS cache, restored by the libgit2 jobs and,
+  while libgit4j-libgit2 is unpublished, by the api rows too (manager's
+  decision); a job that misses it saves it, on pull requests and `main`
+  pushes only. The JDK and wrapper are saved only on `main`.
+- One `prune-caches` job in `main.yml` deletes the superseded Maven
+  repository keys on `main`; it is the only job in `main.yml` with
+  `actions: write`. This keeps the repository under GitHub's 10 GB cache
+  quota.
 
 ## Tests in parallel
 

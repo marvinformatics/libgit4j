@@ -225,7 +225,8 @@ sources:
   - `withConfigs` reaching the helper through `GIT_CONFIG_COUNT`
     environment entries, not `-c`, so values stay off the command line;
   - separately, `mv` `force()` setting replaced destinations aside and
-    restoring them on failure.
+    restoring them on failure;
+  - `Diff.patchId()` never returns null, an empty diff included.
 
   PR 2, [#141](https://github.com/marvinformatics/libgit4j/pull/141),
   merged as b496b8a: log, show, diff, tag, branch, checkout, restore and

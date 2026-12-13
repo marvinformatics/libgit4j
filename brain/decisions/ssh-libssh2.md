@@ -1,7 +1,7 @@
 ---
 type: decision
 title: SSH through libssh2, following git2-rs, pygit2 and Rugged
-updated: 2026-12-12
+updated: 2026-12-13
 sources:
   - owner dialog 2026-12-12 on SSH keys through the API
   - owner dialog 2026-12-12 "Switch to libssh2 (Recommended)"
@@ -9,6 +9,7 @@ sources:
   - manager 2026-12-12 on the SSH api, for agent A's PR 2
   - owner dialog 2026-12-12 "Allow explicit RSA (Recommended)"
   - https://github.com/marvinformatics/libgit4j/pull/110
+  - https://github.com/marvinformatics/libgit4j/pull/155
 ---
 
 # SSH through libssh2, following git2-rs, pygit2 and Rugged
@@ -66,7 +67,10 @@ For agent A's second SSH PR, which wraps keys and host-key checks. The
 manager's decisions, except explicit RSA, which is the owner's:
 
 - **Default keys:** the ssh-agent, then `~/.ssh/id_ed25519`, then
-  `~/.ssh/id_ecdsa`. An RSA key is never tried automatically.
+  `~/.ssh/id_ecdsa`. An RSA key is never tried automatically: an RSA key
+  under a default name is skipped. A default key that is unreadable or
+  encrypted is skipped and named in the error
+  ([#155](https://github.com/marvinformatics/libgit4j/pull/155)).
 - **Explicit RSA (owner's decision, "Allow explicit RSA (Recommended)"):**
   an RSA key works only when the caller hands one in, always signed with
   `rsa-sha2-256` or `rsa-sha2-512`, never SHA-1, as OpenSSH does today. It
@@ -86,6 +90,8 @@ manager's decisions, except explicit RSA, which is the owner's:
   a search path ([#110](https://github.com/marvinformatics/libgit4j/pull/110)).
 - **Key user:** `sshKey(username, key)` uses the URL's user when the URL
   names one, and the given user otherwise, as git and ssh do (#110).
+  When the credentials name another user than the URL, the keys are
+  tried as the URL's user and the password is never sent (#155).
 - **Credentials per host:** a password over SSH is used only for the
   original host; keys are offered to any SSH host, as ssh does.
 - **Errors:** a rejected host key throws `CERTIFICATE` with class `SSH`; no
