@@ -101,14 +101,17 @@ cache". Answer: "Own per-OS cache (Recommended)".
   cache holds only the Maven repository; jextract, downloaded per
   platform (5 archives, about 234 MB), goes in a small per-platform cache
   restored only by the jobs that rebuild libgit2.
+- **The api rows restore jextract too while libgit4j-libgit2 is
+  unpublished** (manager's decision, deviating from the owner's Q5
+  answer): in that phase the api rows build libgit2 themselves and need
+  jextract to. The owner was told on 2026-12-13.
 - **No mirror** (Q3, the owner's): CI does not fall back to Google's copy
   of Maven Central after a 429. This closes the throttling question.
 - **Who and when:** agent A, who updates the root AGENTS.md in the
   implementing PR. Done in
   [#148](https://github.com/marvinformatics/libgit4j/pull/148), merged as
   dc454c0, keyed on every `pom.xml`, the `.mvn` config and the
-  `setup-build` action. While libgit4j-libgit2 is unpublished, the api
-  rows restore jextract too (`build.yml`). See
+  `setup-build` action; the wider key inputs were left to agent A. See
   [CI and caching](../concepts/ci-and-caching.md).
 
 ## Replaced
@@ -120,8 +123,7 @@ cache". Answer: "Own per-OS cache (Recommended)".
 - The root AGENTS.md, Build and test: "Only `main` saves caches, from one
   job per cache key."
 - The per-family Maven repository caches that only `main` saved
-  ([CI and caching](../concepts/ci-and-caching.md)); that page changes
-  when agent A's PR lands.
+  ([CI and caching](../concepts/ci-and-caching.md)).
 
 See [CI and caching](../concepts/ci-and-caching.md) and
 [full suite on main](full-suite-on-main.md).

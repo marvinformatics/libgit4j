@@ -51,8 +51,8 @@ labels say `arm64`.
 
 ## Caches (`.github/actions/setup-build`)
 
-- Three caches: the JDK, the Maven wrapper, the Maven repository. Keys are
-  computed once per job.
+- Four caches: the JDK, the Maven wrapper, the Maven repository and
+  jextract. Keys are computed once per job.
 - No warm-up jobs (#125, the owner's "Yes, same runner (Recommended)";
   see [full suite on main](../decisions/full-suite-on-main.md)). Each job's
   first step, `setup-build`, restores the caches and, on a miss, fills them
@@ -66,14 +66,16 @@ labels say `arm64`.
 - One cross-OS Maven repository cache (#148), keyed on every `pom.xml`,
   the `.mvn` config (`maven.config`, `settings.xml`, the wrapper
   properties) and the `setup-build` action, kept in the workspace's
-  `.m2-repository` and saved with `enableCrossOsArchive`. Every job
-  restores it; an api job that misses fills it, and the first api job
-  to finish filling it saves it, on pull requests and `main` pushes
-  only. libgit2 jobs, `libgit2-snapshot` and a job holding an
-  unpublished libgit4j-libgit2 never save it. No job waits for another.
+  `.m2-repository` and saved with `enableCrossOsArchive`. Every job that
+  runs `setup-build` restores it; an api job that misses fills it, and
+  the first api job to finish filling it saves it, on pull requests and
+  `main` pushes only. libgit2 jobs, `libgit2-snapshot` and a job holding
+  an unpublished libgit4j-libgit2 never save it. No job waits for
+  another.
 - jextract has its own per-OS cache, restored by the libgit2 jobs and,
-  while libgit4j-libgit2 is unpublished, by the api rows too. The JDK
-  and wrapper are saved only on `main`.
+  while libgit4j-libgit2 is unpublished, by the api rows too (manager's
+  decision); a job that misses it saves it, on pull requests and `main`
+  pushes only. The JDK and wrapper are saved only on `main`.
 - One `prune-caches` job in `main.yml` deletes the superseded Maven
   repository keys on `main`; it is the only job in `main.yml` with
   `actions: write`. This keeps the repository under GitHub's 10 GB cache

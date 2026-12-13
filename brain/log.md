@@ -1404,5 +1404,4 @@ Append-only. One entry per ingest, newest last.
 - Manager: #153 merged as 7af2e5f, so both 0.3.0 security follow-ups are
   done: a remote's sideband line is split at 65516 characters (the
   pkt-line payload limit), and libgit2 removing its working directory is
-  worked around. The two security rows
-  follow.
+  worked around. The two security rows follow.
