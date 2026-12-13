@@ -66,7 +66,7 @@ Convention over configuration: defaults that just work everywhere (API, build, C
 - Never use `containsAnyOf` or `satisfiesAnyOf` in assertions.
 - Never use `java.io.File` (nor `File.separator`, `File.pathSeparator`, `.toFile()` or `deleteOnExit`); use `Path` and `java.nio.file`. The only exception is a JDK API that accepts nothing but a `File`, such as `ProcessBuilder.directory` or `Redirect.appendTo`, converted with `.toFile()` at the call site.
 - Two try-with-resources in a row become one `try (A a = ...; B b = ...)`, whether one is nested as the other's whole body or one follows right after the other, as long as statement order and close order stay the same. Keep them apart only when the inner one has its own `catch` or `finally`, or when statements must run between opening the two resources.
-- No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism. The one exception is runner capacity: a macOS job that GitHub never gives a runner may wait longer, and `macos-runner-retry.yml` re-runs it; never a job that ran.
+- No retries, `@Disabled` or timeout bumps for flaky tests; fix the mechanism. Two exceptions, by the owner's decision: runner capacity, where a macOS job that GitHub never gives a runner may wait longer and `macos-runner-retry.yml` re-runs it, never a job that ran; and the fixed 1 s Windows-only grace in the SSH test server's `close()` (#182).
 - Files end with a newline; no trailing spaces.
 - Refer to downstream users as "the first consumer"; never name them.
 
