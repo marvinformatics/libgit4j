@@ -120,6 +120,7 @@ jobs:
           mvnw: ${{ matrix.mvnw }}
           jdk: ${{ matrix.jdk || 'temurin' }}
           jextract: ${{ needs.libgit2.outputs.published == 'false' }}
+          dependency-assembled: ${{ needs.libgit2.outputs.dependency-assembled }}
 
       - name: Environment
         run: |
