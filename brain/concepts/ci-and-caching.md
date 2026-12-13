@@ -63,16 +63,18 @@ labels say `arm64`.
   shorter than Central's 429 window. Central has still throttled a fill
   step past that (#110); the owner chose the shared cache below and no
   mirror ([Maven Central cache](../decisions/maven-central-cache.md)).
-- One cross-OS Maven repository cache (#148), keyed on the git blob ids
-  of every `pom.xml`, kept in the workspace's `.m2-repository` and saved
-  with `enableCrossOsArchive`. Every row restores it; a row that misses
-  fills it, and the first job to finish saves it, on pull requests and
-  `main` pushes only. No job waits for another. jextract has its own
-  per-OS cache. `libgit2-snapshot` never saves. The JDK and wrapper are
-  saved only on `main`.
+- One cross-OS Maven repository cache (#148), keyed on every `pom.xml`,
+  the `.mvn` config (`maven.config`, `settings.xml`, the wrapper
+  properties) and the `setup-build` action, kept in the workspace's
+  `.m2-repository` and saved with `enableCrossOsArchive`. Every row
+  restores it; a row that misses fills it, and the first api job to
+  finish filling it saves it, on pull requests and `main` pushes only.
+  libgit2 jobs never save it. No job waits for another. jextract has its
+  own per-OS cache. `libgit2-snapshot` never saves. The JDK and wrapper
+  are saved only on `main`.
 - One `prune-caches` job in `main.yml` deletes superseded keys; it is the
-  only job with `actions: write`. This keeps the repository under
-  GitHub's 10 GB cache quota.
+  only job in `main.yml` with `actions: write`. This keeps the repository
+  under GitHub's 10 GB cache quota.
 
 ## Tests in parallel
 

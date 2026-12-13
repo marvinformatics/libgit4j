@@ -1383,10 +1383,12 @@ Append-only. One entry per ingest, newest last.
   repeated title; the facade row's status cell keeps only status and
   links, since its decisions live in the Git facade page.
 - Manager: #148 merged as dc454c0. One cross-OS Maven repository cache,
-  keyed on the git blob ids of every `pom.xml`, restored by every row
-  and saved by the first job to finish, on pull requests and `main`
-  pushes only; a per-OS jextract cache; `libgit2-snapshot` never saves;
-  one `prune-caches` job in `main.yml`, the only job with
+  keyed on every `pom.xml`, the `.mvn` config (`maven.config`,
+  `settings.xml`, the wrapper properties) and the `setup-build` action,
+  restored by every row and saved by the first api job to finish
+  filling it, on pull requests and `main` pushes only; libgit2 jobs
+  never save it; a per-OS jextract cache; `libgit2-snapshot` never
+  saves; one `prune-caches` job, the only job in `main.yml` with
   `actions: write`. [CI and caching](concepts/ci-and-caching.md),
   [Maven Central cache](decisions/maven-central-cache.md) and the
   caching rows follow.
@@ -1395,4 +1397,8 @@ Append-only. One entry per ingest, newest last.
   skipped, and on a URL-user mismatch the keys are tried as the URL's
   user with the password never sent.
   [SSH through libssh2](decisions/ssh-libssh2.md) and the SSH keys row
+  follow.
+- Manager: #153 merged as 7af2e5f, so both 0.3.0 security follow-ups are
+  done: the sideband line is capped at 65516 characters, and libgit2
+  removing its working directory is worked around. The two security rows
   follow.

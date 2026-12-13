@@ -12,6 +12,7 @@ sources:
   - owner dialog 2026-12-13 "Own per-OS cache (Recommended)"
   - https://github.com/marvinformatics/libgit4j/pull/110
   - https://github.com/marvinformatics/libgit4j/pull/140
+  - https://github.com/marvinformatics/libgit4j/pull/148
 ---
 
 # One cross-OS Maven repository cache keyed on the pom.xml hash, no Central mirror
@@ -105,7 +106,8 @@ cache". Answer: "Own per-OS cache (Recommended)".
 - **Who and when:** agent A, who updates the root AGENTS.md in the
   implementing PR. Done in
   [#148](https://github.com/marvinformatics/libgit4j/pull/148), merged as
-  dc454c0, keyed on the git blob ids of every `pom.xml`; see
+  dc454c0, keyed on every `pom.xml`, the `.mvn` config and the
+  `setup-build` action; see
   [CI and caching](../concepts/ci-and-caching.md).
 
 ## Replaced
