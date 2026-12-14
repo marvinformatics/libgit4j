@@ -22,3 +22,6 @@ jobs:
             on_central="$(.github/scripts/on-central.sh com.marvinformatics.libgit4j "${coordinates%%:*}" "${coordinates#*:}")"
             echo "${coordinates}: central-state=${state} on-central=${on_central}"
           done
+          auth="Authorization: Bearer $(printf '%s:%s' "${CENTRAL_TOKEN_USERNAME}" "${CENTRAL_TOKEN_PASSWORD}" | base64 -w0)"
+          curl -sS --fail-with-body -H "${auth}" "https://central.sonatype.com/api/v1/publisher/deployments?namespace=com.marvinformatics.libgit4j&size=100" \
+            | jq -r '"total=\(.totalResultCount) pages=\(.pageCount)", (.deployments[] | "\(.createTimestamp) \(.deploymentState) \(.deploymentName) components=\(.deploymentComponents | length)")'
