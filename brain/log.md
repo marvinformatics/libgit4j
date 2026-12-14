@@ -1725,3 +1725,7 @@ Append-only. One entry per ingest, newest last.
   `publish-to-central.sh` sets one trap that also removes the `bundle`
   temp directory. [Releasing](concepts/release-and-publish.md) and the
   master plan follow.
+- #191's review: the 0.3.0 milestone cell is in the past tense,
+  [releasing](concepts/release-and-publish.md)'s state heading is
+  2026-12-14, and [the brain's AGENTS.md](AGENTS.md) says its dates
+  are UTC−3 local dates.

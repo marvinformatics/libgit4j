@@ -1,7 +1,7 @@
 ---
 type: schema
 title: How the libgit4j brain works
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 # How the libgit4j brain works
@@ -48,6 +48,11 @@ sources:
 
 `type` and `title` are required. `updated` and `sources` are added where they
 help. Owner quotes are cited as `owner <date and time>`.
+
+Dates in the brain, `log.md` headings included, are UTC−3 local dates,
+so an event at 21:26 local on 2026-12-13 is dated 2026-12-13 even though
+it was 00:26Z on the 14th. A typed owner message's time stays in UTC, as
+[conflicts.md](conflicts.md) says.
 
 Links between docs are the relationships: a decision links the concepts it
 shapes and the master-plan area it serves; a concept links the decisions behind

@@ -70,7 +70,7 @@ asking Central, which rate-limits runners.
 - The release key is the owner's ed25519 key (dialog, 2026-12-10); its public
   half is fetched from `keys.openpgp.org` (#31).
 
-## State on 2026-12-13
+## State on 2026-12-14
 
 - Every release goes to both Central and GitHub Packages. Central accepts
   uploads again: the org got extra limits ("We got extra limits on central.
