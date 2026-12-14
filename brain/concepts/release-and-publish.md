@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Releasing and publishing
-updated: 2026-12-13
+updated: 2026-12-14
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/2
   - https://github.com/marvinformatics/libgit4j/pull/6
@@ -111,11 +111,14 @@ asking Central, which rate-limits runners.
     attached to the release. Central served both poms on 2026-12-13.
 - GitHub releases: `libgit2-v2.0.0-rc.1-1` to `-rc.1-4`, `v0.1.0`,
   `v0.2.0`, `v0.3.0`.
-- `main` is on `0.3.0-SNAPSHOT` (#29). Nothing moves it after a `v*`
-  release; after 0.2.0 a hand-made PR did. After 0.3.0,
-  [#190](https://github.com/marvinformatics/libgit4j/pull/190), in
-  review, moves it to `0.4.0-SNAPSHOT` (owner's "0.4.0-SNAPSHOT
-  (Recommended)").
+- `main` is on `0.4.0-SNAPSHOT`
+  ([#190](https://github.com/marvinformatics/libgit4j/pull/190), merged
+  as 3816419; owner's "0.4.0-SNAPSHOT (Recommended)"). Nothing moves it
+  after a `v*` release; after 0.2.0 and 0.3.0 a PR did.
+- The first consumer is on libgit4j 0.3.0 from Maven Central, with no
+  gaps left.
+- To do in a later PR, from #189's review: `publish-to-central.sh` sets
+  one trap that also removes the `bundle` temp directory.
 - GitHub Packages computes its own `.md5`, `.sha1` and `.sha256` (lowercase,
   no trailing newline), ignores uploaded ones, accepts new files on an
   existing version, and refuses overwrites with 409.

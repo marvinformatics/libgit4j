@@ -1706,3 +1706,22 @@ Append-only. One entry per ingest, newest last.
   an exemption if needed. An open item for the owner, not a decision:
   the master plan's open questions and
   [releasing](concepts/release-and-publish.md) follow.
+
+## 2026-12-14
+
+- Owner dialog: `main` went red on Windows x86 in #188's merge run:
+  `SshIT.failsWithAuthWhenTheServerAcceptsNoneOfTheKeys` could not
+  delete its temp folder `stranger` ("being used by another process"),
+  the #182 late-handle problem on a folder the 1 s grace does not
+  cover (likely the client-side ssh process's key folder), blocking
+  #189, #190 and #191 through the red-main gate. Answer: "Admin-bypass
+  the three PRs". #189 merged as 01a69bd and #190 (`main` to
+  `0.4.0-SNAPSHOT`) as 3816419, both with admin bypass; #191 follows
+  once its review approves. Windows stays as is; the case belongs
+  under #182. [conflicts.md](conflicts.md) under resolved orders and
+  the Windows row follow.
+- Manager: the first consumer is on libgit4j 0.3.0 from Maven Central,
+  with no gaps left. #189's review left one should-fix for a later PR:
+  `publish-to-central.sh` sets one trap that also removes the `bundle`
+  temp directory. [Releasing](concepts/release-and-publish.md) and the
+  master plan follow.
