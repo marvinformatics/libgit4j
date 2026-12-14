@@ -74,7 +74,12 @@ asking Central, which rate-limits runners.
 
 - Every release goes to both Central and GitHub Packages. Central accepts
   uploads again: the org got extra limits ("We got extra limits on central.
-  Release central and ghrc").
+  Release central and ghrc"). Central has also enforced monthly
+  publishing limits since 2026-10-01; December so far is about 8
+  releases and 135 MB against a public guide of about 7 releases and
+  78 MB. Going over starts a 30-day grace period. The real limits are
+  only in the owner's Usage Center, open for the owner in the
+  [master plan](../plan/master-plan.md#open-questions).
 - libgit4j-libgit2:
   - rc.1-1: on Central only.
   - rc.1-2: on both registries; GitHub Packages lacks its `.asc` files. Its

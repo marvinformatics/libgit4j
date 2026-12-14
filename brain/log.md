@@ -1690,3 +1690,19 @@ Append-only. One entry per ingest, newest last.
   [Releasing](concepts/release-and-publish.md),
   [snapshot phase](decisions/snapshot-phase.md) and the master plan
   follow.
+- Manager: the snapshot deletion is done. Agent C deleted exactly
+  libgit4j-libgit2 `2.0.0-rc.1-4-SNAPSHOT`, `-5-SNAPSHOT`,
+  `-7-SNAPSHOT` and `-8-SNAPSHOT`, and libgit4j-api and libgit4j-lfs
+  `0.3.0-SNAPSHOT`, from GitHub Packages; libgit4j-libgit2 rc.1-1 to
+  rc.1-4, libgit4j-api 0.1.0, 0.2.0 and 0.3.0 and libgit4j-lfs 0.3.0
+  remain. [Snapshot phase](decisions/snapshot-phase.md) and the master
+  plan follow.
+- Manager: agent C checked Central's monthly publishing limits:
+  enforced per calendar month since 2026-10-01; a 90th-percentile
+  guide of about 7 releases, 78 MB and 1,167 files a month; December
+  so far about 8 releases and 135 MB, mostly the libgit2 jars; going
+  over starts a 30-day grace period; the real limits are only in the
+  owner's Usage Center, which the owner is told to check, requesting
+  an exemption if needed. An open item for the owner, not a decision:
+  the master plan's open questions and
+  [releasing](concepts/release-and-publish.md) follow.

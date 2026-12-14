@@ -65,7 +65,10 @@ sources:
   `2.0.0-rc.1-7-SNAPSHOT` and `2.0.0-rc.1-8-SNAPSHOT`, and libgit4j-api
   and libgit4j-lfs `0.3.0-SNAPSHOT`, from GitHub Packages. Releases
   (libgit4j-libgit2 `2.0.0-rc.1-1` to `2.0.0-rc.1-4`, libgit4j 0.1.0,
-  0.2.0 and 0.3.0) stay. Deleting is permanent.
+  0.2.0 and 0.3.0) stay. Deleting is permanent. Done on 2026-12-13 by
+  agent C, exactly those six; GitHub Packages keeps libgit4j-libgit2
+  `2.0.0-rc.1-1` to `2.0.0-rc.1-4`, libgit4j-api 0.1.0, 0.2.0 and
+  0.3.0, and libgit4j-lfs 0.3.0.
 - **The release is renumbered to `2.0.0-rc.1-4`** (owner, 2026-12-13).
   Central has rc.1-1 to rc.1-3; builds 4 to 8 were snapshots only, one
   per change to the `libgit2/` packaging. Asked which version the
@@ -128,8 +131,8 @@ The combined images PR,
 `2.0.0-rc.1-8-SNAPSHOT` as 84d74b9. The phase ended with
 [#178](https://github.com/marvinformatics/libgit4j/pull/178), merged as
 dbffaf7, whose `main` run released `2.0.0-rc.1-4` to Central and
-GitHub Packages on 2026-12-13. `v0.3.0` followed the same day; next,
-the six snapshot versions are deleted from GitHub Packages.
+GitHub Packages on 2026-12-13. `v0.3.0` followed the same day, and
+the six snapshot versions were then deleted from GitHub Packages.
 
 ## Proof run
 
