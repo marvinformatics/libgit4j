@@ -16,6 +16,7 @@ sources:
   - owner dialog 2026-12-13 "One fill job, only on a miss (Recommended)"
   - owner 2026-12-13 "Make sure to cache mvnw download too"
   - https://github.com/marvinformatics/libgit4j/pull/180
+  - https://github.com/marvinformatics/libgit4j/pull/184
 ---
 
 # One cross-OS Maven repository cache keyed on the pom.xml hash, no Central mirror
@@ -119,6 +120,15 @@ it, then build offline."
 - **Pruning waits a day:** a superseded key is deleted on `main` a day
   after the newer key was created, so a run that looked up the old key
   before a pom change merged can still restore it (#180).
+- **An assembled libgit4j-libgit2 gets its own key** (manager's
+  order, after #178's review found #180's key ignored it): the key
+  ends in `-assembled` when the run assembles the libgit4j-libgit2 the
+  api depends on, set by every Maven job in a run that can assemble,
+  so after #178's merge run the `v0.3.0` release and later offline
+  builds still find `2.0.0-rc.1-4`. Prune treats the suffix like any
+  key. Done in
+  [#184](https://github.com/marvinformatics/libgit4j/pull/184), merged
+  as acdbd8c, agent C, proven on a throwaway draft, #185, now closed.
 - **A manual Release run** fills the cache for itself and saves
   nothing, so an old tag's key never lands on `main` (#180).
 - **The fill job saves it on a miss**, on pull requests and `main`

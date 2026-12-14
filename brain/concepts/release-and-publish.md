@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Releasing and publishing
-updated: 2026-12-12
+updated: 2026-12-14
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/2
   - https://github.com/marvinformatics/libgit4j/pull/6
@@ -11,6 +11,9 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/31
   - owner dialog 2026-12-10 on the release signing key
   - docs/releasing.md
+  - owner dialog 2026-12-13 "0.4.0-SNAPSHOT (Recommended)"
+  - owner dialog 2026-12-13 "Fix the check, then re-run (Recommended)"
+  - https://github.com/marvinformatics/libgit4j/pull/188
 ---
 
 # Releasing and publishing
@@ -45,7 +48,9 @@ asking Central, which rate-limits runners.
 
 - A state step probes both registries once and picks the files' source:
   Central if it has the version, else GitHub Packages, else this run's build
-  (#19).
+  (#19). Since #188, `central-state.sh` asks Central's authenticated
+  Publisher API rather than the public directory, and a by-hand Release
+  run takes its scripts from `main`.
 - `publish.yml`, called by `main.yml` and `release.yml`, signs once (#31):
   - `sign` takes the files from that source with any `.asc` they have, signs
     only what lacks a signature, verifies all four against the release key,
@@ -65,11 +70,16 @@ asking Central, which rate-limits runners.
 - The release key is the owner's ed25519 key (dialog, 2026-12-10); its public
   half is fetched from `keys.openpgp.org` (#31).
 
-## State on 2026-12-12
+## State on 2026-12-14
 
 - Every release goes to both Central and GitHub Packages. Central accepts
   uploads again: the org got extra limits ("We got extra limits on central.
-  Release central and ghrc").
+  Release central and ghrc"). Central has also enforced monthly
+  publishing limits since 2026-10-01; December so far is about 8
+  releases and 135 MB against a public guide of about 7 releases and
+  78 MB. Going over starts a 30-day grace period. The real limits are
+  only in the owner's Usage Center, open for the owner in the
+  [master plan](../plan/master-plan.md#open-questions).
 - libgit4j-libgit2:
   - rc.1-1: on Central only.
   - rc.1-2: on both registries; GitHub Packages lacks its `.asc` files. Its
@@ -80,6 +90,9 @@ asking Central, which rate-limits runners.
     and on GitHub Packages without `.asc`. Main run 48912947131 added the
     `.asc` files to GitHub Packages; its compare passed and all eight files
     are identical on both.
+  - rc.1-4: released by #178's Main run 49173864970 (attempt 2, after
+    a Central 429) to both registries, with the `libgit2-v2.0.0-rc.1-4`
+    release and `compare-registries` green.
 - libgit4j:
   - 0.1.0: on GitHub Packages only, with no `.asc`.
   - 0.2.0: cut from `main` at 3b5dd1a against rc.1-2. Published to both by
@@ -87,9 +100,25 @@ asking Central, which rate-limits runners.
     with every checksum matching. The first publish run failed
     when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip`
     failed; #31 makes the package job restore the wrapper from the cache.
-- GitHub releases: `libgit2-v2.0.0-rc.1-1`, `-rc.1-2`, `-rc.1-3`, `v0.1.0`,
-  `v0.2.0`.
-- `main` is on `0.3.0-SNAPSHOT` (#29).
+  - 0.3.0: tagged on 09b4f37, on both registries. The release run
+    49184975051 published libgit4j-lfs, but it and a Release run by
+    hand, 49187935889, stopped at the probe that asks Central whether
+    libgit4j-api exists, after about 4 minutes of HTTP 429, so the api
+    was never uploaded. The owner chose "Fix the check, then re-run
+    (Recommended)": #188 (76179d4) moved the probes to the Publisher
+    API, and the by-hand Release run 49196800610 published libgit4j-api
+    0.3.0 with no 429s and `compare-registries` green; the api jars are
+    attached to the release. Central served both poms on 2026-12-13.
+- GitHub releases: `libgit2-v2.0.0-rc.1-1` to `-rc.1-4`, `v0.1.0`,
+  `v0.2.0`, `v0.3.0`.
+- `main` is on `0.4.0-SNAPSHOT`
+  ([#190](https://github.com/marvinformatics/libgit4j/pull/190), merged
+  as 3816419; owner's "0.4.0-SNAPSHOT (Recommended)"). Nothing moves it
+  after a `v*` release; after 0.2.0 and 0.3.0 a PR did.
+- The first consumer is on libgit4j 0.3.0 from Maven Central, with no
+  gaps left.
+- To do in a later PR, from #189's review: `publish-to-central.sh` sets
+  one trap that also removes the `bundle` temp directory.
 - GitHub Packages computes its own `.md5`, `.sha1` and `.sha256` (lowercase,
   no trailing newline), ignores uploaded ones, accepts new files on an
   existing version, and refuses overwrites with 409.

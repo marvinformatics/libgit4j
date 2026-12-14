@@ -48,8 +48,10 @@ sources:
   [#178](https://github.com/marvinformatics/libgit4j/pull/178), which
   releases libgit4j-libgit2 `2.0.0-rc.1-4`. The two still go to Central
   together: once no other 0.3.0 task is left, the docs PR
-  [#156](https://github.com/marvinformatics/libgit4j/pull/156), then
-  #178, then the owner's `v0.3.0`, back to back. Asked on 2026-12-13
+  [#156](https://github.com/marvinformatics/libgit4j/pull/156) (merged
+  as d5dcab6), then a fix to #180's cache key (manager's order; #184,
+  merged as acdbd8c), then #178, then the owner's `v0.3.0`, back to
+  back. Asked on 2026-12-13
   when #178 should merge, given that it publishes libgit4j-libgit2 while
   0.3.0 still waits: "If no tasks left, merge 178". The tasks left then:
   the Windows SSH cleanup, the one-fill-job caching, #177, #172 and #176
@@ -63,7 +65,10 @@ sources:
   `2.0.0-rc.1-7-SNAPSHOT` and `2.0.0-rc.1-8-SNAPSHOT`, and libgit4j-api
   and libgit4j-lfs `0.3.0-SNAPSHOT`, from GitHub Packages. Releases
   (libgit4j-libgit2 `2.0.0-rc.1-1` to `2.0.0-rc.1-4`, libgit4j 0.1.0,
-  0.2.0 and 0.3.0) stay. Deleting is permanent.
+  0.2.0 and 0.3.0) stay. Deleting is permanent. Done on 2026-12-13 by
+  agent C, exactly those six; GitHub Packages keeps libgit4j-libgit2
+  `2.0.0-rc.1-1` to `2.0.0-rc.1-4`, libgit4j-api 0.1.0, 0.2.0 and
+  0.3.0, and libgit4j-lfs 0.3.0.
 - **The release is renumbered to `2.0.0-rc.1-4`** (owner, 2026-12-13).
   Central has rc.1-1 to rc.1-3; builds 4 to 8 were snapshots only, one
   per change to the `libgit2/` packaging. Asked which version the
@@ -123,9 +128,11 @@ The musl PR follows at
 `2.0.0-rc.1-6-SNAPSHOT`, then the generator PR at `2.0.0-rc.1-7-SNAPSHOT`.
 The combined images PR,
 [#175](https://github.com/marvinformatics/libgit4j/pull/175), merged at
-`2.0.0-rc.1-8-SNAPSHOT` as 84d74b9. The phase ends with
-[#178](https://github.com/marvinformatics/libgit4j/pull/178), open,
-which releases `2.0.0-rc.1-4`.
+`2.0.0-rc.1-8-SNAPSHOT` as 84d74b9. The phase ended with
+[#178](https://github.com/marvinformatics/libgit4j/pull/178), merged as
+dbffaf7, whose `main` run released `2.0.0-rc.1-4` to Central and
+GitHub Packages on 2026-12-13. `v0.3.0` followed the same day, and
+the six snapshot versions were then deleted from GitHub Packages.
 
 ## Proof run
 

@@ -1,9 +1,9 @@
 ---
 type: conflicts
 title: Conflicting and reversed owner orders
-updated: 2026-12-13
+updated: 2026-12-14
 sources:
-  - every libgit4j owner message and dialog answer, 2026-12-10 to 2026-12-13
+  - every libgit4j owner message and dialog answer, 2026-12-10 to 2026-12-14
 ---
 
 # Conflicting and reversed owner orders
@@ -280,10 +280,25 @@ the cause. It replaces "Investigate further first". The rule stands
 otherwise; #173 names this as its second exception in AGENTS.md (Code
 style), after runner capacity.
 
+### Only the fix PR bypasses a red `main`, then three PRs bypass it
+
+- 2026-12-12 resolution above: while `main` is red, "only the fix PR
+  is merged, with admin bypass".
+- Dialog, 2026-12-14, after `main` went red on Windows x86 with the
+  #182 late-handle problem on a folder the 1 s grace does not cover,
+  blocking #189, #190 and the brain PR #191 through the red-main gate:
+  "Admin-bypass the three PRs".
+
+**Resolution (owner, 2026-12-14):** a one-time exception for those
+three PRs, none of them a fix for the red row. #189 and #190 merged
+with admin bypass; #191 merges the same way once its review approves.
+Windows stays as is, and the case belongs under
+[#182](https://github.com/marvinformatics/libgit4j/issues/182). The
+2026-12-12 resolution stands otherwise.
+
 ## Changed, but not conflicts
 
 These extend or adjust an earlier order without contradicting it.
-
 
 - **No job waits on a cache miss, then one fill job on a miss.** Dialog,
   2026-12-13, Q4: "One cross-OS cache (Recommended)" ("On a miss each row
