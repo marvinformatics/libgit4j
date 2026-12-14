@@ -37,17 +37,18 @@ done
 (cd "${bundle}" && zip -qr bundle.zip "${group%%.*}")
 
 deployment="$(curl -sS --fail-with-body -H "${auth}" \
-  --form "bundle=@${bundle}/bundle.zip" \
-  "${api}/upload?publishingType=AUTOMATIC&name=${artifact}-${version}")"
+  --form "bundle=@${bundle}/bundle.zip" --url-query publishingType=AUTOMATIC \
+  --url-query "name=${artifact}-${version}" "${api}/upload")"
 echo "deployment ${deployment}"
 
 for _ in $(seq 1 120); do
-  state="$(registry_curl -sS --fail-with-body -X POST -H "${auth}" "${api}/status?id=${deployment}" | jq -r .deploymentState)"
+  state="$(registry_curl -sS --fail-with-body -X POST -H "${auth}" --url-query "id=${deployment}" "${api}/status" \
+    | jq -r .deploymentState)"
   echo "deployment ${deployment}: ${state}"
   case "${state}" in
     PUBLISHED) break ;;
     FAILED)
-      registry_curl -sS -X POST -H "${auth}" "${api}/status?id=${deployment}" | jq .errors >&2
+      registry_curl -sS -X POST -H "${auth}" --url-query "id=${deployment}" "${api}/status" | jq .errors >&2
       exit 1
       ;;
   esac
@@ -59,9 +60,10 @@ if [[ "${state}" != PUBLISHED ]]; then
 fi
 
 failure="$(mktemp)"
+trap 'rm -f "${failure}"' EXIT
 for _ in $(seq 1 60); do
-  if files="$("${script_dir}/central-files.sh" "${group}" "${artifact}" "${version}" 2> "${failure}")"; then
-    if grep -qxF "${artifact}-${version}.pom" <<< "${files}"; then
+  if central_files="$("${script_dir}/central-files.sh" "${group}" "${artifact}" "${version}" 2> "${failure}")"; then
+    if grep -qxF "${artifact}-${version}.pom" <<< "${central_files}"; then
       echo "Maven Central serves ${group}:${artifact}:${version}"
       exit 0
     fi
