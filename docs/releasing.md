@@ -191,9 +191,9 @@ successful `ci` check on the tag's commit. It then builds from that tag and
 publishes with the workflow's own `publish.yml`. Every script it runs, the
 registry probe included, comes from the branch it was started on, normally
 `main`, so a fix to them on `main` applies without moving the tag; only the
-build itself, with the tag's `setup-build`, comes from the tag. A version already on Central
-or on GitHub Packages is not rebuilt: the registry that lacks it gets the
-other one's files and signatures. Building needs the tag to carry
+build itself, with the tag's `setup-build`, comes from the tag. A version
+already on Central or on GitHub Packages is not rebuilt: the registry that
+lacks it gets the other one's files and signatures. Building needs the tag to carry
 `.java-version` and `.github/actions/setup-build`, which every tag from v0.2.0
 on does. v0.1.0 predates them, but GitHub Packages has it, so it is only ever
 copied, never rebuilt.

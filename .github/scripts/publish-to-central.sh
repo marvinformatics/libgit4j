@@ -58,12 +58,17 @@ if [[ "${state}" != PUBLISHED ]]; then
   exit 1
 fi
 
+failure="$(mktemp)"
 for _ in $(seq 1 60); do
-  if "${script_dir}/central-files.sh" "${group}" "${artifact}" "${version}" | grep -qxF "${artifact}-${version}.pom"; then
-    echo "Maven Central serves ${group}:${artifact}:${version}"
-    exit 0
+  if files="$("${script_dir}/central-files.sh" "${group}" "${artifact}" "${version}" 2> "${failure}")"; then
+    if grep -qxF "${artifact}-${version}.pom" <<< "${files}"; then
+      echo "Maven Central serves ${group}:${artifact}:${version}"
+      exit 0
+    fi
+  else
+    echo "::notice::Not yet: $(sed 's/^::error:://' "${failure}" | tr '\n' ' ')"
   fi
   sleep 60
 done
-echo "Maven Central does not serve ${group}:${artifact}:${version} an hour after publishing it" >&2
+echo "::error::Maven Central does not serve ${group}:${artifact}:${version} an hour after publishing it. The Central Publisher API has it, so a re-run never uploads it again." >&2
 exit 1

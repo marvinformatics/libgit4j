@@ -17,8 +17,8 @@ group="$1" artifact="$2" version="$3"
 api=https://central.sonatype.com/api/v1/publisher
 auth="Authorization: Bearer $(printf '%s:%s' "${CENTRAL_TOKEN_USERNAME}" "${CENTRAL_TOKEN_PASSWORD}" | base64 -w0)"
 
-published="$(registry_curl -sS --fail-with-body -H "${auth}" \
-  "${api}/published?namespace=${group}&name=${artifact}&version=${version}" | jq -r .published)"
+published="$(registry_curl -sS --fail-with-body -G -H "${auth}" --data-urlencode "namespace=${group}" \
+  --data-urlencode "name=${artifact}" --data-urlencode "version=${version}" "${api}/published" | jq -r .published)"
 case "${published}" in
   true)
     echo published
@@ -36,8 +36,9 @@ states=""
 page=0
 page_count=1
 while ((page < page_count)); do
-  listing="$(registry_curl -sS --fail-with-body -H "${auth}" \
-    "${api}/deployments?namespace=${group}&page=${page}&size=100")"
+  listing="$(registry_curl -sS --fail-with-body -G -H "${auth}" --data-urlencode "namespace=${group}" \
+    --data-urlencode "deploymentName=${artifact}-${version}" --data-urlencode "page=${page}" \
+    --data-urlencode size=100 "${api}/deployments")"
   page_count="$(jq -er .pageCount <<< "${listing}")"
   states+="$(jq -r --arg path "${path}" \
     '.deployments[] | select(any(.deploymentComponents[]?; .path == $path)) | "\(.deploymentState) \(.deploymentId)"' \
