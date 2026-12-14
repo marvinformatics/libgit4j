@@ -17,8 +17,8 @@ script_dir="$(dirname "$0")"
 api=https://central.sonatype.com/api/v1/publisher
 auth="Authorization: Bearer $(printf '%s:%s' "${CENTRAL_TOKEN_USERNAME}" "${CENTRAL_TOKEN_PASSWORD}" | base64 -w0)"
 
-published="$(registry_curl -sS --fail-with-body -H "${auth}" "${api}/published?namespace=${group}&name=${artifact}&version=${version}" | jq -r .published)"
-if [[ "${published}" == true ]]; then
+on_central="$("${script_dir}/on-central.sh" "${group}" "${artifact}" "${version}")"
+if [[ "${on_central}" == true ]]; then
   echo "${group}:${artifact}:${version} is already published on Maven Central"
   exit 0
 fi
@@ -59,7 +59,7 @@ if [[ "${state}" != PUBLISHED ]]; then
 fi
 
 for _ in $(seq 1 60); do
-  if [[ "$("${script_dir}/on-central.sh" "${group}" "${artifact}" "${version}")" == true ]]; then
+  if "${script_dir}/central-files.sh" "${group}" "${artifact}" "${version}" | grep -qxF "${artifact}-${version}.pom"; then
     echo "Maven Central serves ${group}:${artifact}:${version}"
     exit 0
   fi

@@ -7,7 +7,7 @@ if [[ $# -ne 3 ]]; then
   echo "  GITHUB_OUTPUT. source names where every registry and the GitHub release take the version's" >&2
   echo "  files from, so all of them hold the same bytes: central or github-packages, whichever already" >&2
   echo "  has it, Central first, else build;" >&2
-  echo "  needs GITHUB_TOKEN, GITHUB_REPOSITORY and GITHUB_OUTPUT" >&2
+  echo "  needs GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_OUTPUT, CENTRAL_TOKEN_USERNAME and CENTRAL_TOKEN_PASSWORD" >&2
   exit 2
 fi
 

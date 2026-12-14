@@ -87,10 +87,19 @@ published version again.
 `repo.maven.apache.org` and `repo1.maven.org` rate-limit with HTTP 429, and
 GitHub's runners share addresses, so CI asks Central only what it must:
 
-- Whether Central has a version, and which files it has, comes from one
-  request for the version's directory page (`.github/scripts/central-files.sh`).
-  It replaces a probe per file. The comparison downloads only listed files,
-  so checksum files a version never had cost no request.
+- Whether Central has a version comes from the authenticated Central
+  Publisher API, with the credentials the upload uses, never from the
+  public pages: the directory page of a version Central lacks answers
+  GitHub's runners with 429s for minutes. `.github/scripts/central-state.sh`
+  reads whether the version is published and, if not, whether any
+  deployment of it is still being validated or published.
+  `.github/scripts/on-central.sh` turns that into true or false. It fails
+  while such a deployment is unfinished, or on any error, so a version is
+  never uploaded twice.
+- Which files Central has for a published version comes from one request
+  for its directory page (`.github/scripts/central-files.sh`). It replaces a
+  probe per file. The comparison downloads only listed files, so checksum
+  files a version never had cost no request.
 - Central never changes a published version, so the comparison keeps the
   file list and the Central files of a passing run in the Actions cache. A
   re-run or a later comparison asks Central nothing. Actions caches are scoped
@@ -98,8 +107,8 @@ GitHub's runners share addresses, so CI asks Central only what it must:
   only its own ref sees. So the cache helps `main` runs and copies or
   comparisons dispatched from `main`; a Release run on a tag reuses `main`'s
   files at most, and nothing it saves helps any other run.
-- After an upload, `publish-to-central.sh` checks once a minute whether
-  Central serves the version.
+- After an upload, `publish-to-central.sh` reads that directory page once a
+  minute until Central serves the version.
 - Test rows, the snapshot deploys and the release build run Maven offline;
   `deploy:deploy-file` goes online only to upload. The run's fill job
   reaches Central only when the saved Maven cache misses: it restores the
@@ -179,7 +188,10 @@ To publish an existing release again, for example after Central rejected an
 upload, run the Release workflow by hand with the release's tag. It skips the
 platform matrix, so it first requires the tag's GitHub release and a
 successful `ci` check on the tag's commit. It then builds from that tag and
-publishes with the workflow's own `publish.yml`. A version already on Central
+publishes with the workflow's own `publish.yml`. Every script it runs, the
+registry probe included, comes from the branch it was started on, normally
+`main`, so a fix to them on `main` applies without moving the tag; only the
+build itself, with the tag's `setup-build`, comes from the tag. A version already on Central
 or on GitHub Packages is not rebuilt: the registry that lacks it gets the
 other one's files and signatures. Building needs the tag to carry
 `.java-version` and `.github/actions/setup-build`, which every tag from v0.2.0
