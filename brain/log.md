@@ -1729,3 +1729,6 @@ Append-only. One entry per ingest, newest last.
   [releasing](concepts/release-and-publish.md)'s state heading is
   2026-12-14, and [the brain's AGENTS.md](AGENTS.md) says its dates
   are UTC−3 local dates.
+- Brain PR #191 merged as 615dc3c, with green CI and no bypass. Its
+  review's should-fix: [the brain's AGENTS.md](AGENTS.md) says a typed
+  owner message's date and time stay in UTC.
