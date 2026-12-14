@@ -124,6 +124,8 @@ jobs:
         id: registries
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
         run: .github/scripts/published-files-source.sh com.marvinformatics.libgit4j libgit4j-libgit2 "${VERSION}"
 
       - name: Find what is released on GitHub, and depended on or proposed for the api

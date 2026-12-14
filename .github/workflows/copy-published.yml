@@ -45,6 +45,8 @@ jobs:
         id: registries
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           ARTIFACT: ${{ inputs.artifact }}
           VERSION: ${{ inputs.version }}
         run: |

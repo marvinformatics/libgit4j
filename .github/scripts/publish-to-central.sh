@@ -17,8 +17,8 @@ script_dir="$(dirname "$0")"
 api=https://central.sonatype.com/api/v1/publisher
 auth="Authorization: Bearer $(printf '%s:%s' "${CENTRAL_TOKEN_USERNAME}" "${CENTRAL_TOKEN_PASSWORD}" | base64 -w0)"
 
-published="$(registry_curl -sS --fail-with-body -H "${auth}" "${api}/published?namespace=${group}&name=${artifact}&version=${version}" | jq -r .published)"
-if [[ "${published}" == true ]]; then
+on_central="$("${script_dir}/on-central.sh" "${group}" "${artifact}" "${version}")"
+if [[ "${on_central}" == true ]]; then
   echo "${group}:${artifact}:${version} is already published on Maven Central"
   exit 0
 fi
@@ -58,12 +58,17 @@ if [[ "${state}" != PUBLISHED ]]; then
   exit 1
 fi
 
+failure="$(mktemp)"
 for _ in $(seq 1 60); do
-  if [[ "$("${script_dir}/on-central.sh" "${group}" "${artifact}" "${version}")" == true ]]; then
-    echo "Maven Central serves ${group}:${artifact}:${version}"
-    exit 0
+  if files="$("${script_dir}/central-files.sh" "${group}" "${artifact}" "${version}" 2> "${failure}")"; then
+    if grep -qxF "${artifact}-${version}.pom" <<< "${files}"; then
+      echo "Maven Central serves ${group}:${artifact}:${version}"
+      exit 0
+    fi
+  else
+    echo "::notice::Not yet: $(sed 's/^::error:://' "${failure}" | tr '\n' ' ')"
   fi
   sleep 60
 done
-echo "Maven Central does not serve ${group}:${artifact}:${version} an hour after publishing it" >&2
+echo "::error::Maven Central does not serve ${group}:${artifact}:${version} an hour after publishing it. The Central Publisher API has it, so a re-run never uploads it again." >&2
 exit 1

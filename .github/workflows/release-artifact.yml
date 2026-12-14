@@ -34,9 +34,16 @@ jobs:
       complete: ${{ steps.registries.outputs.complete }}
       source: ${{ steps.registries.outputs.source }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the scripts of the run's own ref, so a Release run by hand uses main's
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out the tag's ${{ inputs.module }} POM
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ inputs.tag }}
+          path: tag
+          sparse-checkout: ${{ inputs.module }}/pom.xml
+          sparse-checkout-cone-mode: false
 
       - name: Publish nothing for an artifact whose module the tag predates
         id: module
@@ -44,7 +51,7 @@ jobs:
           MODULE: ${{ inputs.module }}
           TAG: ${{ inputs.tag }}
         run: |
-          if [[ -f "${MODULE}/pom.xml" ]]; then
+          if [[ -f "tag/${MODULE}/pom.xml" ]]; then
             echo "in-tag=true" >> "${GITHUB_OUTPUT}"
           else
             echo "${TAG} has no ${MODULE} module, so it publishes nothing for it"
@@ -56,6 +63,8 @@ jobs:
         if: steps.module.outputs.in-tag == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           ARTIFACT: ${{ inputs.artifact }}
           VERSION: ${{ inputs.version }}
         run: .github/scripts/published-files-source.sh com.marvinformatics.libgit4j "${ARTIFACT}" "${VERSION}"

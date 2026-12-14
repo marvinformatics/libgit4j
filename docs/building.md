@@ -401,13 +401,17 @@ from one project; every other dependency comes on its own.
 
 | Secret | Scope | Used by |
 |--------|-------|---------|
-| `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD` | `marvinformatics` organization secrets, visible only to this repository | publishing to Maven Central |
+| `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD` | `marvinformatics` organization secrets, visible only to this repository | publishing to Maven Central, and checking whether Central has a version (`.github/scripts/central-state.sh`) |
 | `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | organization secrets, as above | signing; the key is an ed25519 primary key with no subkeys and no passphrase, so `GPG_PASSPHRASE` is empty |
 | `BOT_APP_ID`, `BOT_PRIVATE_KEY` | organization secrets visible to all repositories, for Actions and for Dependabot | opening the bump pull requests as the `marvinformatics` GitHub App; pull requests opened with the default `GITHUB_TOKEN` run no checks, so there is no fallback |
 
-The publishing jobs run in the `central` environment, which GitHub creates on
-first use; organization secrets are readable from it, and protection rules can
-be added there. Central checks signatures against the public key on a
+The job that uploads to Maven Central runs in the `central` environment,
+which GitHub creates on first use; organization secrets are readable from it,
+and protection rules can be added there. The registry checks read the Central
+token outside that environment: the jobs that find where a version is
+published (in `release-artifact.yml`, `main.yml` and `copy-published.yml`)
+ask the Central Publisher API with it, so a protection rule on `central` does
+not cover them. Central checks signatures against the public key on a
 keyserver, so the key must be on `keyserver.ubuntu.com` or `keys.openpgp.org`
 before the first publish:
 
