@@ -1,0 +1,24 @@
+name: Throwaway Central probe
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ask the Central Publisher API about released and unreleased versions
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+        run: |
+          for coordinates in libgit4j-lfs:0.3.0 libgit4j-api:0.3.0 libgit4j-libgit2:2.0.0-rc.1-4 libgit4j-api:0.2.0 libgit4j-api:9.9.9; do
+            state="$(.github/scripts/central-state.sh com.marvinformatics.libgit4j "${coordinates%%:*}" "${coordinates#*:}")"
+            on_central="$(.github/scripts/on-central.sh com.marvinformatics.libgit4j "${coordinates%%:*}" "${coordinates#*:}")"
+            echo "${coordinates}: central-state=${state} on-central=${on_central}"
+          done
