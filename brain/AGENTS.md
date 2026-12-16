@@ -51,8 +51,8 @@ help. Owner quotes are cited as `owner <date and time>`.
 
 Dates in the brain, `log.md` headings included, are UTC−3 local dates,
 so an event at 21:26 local on 2026-12-13 is dated 2026-12-13 even though
-it was 00:26Z on the 14th. A typed owner message's time stays in UTC, as
-[conflicts.md](conflicts.md) says.
+it was 00:26Z on the 14th. A typed owner message's date and time stay
+in UTC, as [conflicts.md](conflicts.md) says.
 
 Links between docs are the relationships: a decision links the concepts it
 shapes and the master-plan area it serves; a concept links the decisions behind

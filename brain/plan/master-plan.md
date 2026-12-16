@@ -440,7 +440,8 @@ Found while wrapping the 0.3.0 areas:
   ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) until a
   libgit2 release has the SHA-256 group,
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568): the
-  header's hash version and a 20-byte checksum overflow when opening one;
+  header's hash version (the 20-byte checksum overflow when opening one is
+  already on libgit2's main);
   the SHA-256 pack index stride in `pack.c`, which also breaks
   `git_odb_foreach` on packed SHA-256 repositories (libgit4j doesn't wrap it
   yet, and will need the same refusal when it does); and the
@@ -495,16 +496,21 @@ extending an open PR rather than opening a new one. Pending, two PRs:
 
 - [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), "SHA-256
   fixes": `object-format` on push (tested over `git://`, not HTTP or SSH),
-  the commit-graph header and checksum and the pack index stride
-  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)), and the
-  multi-pack-index header; four commits.
+  the commit-graph header with a generation-number leak fix and the pack
+  index stride ([#69](https://github.com/marvinformatics/libgit4j/pull/69)),
+  and the multi-pack-index header. The push format-mismatch check and the
+  commit-graph checksum sizing were dropped: a maintainer committed both to
+  libgit2's main.
 - [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), "remote
   rename": several fetch refspecs and escaped config values
   ([#56](https://github.com/marvinformatics/libgit4j/pull/56)); two commits.
 
-#7570, #7571 and #7572 are closed into these. Upstream CI shows
+#7570, #7571 and #7572 are closed into these. Upstream CI first showed
 `action_required` on both: GitHub holds a first-time contributor's workflows
-until a maintainer approves them. No maintainer was contacted.
+until a maintainer approves them. No maintainer was contacted. #7568's CI has
+since run and failed; it was fixed, verified locally and force-pushed, and
+the new run again waits on approval
+([upstream fixes](../decisions/upstream-libgit2-fixes.md)).
 
 Other candidates: the shallow SHA-256 grafts bug and the local transport
 ignoring the push URL.

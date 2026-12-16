@@ -1,7 +1,7 @@
 ---
 type: decision
 title: libgit2 bugs are fixed upstream, never patched locally
-updated: 2026-12-13
+updated: 2026-12-16
 sources:
   - owner 2026-12-12 "Why pushing sha 256 can't be done?"
   - owner dialog 2026-12-12 "Upstream only, wait"
@@ -14,6 +14,7 @@ sources:
   - https://github.com/libgit2/libgit2/pull/7572 (closed into 7568)
   - owner dialog 2026-12-13 "You send it privately (Recommended)"
   - owner dialog 2026-12-13 "You report it privately (Recommended)"
+  - owner 2026-12-16 "make sure to have build passing locally"
 ---
 
 # libgit2 bugs are fixed upstream, never patched locally
@@ -71,6 +72,13 @@ sources:
   owner's name, an agent drafts the text into a local file outside
   every repository, agents send nothing, and the public docs stay vague
   until it's fixed.
+- **Green locally before every push upstream** (owner, 2026-12-16). Told
+  that libgit2#7568 failed upstream CI and asked to fix it: "make sure to
+  have build passing locally (to the best of you ability) before you
+  push". Before any push to a libgit2 PR, the agent builds libgit2 and
+  runs its tests locally on every platform and configuration it can
+  reproduce (SHA-1 and SHA-256 builds included), and says in its report
+  which upstream CI rows it could not reproduce.
 
 ## How it is applied
 
@@ -78,8 +86,10 @@ sources:
   not something it can't. `Remote.push` keeps `NOT_SUPPORTED` for it;
   local paths and `file://` work. The upstream fix is the push commit of
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), pending: it
-  sends `object-format` on push, fails early when the object formats differ,
-  and adds tests. It is tested over `git://`, not HTTP or SSH.
+  sends `object-format` on push. It is tested over `git://`, not HTTP or
+  SSH. The early failure when the object formats differ is already on
+  libgit2's main (maintainer commit 52c0c1018), so the PR dropped its own
+  check and test.
 - **`git_remote_rename`'s two bugs**
   ([#56](https://github.com/marvinformatics/libgit4j/pull/56)), both fixed
   in [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), pending:
@@ -94,8 +104,11 @@ sources:
   until a libgit2 release has the fixes, three of the four commits of
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568) (commit-graph,
   pack index, multi-pack-index), pending:
-  - the commit-graph header's hash version, and a 20-byte checksum buffer
-    overflow when opening a SHA-256 commit-graph;
+  - the commit-graph header's hash version, plus a `parent_indices` leak
+    in `compute_generation_numbers` that failed libgit2's valgrind CI. The
+    20-byte checksum overflow when opening a SHA-256 commit-graph is
+    already fixed on libgit2's main (maintainer commit 599cf1d61) and was
+    dropped from the PR;
   - the SHA-256 pack index object-id stride in `pack.c`, which caused
     the `NOT_FOUND` from `git_commit_graph_writer_add_index_file` and also
     breaks `git_odb_foreach` on packed SHA-256 repositories. libgit4j does
@@ -104,9 +117,16 @@ sources:
     release.
   - the multi-pack-index (`midx.c`), which hard-coded hash version 1 the
     same way.
-- Upstream CI on both PRs shows `action_required`: GitHub holds workflows
-  from a first-time contributor until a maintainer approves them. No
-  maintainer was contacted.
+- Upstream CI on both PRs first showed `action_required`: GitHub holds
+  workflows from a first-time contributor until a maintainer approves them.
+  No maintainer was contacted. By 2026-12-16 libgit2#7568's CI had run and
+  failed: the `parent_indices` leak under valgrind, and a Windows runner
+  unzip problem fixed on libgit2's main (10ae9ebf2). The PR was rebased on
+  main and force-pushed as be47088fd after a local run in libgit2's noble CI
+  image: offline under valgrind, gitdaemon (SHA-256 push included), ssh,
+  auth and fuzzers pass on the GCC and reftable rows; online and proxy tests
+  could not run locally (port 80 blocked). The new run waits on maintainer
+  approval (`action_required`).
 - Clone and fetch of SHA-256 need no push to test: the fixtures come from the
   git CLI and are served by `git http-backend`, end to end over HTTP
   ([both object formats](both-object-formats.md),
