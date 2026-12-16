@@ -1732,3 +1732,23 @@ Append-only. One entry per ingest, newest last.
 - Brain PR #191 merged as 615dc3c, with green CI and no bypass. Its
   review's should-fix: [the brain's AGENTS.md](AGENTS.md) says a typed
   owner message's date and time stay in UTC.
+
+## 2026-12-16
+
+- Owner, on libgit2#7568 failing upstream CI: fix it, and "make sure to
+  have build passing locally (to the best of you ability) before you
+  push". Recorded in
+  [upstream fixes](decisions/upstream-libgit2-fixes.md): every push to a
+  libgit2 PR is preceded by a local libgit2 build and test run on what can
+  be reproduced, and the report names the CI rows that could not be.
+- Carried #191's should-fix commit, never pushed, onto this branch.
+- libgit2#7568 rebased on libgit2's main and force-pushed as be47088fd
+  (manager's report). A maintainer committed the push format-mismatch
+  check (52c0c1018) and the commit-graph checksum sizing (599cf1d61) to
+  main, so the PR dropped both. It now carries `object-format` on push,
+  the commit-graph hash version with a `parent_indices` leak fix (the CI
+  failure), the pack index stride and the multi-pack-index hash version.
+  Windows failures were a runner unzip issue fixed on main. Verified
+  locally in libgit2's CI image except online and proxy tests; the new run
+  waits on maintainer approval. Updated
+  [upstream fixes](decisions/upstream-libgit2-fixes.md) and the master plan.
