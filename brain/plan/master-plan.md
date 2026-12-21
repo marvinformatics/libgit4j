@@ -299,7 +299,7 @@ Tasks libgit2 cannot do are listed under
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
 | Publish to GitHub Packages in parallel with Central, every registry taking a version's files from whichever registry has it | done; first run after merge in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
 | Same artifacts and `.asc` signatures on every registry, checksums equal by value: sign each version once, verify across registries | done in [#31](https://github.com/marvinformatics/libgit4j/pull/31); adding the missing GitHub Packages files for rc.1-1, rc.1-2 and 0.1.0 is planned | [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
-| The warm-up's go-offline warning: `go-offline-maven-plugin` 1.2.8 logs a `ClassNotFoundException` for Maven's `WagonExcluder` on Maven 4 (owner, 2026-12-21: "After 196 is published, please fix warning on photo") | in review: [#199](https://github.com/marvinformatics/libgit4j/pull/199) fills the cache with `maven-dependency-plugin` 3.11.0's `dependency:go-offline`, its version managed in the parent pom | [CI and caching](../concepts/ci-and-caching.md) |
+| The warm-up's go-offline warning: `go-offline-maven-plugin` 1.2.8 logs a `ClassNotFoundException` for Maven's `WagonExcluder` on Maven 4 (owner, 2026-12-21: "After 196 is published, please fix warning on photo") | done: [#199](https://github.com/marvinformatics/libgit4j/pull/199) (3990ac7), merged on a fresh-agent `APPROVE` and green CI, fills the cache with `maven-dependency-plugin` 3.11.0's `dependency:go-offline`, its version managed in the parent pom; the fill log shows no `WagonExcluder` warning | [CI and caching](../concepts/ci-and-caching.md) |
 | JGit drop-in replacement module | won't do | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
 | The remaining 0.3.0 work, about 9 to 11 PRs, by three coding agents in parallel | in progress | see below |
 
@@ -469,9 +469,9 @@ Found while wrapping the 0.3.0 areas:
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568): the
   header's hash version (the 20-byte checksum overflow when opening one
   was fixed separately by a maintainer, 599cf1d61);
-  the SHA-256 pack index stride in `pack.c`, which also breaks
+  the SHA-256 pack index stride in `pack.c`, which also broke
   `git_odb_foreach` on packed SHA-256 repositories (libgit4j doesn't wrap it
-  yet, and will need the same refusal when it does); and the
+  yet, and needs no refusal when it does, on 2.0.0); and the
   multi-pack-index (`midx.c`), which hard-coded hash version 1 too.
 - **libgit2 accepts tree entry names like `..` when reading a fetched tree
   and checks them only when building one.** Archive writes through a temp

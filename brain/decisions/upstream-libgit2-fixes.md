@@ -142,10 +142,9 @@ sources:
     dropped from the PR;
   - the SHA-256 pack index object-id stride in `pack.c`, which caused
     the `NOT_FOUND` from `git_commit_graph_writer_add_index_file` and also
-    breaks `git_odb_foreach` on packed SHA-256 repositories. libgit4j does
-    not wrap `git_odb_foreach` yet (`not-wrapped.txt`); when it does, it
-    needs the same refusal for packed SHA-256 repositories until that
-    release.
+    broke `git_odb_foreach` on packed SHA-256 repositories. libgit4j does
+    not wrap `git_odb_foreach` yet (`not-wrapped.txt`); when it does, on
+    2.0.0, it needs no refusal for packed SHA-256 repositories.
   - the multi-pack-index (`midx.c`), which hard-coded hash version 1 the
     same way.
 - Upstream CI on both PRs first showed `action_required`: GitHub holds

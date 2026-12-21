@@ -1798,3 +1798,13 @@ Append-only. One entry per ingest, newest last.
   updates, and the lifting of the SHA-256 push and commit-graph refusals
   with an HTTP or SSH push test; wrapping the new status API stays a
   separate PR. Recorded in the master plan.
+- #199 merged as 3990ac7 on a fresh-agent `APPROVE` and green CI: the fill
+  runs `dependency:go-offline` and logs no `WagonExcluder` warning. The
+  master plan and [CI and caching](concepts/ci-and-caching.md) follow.
+- `git_odb_foreach` needs no refusal for packed SHA-256 repositories on
+  libgit2 2.0.0, which has the pack index stride fix; the master plan and
+  [upstream fixes](decisions/upstream-libgit2-fixes.md) say so.
+- The #198 work runs in a coding agent (manager's report): the callback
+  fix, 2.0.0's struct and payload changes, `not-wrapped.txt`, lifting the
+  SHA-256 push and commit-graph refusals with HTTP and SSH push tests,
+  and docs.

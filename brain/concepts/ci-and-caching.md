@@ -1,7 +1,7 @@
 ---
 type: concept
 title: CI and caching
-updated: 2026-12-13
+updated: 2026-12-21
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/6
   - https://github.com/marvinformatics/libgit4j/pull/8
@@ -18,6 +18,7 @@ sources:
   - docs/architecture.md
   - https://github.com/marvinformatics/libgit4j/pull/180
   - https://github.com/marvinformatics/libgit4j/pull/184
+  - https://github.com/marvinformatics/libgit4j/pull/199
 ---
 
 # CI and caching
@@ -61,7 +62,9 @@ labels say `arm64`.
   `libgit4j-libgit2 version` job, which every Maven job already waits
   for, looks the Maven cache key up (#180). On a hit nothing waits:
   every job's `setup-build` restores the exact key and builds offline
-  (`-o`). On a miss one Linux `fill the Maven cache` job downloads and
+  (`-o`). On a miss one Linux `fill the Maven cache` job downloads, with
+  `maven-dependency-plugin`'s `dependency:go-offline` (version managed in
+  the parent pom, [#199](https://github.com/marvinformatics/libgit4j/pull/199)), and
   saves, and every other Maven job waits for it. Only the fill (and
   `module: deploy`'s `deploy:help`) talks to Maven Central and GitHub
   Packages; any other job fails if the key is missing or if `mvnw`
