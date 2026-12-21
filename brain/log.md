@@ -1808,3 +1808,16 @@ Append-only. One entry per ingest, newest last.
   fix, 2.0.0's struct and payload changes, `not-wrapped.txt`, lifting the
   SHA-256 push and commit-graph refusals with HTTP and SSH push tests,
   and docs.
+- Brain PR #200 merged as cc01701, the last brain PR.
+- Owner: "Brain work can go straight to main without PR or build". It
+  conflicts with AGENTS.md and the ruleset, and with the owner's "Keep it
+  as it is" of 2026-12-11. Asked again: "Direct push, bypass rule
+  (Recommended)". Asked whether a server-side guard should back the
+  local hook: "Only allow me to bypass it". Recorded in
+  [conflicts.md](conflicts.md) as a reversal,
+  [the OKF brain](decisions/okf-brain.md),
+  [protect main](decisions/protect-main.md) and the master plan. These
+  records travel in #201, which adds `.githooks/pre-push`, makes
+  `main.yml` ignore brain-only pushes and changes both AGENTS.md files;
+  the ruleset's bypass becomes the organization admin role in `always`
+  mode once it merges.
