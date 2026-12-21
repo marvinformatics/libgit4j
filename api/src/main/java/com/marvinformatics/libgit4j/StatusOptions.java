@@ -49,17 +49,15 @@ public final class StatusOptions {
   MemorySegment toNative(Arena arena) {
     MemorySegment options = git2().git_status_options$allocate(arena);
     Native.check(git2().git_status_options_init(options, git2().GIT_STATUS_OPTIONS_VERSION()));
-    int flags = 0;
-    if (includeUntracked) {
-      flags |= git2().GIT_STATUS_OPT_INCLUDE_UNTRACKED() | git2().GIT_STATUS_OPT_RECURSE_UNTRACKED_DIRS();
-    }
+    int flags = includeUntracked
+        ? git2().GIT_STATUS_INCLUDE_UNTRACKED() | git2().GIT_STATUS_RECURSE_UNTRACKED_DIRS()
+        : git2().GIT_STATUS_EXCLUDE_UNTRACKED();
     if (includeIgnored) {
-      flags |= git2().GIT_STATUS_OPT_INCLUDE_IGNORED() | git2().GIT_STATUS_OPT_RECURSE_IGNORED_DIRS();
-    }
-    if (detectRenames) {
-      flags |= git2().GIT_STATUS_OPT_RENAMES_HEAD_TO_INDEX() | git2().GIT_STATUS_OPT_RENAMES_INDEX_TO_WORKDIR();
+      flags |= git2().GIT_STATUS_INCLUDE_IGNORED() | git2().GIT_STATUS_RECURSE_IGNORED_DIRS();
     }
     git2().git_status_options$flags(options, flags);
+    git2().git_status_options$renames(
+        options, detectRenames ? git2().GIT_STATUS_RENAMES_ALL() : git2().GIT_STATUS_RENAMES_NONE());
     git2().git_status_options$show(options, git2().GIT_STATUS_SHOW_INDEX_AND_WORKDIR());
     if (!pathspecs.isEmpty()) {
       git2().git_status_options$pathspec(options, Native.allocateGitStrarrayOrNull(arena, pathspecs));

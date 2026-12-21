@@ -1551,17 +1551,17 @@ public final class Repository extends NativeHandle {
   public List<StatusEntry> statuses(StatusOptions options) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
-      Native.check(git2().git_status_list_new(out, requireOpenPointer(), options.toNative(arena)));
-      MemorySegment list = Native.readPointer(out);
+      Native.check(git2().git_status_workdir(out, requireOpenPointer(), options.toNative(arena)));
+      MemorySegment status = Native.readPointer(out);
       try {
-        long count = git2().git_status_list_entrycount(list);
+        long count = git2().git_status_entrycount(status);
         List<StatusEntry> entries = new ArrayList<>();
         for (long i = 0; i < count; i++) {
-          entries.add(StatusEntry.fromNative(git2().git_status_byindex(list, i)));
+          entries.add(StatusEntry.fromNative(git2().git_status_byindex(status, i)));
         }
         return List.copyOf(entries);
       } finally {
-        git2().git_status_list_free(list);
+        git2().git_status_free(status);
       }
     }
   }
