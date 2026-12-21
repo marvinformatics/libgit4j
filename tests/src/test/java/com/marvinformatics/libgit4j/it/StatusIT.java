@@ -69,6 +69,23 @@ class StatusIT {
   }
 
   @Test
+  void followsItsOptionsOverStatusConfigThatWouldShowUntrackedFilesAndRenames() throws IOException {
+    changeTheWorkTreeAndIndex();
+    git(workTree, "config", "status.showUntrackedFiles", "all");
+    git(workTree, "config", "status.renames", "true");
+    StatusEntry untracked = entry("untracked/file.txt", Status.WORKTREE_NEW);
+    StatusEntry renamed = new StatusEntry("renamed.txt", "moved.txt", Set.of(Status.INDEX_RENAMED));
+
+    try (Repository repository = Repository.open(workTree)) {
+      assertThat(repository.statuses(new StatusOptions().includeUntracked(false)))
+          .doesNotContain(untracked)
+          .contains(entry("renamed.txt", Status.INDEX_NEW), entry("moved.txt", Status.INDEX_DELETED));
+      assertThat(repository.statuses(new StatusOptions().detectRenames(true)))
+          .contains(untracked, renamed);
+    }
+  }
+
+  @Test
   void reportsWhatGitStatusReports() throws IOException {
     changeTheWorkTreeAndIndex();
 
