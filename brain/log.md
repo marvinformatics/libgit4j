@@ -1752,3 +1752,59 @@ Append-only. One entry per ingest, newest last.
   locally in libgit2's CI image except online and proxy tests; the new run
   waits on maintainer approval. Updated
   [upstream fixes](decisions/upstream-libgit2-fixes.md) and the master plan.
+
+## 2026-12-21
+
+- The bot's [#196](https://github.com/marvinformatics/libgit4j/pull/196) bumped libgit2 from v2.0.0-rc.1 to v2.0.0,
+  as libgit4j-libgit2 `2.0.0-1`. It was red because the binding lists were
+  stale. Owner, asked whether to push the fix to the bot's branch: "Commit
+  and push (Recommended)". The commit added 45 symbols to `includes.txt`
+  and updated `not-bound.txt`; recorded in
+  [bind and wrap everything](decisions/bind-and-wrap-everything.md).
+- Owner, told of two bugs in libgit2 2.0.0's `deprecated.h` and asked
+  whether to prepare an upstream fix: "Raise PRs". Raised as one PR with
+  two commits, libgit2#7619, pending (manager's reading of the grouping
+  rule). Recorded in
+  [upstream fixes](decisions/upstream-libgit2-fixes.md).
+- Owner: "Enable auto merge+squash on 196". Told that auto-merge could
+  merge before the fresh-agent review, against AGENTS.md's merge rule:
+  "I already approved the pr". Recorded as resolved in
+  [conflicts.md](conflicts.md): an exception for #196 only.
+- Owner: "196 merged" (f6fde46). Main run 50841150371 released
+  libgit4j-libgit2 `2.0.0-1` to Central and GitHub Packages, signed once,
+  comparison green, with the `libgit2-v2.0.0-1` release. The master plan's
+  "move to 2.0.0 final" is done;
+  [libgit2 versioning](decisions/libgit2-versioning.md),
+  [the libgit2 module](concepts/libgit2-module.md) and
+  [releasing](concepts/release-and-publish.md) follow.
+- libgit2#7568 merged upstream on 2026-12-19 and is in v2.0.0;
+  libgit2#7569 is not. The bot opened #198, moving the api to `2.0.0-1`.
+  The master plan lists the api work #196's review found (the review
+  returned `APPROVE` after the merge), and lifting the SHA-256 push and
+  commit-graph refusals.
+- Owner: "Merge dependabot PRs". #197 and #195 merged on a fresh-agent
+  `APPROVE` and green CI; #194 was approved, held for #196's publish run,
+  and merged by the owner.
+- Owner, with a screenshot of the warm-up's `WagonExcluder`
+  `ClassNotFoundException` from `go-offline-maven-plugin`: "After 196 is
+  published, please fix warning on photo". #199 is in review; recorded in
+  the master plan.
+- #200's review, two should-fixes: [releasing](concepts/release-and-publish.md)
+  says its Central usage figure stops at 2026-12-14, and the master plan
+  names the maintainer's commit-graph checksum fix (599cf1d61).
+- Owner, told that #198 does not compile (the checkout progress callback
+  must return `int`) and asked whether to take it on: "Fix it, plus
+  SHA-256". #198 gets the callback fix, the `not-wrapped.txt` and docs
+  updates, and the lifting of the SHA-256 push and commit-graph refusals
+  with an HTTP or SSH push test; wrapping the new status API stays a
+  separate PR. Recorded in the master plan.
+- #199 merged as 3990ac7 on a fresh-agent `APPROVE` and green CI: the fill
+  runs `dependency:go-offline` and logs no `WagonExcluder` warning. The
+  master plan and [CI and caching](concepts/ci-and-caching.md) follow.
+- `git_odb_foreach` needs no refusal for packed SHA-256 repositories on
+  libgit2 2.0.0, which has the pack index stride fix; the master plan and
+  [upstream fixes](decisions/upstream-libgit2-fixes.md) say so.
+- The #198 work runs in a coding agent (manager's report): the callback
+  fix, 2.0.0's struct and payload changes, `not-wrapped.txt`, lifting the
+  SHA-256 push and commit-graph refusals with HTTP and SSH push tests,
+  and docs.

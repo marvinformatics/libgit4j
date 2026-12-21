@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Releasing and publishing
-updated: 2026-12-14
+updated: 2026-12-21
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/2
   - https://github.com/marvinformatics/libgit4j/pull/6
@@ -14,6 +14,7 @@ sources:
   - owner dialog 2026-12-13 "0.4.0-SNAPSHOT (Recommended)"
   - owner dialog 2026-12-13 "Fix the check, then re-run (Recommended)"
   - https://github.com/marvinformatics/libgit4j/pull/188
+  - https://github.com/marvinformatics/libgit4j/pull/196
 ---
 
 # Releasing and publishing
@@ -70,14 +71,16 @@ asking Central, which rate-limits runners.
 - The release key is the owner's ed25519 key (dialog, 2026-12-10); its public
   half is fetched from `keys.openpgp.org` (#31).
 
-## State on 2026-12-14
+## State on 2026-12-21
 
 - Every release goes to both Central and GitHub Packages. Central accepts
   uploads again: the org got extra limits ("We got extra limits on central.
   Release central and ghrc"). Central has also enforced monthly
-  publishing limits since 2026-10-01; December so far is about 8
+  publishing limits since 2026-10-01; December up to 2026-12-14 was about 8
   releases and 135 MB against a public guide of about 7 releases and
-  78 MB. Going over starts a 30-day grace period. The real limits are
+  78 MB. That figure stops at 2026-12-14: libgit4j-libgit2 `2.0.0-1`,
+  released on 2026-12-21, is one more release on top of it, its size
+  not counted here. Going over starts a 30-day grace period. The real limits are
   only in the owner's Usage Center, open for the owner in the
   [master plan](../plan/master-plan.md#open-questions).
 - libgit4j-libgit2:
@@ -93,6 +96,14 @@ asking Central, which rate-limits runners.
   - rc.1-4: released by #178's Main run 49173864970 (attempt 2, after
     a Central 429) to both registries, with the `libgit2-v2.0.0-rc.1-4`
     release and `compare-registries` green.
+  - 2.0.0-1, libgit2 2.0.0 final
+    ([#196](https://github.com/marvinformatics/libgit4j/pull/196), f6fde46):
+    released on 2026-12-21 by Main run 50841150371. One job signed it
+    once for every registry, both publish jobs passed, the comparison
+    of Central and GitHub Packages passed, and the `libgit2-v2.0.0-1`
+    release has 10 assets. The bot then opened
+    [#198](https://github.com/marvinformatics/libgit4j/pull/198), moving the api
+    to it.
 - libgit4j:
   - 0.1.0: on GitHub Packages only, with no `.asc`.
   - 0.2.0: cut from `main` at 3b5dd1a against rc.1-2. Published to both by
@@ -109,7 +120,8 @@ asking Central, which rate-limits runners.
     API, and the by-hand Release run 49196800610 published libgit4j-api
     0.3.0 with no 429s and `compare-registries` green; the api jars are
     attached to the release. Central served both poms on 2026-12-13.
-- GitHub releases: `libgit2-v2.0.0-rc.1-1` to `-rc.1-4`, `v0.1.0`,
+- GitHub releases: `libgit2-v2.0.0-rc.1-1` to `-rc.1-4`,
+  `libgit2-v2.0.0-1`, `v0.1.0`,
   `v0.2.0`, `v0.3.0`.
 - `main` is on `0.4.0-SNAPSHOT`
   ([#190](https://github.com/marvinformatics/libgit4j/pull/190), merged

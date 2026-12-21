@@ -1,7 +1,7 @@
 ---
 type: decision
 title: libgit4j-libgit2 copies libgit2's version plus a build number
-updated: 2026-12-13
+updated: 2026-12-21
 sources:
   - owner dialog 2026-12-12 "Both as snapshots"
   - owner dialog 2026-12-10 on libgit2 binaries
@@ -10,6 +10,10 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/2
   - owner 2026-12-13 "Seems there are several PRs open for -7-SNAPSHOT"
   - owner dialog 2026-12-13 "Renumber to rc.1-4"
+  - https://github.com/marvinformatics/libgit4j/pull/196
+  - owner dialog 2026-12-21 "Commit and push (Recommended)"
+  - owner 2026-12-21 "Enable auto merge+squash on 196"
+  - owner dialog 2026-12-21 "I already approved the pr"
 ---
 
 # libgit4j-libgit2 copies libgit2's version plus a build number
@@ -56,6 +60,17 @@ sources:
   [conflicts.md](../conflicts.md).
 - Merging a new version publishes it and opens a PR moving the api to it and
   to the next libgit4j patch.
+- **libgit2 2.0.0 final** arrived as the bot's
+  [#196](https://github.com/marvinformatics/libgit4j/pull/196), which reset the
+  build to 1: libgit4j-libgit2 `2.0.0-1`, released on 2026-12-21. The PR
+  was red until its binding lists matched the new headers; the owner had
+  the fix pushed to the bot's branch ("Commit and push (Recommended)"),
+  then ordered "Enable auto merge+squash on 196", and it merged as f6fde46
+  on green CI. For #196 only, the owner's own approval stood in for the
+  fresh-agent review ("I already approved the pr"); that review returned
+  `APPROVE` after the merge. See [conflicts.md](../conflicts.md). The bot
+  then opened [#198](https://github.com/marvinformatics/libgit4j/pull/198), moving
+  the api to `2.0.0-1`.
 - Amended for now by the [snapshot phase](snapshot-phase.md): until 0.3.0's
   examples are done, new builds publish as snapshots to GitHub Packages only,
   and go to Central with libgit4j 0.3.0.

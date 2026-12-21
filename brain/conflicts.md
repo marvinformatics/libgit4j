@@ -1,9 +1,10 @@
 ---
 type: conflicts
 title: Conflicting and reversed owner orders
-updated: 2026-12-14
+updated: 2026-12-21
 sources:
   - every libgit4j owner message and dialog answer, 2026-12-10 to 2026-12-14
+  - libgit4j owner messages and dialog answers of 2026-12-21
 ---
 
 # Conflicting and reversed owner orders
@@ -295,6 +296,29 @@ with admin bypass; #191 merges the same way once its review approves.
 Windows stays as is, and the case belongs under
 [#182](https://github.com/marvinformatics/libgit4j/issues/182). The
 2026-12-12 resolution stands otherwise.
+
+### Agent review before merging, or auto-merge on #196
+
+- Dialog, 2026-12-21, asked whether to push the binding-list fix to
+  #196's branch: "Commit and push (Recommended)". The option read: "One
+  signed single-line commit on libgit2/v2.0.0, then watch CI and get a
+  fresh-agent review. No merge without your word, since merging publishes
+  2.0.0-1 to Central."
+- 2026-12-21: "Enable auto merge+squash on 196"
+- AGENTS.md (Code review): "Merge when the review is `APPROVE` and every
+  CI check is green." The ruleset requires only the `ci` check, so
+  auto-merge could merge, and publish to Central, before the fresh-agent
+  review returned.
+- Dialog, 2026-12-21, asked which wins for #196, with both quoted: "I
+  already approved the pr".
+
+**Resolution (owner, 2026-12-21):** for
+[#196](https://github.com/marvinformatics/libgit4j/pull/196) only, the owner's own
+approval stood in for the fresh-agent review (the manager's reading),
+and the auto-merge order replaced "No merge without your word". #196
+merged on green CI as f6fde46; the agent review returned `APPROVE`
+afterwards, with no must-fix. The AGENTS.md rule stands for every other
+PR. See [libgit2 versioning](decisions/libgit2-versioning.md).
 
 ## Changed, but not conflicts
 

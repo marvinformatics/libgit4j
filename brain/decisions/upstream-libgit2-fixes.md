@@ -1,7 +1,7 @@
 ---
 type: decision
 title: libgit2 bugs are fixed upstream, never patched locally
-updated: 2026-12-16
+updated: 2026-12-21
 sources:
   - owner 2026-12-12 "Why pushing sha 256 can't be done?"
   - owner dialog 2026-12-12 "Upstream only, wait"
@@ -15,6 +15,9 @@ sources:
   - owner dialog 2026-12-13 "You send it privately (Recommended)"
   - owner dialog 2026-12-13 "You report it privately (Recommended)"
   - owner 2026-12-16 "make sure to have build passing locally"
+  - owner dialog 2026-12-21 "Raise PRs"
+  - https://github.com/libgit2/libgit2/pull/7619
+  - https://github.com/marvinformatics/libgit4j/pull/196
 ---
 
 # libgit2 bugs are fixed upstream, never patched locally
@@ -37,6 +40,12 @@ sources:
   "SHA-256 fixes" (four commits) and "remote rename fixes" (two commits):
   "Two PRs, go. Prefer that you rename/update one of the existing pr, less
   pressure in the maintainers on the other side".
+- Dialog, 2026-12-21, told that libgit2 2.0.0's `deprecated.h` has two
+  bugs (`GIT_STATUS_OPT_NO_REFRESH` points at an undefined
+  `GIT_STATUS_NO_REFRESH`, and `git_status_list_byindex` is declared but
+  never implemented) and asked whether to prepare an upstream fix: "Raise
+  PRs". The options offered were "Prepare a PR, show me first
+  (Recommended)" and "Not now".
 
 ## Decision
 
@@ -79,13 +88,34 @@ sources:
   runs its tests locally on every platform and configuration it can
   reproduce (SHA-1 and SHA-256 builds included), and says in its report
   which upstream CI rows it could not reproduce.
+- **The `deprecated.h` group** (owner, 2026-12-21, "Raise PRs"). The
+  manager's reading: go ahead without showing a draft first, and, under
+  the grouping rule above, one new libgit2 PR for the new group, not one
+  per fix: [libgit2#7619](https://github.com/libgit2/libgit2/pull/7619),
+  two commits.
 
 ## How it is applied
 
+- **State on 2026-12-21.** libgit2#7568 merged upstream on 2026-12-19
+  (37256d703) and is part of libgit2 v2.0.0, which libgit4j-libgit2
+  `2.0.0-1` builds
+  ([#196](https://github.com/marvinformatics/libgit4j/pull/196)). libgit2#7569 is
+  still open and not in v2.0.0. The api's refusals for what #7568 fixed
+  stay until the api moves to `2.0.0-1`
+  ([#198](https://github.com/marvinformatics/libgit4j/pull/198)) and lifts them.
+- **`deprecated.h` in libgit2 2.0.0**, both fixed in
+  [libgit2#7619](https://github.com/libgit2/libgit2/pull/7619), pending:
+  `GIT_STATUS_OPT_NO_REFRESH` is defined as `GIT_STATUS_NO_REFRESH`, which
+  doesn't exist, so the PR maps it to `GIT_STATUS_NO_RELOAD_INDEX`; and
+  `git_status_list_byindex` is declared but has no implementation, so the
+  PR adds the shim. Until a libgit2 release has them, the constant is out
+  of the bindings and the function is in `not-bound.txt` as declared but
+  not exported; a `libgit2/` PR brings both back
+  ([bind and wrap everything](bind-and-wrap-everything.md)).
 - **SHA-256 push over HTTP or SSH** is something libgit2 doesn't do yet,
   not something it can't. `Remote.push` keeps `NOT_SUPPORTED` for it;
   local paths and `file://` work. The upstream fix is the push commit of
-  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), pending: it
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), in v2.0.0: it
   sends `object-format` on push. It is tested over `git://`, not HTTP or
   SSH. The early failure when the object formats differ is already on
   libgit2's main (maintainer commit 52c0c1018), so the PR dropped its own
@@ -101,9 +131,10 @@ sources:
 - **SHA-256 commit-graph files** get a header that says SHA-1, which git
   rejects. `commitGraphWriter()` refuses SHA-256 repositories with
   `NOT_SUPPORTED` ([#69](https://github.com/marvinformatics/libgit4j/pull/69))
-  until a libgit2 release has the fixes, three of the four commits of
+  until the api is on a libgit2 release with the fixes, three of the four
+  commits of
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568) (commit-graph,
-  pack index, multi-pack-index), pending:
+  pack index, multi-pack-index), in v2.0.0:
   - the commit-graph header's hash version, plus a `parent_indices` leak
     in `compute_generation_numbers` that failed libgit2's valgrind CI. The
     20-byte checksum overflow when opening a SHA-256 commit-graph is
@@ -111,10 +142,9 @@ sources:
     dropped from the PR;
   - the SHA-256 pack index object-id stride in `pack.c`, which caused
     the `NOT_FOUND` from `git_commit_graph_writer_add_index_file` and also
-    breaks `git_odb_foreach` on packed SHA-256 repositories. libgit4j does
-    not wrap `git_odb_foreach` yet (`not-wrapped.txt`); when it does, it
-    needs the same refusal for packed SHA-256 repositories until that
-    release.
+    broke `git_odb_foreach` on packed SHA-256 repositories. libgit4j does
+    not wrap `git_odb_foreach` yet (`not-wrapped.txt`); when it does, on
+    2.0.0, it needs no refusal for packed SHA-256 repositories.
   - the multi-pack-index (`midx.c`), which hard-coded hash version 1 the
     same way.
 - Upstream CI on both PRs first showed `action_required`: GitHub holds
@@ -125,8 +155,8 @@ sources:
   main and force-pushed as be47088fd after a local run in libgit2's noble CI
   image: offline under valgrind, gitdaemon (SHA-256 push included), ssh,
   auth and fuzzers pass on the GCC and reftable rows; online and proxy tests
-  could not run locally (port 80 blocked). The new run waits on maintainer
-  approval (`action_required`).
+  could not run locally (port 80 blocked). A maintainer merged it on
+  2026-12-19.
 - Clone and fetch of SHA-256 need no push to test: the fixtures come from the
   git CLI and are served by `git http-backend`, end to end over HTTP
   ([both object formats](both-object-formats.md),
