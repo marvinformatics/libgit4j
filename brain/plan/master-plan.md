@@ -40,6 +40,7 @@ sources:
   - owner 2026-12-21 "Is this fixable now?"
   - owner 2026-12-21 dialog "Document it only"
   - owner 2026-12-21 "Merge 202 when ready, then release"
+  - owner dialog 2026-12-21 "0.5.0-SNAPSHOT (Recommended)"
   - owner 2026-12-21 dialog "Leave as is for now. Prefer sha256 in future new repos"
   - https://github.com/marvinformatics/libgit4j/issues/192
   - https://github.com/marvinformatics/libgit4j/pull/202
@@ -403,7 +404,7 @@ Each agent has its own worktree, Maven repository and ports. Each rebases on
 | libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | GitHub release `v0.2.0`, cut at 3b5dd1a against rc.1-2. Published to Central and GitHub Packages by release run 48912961281: all eight files byte-identical, compare passed. The first publish run failed when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip` failed; #31 restores the wrapper from the cache instead. See [one big release](../decisions/one-big-release.md) |
 | libgit4j 0.3.0: JGit parity, interactive rebase narrowed to #105's squash and fixup on the core API (no facade `rebase -i` or other interactive work until the owner says so), both security follow-ups, against the libssh2 build of libgit4j-libgit2, released to Central as `2.0.0-rc.1-4` (owner's "Renumber to rc.1-4", a one-time exception to the build-number rule; [snapshot phase](../decisions/snapshot-phase.md); [SSH through libssh2](../decisions/ssh-libssh2.md)) | done: `v0.3.0` released on Central and GitHub Packages on 2026-12-13 (tag on 09b4f37; libgit4j-api by the by-hand Release run 49196800610 after [#188](https://github.com/marvinformatics/libgit4j/pull/188)); [#190](https://github.com/marvinformatics/libgit4j/pull/190) moved `main` to `0.4.0-SNAPSHOT` (3816419); the first consumer is on 0.3.0 from Central with no gaps left; the six snapshot versions are deleted. #40 to #49 merged. #178 merged as dbffaf7: the snapshot phase is over and libgit4j-libgit2 `2.0.0-rc.1-4` is released. Snapshots went to GitHub Packages only until every planned example worked ([snapshot phase](../decisions/snapshot-phase.md)); then `v0.3.0` and libgit4j-libgit2 `2.0.0-rc.1-4` went to Central and GitHub Packages together, signatures checked on both: once no other 0.3.0 task was left, #156 (merged as d5dcab6), then agent C's fix to #180's cache key (manager's order; done in [#184](https://github.com/marvinformatics/libgit4j/pull/184), acdbd8c), then [#178](https://github.com/marvinformatics/libgit4j/pull/178), then the owner's `v0.3.0`, back to back ([still needed for 0.3.0](#still-needed-for-030)). The 0.3.0 docs ([#156](https://github.com/marvinformatics/libgit4j/pull/156)) merged as d5dcab6, before the snapshot-end PR (owner's "156 before 178"). `main` was on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)) until #190. See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
 | libgit4j-libgit2 2.0.0-1: libgit2 2.0.0 final ([#196](https://github.com/marvinformatics/libgit4j/pull/196)) | released on 2026-12-21 by Main run 50841150371 to Central and GitHub Packages, signed once, with `compare-registries` green and the `libgit2-v2.0.0-1` release. The api moved to it with [#198](https://github.com/marvinformatics/libgit4j/pull/198) (4fcec2f), on `main` as `0.4.0-SNAPSHOT` |
-| libgit4j 0.4.0: the api on libgit2 2.0.0 final (libgit4j-libgit2 `2.0.0-1`): SHA-256 push over HTTP and SSH and SHA-256 commit-graph writing, checkout cancellation and progress, status and diff refreshing index stats, pinned status defaults, the virtual-thread docs; remote rename still refused, pending [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569) | done: `v0.4.0` released on 2026-12-21 on 97f3ed2 (owner's "Merge 202 when ready, then release"), libgit4j-api and libgit4j-lfs on Central and GitHub Packages, by Release run 50865680278's second attempt; see [releasing](../concepts/release-and-publish.md). `main` stays on `0.4.0-SNAPSHOT` until the owner names the next version |
+| libgit4j 0.4.0: the api on libgit2 2.0.0 final (libgit4j-libgit2 `2.0.0-1`): SHA-256 push over HTTP and SSH and SHA-256 commit-graph writing, checkout cancellation and progress, status and diff refreshing index stats, pinned status defaults, the virtual-thread docs; remote rename still refused, pending [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569) | done: `v0.4.0` released on 2026-12-21 on 97f3ed2 (owner's "Merge 202 when ready, then release"), libgit4j-api and libgit4j-lfs on Central and GitHub Packages, by Release run 50865680278's second attempt; see [releasing](../concepts/release-and-publish.md). `main` then moved to `0.5.0-SNAPSHOT` in [#203](https://github.com/marvinformatics/libgit4j/pull/203) (20866b8) (owner's "0.5.0-SNAPSHOT (Recommended)"), and [#204](https://github.com/marvinformatics/libgit4j/pull/204) (a735c1d) pointed the README's dependency at 0.4.0 |
 
 ## What libgit2 itself cannot do
 
@@ -565,8 +566,9 @@ ignoring the push URL.
 
 See [conflicts.md](../conflicts.md) for orders that still need the owner.
 
-Open, for the owner: the version `main` moves to after 0.4.0. It stays on
-`0.4.0-SNAPSHOT` until the owner names it; the manager is asking.
+Closed on 2026-12-21: the version `main` moves to after 0.4.0. The owner
+chose "0.5.0-SNAPSHOT (Recommended)", the next minor as after 0.3.0;
+done in [#203](https://github.com/marvinformatics/libgit4j/pull/203) (20866b8).
 
 Closed on 2026-12-21: libgit4j's GitHub repository stays SHA-1 for now
 ([the decision](../decisions/github-repository-stays-sha1.md)).

@@ -134,11 +134,15 @@ asking Central, which rate-limits runners.
 - GitHub releases: `libgit2-v2.0.0-rc.1-1` to `-rc.1-4`,
   `libgit2-v2.0.0-1`, `v0.1.0`,
   `v0.2.0`, `v0.3.0`, `v0.4.0`.
-- `main` is on `0.4.0-SNAPSHOT`
-  ([#190](https://github.com/marvinformatics/libgit4j/pull/190), merged
-  as 3816419; owner's "0.4.0-SNAPSHOT (Recommended)"). Nothing moves it
-  after a `v*` release; after 0.2.0 and 0.3.0 a PR did. After 0.4.0 it
-  still says `0.4.0-SNAPSHOT`, until the owner names the next version.
+- `main` is on `0.5.0-SNAPSHOT`
+  ([#203](https://github.com/marvinformatics/libgit4j/pull/203) (20866b8);
+  owner's "0.5.0-SNAPSHOT (Recommended)": "Next minor, as after 0.3.0.
+  One small PR changing <revision>, reviewed and merged."). Nothing
+  moves it after a `v*` release; after 0.2.0, 0.3.0
+  ([#190](https://github.com/marvinformatics/libgit4j/pull/190)) and 0.4.0 a PR
+  did, each time to the version the owner named.
+  [#204](https://github.com/marvinformatics/libgit4j/pull/204) (a735c1d), found by
+  #203's reviewer, pointed the README's dependency at 0.4.0.
 - The first consumer is on libgit4j 0.3.0 from Maven Central, with no
   gaps left.
 - To do in a later PR, from #189's review: `publish-to-central.sh` sets

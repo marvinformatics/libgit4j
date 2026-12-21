@@ -1862,3 +1862,7 @@ Append-only. One entry per ingest, newest last.
   repos". New page:
   [the repository stays SHA-1](decisions/github-repository-stays-sha1.md).
   The part about future repositories is outside this brain.
+- Owner, asked which version `main` moves to after 0.4.0:
+  "0.5.0-SNAPSHOT (Recommended)". #203 merged as 20866b8, and #204
+  (a735c1d) pointed the README's dependency at 0.4.0. The master plan
+  and [releasing](concepts/release-and-publish.md) follow.
