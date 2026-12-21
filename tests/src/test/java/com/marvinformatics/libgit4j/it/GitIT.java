@@ -32,7 +32,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,8 +45,7 @@ import org.junit.jupiter.params.Parameter;
 /**
  * Drives {@link Git} and {@link GitBuilder} through clone, add, rm, commit, push, fetch, pull,
  * status and submodule update against repositories served by {@code git http-backend}, comparing
- * each result with what the git CLI does. A SHA-256 clone pushes to the served repository's path,
- * set with {@code withConfigs}, since libgit2 cannot push SHA-256 over HTTP yet.
+ * each result with what the git CLI does.
  */
 @BothFormats
 class GitIT {
@@ -90,8 +88,7 @@ class GitIT {
   void clonesAddsCommitsSignedAndPushesLikeTheOwnersFlowWithCredentialsGivenOnce() throws IOException {
     server.requireBasicAuth("origin.git", "x-access-token", TOKEN);
     Path work = scratch.resolve("work");
-    Map<String, String> configs = new HashMap<>(pushUrl());
-    configs.putAll(Map.of("user.name", JANE.name(), "user.email", JANE.email()));
+    Map<String, String> configs = Map.of("user.name", JANE.name(), "user.email", JANE.email());
     CommitResult commit;
     PushResult push;
     try (Git git = Git.builder()
@@ -106,12 +103,11 @@ class GitIT {
       commit = git.commit().all().signed().message("ABC").call();
       push = git.push();
     }
-    if (format == ObjectFormat.SHA1) {
-      assertThat(server.authorizedRequests()).anyMatch(request -> request.contains("/origin.git/git-receive-pack"));
-    }
+    assertThat(server.authorizedRequests()).anyMatch(request -> request.contains("/origin.git/git-receive-pack"));
     assertThat(push.toString()).doesNotContain(TOKEN);
     assertThat(git(origin, "rev-parse", "main")).isEqualTo(commit.id().toString());
     verifyCommit(origin, "main");
+    git(origin, "fsck", "--strict");
     assertThat(git(origin, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%B", "main"))
         .isEqualTo("Jane Doe <jane@example.com>|Jane Doe <jane@example.com>|ABC");
     assertThat(git(origin, "show", "--name-only", "--format=", "main")).isEqualTo("README\nabc.txt");
@@ -356,9 +352,7 @@ class GitIT {
     Path work = scratch.resolve("work");
     Path other = scratch.resolve("other");
     git(scratch, "clone", "-q", origin.toString(), other.toString());
-    Map<String, String> configs = new HashMap<>(pushUrl());
-    configs.put("pull.rebase", "false");
-    try (Git git = Git.builder().withIdentity(CLI).withConfigs(configs)
+    try (Git git = Git.builder().withIdentity(CLI).withConfigs(Map.of("pull.rebase", "false"))
         .clone(anonymous.replace("://", "://x-access-token:" + TOKEN + "@"), work)) {
       commitAndPush(other, "theirs.txt");
       git.commit().allowEmpty().message("ours").call();
@@ -515,7 +509,7 @@ class GitIT {
   @Test
   void refusesToPushToTheNamedUpstreamRemoteUnderAnotherNameLikeGitPushSimple() {
     Path work = scratch.resolve("work");
-    try (Git git = Git.builder().withIdentity(JANE).withConfigs(pushUrl()).clone(server.url("origin.git"), work)) {
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
       git(work, "checkout", "-q", "-b", "topic", "--track", "origin/main");
       git.commit().allowEmpty().message("on topic").call();
 
@@ -566,7 +560,7 @@ class GitIT {
   @Test
   void pushesATagByItsShortNameAndRefusesACommitIdLikeGitPushWithReferencesOnly() {
     Path work = scratch.resolve("work");
-    try (Git git = Git.builder().withIdentity(JANE).withConfigs(pushUrl()).clone(server.url("origin.git"), work)) {
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
       git.commit().allowEmpty().message("release").call();
       git(work, "tag", "v1.0");
 
@@ -619,7 +613,7 @@ class GitIT {
   @Test
   void pushesHeadUnderTheBranchNameOrToANamedBranchLikeGitPush() {
     Path work = scratch.resolve("work");
-    try (Git git = Git.builder().withIdentity(JANE).withConfigs(pushUrl()).clone(server.url("origin.git"), work)) {
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
       git.commit().allowEmpty().message("on main").call();
       assertThat(git.push(new PushOptions().refspecs("HEAD")).command()).isEqualTo("git push origin HEAD");
       assertThat(git(origin, "rev-parse", "main")).isEqualTo(git.head().toString());
@@ -652,7 +646,7 @@ class GitIT {
     Path other = scratch.resolve("other");
     git(scratch, "clone", "-q", server.url("origin.git"), other.toString());
     String diverged;
-    try (Git git = Git.builder().withIdentity(CLI).withConfigs(pushUrl()).clone(server.url("origin.git"), work)) {
+    try (Git git = Git.builder().withIdentity(CLI).clone(server.url("origin.git"), work)) {
       String fetched = commitAndPush(other, "fetched.txt");
       FetchResult fetch = git.fetch();
       assertThat(fetch.updates()).singleElement().satisfies(update -> {
@@ -693,7 +687,7 @@ class GitIT {
   @Test
   void pushesABranchWithoutAnUpstreamToOriginUnderItsNameAndRefusesADetachedHead() {
     Path work = scratch.resolve("work");
-    try (Git git = Git.builder().withIdentity(JANE).withConfigs(pushUrl()).clone(server.url("origin.git"), work)) {
+    try (Git git = Git.builder().withIdentity(JANE).clone(server.url("origin.git"), work)) {
       git(work, "checkout", "-q", "-b", "topic");
       git.commit().allowEmpty().message("topic").call();
 
@@ -814,10 +808,6 @@ class GitIT {
       assertThat(later.commit().allowEmpty().message("later").call().id()).isEqualTo(later.head());
     }
     assertThat(git(work, "log", "-1", "--format=%an")).isEqualTo(CLI.name());
-  }
-
-  private Map<String, String> pushUrl() {
-    return format == ObjectFormat.SHA256 ? Map.of("remote.origin.pushurl", origin.toString()) : Map.of();
   }
 
   private String objectFormat() {
