@@ -213,34 +213,6 @@ try (Git git = Git.builder().withFetchOptions(options).clone(privateUrl, directo
 }
 ```
 
-### SHA-256 limits
-
-libgit2 does not send git's `object-format` capability on push yet, so a
-SHA-256 repository pushes only to a local path or a `file://` URL; over the
-network, push fails with `NOT_SUPPORTED`. Clone and fetch work over every
-transport. Both formats push to a local bare repository:
-
-<!-- DocsExamplesIT#pushSha256OnlyToALocalPath -->
-```java
-GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
-
-Path bare = directory.resolve("local.git");
-
-try (Git local = jane.clone(url, bare, new CloneOptions().bare());
-    Git git = jane.clone(url, directory.resolve("work"))) {
-  Oid commit = git.commit().allowEmpty().message("Local only").call().id();
-  git.repo().addRemote("local", bare.toString()).close();
-
-  git.push(new PushOptions().remote("local"));
-  assertThat(local.head()).isEqualTo(commit);
-
-  if (git.objectFormat() == ObjectFormat.SHA256) {
-    assertThatThrownBy(git::push)
-        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-  }
-}
-```
-
 ### Errors
 
 Every failure is an unchecked `GitException`. Its `code()` says what went
@@ -882,24 +854,18 @@ assertThat(reachable).containsExactly("v2");
 ```
 
 `repository.commitGraphWriter()` writes `objects/info/commit-graph`, like
-`git commit-graph write --reachable` when given a walk of every reference.
-libgit2 marks every commit-graph it writes as SHA-1, so a SHA-256 repository
-fails with `NOT_SUPPORTED`; `CommitGraphIT` checks the file with
-`git commit-graph verify`.
+`git commit-graph write --reachable` when given a walk of every reference, in
+the repository's object format; `CommitGraphIT` checks the file with
+`git commit-graph verify` in SHA-1 and SHA-256 repositories.
 
 <!-- DocsExamplesIT#writeACommitGraph -->
 ```java
 try (Repository repository = Repository.clone(url, directory)) {
-  if (repository.objectFormat() == ObjectFormat.SHA256) {
-    assertThatThrownBy(repository::commitGraphWriter)
-        .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-  } else {
-    try (CommitGraphWriter writer = repository.commitGraphWriter();
-        Revwalk walk = repository.revwalk().pushGlob("*")) {
-      writer.addRevwalk(walk).write();
-    }
-    assertThat(repository.gitDir().resolve("objects/info/commit-graph")).isRegularFile();
+  try (CommitGraphWriter writer = repository.commitGraphWriter();
+      Revwalk walk = repository.revwalk().pushGlob("*")) {
+    writer.addRevwalk(walk).write();
   }
+  assertThat(repository.gitDir().resolve("objects/info/commit-graph")).isRegularFile();
 }
 ```
 
@@ -1034,11 +1000,8 @@ try (Repository repository = Repository.clone(url, directory);
 
 ### Push
 
-A push destination is a full reference name. Until a libgit2 release sends
-git's `object-format` capability on push
-([libgit2#7568](https://github.com/libgit2/libgit2/pull/7568)), a SHA-256
-repository pushes only to a local path or a `file://` URL, and libgit4j fails
-any other push with `NOT_SUPPORTED` before connecting.
+A push destination is a full reference name. SHA-1 and SHA-256 repositories
+push over every transport: HTTP, SSH, a local path or a `file://` URL.
 
 <!-- DocsExamplesIT#forcePushToALocalBareRepository -->
 ```java

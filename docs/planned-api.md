@@ -363,10 +363,10 @@ returned. A closed handle's methods throw `IllegalStateException`, except
 | `blob(bytes)`, `treeBuilder()` | `git hash-object -w`, `git mktree` | Write blobs and trees without an index; see `TreeBuilder` |
 | `remoteAnonymous(url)` | `git push <url>` | A remote that is not saved in the config |
 | `addSubmodule(url, path)`, `addSubmodule(url, path, FetchOptions)` | `git submodule add` | Clone a submodule and stage it with `.gitmodules` |
-| `statuses()`, `statuses(StatusOptions)` | `git status --porcelain` | One `StatusEntry` per changed path; see `StatusOptions` |
+| `statuses()`, `statuses(StatusOptions)` | `git status --porcelain` | One `StatusEntry` per changed path; see `StatusOptions`. Like git, it refreshes the index's file stats when it can lock the index |
 | `statusFile(path)`, `statusShouldIgnore(path)` | `git status -- <path>`, `git check-ignore --no-index` | One file's `Set<Status>`; whether ignore rules match a path |
 | `findCommit(oid)`, `revwalk()` | `git show -s`, `git rev-list` | Read a commit; walk history, see `Revwalk` |
-| `commitGraphWriter()` | `git commit-graph write` | A `CommitGraphWriter`; a SHA-256 repository fails with `NOT_SUPPORTED`, since libgit2 marks the file as SHA-1 |
+| `commitGraphWriter()` | `git commit-graph write` | A `CommitGraphWriter`, in the repository's object format |
 | `packBuilder()`, `packRefs()` | `git pack-objects`, `git pack-refs --all` | Write packs, see `PackBuilder`; move every loose reference into `packed-refs` |
 | `findTree(oid)`, `findBlob(oid)` | `git ls-tree`, `git cat-file blob` | Read a tree or a file's contents; see `Tree` and `Blob` |
 | `odb()` | `git cat-file -s`, `-t` | The object database: `readHeader(oid)` gives an object's `ObjectHeader(size, type)` without loading its content |
@@ -443,13 +443,8 @@ with `pushRefspecs()` (`remote.<name>.push`) when no refspec is given.
 Of the options, the credentials, retryer and logger apply. A reference the
 remote rejects fails the push with `GENERIC`, naming the reference and the
 remote's reason; one that is not a fast-forward fails with `NOT_FAST_FORWARD`
-unless its refspec starts with `+`. libgit2 doesn't send git's
-`object-format` capability on push yet, so `git receive-pack` refuses a
-SHA-256 push over HTTP or SSH. A fix is proposed upstream in
-[libgit2#7568](https://github.com/libgit2/libgit2/pull/7568). Until a libgit2
-release includes it, libgit4j fails such a push with `NOT_SUPPORTED` before
-connecting, and a SHA-256 repository pushes only to a local path or a
-`file://` URL.
+unless its refspec starts with `+`. SHA-1 and SHA-256 repositories push over
+HTTP, SSH, a local path or a `file://` URL alike.
 
 ## Index
 
@@ -787,8 +782,10 @@ refusal. From a plain local path, `git clone` itself ignores `--depth`, and so
 does `CloneBuilder.clone`, logging "warning: --depth is ignored in local
 clones." It leaves out git's "use file:// instead", since that fails here.
 
-Interrupting the calling thread cancels the transfer at the next progress
-report and throws a `GitException` with `isCancelled()`.
+Interrupting the calling thread cancels the transfer, or the checkout that
+follows a clone or submodule update, at the next progress report and throws a
+`GitException` with `isCancelled()`. Checkout progress is reported once
+libgit2 knows how many files it will update, starting at 0 of that total.
 
 ### Credentials
 

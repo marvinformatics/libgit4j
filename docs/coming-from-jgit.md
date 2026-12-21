@@ -165,11 +165,6 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
   runs hooks, so neither needs JGit's `setNoVerify(true)`.
 - **Push destinations.** A push refspec's destination is a full reference
   name, such as `+refs/heads/main:refs/heads/main`; `+main:main` fails.
-- **SHA-256 push.** libgit2 doesn't send git's `object-format` capability on
-  push yet. A fix is proposed upstream in
-  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568); until a
-  libgit2 release includes it, a SHA-256 repository pushes only to a local
-  path or a `file://` URL.
 - **Pull follows git.** `git.pull()` fast-forwards. On diverged branches it
   merges only when `pull.rebase=false` or `pull.ff=false` is set, and fails
   otherwise, as git does; JGit merges. `pull.rebase=true` fails with
@@ -222,8 +217,6 @@ These JGit tasks have no libgit4j API because libgit2 cannot do them:
 - Draw the history graph (`PlotWalk`, `PlotCommitList` lanes): libgit2 has no
   graph-layout API; walk the commits with a `Revwalk` and lay them out
   yourself.
-- Write a commit-graph in a SHA-256 repository: libgit2 marks every
-  commit-graph it writes as SHA-1, so git refuses the file.
 - Garbage collection (`git.gc()`): libgit2 cannot delete loose objects, old
   packs or unreachable objects. `repository.packRefs()` and a `PackBuilder`
   pack references and objects, like `git pack-refs --all` and `git repack -a`
