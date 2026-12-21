@@ -5,8 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.marvinformatics.libgit4j.CommitGraphWriter;
-import com.marvinformatics.libgit4j.ErrorCode;
-import com.marvinformatics.libgit4j.GitException;
+import com.marvinformatics.libgit4j.ObjectFormat;
 import com.marvinformatics.libgit4j.Repository;
 import com.marvinformatics.libgit4j.Revwalk;
 import java.io.IOException;
@@ -15,19 +14,23 @@ import java.nio.file.Path;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.Parameter;
 
 /**
  * Writes {@code objects/info/commit-graph} through the public API and checks it with {@code git
- * commit-graph verify}. libgit2 marks every commit-graph it writes as SHA-1, so SHA-256 repositories
- * are refused, and only SHA-1 ones are written.
+ * commit-graph verify}, whose header names the repository's object format.
  */
+@BothFormats
 class CommitGraphIT {
 
+  private static final int HASH_VERSION_OFFSET = 5;
+
+  @Parameter ObjectFormat format;
   @TempDir Path workTree;
 
   @Test
   void writesTheCommitsOfAWalkLikeGitCommitGraphWriteReachable() throws IOException {
-    commitThreeTimes("sha1");
+    commitThreeTimes();
     Path commitGraph = workTree.resolve(".git/objects/info/commit-graph");
 
     try (Repository repository = Repository.open(workTree);
@@ -38,6 +41,7 @@ class CommitGraphIT {
       writer.write();
 
       assertThat(Files.readAllBytes(commitGraph)).isEqualTo(dumped);
+      assertThat(dumped[HASH_VERSION_OFFSET]).isEqualTo((byte) (format == ObjectFormat.SHA1 ? 1 : 2));
     }
     git(workTree, "commit-graph", "verify");
     assertThat(git(workTree, "-c", "core.commitGraph=true", "rev-list", "--all", "--count")).isEqualTo("3");
@@ -45,7 +49,7 @@ class CommitGraphIT {
 
   @Test
   void writesTheCommitsOfAPackLikeGitCommitGraphWriteStdinPacks() throws IOException {
-    commitThreeTimes("sha1");
+    commitThreeTimes();
     git(workTree, "repack", "-q", "-a", "-d");
     Path index;
     try (Stream<Path> packs = Files.list(workTree.resolve(".git/objects/pack"))) {
@@ -61,7 +65,7 @@ class CommitGraphIT {
 
   @Test
   void refusesAWalkOfAnotherRepository() throws IOException {
-    commitThreeTimes("sha1");
+    commitThreeTimes();
     Path other = workTree.resolve("other");
     git(workTree, "init", "-q", "-b", "main", other.toString());
 
@@ -75,20 +79,8 @@ class CommitGraphIT {
     }
   }
 
-  @Test
-  void refusesASha256RepositoryBeforeWritingAnything() throws IOException {
-    commitThreeTimes("sha256");
-
-    try (Repository repository = Repository.open(workTree)) {
-      assertThatThrownBy(repository::commitGraphWriter)
-          .hasMessageContaining("SHA-256")
-          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-    }
-    assertThat(workTree.resolve(".git/objects/info/commit-graph")).doesNotExist();
-  }
-
-  private void commitThreeTimes(String objectFormat) throws IOException {
-    git(workTree, "init", "-q", "--object-format=" + objectFormat, "-b", "main");
+  private void commitThreeTimes() throws IOException {
+    git(workTree, "init", "-q", "--object-format=" + format, "-b", "main");
     for (String fileName : new String[] {"one", "two", "three"}) {
       Files.writeString(workTree.resolve(fileName), fileName + "\n");
       git(workTree, "add", fileName);

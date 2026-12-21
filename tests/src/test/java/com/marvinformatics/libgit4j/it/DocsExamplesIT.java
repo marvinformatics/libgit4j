@@ -973,27 +973,6 @@ class DocsExamplesIT {
   }
 
   @Test
-  void pushSha256OnlyToALocalPath() {
-    GitBuilder jane = Git.local().withIdentity(Signature.now("Jane Doe", "jane@example.com"));
-
-    Path bare = directory.resolve("local.git");
-
-    try (Git local = jane.clone(url, bare, new CloneOptions().bare());
-        Git git = jane.clone(url, directory.resolve("work"))) {
-      Oid commit = git.commit().allowEmpty().message("Local only").call().id();
-      git.repo().addRemote("local", bare.toString()).close();
-
-      git.push(new PushOptions().remote("local"));
-      assertThat(local.head()).isEqualTo(commit);
-
-      if (git.objectFormat() == ObjectFormat.SHA256) {
-        assertThatThrownBy(git::push)
-            .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-      }
-    }
-  }
-
-  @Test
   void readErrorCodesAndClasses() {
     try (Git git = Git.local().clone(url, directory)) {
       assertThatThrownBy(() -> git.repo().revParse("no-such-branch"))
@@ -1162,16 +1141,11 @@ class DocsExamplesIT {
   @Test
   void writeACommitGraph() {
     try (Repository repository = Repository.clone(url, directory)) {
-      if (repository.objectFormat() == ObjectFormat.SHA256) {
-        assertThatThrownBy(repository::commitGraphWriter)
-            .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-      } else {
-        try (CommitGraphWriter writer = repository.commitGraphWriter();
-            Revwalk walk = repository.revwalk().pushGlob("*")) {
-          writer.addRevwalk(walk).write();
-        }
-        assertThat(repository.gitDir().resolve("objects/info/commit-graph")).isRegularFile();
+      try (CommitGraphWriter writer = repository.commitGraphWriter();
+          Revwalk walk = repository.revwalk().pushGlob("*")) {
+        writer.addRevwalk(walk).write();
       }
+      assertThat(repository.gitDir().resolve("objects/info/commit-graph")).isRegularFile();
     }
   }
 

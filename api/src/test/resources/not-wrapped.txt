@@ -275,7 +275,7 @@ git_odb_backend_pack_options_init # not wrapped yet
 git_odb_exists_ext # not wrapped yet
 git_odb_exists_prefix # not wrapped yet
 git_odb_expand_ids # not wrapped yet
-git_odb_foreach # not wrapped yet; libgit2 2.0 lists made-up ids for SHA-256 packs (libgit2#7572)
+git_odb_foreach # not wrapped yet
 git_odb_get_backend # not wrapped yet
 git_odb_hash # deprecated in libgit2 (deprecated.h)
 git_odb_hashfile # deprecated in libgit2 (deprecated.h)

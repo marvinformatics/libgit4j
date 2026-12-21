@@ -1917,19 +1917,9 @@ public final class Repository extends NativeHandle {
 
   /**
    * A writer of this repository's {@code objects/info/commit-graph}, for {@code git commit-graph
-   * write}.
-   *
-   * @throws GitException {@link ErrorCode#NOT_SUPPORTED} for a SHA-256 repository: libgit2 marks every
-   *     commit-graph it writes as holding SHA-1 ids, so git would refuse the file
+   * write}, in the repository's object format.
    */
   public CommitGraphWriter commitGraphWriter() {
-    if (objectFormat() == ObjectFormat.SHA256) {
-      throw new GitException(
-          ErrorCode.NOT_SUPPORTED,
-          ErrorClass.ODB,
-          "libgit2 cannot write a commit-graph for a SHA-256 repository: it would mark the ids as SHA-1",
-          false);
-    }
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
       Native.check(
