@@ -1,13 +1,14 @@
 ---
 type: concept
 title: The libgit2 module (libgit4j-libgit2)
-updated: 2026-12-12
+updated: 2026-12-21
 sources:
   - https://github.com/marvinformatics/libgit4j/pull/2
   - https://github.com/marvinformatics/libgit4j/pull/21
   - https://github.com/marvinformatics/libgit4j/pull/22
   - docs/architecture.md
   - docs/building.md
+  - https://github.com/marvinformatics/libgit4j/pull/196
 ---
 
 # The libgit2 module (libgit4j-libgit2)
@@ -16,7 +17,7 @@ sources:
 
 One jar, JPMS `com.marvinformatics.libgit4j.libgit2`:
 
-- libgit2, from a git submodule pinned at a release tag (now `v2.0.0-rc.1`),
+- libgit2, from a git submodule pinned at a release tag (now `v2.0.0`, since #196),
   built for linux, macos and windows on x86_64 and aarch64;
 - the jextract bindings of each OS family (`internal.ffi.linux`, `.macos`,
   `.windows`), because jextract's output differs per OS;
