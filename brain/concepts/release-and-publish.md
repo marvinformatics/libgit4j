@@ -103,7 +103,7 @@ asking Central, which rate-limits runners.
     of Central and GitHub Packages passed, and the `libgit2-v2.0.0-1`
     release has 10 assets. The bot then opened
     [#198](https://github.com/marvinformatics/libgit4j/pull/198), moving the api
-    to it.
+    to it; merged as 4fcec2f.
 - libgit4j:
   - 0.1.0: on GitHub Packages only, with no `.asc`.
   - 0.2.0: cut from `main` at 3b5dd1a against rc.1-2. Published to both by

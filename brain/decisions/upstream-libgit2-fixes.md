@@ -100,9 +100,10 @@ sources:
   (37256d703) and is part of libgit2 v2.0.0, which libgit4j-libgit2
   `2.0.0-1` builds
   ([#196](https://github.com/marvinformatics/libgit4j/pull/196)). libgit2#7569 is
-  still open and not in v2.0.0. The api's refusals for what #7568 fixed
-  stay until the api moves to `2.0.0-1`
-  ([#198](https://github.com/marvinformatics/libgit4j/pull/198)) and lifts them.
+  still open and not in v2.0.0. The api moved to `2.0.0-1` in
+  [#198](https://github.com/marvinformatics/libgit4j/pull/198) (4fcec2f), which
+  lifted the refusals for what #7568 fixed: SHA-256 push over HTTP and SSH,
+  and SHA-256 commit-graph writing. The remote rename refusals stay.
 - **`deprecated.h` in libgit2 2.0.0**, both fixed in
   [libgit2#7619](https://github.com/libgit2/libgit2/pull/7619), pending:
   `GIT_STATUS_OPT_NO_REFRESH` is defined as `GIT_STATUS_NO_REFRESH`, which
@@ -112,12 +113,12 @@ sources:
   of the bindings and the function is in `not-bound.txt` as declared but
   not exported; a `libgit2/` PR brings both back
   ([bind and wrap everything](bind-and-wrap-everything.md)).
-- **SHA-256 push over HTTP or SSH** is something libgit2 doesn't do yet,
-  not something it can't. `Remote.push` keeps `NOT_SUPPORTED` for it;
-  local paths and `file://` work. The upstream fix is the push commit of
+- **SHA-256 push over HTTP or SSH** was something libgit2 2.0.0-rc.1
+  didn't do, not something it couldn't. `Remote.push` kept `NOT_SUPPORTED`
+  for it until #198. The upstream fix is the push commit of
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), in v2.0.0: it
-  sends `object-format` on push. It is tested over `git://`, not HTTP or
-  SSH. The early failure when the object formats differ is already on
+  sends `object-format` on push. Upstream it is tested over `git://`;
+  libgit4j's own tests push over HTTP and SSH. The early failure when the object formats differ is already on
   libgit2's main (maintainer commit 52c0c1018), so the PR dropped its own
   check and test.
 - **`git_remote_rename`'s two bugs**
@@ -128,11 +129,12 @@ sources:
   `git_config_set_multivar` writing values unescaped, the root cause in
   `config_file.c` rather than in rename. libgit4j refuses both cases with
   `NOT_SUPPORTED` until a libgit2 release contains the fixes.
-- **SHA-256 commit-graph files** get a header that says SHA-1, which git
-  rejects. `commitGraphWriter()` refuses SHA-256 repositories with
+- **SHA-256 commit-graph files** got a header that says SHA-1 in
+  2.0.0-rc.1, which git rejects. `commitGraphWriter()` refused SHA-256
+  repositories with
   `NOT_SUPPORTED` ([#69](https://github.com/marvinformatics/libgit4j/pull/69))
-  until the api is on a libgit2 release with the fixes, three of the four
-  commits of
+  until #198 put the api on a libgit2 release with the fixes, three of the
+  four commits of
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568) (commit-graph,
   pack index, multi-pack-index), in v2.0.0:
   - the commit-graph header's hash version, plus a `parent_indices` leak

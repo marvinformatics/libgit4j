@@ -35,6 +35,8 @@ sources:
   - owner 2026-12-21 "Merge dependabot PRs"
   - owner 2026-12-21 "After 196 is published, please fix warning on photo"
   - owner 2026-12-21 dialog "Fix it, plus SHA-256"
+  - owner 2026-12-21 "198 is approved"
+  - owner 2026-12-21 dialog "After the fixes (Recommended)"
   - https://github.com/marvinformatics/libgit4j/pull/196
   - https://github.com/marvinformatics/libgit4j/pull/198
   - https://github.com/marvinformatics/libgit4j/pull/199
@@ -99,7 +101,7 @@ The per-area counts below are from #26.
 |:-----|:-------|:------|
 | libgit2 2.0.0-rc.1 built for six platforms, one jar | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [libgit2 module](../concepts/libgit2-module.md) |
 | Move to libgit2 2.0.0 final once it is released (the handoff the owner pasted on 2026-12-10: "2.0.0-rc.1 now; move to 2.0.0 final when released") | done on 2026-12-21: [#196](https://github.com/marvinformatics/libgit4j/pull/196) (f6fde46) moved the submodule to `v2.0.0` and released libgit4j-libgit2 `2.0.0-1` to Central and GitHub Packages. The bindings follow the new headers: 45 symbols added, among them the new status API and `git_index_update_t`; see [bind and wrap everything](../decisions/bind-and-wrap-everything.md) | [libgit2 versioning](../decisions/libgit2-versioning.md), [#196](https://github.com/marvinformatics/libgit4j/pull/196) |
-| Move the api to libgit4j-libgit2 `2.0.0-1` | in progress: the bot's [#198](https://github.com/marvinformatics/libgit4j/pull/198), open; it did not compile (`RemoteCallbacks`, the checkout progress callback) until a coding agent took it on. Its fresh review is `APPROVE`, and the should-fixes are being applied: work-tree diffs may write index stats under 2.0's `update_index` default; tests that pin the status defaults against `status.showUntrackedFiles` and `status.renames`; the PR body. Owner, 2026-12-21, asked whether to take it on: "Fix it, plus SHA-256": on #198's branch the callback returns 0 and tolerates the planning calls, `not-wrapped.txt` gets the renamed and new status functions, `docs/` is updated, and the SHA-256 push and commit-graph refusals are lifted there too, with an HTTP or SSH push test. Wrapping the new status API stays a separate PR. From #196's review, the api needs: the checkout progress upcall in `RemoteCallbacks` returning `int` (`git_checkout_progress_cb`), and coping with the call libgit2 now makes while planning, with a NULL path and zero counts; `not-wrapped.txt` naming `git_status_get_perfdata` instead of `git_status_list_get_perfdata`; the new status functions (`git_status_workdir`, `git_status_workdir_foreach`, `git_status_entrycount`, `git_status_free`), `git_index_update_t` and the copy and rename constants wrapped or listed; a look at diff and status now doing a best-effort index stat update by default; and lifting the SHA-256 push and commit-graph `NOT_SUPPORTED` refusals, since v2.0.0 contains [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), with push tested over HTTP or SSH | [#198](https://github.com/marvinformatics/libgit4j/pull/198), [upstream fixes](../decisions/upstream-libgit2-fixes.md) |
+| Move the api to libgit4j-libgit2 `2.0.0-1` | done on 2026-12-21: the bot's [#198](https://github.com/marvinformatics/libgit4j/pull/198), merged as 4fcec2f after a coding agent made it compile and applied its review's should-fixes (owner's "Fix it, plus SHA-256", "198 is approved" and "After the fixes (Recommended)"; see [conflicts.md](../conflicts.md)). On `main` now: the checkout progress callback returns `int` and skips libgit2's planning calls, an interrupt cancels the checkout and a throwing logger stops it; `statuses()` runs on `git_status_workdir` and writes index stats best-effort; `diffIndexToWorkTree` and `diffTreeToWorkTreeWithIndex` write index stats, `diffTreeToWorkTree` never does; SHA-256 push over HTTP and SSH and SHA-256 commit-graph writing are no longer refused; the remote rename refusals stay ([libgit2#7569](https://github.com/libgit2/libgit2/pull/7569)). `git_status_get_perfdata` is listed in `not-wrapped.txt` as not wrapped yet. The PR ran only the linux-x86_64 row; `main`'s Main run covers the other platforms | [#198](https://github.com/marvinformatics/libgit4j/pull/198), [upstream fixes](../decisions/upstream-libgit2-fixes.md) |
 | Security follow-up: untrusted checkout and `safe.directory` | done: a repository owned by another user fails with `OWNER` and git's `safe.directory` hint; a symlinked `.gitmodules` and local submodule URLs are refused, like git | [#9](https://github.com/marvinformatics/libgit4j/pull/9), [#11](https://github.com/marvinformatics/libgit4j/pull/11), `docs/coming-from-jgit.md` |
 | Security follow-up: the sideband buffer | done ([#153](https://github.com/marvinformatics/libgit4j/pull/153), 7af2e5f), for 0.3.0 (owner's "Both security fixes, not -i (Recommended)"): `RemoteCallbacks` collected a remote's sideband line with no size limit, so a hostile server could fill memory; the line is now split at 65516 characters (the pkt-line payload limit), in one PR with the next row (manager's decision) | dialog 2026-12-11 "v0.1.0 after #15", dialog 2026-12-13 |
 | Security follow-up: libgit2 removing its working directory | done ([#153](https://github.com/marvinformatics/libgit4j/pull/153), 7af2e5f), for 0.3.0 (owner's "Both security fixes, not -i (Recommended)"). A report to libgit2 is pending, sent privately by the owner ([upstream fixes](../decisions/upstream-libgit2-fixes.md)) | dialog 2026-12-11 "v0.1.0 after #15", dialog 2026-12-13 |
@@ -393,7 +395,7 @@ Each agent has its own worktree, Maven repository and ports. Each rebases on
 | libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. Its `.asc` files are to be added there, and it is to be published to Central for the first time, with the same single signing |
 | libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | GitHub release `v0.2.0`, cut at 3b5dd1a against rc.1-2. Published to Central and GitHub Packages by release run 48912961281: all eight files byte-identical, compare passed. The first publish run failed when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip` failed; #31 restores the wrapper from the cache instead. See [one big release](../decisions/one-big-release.md) |
 | libgit4j 0.3.0: JGit parity, interactive rebase narrowed to #105's squash and fixup on the core API (no facade `rebase -i` or other interactive work until the owner says so), both security follow-ups, against the libssh2 build of libgit4j-libgit2, released to Central as `2.0.0-rc.1-4` (owner's "Renumber to rc.1-4", a one-time exception to the build-number rule; [snapshot phase](../decisions/snapshot-phase.md); [SSH through libssh2](../decisions/ssh-libssh2.md)) | done: `v0.3.0` released on Central and GitHub Packages on 2026-12-13 (tag on 09b4f37; libgit4j-api by the by-hand Release run 49196800610 after [#188](https://github.com/marvinformatics/libgit4j/pull/188)); [#190](https://github.com/marvinformatics/libgit4j/pull/190) moved `main` to `0.4.0-SNAPSHOT` (3816419); the first consumer is on 0.3.0 from Central with no gaps left; the six snapshot versions are deleted. #40 to #49 merged. #178 merged as dbffaf7: the snapshot phase is over and libgit4j-libgit2 `2.0.0-rc.1-4` is released. Snapshots went to GitHub Packages only until every planned example worked ([snapshot phase](../decisions/snapshot-phase.md)); then `v0.3.0` and libgit4j-libgit2 `2.0.0-rc.1-4` went to Central and GitHub Packages together, signatures checked on both: once no other 0.3.0 task was left, #156 (merged as d5dcab6), then agent C's fix to #180's cache key (manager's order; done in [#184](https://github.com/marvinformatics/libgit4j/pull/184), acdbd8c), then [#178](https://github.com/marvinformatics/libgit4j/pull/178), then the owner's `v0.3.0`, back to back ([still needed for 0.3.0](#still-needed-for-030)). The 0.3.0 docs ([#156](https://github.com/marvinformatics/libgit4j/pull/156)) merged as d5dcab6, before the snapshot-end PR (owner's "156 before 178"). `main` was on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)) until #190. See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
-| libgit4j-libgit2 2.0.0-1: libgit2 2.0.0 final ([#196](https://github.com/marvinformatics/libgit4j/pull/196)) | released on 2026-12-21 by Main run 50841150371 to Central and GitHub Packages, signed once, with `compare-registries` green and the `libgit2-v2.0.0-1` release. The api is still on `2.0.0-rc.1-4` until [#198](https://github.com/marvinformatics/libgit4j/pull/198) merges |
+| libgit4j-libgit2 2.0.0-1: libgit2 2.0.0 final ([#196](https://github.com/marvinformatics/libgit4j/pull/196)) | released on 2026-12-21 by Main run 50841150371 to Central and GitHub Packages, signed once, with `compare-registries` green and the `libgit2-v2.0.0-1` release. The api moved to it with [#198](https://github.com/marvinformatics/libgit4j/pull/198) (4fcec2f), on `main` as `0.4.0-SNAPSHOT` |
 
 ## What libgit2 itself cannot do
 
@@ -401,17 +403,15 @@ Found by the tests, with libgit4j's answer:
 
 - **No protocol v2.** libgit2 never sends `Git-Protocol`; SHA-256 is negotiated
   over protocol v0.
-- **SHA-256 push over HTTP or SSH: libgit2 2.0.0-rc.1 doesn't send
-  `object-format` on push; fixed in libgit2 2.0.0
-  ([libgit2#7568](https://github.com/libgit2/libgit2/pull/7568)).**
-  `gen_pktline` in `smart_protocol.c` never
-  sent the capability, and `git receive-pack` requires it for SHA-256.
-  `Remote.push` still fails up front with `NOT_SUPPORTED` until the api
-  moves to `2.0.0-1` and lifts the refusal
-  ([#198](https://github.com/marvinformatics/libgit4j/pull/198)); local paths and
-  `file://` work
-  ([#20](https://github.com/marvinformatics/libgit4j/pull/20),
-  [upstream fixes](../decisions/upstream-libgit2-fixes.md)).
+- **SHA-256 push over HTTP or SSH works since libgit2 2.0.0.**
+  2.0.0-rc.1 never sent `object-format` on push (`gen_pktline` in
+  `smart_protocol.c`), which `git receive-pack` requires for SHA-256;
+  [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568) fixed it.
+  `Remote.push` refused it with `NOT_SUPPORTED`
+  ([#20](https://github.com/marvinformatics/libgit4j/pull/20)) until
+  [#198](https://github.com/marvinformatics/libgit4j/pull/198) moved the api to
+  `2.0.0-1` and lifted the refusal, with HTTP and SSH push tests
+  ([upstream fixes](../decisions/upstream-libgit2-fixes.md)).
 - **Shallow fetch over the local transport** (`file://`) fails with
   `NOT_SUPPORTED`. A plain local path clone ignores the depth, as git does.
 - **Shallow SHA-256 clone through `git_clone`** fails ("invalid parent OID"):
@@ -463,13 +463,13 @@ Found while wrapping the 0.3.0 areas:
   refuses both cases with `NOT_SUPPORTED`
   ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) until a
   libgit2 release contains the fixes.
-- **libgit2 2.0.0-rc.1 writes SHA-256 commit-graph files with a SHA-1
-  header**, which git rejects; fixed in libgit2 2.0.0. libgit4j's
-  `commitGraphWriter()` still refuses SHA-256 repositories with
+- **SHA-256 commit-graph files work since libgit2 2.0.0.** 2.0.0-rc.1
+  wrote them with a SHA-1 header, which git rejects. libgit4j's
+  `commitGraphWriter()` refused SHA-256 repositories with
   `NOT_SUPPORTED`
-  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) until the api
-  moves to `2.0.0-1` and lifts the refusal
-  ([#198](https://github.com/marvinformatics/libgit4j/pull/198)). The fixes are the
+  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) until
+  [#198](https://github.com/marvinformatics/libgit4j/pull/198) lifted the
+  refusal. The fixes are the
   SHA-256 group,
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568): the
   header's hash version (the 20-byte checksum overflow when opening one

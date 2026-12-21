@@ -52,10 +52,10 @@ The full quotes are in [conflicts.md](../conflicts.md).
   makes signed, signed-off, single-line commits that touch only `brain/`
   and pushes them with the hook set for that push only,
   `git -c core.hooksPath=<worktree>/.githooks push origin HEAD:main`,
-  from a worktree rebased on a fresh fetch. The brain agent does not run
-  `git config core.hooksPath .githooks` (the form the root AGENTS.md
-  names), because that would replace the machine's global hooks for
-  everything else in the clone (manager's instruction, 2026-12-21).
+  from a worktree rebased on a fresh fetch. Nobody runs
+  `git config core.hooksPath .githooks`, because that would replace the
+  machine's global hooks for everything else in the clone (manager's
+  instruction, 2026-12-21; the root AGENTS.md says the same since #198).
 - `.githooks/pre-push` refuses a push that deletes `main`, comes from a
   stale fetch, is not a fast-forward, holds a merge commit, touches a
   file outside `brain/`, holds a commit without a signature or a

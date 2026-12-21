@@ -401,6 +401,17 @@ These extend or adjust an earlier order without contradicting it.
   manually release to ghrc for me"; 2026-12-11T17:04: "GitHub Packages and
   Central could happen in 2 steps that run in parallel". Central stays; GitHub
   Packages is added. See [Central and GitHub Packages](decisions/central-and-github-packages.md).
+- **A fresh review of every PR, then the owner's approval carries over on
+  #198.** AGENTS.md: "Merge when the review is `APPROVE` and every CI
+  check is green." 2026-12-21: "198 is approved". Dialog, 2026-12-21,
+  told that #198 had the owner's approval and green CI while a coding
+  agent was still applying the review's should-fixes, and asked when to
+  merge: "After the fixes (Recommended)". The option read: "Push the
+  fixes when the agent reports, wait for green CI on them, then
+  squash-merge; your approval carries over." For
+  [#198](https://github.com/marvinformatics/libgit4j/pull/198) only: the
+  fresh-agent review had already returned `APPROVE`, and the should-fix
+  commits merged on green CI without a second review. Merged as 4fcec2f.
 - **Green CI to merge, then a temporary macOS exception.** AGENTS.md: "Merge
   when the review is `APPROVE` and every CI check is green." 2026-12-11: "For
   now, feel free to merge if Mac failed due to lack of runners". This is a

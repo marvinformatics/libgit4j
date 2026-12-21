@@ -1829,3 +1829,16 @@ Append-only. One entry per ingest, newest last.
   This entry is the first brain change pushed straight to `main`.
 - #198's fresh review is `APPROVE`; its should-fixes are being applied
   (manager's report). Recorded in the master plan.
+- Owner: "198 is approved". Asked when to merge, with the should-fixes
+  still being applied: "After the fixes (Recommended)": the owner's
+  approval carries over, for #198 only. Recorded in
+  [conflicts.md](conflicts.md) under changed, not conflicts.
+- #198 merged as 4fcec2f: the api is on libgit4j-libgit2 `2.0.0-1`.
+  SHA-256 push over HTTP and SSH and SHA-256 commit-graph writing are no
+  longer refused; the remote rename refusals stay. The master plan,
+  [upstream fixes](decisions/upstream-libgit2-fixes.md),
+  [bind and wrap everything](decisions/bind-and-wrap-everything.md),
+  [libgit2 versioning](decisions/libgit2-versioning.md) and
+  [releasing](concepts/release-and-publish.md) follow. #198 also moved the
+  root AGENTS.md to the per-push hook form;
+  [the OKF brain](decisions/okf-brain.md) says so.

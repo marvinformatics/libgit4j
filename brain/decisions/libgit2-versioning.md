@@ -70,7 +70,7 @@ sources:
   fresh-agent review ("I already approved the pr"); that review returned
   `APPROVE` after the merge. See [conflicts.md](../conflicts.md). The bot
   then opened [#198](https://github.com/marvinformatics/libgit4j/pull/198), moving
-  the api to `2.0.0-1`.
+  the api to `2.0.0-1`; it merged as 4fcec2f the same day.
 - Amended for now by the [snapshot phase](snapshot-phase.md): until 0.3.0's
   examples are done, new builds publish as snapshots to GitHub Packages only,
   and go to Central with libgit4j 0.3.0.

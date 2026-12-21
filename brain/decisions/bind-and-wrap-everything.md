@@ -83,9 +83,10 @@ symbol:
   libgit2's `deprecated.h`; it and `git_status_list_byindex` return in a
   `libgit2/` PR once a libgit2 release has
   [libgit2#7619](https://github.com/libgit2/libgit2/pull/7619)
-  ([upstream fixes](upstream-libgit2-fixes.md)). Wrapping the new
-  functions is the api's follow-up,
-  [#198](https://github.com/marvinformatics/libgit4j/pull/198).
+  ([upstream fixes](upstream-libgit2-fixes.md)). The api moved to
+  it in [#198](https://github.com/marvinformatics/libgit4j/pull/198):
+  `statuses()` runs on `git_status_workdir`, and what is not wrapped yet,
+  such as `git_status_get_perfdata`, is in `not-wrapped.txt`.
 - `ApiCoverageTest` fails unless every bound function is called by the api or
   listed in `api/src/test/resources/not-wrapped.txt` with a reason (#23). The
   [master plan](../plan/master-plan.md) groups that list by area.
