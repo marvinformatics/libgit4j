@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Bind every libgit2 symbol at all times, and track what the API wraps
-updated: 2026-12-12
+updated: 2026-12-21
 sources:
   - owner 2026-12-10T11:00
   - owner 2026-12-11T15:32
@@ -11,6 +11,7 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/21
   - https://github.com/marvinformatics/libgit4j/pull/23
   - https://github.com/marvinformatics/libgit4j/pull/22
+  - https://github.com/marvinformatics/libgit4j/pull/196
 ---
 
 # Bind every libgit2 symbol at all times, and track what the API wraps
@@ -71,6 +72,20 @@ symbol:
 - `not-bound.txt` holds only three kinds of symbol; on every libgit2 bump an
   agent reviews the headers and binds what is missing (#21). The rules are in
   the root AGENTS.md, Modules.
+- The first bump under that rule, libgit2 2.0.0
+  ([#196](https://github.com/marvinformatics/libgit4j/pull/196)): 45 symbols
+  added to `includes.txt` (the new status API, `git_index_update_t`);
+  `git_status_list_get_perfdata`, `git_status_opt_t` and
+  `GIT_STATUS_OPT_NO_REFRESH` removed; in `not-bound.txt` the opaque
+  struct `git_status_list` gave way to `git_status`, and
+  `git_status_list_byindex` is listed as declared but not exported.
+  `GIT_STATUS_OPT_NO_REFRESH` left the bindings only because of a typo in
+  libgit2's `deprecated.h`; it and `git_status_list_byindex` return in a
+  `libgit2/` PR once a libgit2 release has
+  [libgit2#7619](https://github.com/libgit2/libgit2/pull/7619)
+  ([upstream fixes](upstream-libgit2-fixes.md)). Wrapping the new
+  functions is the api's follow-up,
+  [#198](https://github.com/marvinformatics/libgit4j/pull/198).
 - `ApiCoverageTest` fails unless every bound function is called by the api or
   listed in `api/src/test/resources/not-wrapped.txt` with a reason (#23). The
   [master plan](../plan/master-plan.md) groups that list by area.

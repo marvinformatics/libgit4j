@@ -180,8 +180,8 @@ it, and it stays out of the Maven cache.
 
 On a miss the fill restores the newest saved cache (`restore-keys`), so only
 what changed since comes from Maven Central: usually little. It then
-downloads the wrapper's Maven distribution, fills the repository with the
-go-offline plugin for the libgit2 module with the `libgit2` and `release`
+downloads the wrapper's Maven distribution, fills the repository with
+`dependency:go-offline` for the libgit2 module with the `libgit2` and `release`
 profiles and for the rest with `dev` and `release`, builds the libgit2
 module with `NativeLibraryTest` only, which needs no native library, and
 runs an `install` with one unit test so the test plugins resolve too, plus

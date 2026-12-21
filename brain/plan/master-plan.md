@@ -1,7 +1,7 @@
 ---
 type: plan
 title: libgit4j master plan
-updated: 2026-12-14
+updated: 2026-12-21
 sources:
   - owner 2026-12-11T15:32
   - owner 2026-12-11 dialog "How should the API phases be released?"
@@ -28,6 +28,21 @@ sources:
   - owner 2026-12-10T09:15 (pasted handoff)
   - README.md
   - https://github.com/marvinformatics/libgit4j/pull/56
+  - owner 2026-12-21 dialog "Commit and push (Recommended)"
+  - owner 2026-12-21 dialog "Raise PRs"
+  - owner 2026-12-21 "Enable auto merge+squash on 196"
+  - owner 2026-12-21 dialog "I already approved the pr"
+  - owner 2026-12-21 "Merge dependabot PRs"
+  - owner 2026-12-21 "After 196 is published, please fix warning on photo"
+  - owner 2026-12-21 dialog "Fix it, plus SHA-256"
+  - https://github.com/marvinformatics/libgit4j/pull/196
+  - https://github.com/marvinformatics/libgit4j/pull/198
+  - https://github.com/marvinformatics/libgit4j/pull/199
+  - https://github.com/libgit2/libgit2/pull/7619
+  - owner 2026-12-21 "Brain work can go straight to main without PR or build"
+  - owner dialog 2026-12-21 "Direct push, bypass rule (Recommended)"
+  - owner dialog 2026-12-21 "Only allow me to bypass it"
+  - https://github.com/marvinformatics/libgit4j/pull/201
 ---
 
 # libgit4j master plan
@@ -83,7 +98,8 @@ The per-area counts below are from #26.
 | Area | Status | Where |
 |:-----|:-------|:------|
 | libgit2 2.0.0-rc.1 built for six platforms, one jar | done | [#2](https://github.com/marvinformatics/libgit4j/pull/2), [libgit2 module](../concepts/libgit2-module.md) |
-| Move to libgit2 2.0.0 final once it is released (the handoff the owner pasted on 2026-12-10: "2.0.0-rc.1 now; move to 2.0.0 final when released") | planned | [libgit2 versioning](../decisions/libgit2-versioning.md) |
+| Move to libgit2 2.0.0 final once it is released (the handoff the owner pasted on 2026-12-10: "2.0.0-rc.1 now; move to 2.0.0 final when released") | done on 2026-12-21: [#196](https://github.com/marvinformatics/libgit4j/pull/196) (f6fde46) moved the submodule to `v2.0.0` and released libgit4j-libgit2 `2.0.0-1` to Central and GitHub Packages. The bindings follow the new headers: 45 symbols added, among them the new status API and `git_index_update_t`; see [bind and wrap everything](../decisions/bind-and-wrap-everything.md) | [libgit2 versioning](../decisions/libgit2-versioning.md), [#196](https://github.com/marvinformatics/libgit4j/pull/196) |
+| Move the api to libgit4j-libgit2 `2.0.0-1` | in progress: the bot's [#198](https://github.com/marvinformatics/libgit4j/pull/198), open; it did not compile (`RemoteCallbacks`, the checkout progress callback) until a coding agent took it on. Its fresh review is `APPROVE`, and the should-fixes are being applied: work-tree diffs may write index stats under 2.0's `update_index` default; tests that pin the status defaults against `status.showUntrackedFiles` and `status.renames`; the PR body. Owner, 2026-12-21, asked whether to take it on: "Fix it, plus SHA-256": on #198's branch the callback returns 0 and tolerates the planning calls, `not-wrapped.txt` gets the renamed and new status functions, `docs/` is updated, and the SHA-256 push and commit-graph refusals are lifted there too, with an HTTP or SSH push test. Wrapping the new status API stays a separate PR. From #196's review, the api needs: the checkout progress upcall in `RemoteCallbacks` returning `int` (`git_checkout_progress_cb`), and coping with the call libgit2 now makes while planning, with a NULL path and zero counts; `not-wrapped.txt` naming `git_status_get_perfdata` instead of `git_status_list_get_perfdata`; the new status functions (`git_status_workdir`, `git_status_workdir_foreach`, `git_status_entrycount`, `git_status_free`), `git_index_update_t` and the copy and rename constants wrapped or listed; a look at diff and status now doing a best-effort index stat update by default; and lifting the SHA-256 push and commit-graph `NOT_SUPPORTED` refusals, since v2.0.0 contains [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), with push tested over HTTP or SSH | [#198](https://github.com/marvinformatics/libgit4j/pull/198), [upstream fixes](../decisions/upstream-libgit2-fixes.md) |
 | Security follow-up: untrusted checkout and `safe.directory` | done: a repository owned by another user fails with `OWNER` and git's `safe.directory` hint; a symlinked `.gitmodules` and local submodule URLs are refused, like git | [#9](https://github.com/marvinformatics/libgit4j/pull/9), [#11](https://github.com/marvinformatics/libgit4j/pull/11), `docs/coming-from-jgit.md` |
 | Security follow-up: the sideband buffer | done ([#153](https://github.com/marvinformatics/libgit4j/pull/153), 7af2e5f), for 0.3.0 (owner's "Both security fixes, not -i (Recommended)"): `RemoteCallbacks` collected a remote's sideband line with no size limit, so a hostile server could fill memory; the line is now split at 65516 characters (the pkt-line payload limit), in one PR with the next row (manager's decision) | dialog 2026-12-11 "v0.1.0 after #15", dialog 2026-12-13 |
 | Security follow-up: libgit2 removing its working directory | done ([#153](https://github.com/marvinformatics/libgit4j/pull/153), 7af2e5f), for 0.3.0 (owner's "Both security fixes, not -i (Recommended)"). A report to libgit2 is pending, sent privately by the owner ([upstream fixes](../decisions/upstream-libgit2-fixes.md)) | dialog 2026-12-11 "v0.1.0 after #15", dialog 2026-12-13 |
@@ -281,12 +297,14 @@ Tasks libgit2 cannot do are listed under
 | Only `main` saves caches, one row per cache family; elsewhere each job restores main's nearest cache and fills the rest itself | done (#27; same-runner fill in #125); replaced by the one cross-OS cache in #148 (next rows) | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [CI and caching](../concepts/ci-and-caching.md) |
 | Automatic re-runs of macOS jobs GitHub never gives a runner (`macos-runner-retry.yml`) | done | [#27](https://github.com/marvinformatics/libgit4j/pull/27), [macOS runner capacity](../decisions/macos-runner-capacity.md) |
 | PRs that change only `.md` files (not `docs/examples.md`, `docs/introduction.md` or `docs/advanced.md`, nothing under `libgit2/`; the two added pages are the manager's reading, from [#137](https://github.com/marvinformatics/libgit4j/pull/137)) run only the brain validation; `ci` still reports | done, [#52](https://github.com/marvinformatics/libgit4j/pull/52) | [light CI for docs-only PRs](../decisions/light-ci-for-docs-only.md) |
+| Brain changes straight to `main`, with no PR and no build (owner, 2026-12-21: "Brain work can go straight to main without PR or build", "Direct push, bypass rule (Recommended)", "Only allow me to bypass it") | done on 2026-12-21: [#201](https://github.com/marvinformatics/libgit4j/pull/201) (51d10bc) added `.githooks/pre-push`, made `main.yml` ignore brain-only pushes and changed both AGENTS.md files; the ruleset's only bypass is now the organization admin role in `always` mode, its rules otherwise unchanged; the brain agent pushes with the hook set for that push only | [the OKF brain](../decisions/okf-brain.md), [protect main](../decisions/protect-main.md), [conflicts.md](../conflicts.md) |
 | Faster build, target "2 minutes it's your goal on PRs" (owner; per PR row, excluding runner queueing, is the manager's reading): full suite on `main` only; a PR that changes nothing under `libgit2/` runs only linux-x86_64 (`ubuntu-24.04`), full suite, and a PR touching `libgit2/` runs every row with the full suite (owner's orders); while `main` is red the required `ci` check fails on every PR; only the fix PR is merged, with admin bypass (owner's "Fail, admin bypass"), through the ruleset's one bypass actor, the repository admin role in `pull_request` mode (owner's "Admin bypass, PRs only (Recommended)", 2026-12-13; [protect main](../decisions/protect-main.md)); a PR that takes the light path (only `.md` files, not `docs/examples.md`, `docs/introduction.md` or `docs/advanced.md`, nothing under `libgit2/`; [light CI for docs-only PRs](../decisions/light-ci-for-docs-only.md)) skips the gate (owner's "Except docs and brain only prs"); rows and gate applied in [#127](https://github.com/marvinformatics/libgit4j/pull/127) with the root AGENTS.md merge exception (warm cache: linux row 1:09, PR 1:38 wall clock); "red" means the latest finished Main run's tests failed (its `build / ci` check not success and a test row failed or skipped), a cancelled run passed over only when none of its test rows ran a step, not a failed deploy or publish job or a macOS row cancelled before any step ran (macOS only); a Main run in progress for the PR's base only adds a notice; an API failure or a run with no recognisable test jobs fails the gate closed; the merger checks `main`'s latest finished tests before every merge (manager's readings, refined in [#135](https://github.com/marvinformatics/libgit4j/pull/135) and [#145](https://github.com/marvinformatics/libgit4j/pull/145)); JUnit runs tests concurrently in every module, process-wide tests in small `@Isolated` classes and named locks for the filter-temp and "shout" filter cases; Maven `-T` stays off, the owner's "Keep -T off (Recommended)", since the modules form a chain and #125 measured no gain, confirmed on Maven 4.0.0-rc-7 (default and `-T 1C` equal, about 29 s locally and 59 s against 61 s on 4 CPUs, the ITs module 75 to 80% of the wall time; `-b concurrent` skips testCompile, surefire and failsafe on `clean install` while reporting BUILD SUCCESS, and installs without jars on `verify`); warm-up and build in the same runner (owner's decision, confirmed in a dialog): no warm-up jobs, each job's `setup-build` restores the cache and fills a miss, then builds with `-o`, and one cross-OS Maven repository cache saved by the first api job to finish filling it, and a per-OS jextract cache (#148); fast-import test fixtures | #125 (6759b43), #126 (71b7bb6) and [#127](https://github.com/marvinformatics/libgit4j/pull/127) (31ce2a1) done; the gate follow-up done ([#135](https://github.com/marvinformatics/libgit4j/pull/135), dbdb708); #116 and #110 merged after them; #111 is next | [full suite on main](../decisions/full-suite-on-main.md) |
 | Heavy caching of Maven Central in GitHub Actions, the owner's order: "Make sure GHA in the project heavily cache central", after Central throttled #110's cache-fill step past #140's 10 retries. One cross-OS Maven repository cache keyed on the hash of every `**/pom.xml` (agent A's call), restored by every row on every OS, PRs and `main` alike, the owner's "One single cache shared by all builds based on pom.xm hash." and "One cross-OS cache (Recommended)"; no job waits on a hit, and on a miss one fill job downloads and saves while the other rows wait ("One fill job, only on a miss (Recommended)", replacing Q4's miss case and "Only `main` saves caches", the owner's informed change, and superseding Q2's "Yes, 4 rows (Recommended)"); saved and restored with `enableCrossOsArchive`, the Maven repository at a workspace-relative path because Windows' `~/.m2` is on another drive; falls back to per-family caches if the cross-OS archive doesn't work; jextract in its own small per-platform cache restored only by the libgit2 jobs ("Own per-OS cache (Recommended)"); no Google mirror after a 429 ("No"); agent A updates AGENTS.md in the implementing PR | done ([#148](https://github.com/marvinformatics/libgit4j/pull/148), dc454c0), agent A; then, after three Central 429s, one fill job on a miss, done ([#180](https://github.com/marvinformatics/libgit4j/pull/180), 7ecaee5), agent C: on a hit nothing waits; on a miss one Linux fill job downloads and saves while the other rows wait, then build offline (owner's "One fill job, only on a miss (Recommended)", replacing Q4's miss case); the wrapper's distribution shares the same cross-OS cache entry (owner's "Make sure to cache mvnw download too"); prune keeps a superseded key for a day; a manual Release run fills for itself and saves nothing. The key covers every `pom.xml`, the `.mvn` config, `mvnw`, `mvnw.cmd` and the `setup-build` action, and only the fill job saves it; since [#184](https://github.com/marvinformatics/libgit4j/pull/184) (acdbd8c) the key ends in `-assembled` when the run assembles the libgit4j-libgit2 the api depends on; jextract restored by the libgit2 jobs and, while libgit4j-libgit2 is unpublished, by the api rows too (`build.yml`); one `prune-caches` job deleting superseded Maven repository keys on `main`, the only job in `main.yml` with `actions: write`; see [CI and caching](../concepts/ci-and-caching.md) | [Maven Central cache](../decisions/maven-central-cache.md) |
 | Windows SSH test cleanup: the test SSH server's repository folder stays locked after its git process has exited, so the test's cleanup fails at random and keeps `main` and PRs red. A bounded wait in `SshGitServer.close()` was proposed; the owner first chose "Investigate further first", now superseded by the 1 s sleep below. File tracing proved the cause: the server's own git process exits normally (code 0), Java is told, and the Windows kernel closes that dead process's handle on `repo.git` 47 to 77 ms later, with no other holder and no signal to Java. The owner: "Screw windows. Raise an issue, but leave as is", then "Can we just thread sleep 1 s?": [#182](https://github.com/marvinformatics/libgit4j/issues/182) records the lock and its cause, and `SshGitServer.close()` sleeps a fixed 1 s after its git processes exit, only on Windows and only when the server started a git process, the owner's own exception to "no timeout bumps, fix the mechanism", in test code only | done ([#173](https://github.com/marvinformatics/libgit4j/pull/173), cf10bdf), agent A, with the grace named as the rule's second exception in AGENTS.md; issue [#182](https://github.com/marvinformatics/libgit4j/issues/182) stays open for the real fix. On #188's merge run, `SshIT.failsWithAuthWhenTheServerAcceptsNoneOfTheKeys` on Windows x86 could not delete its temp folder `stranger`, a folder the 1 s grace does not cover (likely the client-side ssh process's key folder); the owner chose "Admin-bypass the three PRs", Windows stays as is, and this case belongs under #182 | dialogs 2026-12-13 |
 | Publish to Maven Central through the Central Publisher API | done | [#17](https://github.com/marvinformatics/libgit4j/pull/17), [release and publish](../concepts/release-and-publish.md) |
 | Publish to GitHub Packages in parallel with Central, every registry taking a version's files from whichever registry has it | done; first run after merge in progress | [#19](https://github.com/marvinformatics/libgit4j/pull/19), [Central and GitHub Packages](../decisions/central-and-github-packages.md) |
 | Same artifacts and `.asc` signatures on every registry, checksums equal by value: sign each version once, verify across registries | done in [#31](https://github.com/marvinformatics/libgit4j/pull/31); adding the missing GitHub Packages files for rc.1-1, rc.1-2 and 0.1.0 is planned | [identical artifacts and signatures](../decisions/identical-artifacts-and-signatures.md) |
+| The warm-up's go-offline warning: `go-offline-maven-plugin` 1.2.8 logs a `ClassNotFoundException` for Maven's `WagonExcluder` on Maven 4 (owner, 2026-12-21: "After 196 is published, please fix warning on photo") | done: [#199](https://github.com/marvinformatics/libgit4j/pull/199) (3990ac7), merged on a fresh-agent `APPROVE` and green CI, fills the cache with `maven-dependency-plugin` 3.11.0's `dependency:go-offline`, its version managed in the parent pom; the fill log shows no `WagonExcluder` warning | [CI and caching](../concepts/ci-and-caching.md) |
 | JGit drop-in replacement module | won't do | [JGit compatibility dropped](../decisions/jgit-compat-dropped.md) |
 | The remaining 0.3.0 work, about 9 to 11 PRs, by three coding agents in parallel | in progress | see below |
 
@@ -336,6 +354,13 @@ extra agent to LFS". The split as the manager runs it:
   [#175](https://github.com/marvinformatics/libgit4j/pull/175), merged
   as 84d74b9 (manager's reading; see
   [libgit2 versioning](../decisions/libgit2-versioning.md)).
+  On 2026-12-21 the owner said "Merge dependabot PRs":
+  [#197](https://github.com/marvinformatics/libgit4j/pull/197) (f271bb4) and
+  [#195](https://github.com/marvinformatics/libgit4j/pull/195) (ba23f28) merged on a
+  fresh-agent `APPROVE` and green CI.
+  [#194](https://github.com/marvinformatics/libgit4j/pull/194) (e483338), approved
+  and held by the manager because it edits the publishing workflows,
+  was merged by the owner as #196's `main` run was finishing.
 
 The groups:
 
@@ -368,6 +393,7 @@ Each agent has its own worktree, Maven repository and ports. Each rebases on
 | libgit4j 0.1.0: clone-and-checkout API | GitHub release `v0.1.0` on 2026-12-11. Only on GitHub Packages, with no `.asc`. Its `.asc` files are to be added there, and it is to be published to Central for the first time, with the same single signing |
 | libgit4j 0.2.0: `main` as it stood, with the write and read sides, NIO only, and publishing | GitHub release `v0.2.0`, cut at 3b5dd1a against rc.1-2. Published to Central and GitHub Packages by release run 48912961281: all eight files byte-identical, compare passed. The first publish run failed when the package job's `wget` of `apache-maven-4.0.0-rc-7-bin.zip` failed; #31 restores the wrapper from the cache instead. See [one big release](../decisions/one-big-release.md) |
 | libgit4j 0.3.0: JGit parity, interactive rebase narrowed to #105's squash and fixup on the core API (no facade `rebase -i` or other interactive work until the owner says so), both security follow-ups, against the libssh2 build of libgit4j-libgit2, released to Central as `2.0.0-rc.1-4` (owner's "Renumber to rc.1-4", a one-time exception to the build-number rule; [snapshot phase](../decisions/snapshot-phase.md); [SSH through libssh2](../decisions/ssh-libssh2.md)) | done: `v0.3.0` released on Central and GitHub Packages on 2026-12-13 (tag on 09b4f37; libgit4j-api by the by-hand Release run 49196800610 after [#188](https://github.com/marvinformatics/libgit4j/pull/188)); [#190](https://github.com/marvinformatics/libgit4j/pull/190) moved `main` to `0.4.0-SNAPSHOT` (3816419); the first consumer is on 0.3.0 from Central with no gaps left; the six snapshot versions are deleted. #40 to #49 merged. #178 merged as dbffaf7: the snapshot phase is over and libgit4j-libgit2 `2.0.0-rc.1-4` is released. Snapshots went to GitHub Packages only until every planned example worked ([snapshot phase](../decisions/snapshot-phase.md)); then `v0.3.0` and libgit4j-libgit2 `2.0.0-rc.1-4` went to Central and GitHub Packages together, signatures checked on both: once no other 0.3.0 task was left, #156 (merged as d5dcab6), then agent C's fix to #180's cache key (manager's order; done in [#184](https://github.com/marvinformatics/libgit4j/pull/184), acdbd8c), then [#178](https://github.com/marvinformatics/libgit4j/pull/178), then the owner's `v0.3.0`, back to back ([still needed for 0.3.0](#still-needed-for-030)). The 0.3.0 docs ([#156](https://github.com/marvinformatics/libgit4j/pull/156)) merged as d5dcab6, before the snapshot-end PR (owner's "156 before 178"). `main` was on `0.3.0-SNAPSHOT` ([#29](https://github.com/marvinformatics/libgit4j/pull/29)) until #190. See [one big release](../decisions/one-big-release.md) and [feature complete](../decisions/feature-complete.md) |
+| libgit4j-libgit2 2.0.0-1: libgit2 2.0.0 final ([#196](https://github.com/marvinformatics/libgit4j/pull/196)) | released on 2026-12-21 by Main run 50841150371 to Central and GitHub Packages, signed once, with `compare-registries` green and the `libgit2-v2.0.0-1` release. The api is still on `2.0.0-rc.1-4` until [#198](https://github.com/marvinformatics/libgit4j/pull/198) merges |
 
 ## What libgit2 itself cannot do
 
@@ -375,13 +401,15 @@ Found by the tests, with libgit4j's answer:
 
 - **No protocol v2.** libgit2 never sends `Git-Protocol`; SHA-256 is negotiated
   over protocol v0.
-- **SHA-256 push over HTTP or SSH: libgit2 doesn't send `object-format` on
-  push; upstream fix pending in the SHA-256 group
+- **SHA-256 push over HTTP or SSH: libgit2 2.0.0-rc.1 doesn't send
+  `object-format` on push; fixed in libgit2 2.0.0
   ([libgit2#7568](https://github.com/libgit2/libgit2/pull/7568)).**
   `gen_pktline` in `smart_protocol.c` never
-  sends the capability, and `git receive-pack` requires it for SHA-256.
-  `Remote.push` fails up front with `NOT_SUPPORTED` until a libgit2 release
-  has the fix; local paths and `file://` work
+  sent the capability, and `git receive-pack` requires it for SHA-256.
+  `Remote.push` still fails up front with `NOT_SUPPORTED` until the api
+  moves to `2.0.0-1` and lifts the refusal
+  ([#198](https://github.com/marvinformatics/libgit4j/pull/198)); local paths and
+  `file://` work
   ([#20](https://github.com/marvinformatics/libgit4j/pull/20),
   [upstream fixes](../decisions/upstream-libgit2-fixes.md)).
 - **Shallow fetch over the local transport** (`file://`) fails with
@@ -424,27 +452,31 @@ Found while wrapping the 0.3.0 areas:
   tracked files, which `git clean` never does. A `HARD` reset ignores the
   caller's strategy flags and forces
   ([#42](https://github.com/marvinformatics/libgit4j/pull/42)).
-- **`git_remote_rename` in 2.0.0-rc.1 has two bugs.** A remote with several
+- **`git_remote_rename` has two bugs, in 2.0.0 as in 2.0.0-rc.1.** A remote with several
   fetch refspecs ends up half renamed: only the old default refspec is
   replaced.
   Config values are written back unescaped, so a backslash, quote or control
   character corrupts `.git/config`; the root cause is
   `git_config_set_multivar` in `config_file.c`, not rename. Both are fixed
-  in [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569). libgit4j
+  in [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), still
+  open and not in v2.0.0. libgit4j
   refuses both cases with `NOT_SUPPORTED`
   ([#56](https://github.com/marvinformatics/libgit4j/pull/56)) until a
   libgit2 release contains the fixes.
-- **libgit2 2.0 writes SHA-256 commit-graph files with a SHA-1 header**,
-  which git rejects. libgit4j's `commitGraphWriter()` refuses SHA-256
-  repositories with `NOT_SUPPORTED`
-  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) until a
-  libgit2 release has the SHA-256 group,
+- **libgit2 2.0.0-rc.1 writes SHA-256 commit-graph files with a SHA-1
+  header**, which git rejects; fixed in libgit2 2.0.0. libgit4j's
+  `commitGraphWriter()` still refuses SHA-256 repositories with
+  `NOT_SUPPORTED`
+  ([#69](https://github.com/marvinformatics/libgit4j/pull/69)) until the api
+  moves to `2.0.0-1` and lifts the refusal
+  ([#198](https://github.com/marvinformatics/libgit4j/pull/198)). The fixes are the
+  SHA-256 group,
   [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568): the
-  header's hash version (the 20-byte checksum overflow when opening one is
-  already on libgit2's main);
-  the SHA-256 pack index stride in `pack.c`, which also breaks
+  header's hash version (the 20-byte checksum overflow when opening one
+  was fixed separately by a maintainer, 599cf1d61);
+  the SHA-256 pack index stride in `pack.c`, which also broke
   `git_odb_foreach` on packed SHA-256 repositories (libgit4j doesn't wrap it
-  yet, and will need the same refusal when it does); and the
+  yet, and needs no refusal when it does, on 2.0.0); and the
   multi-pack-index (`midx.c`), which hard-coded hash version 1 too.
 - **libgit2 accepts tree entry names like `..` when reading a fetched tree
   and checks them only when building one.** Archive writes through a temp
@@ -492,10 +524,12 @@ The owner asked whether to raise libgit2 issues upstream (dialog on PR #2).
 libgit2 bugs are fixed upstream and never patched locally
 ([upstream fixes](../decisions/upstream-libgit2-fixes.md)). Related fixes
 are grouped into as few PRs as possible, one commit and test per fix,
-extending an open PR rather than opening a new one. Pending, two PRs:
+extending an open PR rather than opening a new one. Three PRs, one merged
+and two pending:
 
 - [libgit2#7568](https://github.com/libgit2/libgit2/pull/7568), "SHA-256
-  fixes": `object-format` on push (tested over `git://`, not HTTP or SSH),
+  fixes", merged upstream on 2026-12-19 (37256d703) and part of v2.0.0:
+  `object-format` on push (tested over `git://`, not HTTP or SSH),
   the commit-graph header with a generation-number leak fix and the pack
   index stride ([#69](https://github.com/marvinformatics/libgit4j/pull/69)),
   and the multi-pack-index header. The push format-mismatch check and the
@@ -504,12 +538,16 @@ extending an open PR rather than opening a new one. Pending, two PRs:
 - [libgit2#7569](https://github.com/libgit2/libgit2/pull/7569), "remote
   rename": several fetch refspecs and escaped config values
   ([#56](https://github.com/marvinformatics/libgit4j/pull/56)); two commits.
+  Pending, and not in v2.0.0.
+- [libgit2#7619](https://github.com/libgit2/libgit2/pull/7619), the
+  `deprecated.h` group, raised on 2026-12-21 (owner's "Raise PRs"), pending;
+  two commits: `GIT_STATUS_OPT_NO_REFRESH` mapped to
+  `GIT_STATUS_NO_RELOAD_INDEX` instead of the undefined
+  `GIT_STATUS_NO_REFRESH`, and the missing `git_status_list_byindex` shim.
 
-#7570, #7571 and #7572 are closed into these. Upstream CI first showed
-`action_required` on both: GitHub holds a first-time contributor's workflows
-until a maintainer approves them. No maintainer was contacted. #7568's CI has
-since run and failed; it was fixed, verified locally and force-pushed, and
-the new run again waits on approval
+#7570, #7571 and #7572 are closed into the first two. Upstream CI first
+showed `action_required` on both: GitHub holds a first-time contributor's
+workflows until a maintainer approves them. No maintainer was contacted
 ([upstream fixes](../decisions/upstream-libgit2-fixes.md)).
 
 Other candidates: the shallow SHA-256 grafts bug and the local transport

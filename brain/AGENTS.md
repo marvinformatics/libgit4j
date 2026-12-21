@@ -95,7 +95,10 @@ it and tells the manager. For each input:
 3. Otherwise update the pages it touches: a new or changed decision page, the
    master plan's status, the concept pages.
 4. Add it to `index.md` if a page is new, and append a dated line to `log.md`.
-5. Batch updates into small brain PRs, at most one open at a time.
+5. Commit with `git commit -s -S` and a single-line message, touching only
+   `brain/`, and push straight to `main` from a clone with
+   `git config core.hooksPath .githooks`; the pre-push hook runs the brain
+   check and refuses anything else. No PR, no build.
 
 Status questions ("is 0.1.0 on Central yet?") change nothing unless the answer
 changes the plan.
@@ -119,6 +122,7 @@ unless every doc except `index.md` and `log.md` has frontmatter with `type`
 and `title`, every relative link resolves, and `index.md` links every doc.
 
 - Locally, `BrainTest` in the `tests` module runs it with `mvnw test`.
+- Before a push to `main`, `.githooks/pre-push` runs it on the pushed tree.
 - In CI, the `brain` job runs it. A PR that changes only `.md` files runs only
   that job, unless it touches `docs/examples.md`, `docs/introduction.md`,
   `docs/advanced.md` or anything under `libgit2/`
