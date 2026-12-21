@@ -199,9 +199,9 @@ API (`Repository`, `RevWalk`, `DirCache`, `ObjectInserter`) maps to
 - **One `Repository` per thread.** Do not share a `Repository` between
   threads.
 - **Network operations pin a virtual thread's carrier.** JGit's blocking I/O
-  lets a virtual thread unmount; every libgit4j operation that takes
-  `FetchOptions` runs inside native libgit2 calls, which hold the carrier
-  while they run. Run them on a platform thread; see
+  lets a virtual thread unmount; every libgit4j network operation, with or
+  without `FetchOptions`, runs inside native libgit2 calls, which hold the
+  carrier while they run. Run them on a platform thread; see
   [Thread rules]({{ site.baseurl }}{% link introduction.md %}#thread-rules).
 
 ## Not supported

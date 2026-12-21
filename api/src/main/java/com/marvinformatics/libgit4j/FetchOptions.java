@@ -21,9 +21,10 @@ import java.util.function.Predicate;
  * GitException#isCancelled()} is true. A silent connection is ended by {@link
  * Libgit4j#setServerTimeout} instead.
  *
- * <p>These operations run inside native libgit2 calls, which pin a virtual thread's carrier while
- * they run. A virtual caller runs them in a task on a platform thread that opens, uses and closes
- * its own handles, and calls {@code cancel(true)} on the task's {@code Future} when interrupted.
+ * <p>Network operations, with or without these options, run inside native libgit2 calls, which pin
+ * a virtual thread's carrier while they run. From a virtual thread, run them in a task on a
+ * platform-thread {@code ExecutorService}; the task opens, uses and closes its own handles. Call
+ * {@code cancel(true)} on its {@code Future} when the virtual thread is interrupted.
  */
 public final class FetchOptions {
 
