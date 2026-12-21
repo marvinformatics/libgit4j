@@ -166,4 +166,11 @@ carries:
   using one repository handle from several threads at once. This rule is
   unrelated to error state, which is handled as described under
   [Errors](#errors).
+- A network operation (clone, fetch, push, submodule update) is one native
+  call, and a virtual thread inside a native call pins its carrier until the
+  call returns. A clone run on a virtual thread therefore holds a carrier for
+  the whole transfer and checkout; with few carriers, other virtual threads
+  stall meanwhile. Run network operations on a platform thread, for example
+  an `ExecutorService` from `Executors.newCachedThreadPool()`, and wait on its
+  `Future` from the virtual thread.
 - libgit2 is initialised lazily, once per JVM, on the first call that needs it.

@@ -20,6 +20,9 @@ import java.util.function.Predicate;
  * submodule update, at libgit2's next progress report with a {@link GitException} whose {@link
  * GitException#isCancelled()} is true. A silent connection is ended by {@link
  * Libgit4j#setServerTimeout} instead.
+ *
+ * <p>Each operation is one native libgit2 call, which pins a virtual thread's carrier until it
+ * returns; run it on a platform thread when the caller is virtual.
  */
 public final class FetchOptions {
 
