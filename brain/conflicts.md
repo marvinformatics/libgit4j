@@ -119,7 +119,7 @@ next PR" release order is superseded. See
 [one big release](decisions/one-big-release.md) and the
 [master plan](plan/master-plan.md).
 
-### Brain changes straight to main, or through PRs
+### Brain changes straight to main, then through PRs, then straight to main
 
 - 2026-12-11: "the brain builder agent is allowed to do whatever changes it
   want to brain straight to main"
@@ -132,8 +132,34 @@ next PR" release order is superseded. See
   "Keep it as it is"
 
 **Resolution (owner, 2026-12-11):** no change. Brain changes go through PRs,
-each with a fresh review and merged by the manager. See
-[the OKF brain](decisions/okf-brain.md).
+each with a fresh review and merged by the manager. Reversed on
+2026-12-21, below.
+
+- 2026-12-21: "Brain work can go straight to main without PR or build"
+- Dialog, 2026-12-21, with the same AGENTS.md rules and the ruleset
+  quoted, asked how brain changes should land: "Direct push, bypass rule
+  (Recommended)". The option read: "Add a bypass to the Protect main
+  ruleset for brain/ commits only is impossible (rulesets can't scope by
+  path), so the bypass is for your account; the brain agent pushes
+  brain/-only signed commits straight to main, and a pre-push check
+  rejects any commit touching files outside brain/. AGENTS.md and
+  brain/AGENTS.md change to say so. CheckBrain still runs locally before
+  each push."
+- Dialog, 2026-12-21, told that with an "always" bypass only the opt-in
+  local hook keeps admin pushes to `brain/`, and asked whether to add a
+  small server-side guard job ("Add a guard job (Recommended)" or "Hook
+  only"): "Only allow me to bypass it".
+
+**Resolution (owner, 2026-12-21):** the owner chose again, and this
+reverses "Keep it as it is". Brain changes go straight to `main` with
+no PR and no build, guarded by a pre-push hook; no server-side guard is
+added. Rulesets cannot name a user as a bypass actor, so the bypass is
+the organization admin role, which only the owner holds, in `always`
+mode (the manager's reading of "Only allow me to bypass it"; agents push
+as the owner's account). Applied by
+[#201](https://github.com/marvinformatics/libgit4j/pull/201). See
+[the OKF brain](decisions/okf-brain.md) and
+[protect main](decisions/protect-main.md).
 
 ### Wrap every libgit2 capability, or stop at JGit parity
 
