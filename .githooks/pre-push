@@ -3,31 +3,37 @@ set -euo pipefail
 
 zero=0000000000000000000000000000000000000000
 status=0
+tree="$(mktemp -d)"
+trap 'rm -rf "${tree}"' EXIT
+
+refuse() {
+  printf 'pre-push: %s\n' "$@" >&2
+  status=1
+}
 
 while read -r local_ref local_sha remote_ref remote_sha; do
-  [[ "${remote_ref}" == refs/heads/main && "${local_sha}" != "${zero}" ]] || continue
+  [[ "${remote_ref}" == refs/heads/main ]] || continue
+  if [[ "${local_sha}" == "${zero}" ]]; then
+    refuse "main cannot be deleted"
+    continue
+  fi
   if [[ "${remote_sha}" == "${zero}" ]] || ! git merge-base --is-ancestor "${remote_sha}" "${local_sha}"; then
-    echo "pre-push: ${local_ref} does not fast-forward main" >&2
-    status=1
+    refuse "${local_ref} does not fast-forward main"
     continue
   fi
 
   outside="$(git diff --name-only "${remote_sha}" "${local_sha}" -- . ':(exclude)brain/**')"
-  if [[ -n "${outside}" ]]; then
-    printf 'pre-push: only brain/ goes straight to main; open a PR for:\n%s\n' "${outside}" >&2
-    status=1
-  fi
+  [[ -z "${outside}" ]] || refuse "only brain/ goes straight to main; open a PR for:" "${outside}"
 
-  unsigned="$(git log --format='%G? %h %s' "${remote_sha}..${local_sha}" | grep -v '^G ' || true)"
-  if [[ -n "${unsigned}" ]]; then
-    printf 'pre-push: commits to main must be signed:\n%s\n' "${unsigned}" >&2
-    status=1
-  fi
+  merges="$(git rev-list --merges "${remote_sha}..${local_sha}")"
+  [[ -z "${merges}" ]] || refuse "main keeps a linear history; rebase away the merge commits:" "${merges}"
 
-  tree="$(mktemp -d)"
+  unsigned="$(git log --format='%G? %h %s' "${remote_sha}..${local_sha}" | grep -v '^[GU] ' || true)"
+  [[ -z "${unsigned}" ]] || refuse "commits to main must be signed:" "${unsigned}"
+
+  rm -rf "${tree:?}"/* "${tree}"/.[!.]*
   git archive "${local_sha}" | tar -x -C "${tree}"
   "${JAVA_HOME:+${JAVA_HOME}/bin/}java" "${tree}/.github/scripts/CheckBrain.java" "${tree}/brain" || status=1
-  rm -rf "${tree}"
 done
 
 exit "${status}"

@@ -11,15 +11,18 @@ for people and coding agents alike. In short:
 
 - Work on a branch and open a pull request; only signed commits that change
   nothing but `brain/` are pushed straight to `main`, through
-  `.githooks/pre-push` (`git config core.hooksPath .githooks`).
+  `.githooks/pre-push` (`git config core.hooksPath .githooks`), which also
+  refuses merge commits and deleting `main`.
 - PRs merge by squash, with the PR title as the one-line message.
 - Changes under `libgit2/` go in a pull request of their own, never mixed with
   api changes; merging one publishes a new libgit4j-libgit2.
 - `main` is protected: apart from brain-only pushes, it only changes through
-  squash-merged pull requests with green CI, keeps a linear history, and cannot be deleted or
-  force-pushed. The required check is `ci`, a job in `build.yml` that fails
-  unless the brain check and every test row passed; a pull request that
-  changes only markdown no Java code reads runs the brain check alone.
+  squash-merged pull requests with green CI, keeps a linear history, and
+  cannot be deleted or force-pushed; for an admin's brain-only push the hook,
+  not the ruleset, holds those. The required check is `ci`, a job in
+  `build.yml` that fails unless the brain check and every test row passed; a
+  pull request that changes only markdown no Java code reads runs the brain
+  check alone.
 - A pull request runs one test row, linux-x86_64, or every platform, as
   `main` does, when it changes `libgit2/`. Run the suite on your own OS
   before opening one.
