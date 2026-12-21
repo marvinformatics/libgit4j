@@ -11,8 +11,8 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
- * Options for {@link Remote#fetch}, {@link Remote#push}, {@link CloneBuilder#clone}, {@link
- * Submodule#update} and {@link Repository#addSubmodule}
+ * Options for {@link Remote#fetch}, {@link Remote#push}, {@link Remote#list(FetchOptions)}, {@link
+ * CloneBuilder#clone}, {@link Submodule#update} and {@link Repository#addSubmodule}
  * ({@code git_fetch_options} plus git2-rs {@code RemoteCallbacks}). By default: full history, git's
  * tag following, no credentials, no retries, and git-CLI-style reports to {@link System.Logger}.
  *
@@ -20,6 +20,11 @@ import java.util.function.Predicate;
  * submodule update, at libgit2's next progress report with a {@link GitException} whose {@link
  * GitException#isCancelled()} is true. A silent connection is ended by {@link
  * Libgit4j#setServerTimeout} instead.
+ *
+ * <p>Network operations, with or without these options, run inside native libgit2 calls, which pin
+ * a virtual thread's carrier while they run. From a virtual thread, run them in a task on a
+ * platform-thread {@code ExecutorService}; the task opens, uses and closes its own handles. Call
+ * {@code cancel(true)} on its {@code Future} when the virtual thread is interrupted.
  */
 public final class FetchOptions {
 
