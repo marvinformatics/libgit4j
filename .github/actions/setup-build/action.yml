@@ -173,13 +173,13 @@ runs:
         DEPENDENCY_ASSEMBLED: ${{ inputs.dependency-assembled }}
       run: |
         fill_libgit2() {
-          "${MVNW}" -Plibgit2,release -pl libgit2 de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+          "${MVNW}" -Plibgit2,release -pl libgit2 dependency:go-offline
           "${MVNW}" -Plibgit2,release -pl libgit2 "$1" -Dlibgit2.native.skip \
             -Dtest=NativeLibraryTest -Dsurefire.failIfNoSpecifiedTests=false \
             || { grep -v ': warning: ' libgit2/target/jextract/dump-includes.log; exit 1; }
         }
         fill_api() {
-          "${MVNW}" -Pdev,release de.qaware.maven:go-offline-maven-plugin:1.2.8:resolve-dependencies
+          "${MVNW}" -Pdev,release dependency:go-offline
           "${MVNW}" clean install -Pdev -Dtest=ObjectFormatTest -Dsurefire.failIfNoSpecifiedTests=false -DskipITs
         }
         if [[ "${DEPENDENCY_ASSEMBLED}" == true ]]; then
