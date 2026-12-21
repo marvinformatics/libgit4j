@@ -1789,3 +1789,12 @@ Append-only. One entry per ingest, newest last.
   `ClassNotFoundException` from `go-offline-maven-plugin`: "After 196 is
   published, please fix warning on photo". #199 is in review; recorded in
   the master plan.
+- #200's review, two should-fixes: [releasing](concepts/release-and-publish.md)
+  says its Central usage figure stops at 2026-12-14, and the master plan
+  names the maintainer's commit-graph checksum fix (599cf1d61).
+- Owner, told that #198 does not compile (the checkout progress callback
+  must return `int`) and asked whether to take it on: "Fix it, plus
+  SHA-256". #198 gets the callback fix, the `not-wrapped.txt` and docs
+  updates, and the lifting of the SHA-256 push and commit-graph refusals
+  with an HTTP or SSH push test; wrapping the new status API stays a
+  separate PR. Recorded in the master plan.

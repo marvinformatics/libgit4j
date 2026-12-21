@@ -78,7 +78,9 @@ asking Central, which rate-limits runners.
   Release central and ghrc"). Central has also enforced monthly
   publishing limits since 2026-10-01; December up to 2026-12-14 was about 8
   releases and 135 MB against a public guide of about 7 releases and
-  78 MB. Going over starts a 30-day grace period. The real limits are
+  78 MB. That figure stops at 2026-12-14: libgit4j-libgit2 `2.0.0-1`,
+  released on 2026-12-21, is one more release on top of it, its size
+  not counted here. Going over starts a 30-day grace period. The real limits are
   only in the owner's Usage Center, open for the owner in the
   [master plan](../plan/master-plan.md#open-questions).
 - libgit4j-libgit2:
