@@ -18,8 +18,8 @@ import java.util.function.Predicate;
  *
  * <p>Interrupting the calling thread stops the transfer, or the checkout that follows a clone or
  * submodule update, at libgit2's next progress report with a {@link GitException} whose {@link
- * GitException#isCancelled()} is true. A silent connection is ended
- * by {@link Libgit4j#setServerTimeout} instead.
+ * GitException#isCancelled()} is true. A silent connection is ended by {@link
+ * Libgit4j#setServerTimeout} instead.
  */
 public final class FetchOptions {
 

@@ -516,7 +516,7 @@ class RepositoryIT {
   }
 
   @Test
-  void pushesOverHttpObjectsTheServersGitAccepts() throws IOException {
+  void pushesOverHttpInEitherObjectFormat() throws IOException {
     String served = format + "-push-target.git";
     Path origin = fixture.localPath(served);
     git(root, "init", "-q", "--bare", "--object-format=" + format, origin.toString());
