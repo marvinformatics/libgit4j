@@ -12,7 +12,7 @@ repository; under it, `Repository` is the whole of libgit2 with an API modelled 
 <dependency>
   <groupId>com.marvinformatics.libgit4j</groupId>
   <artifactId>libgit4j-api</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
 </dependency>
 ```
 
