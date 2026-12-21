@@ -1814,7 +1814,8 @@ public final class Repository extends NativeHandle {
 
   /**
    * {@code git diff}: the changes in the working tree not staged in the index ({@code
-   * git_diff_index_to_workdir}, git2-rs {@code diff_index_to_workdir}).
+   * git_diff_index_to_workdir}, git2-rs {@code diff_index_to_workdir}). Like {@code git diff}, it
+   * saves the file stats it reads into the index when it can lock the index at once.
    */
   public Diff diffIndexToWorkTree(DiffOptions options) {
     try (Arena arena = Arena.ofConfined()) {
@@ -1828,7 +1829,8 @@ public final class Repository extends NativeHandle {
   /**
    * The working tree against {@code tree} file by file, ignoring the index, so a file deleted from
    * the index but still on disk shows as unchanged ({@code git_diff_tree_to_workdir}, git2-rs {@code
-   * diff_tree_to_workdir}). {@link #diffTreeToWorkTreeWithIndex} is {@code git diff <tree>}.
+   * diff_tree_to_workdir}); it never writes the index. {@link #diffTreeToWorkTreeWithIndex} is {@code
+   * git diff <tree>}.
    *
    * @param tree {@code null} for the empty tree
    */
@@ -1844,6 +1846,8 @@ public final class Repository extends NativeHandle {
   /**
    * {@code git diff <tree>}: the changes in the working tree, staged or not, since {@code tree}
    * ({@code git_diff_tree_to_workdir_with_index}, git2-rs {@code diff_tree_to_workdir_with_index}).
+   * Like {@code git diff <tree>}, it saves the file stats it reads into the index when it can lock
+   * the index at once.
    *
    * @param tree {@code null} for the empty tree
    */
