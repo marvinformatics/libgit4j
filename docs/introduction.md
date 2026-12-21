@@ -171,9 +171,10 @@ carries:
   thread inside a native call pins its carrier while the call runs. A clone
   run on a virtual thread therefore holds a carrier for the whole transfer
   and checkout; with few carriers, other virtual threads stall meanwhile. Run
-  these operations on a platform thread, for example an `ExecutorService`
-  from `Executors.newCachedThreadPool()`, and wait on its `Future` from the
-  virtual thread. Interrupting the virtual thread then only interrupts
-  `Future.get()`; call `future.cancel(true)` when it is interrupted, so the
-  platform thread is interrupted and the operation is cancelled.
+  these operations in a task on a platform-thread `ExecutorService`, and wait
+  on its `Future` from the virtual thread. The task opens, uses and closes
+  every `Repository` and `Remote` it needs, so no handle is shared between the
+  two threads. Interrupting the virtual thread only interrupts `Future.get()`;
+  call `future.cancel(true)` then, which interrupts the task's thread and
+  cancels the operation at libgit2's next progress report.
 - libgit2 is initialised lazily, once per JVM, on the first call that needs it.

@@ -11,8 +11,8 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
- * Options for {@link Remote#fetch}, {@link Remote#push}, {@link CloneBuilder#clone}, {@link
- * Submodule#update} and {@link Repository#addSubmodule}
+ * Options for {@link Remote#fetch}, {@link Remote#push}, {@link Remote#list(FetchOptions)}, {@link
+ * CloneBuilder#clone}, {@link Submodule#update} and {@link Repository#addSubmodule}
  * ({@code git_fetch_options} plus git2-rs {@code RemoteCallbacks}). By default: full history, git's
  * tag following, no credentials, no retries, and git-CLI-style reports to {@link System.Logger}.
  *
@@ -22,8 +22,8 @@ import java.util.function.Predicate;
  * Libgit4j#setServerTimeout} instead.
  *
  * <p>These operations run inside native libgit2 calls, which pin a virtual thread's carrier while
- * they run; run them on a platform thread when the caller is virtual, and cancel its {@code
- * Future} with {@code cancel(true)} when the caller is interrupted.
+ * they run. A virtual caller runs them in a task on a platform thread that opens, uses and closes
+ * its own handles, and calls {@code cancel(true)} on the task's {@code Future} when interrupted.
  */
 public final class FetchOptions {
 
