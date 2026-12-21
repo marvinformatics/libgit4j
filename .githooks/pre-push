@@ -17,6 +17,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     refuse "main cannot be deleted"
     continue
   fi
+  if [[ "${remote_sha}" != "${zero}" ]] && ! git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+    refuse "main moved since the last fetch; fetch and rebase onto origin/main"
+    continue
+  fi
   if [[ "${remote_sha}" == "${zero}" ]] || ! git merge-base --is-ancestor "${remote_sha}" "${local_sha}"; then
     refuse "${local_ref} does not fast-forward main"
     continue
@@ -30,6 +34,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 
   unsigned="$(git log --format='%G? %h %s' "${remote_sha}..${local_sha}" | grep -v '^[GU] ' || true)"
   [[ -z "${unsigned}" ]] || refuse "commits to main must be signed:" "${unsigned}"
+
+  unsigned_off="$(git log --format='%h %(trailers:key=Signed-off-by,valueonly,separator=%x2C)' "${remote_sha}..${local_sha}" | awk 'NF == 1')"
+  [[ -z "${unsigned_off}" ]] || refuse "commits to main need a Signed-off-by trailer:" "${unsigned_off}"
 
   rm -rf "${tree:?}"/* "${tree}"/.[!.]*
   git archive "${local_sha}" | tar -x -C "${tree}"
