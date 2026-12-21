@@ -1821,3 +1821,11 @@ Append-only. One entry per ingest, newest last.
   `main.yml` ignore brain-only pushes and changes both AGENTS.md files;
   the ruleset's bypass becomes the organization admin role in `always`
   mode once it merges.
+- #201 merged as 51d10bc, and the ruleset's only bypass is now the
+  organization admin role in `always` mode.
+  [Protect main](decisions/protect-main.md) and the master plan say so.
+  The brain agent sets the hook per push, with `-c core.hooksPath=`, not
+  with `git config`; [the OKF brain](decisions/okf-brain.md) says why.
+  This entry is the first brain change pushed straight to `main`.
+- #198's fresh review is `APPROVE`; its should-fixes are being applied
+  (manager's report). Recorded in the master plan.

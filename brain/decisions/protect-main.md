@@ -62,9 +62,10 @@ exception; see [conflicts.md](../conflicts.md) and
 actor was the repository admin role (`RepositoryRole` id 5) in mode
 `pull_request`, added on 2026-12-13: an admin could merge a PR past a
 failing check, but nobody could push to `main`. With
-[#201](https://github.com/marvinformatics/libgit4j/pull/201) it becomes the
-organization admin role in mode `always`, replacing the repository admin
-role and set once #201 merges. Rulesets cannot scope a bypass by path or
+[#201](https://github.com/marvinformatics/libgit4j/pull/201), merged as 51d10bc
+on 2026-12-21, it is the organization admin role in mode `always`,
+replacing the repository admin role; the rules are otherwise unchanged
+(verified by the manager). Rulesets cannot scope a bypass by path or
 name a user, and the owner is the only organization admin, which is the
 manager's reading of "Only allow me to bypass it"; agents push as the
 owner's account. GitHub itself no longer stops that account from pushing
