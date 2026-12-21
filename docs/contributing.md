@@ -9,12 +9,14 @@ Rules for building, binding, code style and git live in
 [AGENTS.md](https://github.com/marvinformatics/libgit4j/blob/main/AGENTS.md),
 for people and coding agents alike. In short:
 
-- Work on a branch and open a pull request; nothing is pushed to `main`.
+- Work on a branch and open a pull request; only signed commits that change
+  nothing but `brain/` are pushed straight to `main`, through
+  `.githooks/pre-push` (`git config core.hooksPath .githooks`).
 - PRs merge by squash, with the PR title as the one-line message.
 - Changes under `libgit2/` go in a pull request of their own, never mixed with
   api changes; merging one publishes a new libgit4j-libgit2.
-- `main` is protected: it only changes through squash-merged pull requests
-  with green CI, keeps a linear history, and cannot be deleted or
+- `main` is protected: apart from brain-only pushes, it only changes through
+  squash-merged pull requests with green CI, keeps a linear history, and cannot be deleted or
   force-pushed. The required check is `ci`, a job in `build.yml` that fails
   unless the brain check and every test row passed; a pull request that
   changes only markdown no Java code reads runs the brain check alone.
