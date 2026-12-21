@@ -167,14 +167,15 @@ carries:
   unrelated to error state, which is handled as described under
   [Errors](#errors).
 - Every network operation (clone, fetch, push, ls-remote, submodule add and
-  update), with or without `FetchOptions`, runs inside native libgit2 calls, and a virtual
-  thread inside a native call pins its carrier while the call runs. A clone
-  run on a virtual thread therefore holds a carrier for the whole transfer
-  and checkout; with few carriers, other virtual threads stall meanwhile. Run
-  these operations in a task on a platform-thread `ExecutorService`, and wait
-  on its `Future` from the virtual thread. The task opens, uses and closes
-  every handle it needs (`Git`, `Repository`, `Remote`), so no handle is shared between the
-  two threads. Interrupting the virtual thread only interrupts `Future.get()`;
-  call `future.cancel(true)` then, which interrupts the task's thread and
-  cancels the operation at libgit2's next progress report.
+  update), with or without `FetchOptions`, runs inside native libgit2 calls,
+  and a virtual thread inside a native call pins its carrier while the call
+  runs. A clone run on a virtual thread therefore holds a carrier for the
+  whole transfer and checkout; with few carriers, other virtual threads stall
+  meanwhile. Run these operations in a task on a platform-thread
+  `ExecutorService`, and wait on its `Future` from the virtual thread. The
+  task opens, uses and closes every handle it needs (`Git`, `Repository`,
+  `Remote`), so no handle is shared between the two threads. Interrupting the
+  virtual thread only interrupts `Future.get()`; call `future.cancel(true)`
+  then, which interrupts the task's thread and cancels the operation at
+  libgit2's next progress report.
 - libgit2 is initialised lazily, once per JVM, on the first call that needs it.
