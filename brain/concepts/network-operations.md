@@ -68,10 +68,12 @@ slf4j". Callers can plug in their own.
   over), the owner answered "Document it only". The option read: "Just
   say in the docs and Javadoc that network operations pin the carrier, so
   callers wrap them on a platform thread."
-- The docs change is [#202](https://github.com/marvinformatics/libgit4j/pull/202), in
-  review: `docs/introduction.md` (thread rules),
-  `docs/coming-from-jgit.md` and `FetchOptions`' Javadoc. #192 stays open
-  for a possible fix.
+- The docs change is [#202](https://github.com/marvinformatics/libgit4j/pull/202), merged
+  as 97f3ed2 and released in 0.4.0: `docs/introduction.md` (thread
+  rules), `docs/coming-from-jgit.md` and `FetchOptions`' Javadoc. Its
+  reviews asked for the full list of operations, and for advice in which
+  the platform-thread task owns its handles, so a `Repository` is never
+  closed while libgit2 still uses it. #192 stays open for a possible fix.
 
 ## Behaviour that follows git or libgit2
 

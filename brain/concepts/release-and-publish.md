@@ -120,13 +120,25 @@ asking Central, which rate-limits runners.
     API, and the by-hand Release run 49196800610 published libgit4j-api
     0.3.0 with no 429s and `compare-registries` green; the api jars are
     attached to the release. Central served both poms on 2026-12-13.
+  - 0.4.0: tagged on 97f3ed2, on both registries, against
+    libgit4j-libgit2 `2.0.0-1` (owner's "Merge 202 when ready, then
+    release"). Release run 50865680278's first attempt published
+    nothing: the macos-aarch64 test job never got a runner and was
+    cancelled. `macos-runner-retry.yml` re-ran it, and the second
+    attempt built and tested every platform, signed once, published
+    libgit4j-api and libgit4j-lfs to Central and GitHub Packages and
+    attached 6 files to the release. The comparison passed for
+    libgit4j-api; for libgit4j-lfs it failed only on a Central HTTP 429,
+    and the manager's by-hand `compare-registries.yml` run 50872901827
+    passed. Central serves both poms.
 - GitHub releases: `libgit2-v2.0.0-rc.1-1` to `-rc.1-4`,
   `libgit2-v2.0.0-1`, `v0.1.0`,
-  `v0.2.0`, `v0.3.0`.
+  `v0.2.0`, `v0.3.0`, `v0.4.0`.
 - `main` is on `0.4.0-SNAPSHOT`
   ([#190](https://github.com/marvinformatics/libgit4j/pull/190), merged
   as 3816419; owner's "0.4.0-SNAPSHOT (Recommended)"). Nothing moves it
-  after a `v*` release; after 0.2.0 and 0.3.0 a PR did.
+  after a `v*` release; after 0.2.0 and 0.3.0 a PR did. After 0.4.0 it
+  still says `0.4.0-SNAPSHOT`, until the owner names the next version.
 - The first consumer is on libgit4j 0.3.0 from Maven Central, with no
   gaps left.
 - To do in a later PR, from #189's review: `publish-to-central.sh` sets

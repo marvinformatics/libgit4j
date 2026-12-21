@@ -1847,3 +1847,18 @@ Append-only. One entry per ingest, newest last.
   Asked whether to start the fix: "Document it only". #202 documents it
   and is in review; #192 stays open. Recorded in the master plan and
   [network operations](concepts/network-operations.md).
+- Owner: "Merge 202 when ready, then release". #202 merged as 97f3ed2
+  after four reviews and green CI; Main run 50861031976 was green on
+  every platform for #198. `v0.4.0` was released on 97f3ed2: Release run
+  50865680278 published libgit4j-api and libgit4j-lfs to Central and
+  GitHub Packages on its second attempt, after a macOS job that never got
+  a runner; the lfs comparison hit a Central 429 and passed in the
+  manager's by-hand run 50872901827. The master plan,
+  [releasing](concepts/release-and-publish.md) and
+  [network operations](concepts/network-operations.md) follow. `main`
+  stays on `0.4.0-SNAPSHOT` until the owner names the next version.
+- Owner, asked to make libgit4j's GitHub repository SHA-256 and told it
+  can't be converted: "Leave as is for now. Prefer sha256 in future new
+  repos". New page:
+  [the repository stays SHA-1](decisions/github-repository-stays-sha1.md).
+  The part about future repositories is outside this brain.

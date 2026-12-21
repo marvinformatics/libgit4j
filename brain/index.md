@@ -40,6 +40,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 ### Code and tests
 
 - [Test real git on SHA-1 and SHA-256](decisions/both-object-formats.md)
+- [libgit4j's GitHub repository stays SHA-1 for now](decisions/github-repository-stays-sha1.md)
 - [No java.io.File](decisions/nio-path-only.md)
 - [Combine two try-with-resources in a row](decisions/combine-try-with-resources.md)
 - [Public Javadoc and the comment ratio](decisions/javadoc-and-comment-ratio.md)
