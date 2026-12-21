@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  * Checks which failures {@link RemoteCallbacks#check} reports as {@link ErrorCode#AUTH} after a
  * credentials request it left unanswered, because the caller gave no credentials or the request
  * came from another origin, how it reports a TLS certificate the system does not trust, and that
- * it wraps a remote line at the pkt-line limit.
+ * it wraps a remote line at the pkt-line limit, and how it reports and cancels a checkout.
  */
 class RemoteCallbacksTest {
 
@@ -87,6 +87,67 @@ class RemoteCallbacksTest {
         },
         () -> {});
     return lines;
+  }
+
+  @Test
+  void reportsCheckoutProgressOnlyOnceTheTotalIsKnown() {
+    List<String> reports = new ArrayList<>();
+    Logger logger =
+        new Logger() {
+          @Override
+          protected void logCheckoutProgress(Operation operation, String path, long completed, long total) {
+            reports.add(path + " " + completed + "/" + total);
+          }
+
+          @Override
+          protected void log(Operation operation, String format, Object... args) {}
+        };
+    FetchOptions options = new FetchOptions().logger(logger);
+    NetworkOperationRunner.runWithRetriesAndLogging(
+        OPERATION,
+        options,
+        runner -> {
+          try (Arena arena = Arena.ofConfined()) {
+            RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, URL);
+            MemorySegment path = arena.allocateFrom("a.txt");
+            assertThat(callbacks.reportCheckoutProgressOrCancel(MemorySegment.NULL, 0, 0, MemorySegment.NULL)).isZero();
+            assertThat(callbacks.reportCheckoutProgressOrCancel(path, 0, 0, MemorySegment.NULL)).isZero();
+            assertThat(callbacks.reportCheckoutProgressOrCancel(MemorySegment.NULL, 0, 1, MemorySegment.NULL)).isZero();
+            assertThat(callbacks.reportCheckoutProgressOrCancel(path, 1, 1, MemorySegment.NULL)).isZero();
+            callbacks.check(0);
+            return List.of();
+          }
+        },
+        () -> {});
+
+    assertThat(reports).containsExactly("null 0/1", "a.txt 1/1");
+  }
+
+  @Test
+  void cancelsACheckoutWhenTheThreadIsInterrupted() {
+    FetchOptions options = new FetchOptions().logLevel(Logger.Level.NONE);
+    GitException error =
+        catchThrowableOfType(
+            GitException.class,
+            () ->
+                NetworkOperationRunner.runWithRetriesAndLogging(
+                    OPERATION,
+                    options,
+                    runner -> {
+                      try (Arena arena = Arena.ofConfined()) {
+                        RemoteCallbacks callbacks = new RemoteCallbacks(arena, runner, options, URL);
+                        Thread.currentThread().interrupt();
+                        assertThat(callbacks.reportCheckoutProgressOrCancel(
+                                MemorySegment.NULL, 0, 0, MemorySegment.NULL))
+                            .isEqualTo(git2().GIT_EUSER());
+                        callbacks.check(git2().GIT_EUSER());
+                        return List.of();
+                      }
+                    },
+                    () -> {}));
+
+    assertThat(Thread.interrupted()).isTrue();
+    assertThat(error.isCancelled()).isTrue();
   }
 
   @Test

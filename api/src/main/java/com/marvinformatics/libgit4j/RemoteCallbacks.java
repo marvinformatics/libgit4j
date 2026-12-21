@@ -146,11 +146,9 @@ final class RemoteCallbacks {
   }
 
   void installCheckoutProgress(MemorySegment checkoutOptions) {
-    if (runner.isFullLogging()) {
-      git2().git_checkout_options$progress_cb(
-          checkoutOptions,
-          git2().git_checkout_progress_cb$allocate(this::reportCheckoutProgress, arena));
-    }
+    git2().git_checkout_options$progress_cb(
+        checkoutOptions,
+        git2().git_checkout_progress_cb$allocate(this::reportCheckoutProgressOrCancel, arena));
   }
 
   void check(int result) {
@@ -436,12 +434,15 @@ final class RemoteCallbacks {
     }
   }
 
-  private void reportCheckoutProgress(
-      MemorySegment path, long completed, long total, MemorySegment payload) {
+  int reportCheckoutProgressOrCancel(MemorySegment path, long completed, long total, MemorySegment payload) {
     try {
-      runner.logThrottledCheckoutProgress(Native.readCStringOrNull(path), completed, total);
+      if (total > 0) {
+        runner.logThrottledCheckoutProgress(Native.readCStringOrNull(path), completed, total);
+      }
+      return cancelIfInterrupted();
     } catch (Throwable e) {
       failure = e;
+      return git2().GIT_EUSER();
     }
   }
 
