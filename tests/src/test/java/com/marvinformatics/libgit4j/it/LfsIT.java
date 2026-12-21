@@ -203,15 +203,7 @@ class LfsIT {
   void pushSendsItsCredentialsToTheLfsServerOfTheSameOrigin() {
     gitServer.requireBasicAuth(REPOSITORY, USERNAME, PASSWORD);
     lfs.requireBasicAuth(USERNAME, PASSWORD);
-    FetchOptions options = new FetchOptions().credentials(USERNAME, PASSWORD);
-
-    if (format == ObjectFormat.SHA256) {
-      assertThatThrownBy(() -> push(gitServer.url(REPOSITORY), options))
-          .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-      assertThat(lfs.requests()).isEmpty();
-      return;
-    }
-    push(gitServer.url(REPOSITORY), options);
+    push(gitServer.url(REPOSITORY), new FetchOptions().credentials(USERNAME, PASSWORD));
 
     assertThat(lfs.objects()).containsOnlyKeys(oid);
     assertThat(lfs.authorizedRequests())

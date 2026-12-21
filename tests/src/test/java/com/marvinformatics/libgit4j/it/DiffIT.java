@@ -23,8 +23,12 @@ import com.marvinformatics.libgit4j.Signature;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,6 +77,32 @@ class DiffIT {
       first = firstCommit.toString();
       second = secondCommit.toString();
     }
+  }
+
+  @Test
+  void savesTheStatsOfAnUnchangedFileIntoTheIndexLikeGitDiffUnlessTheIndexIsIgnored() throws IOException {
+    try (Repository repository = Repository.open(workTree)) {
+      assertThat(indexChangedBy(
+              "2020-01-01T00:00:00Z", () -> repository.diffIndexToWorkTree(new DiffOptions())))
+          .isTrue();
+      assertThat(indexChangedBy(
+              "2021-01-01T00:00:00Z", () -> repository.diffTreeToWorkTreeWithIndex(secondTree, new DiffOptions())))
+          .isTrue();
+      assertThat(indexChangedBy(
+              "2022-01-01T00:00:00Z", () -> repository.diffTreeToWorkTree(secondTree, new DiffOptions())))
+          .isFalse();
+    }
+    assertThat(git(workTree, "status", "--porcelain")).isEmpty();
+  }
+
+  private boolean indexChangedBy(String unchangedFileModified, Supplier<Diff> diffing) throws IOException {
+    Path indexFile = workTree.resolve(".git/index");
+    Files.setLastModifiedTime(workTree.resolve("modified.txt"), FileTime.from(Instant.parse(unchangedFileModified)));
+    byte[] before = Files.readAllBytes(indexFile);
+    try (Diff diff = diffing.get()) {
+      assertThat(diff.deltas()).isEmpty();
+    }
+    return !Arrays.equals(Files.readAllBytes(indexFile), before);
   }
 
   @Test

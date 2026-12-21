@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -365,6 +367,31 @@ class CloneIT {
               assertThat(e.isTransientNetworkFailure()).isFalse();
             })
         .hasCause(broken);
+  }
+
+  @Test
+  void reportsCheckoutProgressOnlyOnceTheTotalIsKnownLikeGit() {
+    List<long[]> reports = new ArrayList<>();
+    Logger logger =
+        new Logger() {
+          @Override
+          protected void log(Operation operation, String format, Object... args) {}
+
+          @Override
+          protected void logCheckoutProgress(
+              Operation operation, String checkedOutFilePath, long completedFiles, long totalFiles) {
+            reports.add(new long[] {completedFiles, totalFiles});
+          }
+        };
+
+    new CloneBuilder()
+        .fetchOptions(new FetchOptions().logger(logger).logLevel(Logger.Level.FULL))
+        .clone(fixture.url(Fixture.permissiveRepositoryName(format)), target)
+        .close();
+
+    assertThat(reports).isNotEmpty().allSatisfy(report -> assertThat(report[1]).isPositive());
+    assertThat(reports.getFirst()[0]).isZero();
+    assertThat(reports.getLast()[0]).isEqualTo(reports.getLast()[1]);
   }
 
   @Test

@@ -106,15 +106,11 @@ public final class Remote extends NativeHandle {
    * empty. Each destination is a full reference name: {@code +refs/heads/main:refs/heads/main}
    * force-pushes {@code main}, where git would also take {@code +main:main}. It pushes to {@link
    * #pushUrl()} when set, else to {@link #url()}. Of the options, the credentials, which go only to
-   * the origin of that URL, the retryer and the logger apply; the depth and tags do not. Until a
-   * libgit2 release sends git's {@code object-format} capability on push (proposed upstream in <a
-   * href="https://github.com/libgit2/libgit2/pull/7568">libgit2#7568</a>), a SHA-256 repository
-   * pushes only to a local path or {@code file://} URL, since a git server refuses the push.
+   * the origin of that URL, the retryer and the logger apply; the depth and tags do not.
    *
    * @throws GitException {@link ErrorCode#NOT_FAST_FORWARD} if a destination is not an ancestor of
    *     its source and the refspec has no {@code +}; {@link ErrorCode#GENERIC} if the remote rejected
-   *     a reference, naming it and the remote's reason; {@link ErrorCode#NOT_SUPPORTED} for a SHA-256
-   *     repository and a URL that is not local; {@link ErrorClass#INVALID} "push-options not
+   *     a reference, naming it and the remote's reason; {@link ErrorClass#INVALID} "push-options not
    *     supported by remote" if push options are given and the server does not advertise them;
    *     {@link ErrorCode#AUTH} if credentials are rejected, or asked for and none are given; see
    *     {@link GitException#isTransientNetworkFailure()} and {@link GitException#isCancelled()}
@@ -123,14 +119,6 @@ public final class Remote extends NativeHandle {
     String url = url();
     String pushUrl = pushUrl();
     String destination = pushUrl != null ? pushUrl : url;
-    if (owner().objectFormat() == ObjectFormat.SHA256 && !Urls.isLocal(destination)) {
-      throw new GitException(
-          ErrorCode.NOT_SUPPORTED,
-          ErrorClass.NET,
-          "libgit2 cannot push a SHA-256 repository to " + Urls.redact(destination)
-              + " yet (libgit2#7568); push to a local path or file:// URL",
-          false);
-    }
     boolean localTransportWouldUseTheUrl = pushUrl != null && Urls.isLocal(pushUrl) && !pushUrl.equals(url);
     if (localTransportWouldUseTheUrl) {
       try (Remote pushingToThePushUrl = duplicateWithUrl(pushUrl)) {

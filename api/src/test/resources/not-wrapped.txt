@@ -275,7 +275,7 @@ git_odb_backend_pack_options_init # not wrapped yet
 git_odb_exists_ext # not wrapped yet
 git_odb_exists_prefix # not wrapped yet
 git_odb_expand_ids # not wrapped yet
-git_odb_foreach # not wrapped yet; libgit2 2.0 lists made-up ids for SHA-256 packs (libgit2#7572)
+git_odb_foreach # not wrapped yet
 git_odb_get_backend # not wrapped yet
 git_odb_hash # deprecated in libgit2 (deprecated.h)
 git_odb_hashfile # deprecated in libgit2 (deprecated.h)
@@ -447,10 +447,14 @@ git_smart_subtransport_http # not wrapped yet
 git_smart_subtransport_ssh # not wrapped yet
 git_stash_apply_init_options # deprecated in libgit2 (deprecated.h)
 git_stash_save # git_stash_save_with_opts, which Repository.stashSave calls, does the same and takes paths too
-git_status_foreach # Repository.statuses returns the same entries as a list, like git2-rs
-git_status_foreach_ext # Repository.statuses returns the same entries as a list, like git2-rs
+git_status_foreach # deprecated in libgit2 (deprecated.h)
+git_status_foreach_ext # deprecated in libgit2 (deprecated.h)
+git_status_get_perfdata # not wrapped yet
 git_status_init_options # deprecated in libgit2 (deprecated.h)
-git_status_list_get_perfdata # not wrapped yet
+git_status_list_entrycount # deprecated in libgit2 (deprecated.h)
+git_status_list_free # deprecated in libgit2 (deprecated.h)
+git_status_list_new # deprecated in libgit2 (deprecated.h)
+git_status_workdir_foreach # Repository.statuses returns the same entries as a list, like git2-rs
 git_strarray_copy # deprecated in libgit2 (deprecated.h)
 git_strarray_free # deprecated in libgit2 (deprecated.h)
 git_stream_register # not wrapped yet

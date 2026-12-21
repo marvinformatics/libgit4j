@@ -516,7 +516,7 @@ class RepositoryIT {
   }
 
   @Test
-  void pushesOverHttpUnlessTheRepositoryIsSha256() throws IOException {
+  void pushesOverHttpInEitherObjectFormat() throws IOException {
     String served = format + "-push-target.git";
     Path origin = fixture.localPath(served);
     git(root, "init", "-q", "--bare", "--object-format=" + format, origin.toString());
@@ -531,15 +531,12 @@ class RepositoryIT {
       Oid commit = repository.commit("refs/heads/main", author, author, "pushed", index.writeTree(), List.of());
       List<String> refspecs = List.of("refs/heads/main:refs/heads/main");
 
-      if (format == ObjectFormat.SHA256) {
-        assertThatThrownBy(() -> remote.push(refspecs))
-            .isInstanceOfSatisfying(
-                GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-      } else {
-        remote.push(refspecs);
-        assertThat(git(origin, "rev-parse", "refs/heads/main")).isEqualTo(commit.toString());
-      }
+      remote.push(refspecs);
+      assertThat(git(origin, "rev-parse", "refs/heads/main")).isEqualTo(commit.toString());
     }
+    assertThat(git(origin, "rev-parse", "--show-object-format")).isEqualTo(format.toString());
+    assertThat(git(origin, "cat-file", "-p", "main:file")).isEqualTo("pushed");
+    git(origin, "fsck", "--strict");
   }
 
   @Test
@@ -568,12 +565,6 @@ class RepositoryIT {
       List<String> refspecs = List.of("refs/heads/main:refs/heads/main");
       FetchOptions options = new FetchOptions().pushOptions(List.of("ci.skip", "topic=one two"));
 
-      if (format == ObjectFormat.SHA256) {
-        assertThatThrownBy(() -> remote.push(refspecs, options))
-            .isInstanceOfSatisfying(
-                GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-        return;
-      }
       assertThatThrownBy(() -> remote.push(refspecs, options))
           .hasMessageContaining("push-options not supported by remote")
           .isInstanceOfSatisfying(
@@ -612,16 +603,11 @@ class RepositoryIT {
 
       try (Remote remote = repository.findRemote("origin")) {
         assertThat(remote.pushUrl()).isEqualTo(pushUrl);
-        if (format == ObjectFormat.SHA256) {
-          assertThatThrownBy(() -> remote.push(refspecs, options))
-              .isInstanceOfSatisfying(
-                  GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED))
-              .hasMessageContaining(pushUrl);
-        } else {
-          remote.push(refspecs, options);
-          assertThat(git(origin, "rev-parse", "refs/heads/main")).isEqualTo(commit.toString());
-          assertThat(logger.startedOperations).containsExactly(new Operation.Push(pushUrl, refspecs));
-        }
+        remote.push(refspecs, options);
+        assertThat(git(origin, "rev-parse", "refs/heads/main")).isEqualTo(commit.toString());
+        assertThat(git(origin, "cat-file", "-p", "main:file")).isEqualTo("pushed");
+        git(origin, "fsck", "--strict");
+        assertThat(logger.startedOperations).containsExactly(new Operation.Push(pushUrl, refspecs));
       }
     }
   }

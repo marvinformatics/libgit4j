@@ -16,9 +16,10 @@ import java.util.function.Predicate;
  * ({@code git_fetch_options} plus git2-rs {@code RemoteCallbacks}). By default: full history, git's
  * tag following, no credentials, no retries, and git-CLI-style reports to {@link System.Logger}.
  *
- * <p>Interrupting the calling thread stops the transfer at libgit2's next progress report with a
- * {@link GitException} whose {@link GitException#isCancelled()} is true. A silent connection is ended
- * by {@link Libgit4j#setServerTimeout} instead.
+ * <p>Interrupting the calling thread stops the transfer, or the checkout that follows a clone or
+ * submodule update, at libgit2's next progress report with a {@link GitException} whose {@link
+ * GitException#isCancelled()} is true. A silent connection is ended by {@link
+ * Libgit4j#setServerTimeout} instead.
  */
 public final class FetchOptions {
 

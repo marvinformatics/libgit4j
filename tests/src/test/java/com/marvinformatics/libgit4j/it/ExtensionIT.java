@@ -141,14 +141,7 @@ class ExtensionIT {
             sameOrigin.add(push.credentialsFor(server.url("origin.git/info/lfs")));
             otherOrigin.add(push.credentialsFor(server.otherOriginUrl("origin.git/info/lfs")));
           });
-      FetchOptions options = new FetchOptions().credentials("user", "s3cret");
-
-      if (format == ObjectFormat.SHA256) {
-        assertThatThrownBy(() -> pushAnonymously(server.url("origin.git"), options))
-            .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-        return;
-      }
-      pushAnonymously(server.url("origin.git"), options);
+      pushAnonymously(server.url("origin.git"), new FetchOptions().credentials("user", "s3cret"));
     }
 
     assertThat(sameOrigin)

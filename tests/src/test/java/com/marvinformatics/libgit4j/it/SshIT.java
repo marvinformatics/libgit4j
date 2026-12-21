@@ -212,17 +212,14 @@ class SshIT {
       git(clone, "add", "pushed");
       git(clone, "commit", "-q", "-m", "pushed");
       try (Remote origin = cloned.findRemote("origin")) {
-        if (format == ObjectFormat.SHA256) {
-          assertThatThrownBy(() -> origin.push(List.of("refs/heads/main:refs/heads/main"), options))
-              .hasMessageContaining("libgit2#7568")
-              .isInstanceOfSatisfying(GitException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_SUPPORTED));
-          return;
-        }
         origin.push(List.of("refs/heads/main:refs/heads/main"), options);
       }
     }
-    assertThat(git(root.resolve("served").resolve("repo.git"), "rev-parse", "main"))
-        .isEqualTo(git(clone, "rev-parse", "HEAD"));
+    Path served = root.resolve("served").resolve("repo.git");
+    assertThat(git(served, "rev-parse", "--show-object-format")).isEqualTo(format.toString());
+    assertThat(git(served, "rev-parse", "main")).isEqualTo(git(clone, "rev-parse", "HEAD"));
+    assertThat(git(served, "cat-file", "-p", "main:pushed")).isEqualTo("pushed");
+    git(served, "fsck", "--strict");
   }
 
   @Test

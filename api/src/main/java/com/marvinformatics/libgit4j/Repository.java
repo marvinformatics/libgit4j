@@ -1544,24 +1544,25 @@ public final class Repository extends NativeHandle {
   /**
    * {@code git status --porcelain}: every path that differs between {@code HEAD}, the index and the
    * working tree, sorted by path, ignoring case when the repository does ({@code core.ignorecase},
-   * as on Windows and macOS).
+   * as on Windows and macOS). Like {@code git status}, it saves the file stats it reads into the
+   * index when it can lock the index at once, so the next status reads less.
    *
    * @throws GitException {@link ErrorCode#BARE_REPO} in a bare repository
    */
   public List<StatusEntry> statuses(StatusOptions options) {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment out = Native.allocateOutPointer(arena);
-      Native.check(git2().git_status_list_new(out, requireOpenPointer(), options.toNative(arena)));
-      MemorySegment list = Native.readPointer(out);
+      Native.check(git2().git_status_workdir(out, requireOpenPointer(), options.toNative(arena)));
+      MemorySegment status = Native.readPointer(out);
       try {
-        long count = git2().git_status_list_entrycount(list);
+        long count = git2().git_status_entrycount(status);
         List<StatusEntry> entries = new ArrayList<>();
         for (long i = 0; i < count; i++) {
-          entries.add(StatusEntry.fromNative(git2().git_status_byindex(list, i)));
+          entries.add(StatusEntry.fromNative(git2().git_status_byindex(status, i)));
         }
         return List.copyOf(entries);
       } finally {
-        git2().git_status_list_free(list);
+        git2().git_status_free(status);
       }
     }
   }
@@ -1813,7 +1814,8 @@ public final class Repository extends NativeHandle {
 
   /**
    * {@code git diff}: the changes in the working tree not staged in the index ({@code
-   * git_diff_index_to_workdir}, git2-rs {@code diff_index_to_workdir}).
+   * git_diff_index_to_workdir}, git2-rs {@code diff_index_to_workdir}). Like {@code git diff}, it
+   * saves the file stats it reads into the index when it can lock the index at once.
    */
   public Diff diffIndexToWorkTree(DiffOptions options) {
     try (Arena arena = Arena.ofConfined()) {
@@ -1827,7 +1829,8 @@ public final class Repository extends NativeHandle {
   /**
    * The working tree against {@code tree} file by file, ignoring the index, so a file deleted from
    * the index but still on disk shows as unchanged ({@code git_diff_tree_to_workdir}, git2-rs {@code
-   * diff_tree_to_workdir}). {@link #diffTreeToWorkTreeWithIndex} is {@code git diff <tree>}.
+   * diff_tree_to_workdir}); it never writes the index. {@link #diffTreeToWorkTreeWithIndex} is {@code
+   * git diff <tree>}.
    *
    * @param tree {@code null} for the empty tree
    */
@@ -1843,6 +1846,8 @@ public final class Repository extends NativeHandle {
   /**
    * {@code git diff <tree>}: the changes in the working tree, staged or not, since {@code tree}
    * ({@code git_diff_tree_to_workdir_with_index}, git2-rs {@code diff_tree_to_workdir_with_index}).
+   * Like {@code git diff <tree>}, it saves the file stats it reads into the index when it can lock
+   * the index at once.
    *
    * @param tree {@code null} for the empty tree
    */
@@ -1917,19 +1922,9 @@ public final class Repository extends NativeHandle {
 
   /**
    * A writer of this repository's {@code objects/info/commit-graph}, for {@code git commit-graph
-   * write}.
-   *
-   * @throws GitException {@link ErrorCode#NOT_SUPPORTED} for a SHA-256 repository: libgit2 marks every
-   *     commit-graph it writes as holding SHA-1 ids, so git would refuse the file
+   * write}, in the repository's object format.
    */
   public CommitGraphWriter commitGraphWriter() {
-    if (objectFormat() == ObjectFormat.SHA256) {
-      throw new GitException(
-          ErrorCode.NOT_SUPPORTED,
-          ErrorClass.ODB,
-          "libgit2 cannot write a commit-graph for a SHA-256 repository: it would mark the ids as SHA-1",
-          false);
-    }
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment buffer = git2().git_buf$allocate(arena);
       Native.check(

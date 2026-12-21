@@ -11,7 +11,7 @@ for people and coding agents alike. In short:
 
 - Work on a branch and open a pull request; only signed commits that change
   nothing but `brain/` are pushed straight to `main`, through
-  `.githooks/pre-push` (`git config core.hooksPath .githooks`), which also
+  `.githooks/pre-push` (`git -c core.hooksPath=.githooks push`), which also
   refuses merge commits and deleting `main`.
 - PRs merge by squash, with the PR title as the one-line message.
 - Changes under `libgit2/` go in a pull request of their own, never mixed with

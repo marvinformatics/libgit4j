@@ -162,7 +162,7 @@ final class NetworkOperationRunner {
     }
   }
 
-  boolean isFullLogging() {
+  private boolean isFullLogging() {
     return logLevel == Logger.Level.FULL;
   }
 

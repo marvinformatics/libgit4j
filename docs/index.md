@@ -75,7 +75,7 @@ turned on with the `EXPERIMENTAL_SHA256` CMake flag and worked only for bare
 repositories. Version 1.7 completed it, and version 2.0 makes it supported
 ([libgit2 changelog](https://github.com/libgit2/libgit2/blob/main/docs/changelog.md)).
 
-libgit4j uses libgit2 2.x, so Java code can clone and fetch both SHA-1 and
+libgit4j uses libgit2 2.x, so Java code can clone, fetch and push both SHA-1 and
 SHA-256 repositories. For code that uses JGit today,
 [Coming from JGit]({{ site.baseurl }}{% link coming-from-jgit.md %}) maps its
 calls to libgit4j's.

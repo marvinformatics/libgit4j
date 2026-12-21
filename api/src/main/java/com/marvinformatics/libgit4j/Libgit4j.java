@@ -54,7 +54,7 @@ public final class Libgit4j {
     }
   }
 
-  /** The loaded libgit2's version, for example {@code 2.0.0-rc.1}. */
+  /** The loaded libgit2's version, for example {@code 2.0.0}. */
   public static Version version() {
     try (Arena arena = Arena.ofConfined()) {
       MemorySegment major = arena.allocate(JAVA_INT);
