@@ -37,6 +37,10 @@ sources:
   - owner 2026-12-21 dialog "Fix it, plus SHA-256"
   - owner 2026-12-21 "198 is approved"
   - owner 2026-12-21 dialog "After the fixes (Recommended)"
+  - owner 2026-12-21 "Is this fixable now?"
+  - owner 2026-12-21 dialog "Document it only"
+  - https://github.com/marvinformatics/libgit4j/issues/192
+  - https://github.com/marvinformatics/libgit4j/pull/202
   - https://github.com/marvinformatics/libgit4j/pull/196
   - https://github.com/marvinformatics/libgit4j/pull/198
   - https://github.com/marvinformatics/libgit4j/pull/199
@@ -128,6 +132,7 @@ The per-area counts below are from #26.
 | Fetch, `addRemote`, `findRemote`, `remoteAnonymous`, `pushUrl` | done | [#6](https://github.com/marvinformatics/libgit4j/pull/6), [#20](https://github.com/marvinformatics/libgit4j/pull/20), [#23](https://github.com/marvinformatics/libgit4j/pull/23) |
 | Credentials (user and password), `Retryer`, `Logger`, cancel on interrupt | done | [network operations](../concepts/network-operations.md) |
 | Process-wide timeouts and config search paths (`Libgit4j`) | done | [global timeouts](../decisions/global-timeouts.md), [config search path](../decisions/config-search-path.md) |
+| Virtual threads: a libgit2 network call pins the virtual thread's carrier for the whole native call ([#192](https://github.com/marvinformatics/libgit4j/issues/192), found while moving the first consumer from JGit) | documented only, by the owner's choice on 2026-12-21 ("Document it only"): the docs and Javadoc say network operations pin the carrier, so callers run them on a platform thread; [#202](https://github.com/marvinformatics/libgit4j/pull/202) is in review. The api-only fix, running the native call on a small platform-thread pool when the caller is virtual, is not started and waits for the owner's word; #192 stays open | [#192](https://github.com/marvinformatics/libgit4j/issues/192), [#202](https://github.com/marvinformatics/libgit4j/pull/202), [network operations](../concepts/network-operations.md) |
 | `revParse`, `head`, `checkoutTree`, `setHeadDetached` | done | [#6](https://github.com/marvinformatics/libgit4j/pull/6) |
 | `Config` get and set | done | [#6](https://github.com/marvinformatics/libgit4j/pull/6) |
 | Submodules: list, init, update (shallow like git), add | done | [#9](https://github.com/marvinformatics/libgit4j/pull/9), [#11](https://github.com/marvinformatics/libgit4j/pull/11), [#13](https://github.com/marvinformatics/libgit4j/pull/13), [#20](https://github.com/marvinformatics/libgit4j/pull/20) |

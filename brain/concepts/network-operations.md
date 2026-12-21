@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Network operations, with credentials, retries, logging and cancellation
-updated: 2026-12-12
+updated: 2026-12-21
 sources:
   - owner dialog 2026-12-10 on retries and a reporter
   - owner dialog 2026-12-10 "Retryer.NEVER"
@@ -9,6 +9,8 @@ sources:
   - https://github.com/marvinformatics/libgit4j/pull/9
   - https://github.com/marvinformatics/libgit4j/pull/20
   - docs/planned-api.md
+  - owner dialog 2026-12-21 "Document it only"
+  - https://github.com/marvinformatics/libgit4j/pull/202
 ---
 
 # Network operations, with credentials, retries, logging and cancellation
@@ -53,6 +55,23 @@ slf4j". Callers can plug in their own.
 - A thread interrupt cancels the operation (`isCancelled()`), and the
   interrupt flag is restored.
 - Timeouts are process-wide; see [global timeouts](../decisions/global-timeouts.md).
+
+## Virtual threads
+
+- A network operation is one native call, and it pins the virtual
+  thread's carrier until libgit2 returns
+  ([#192](https://github.com/marvinformatics/libgit4j/issues/192)).
+- libgit4j documents this and does nothing about it: callers run network
+  operations on a platform thread. Asked on 2026-12-21 whether to start
+  the api-only fix (the native call on a small platform-thread pool when
+  the caller is virtual, with cancellation and credentials carried
+  over), the owner answered "Document it only". The option read: "Just
+  say in the docs and Javadoc that network operations pin the carrier, so
+  callers wrap them on a platform thread."
+- The docs change is [#202](https://github.com/marvinformatics/libgit4j/pull/202), in
+  review: `docs/introduction.md` (thread rules),
+  `docs/coming-from-jgit.md` and `FetchOptions`' Javadoc. #192 stays open
+  for a possible fix.
 
 ## Behaviour that follows git or libgit2
 

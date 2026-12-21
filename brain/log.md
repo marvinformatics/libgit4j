@@ -1842,3 +1842,8 @@ Append-only. One entry per ingest, newest last.
   [releasing](concepts/release-and-publish.md) follow. #198 also moved the
   root AGENTS.md to the per-push hook form;
   [the OKF brain](decisions/okf-brain.md) says so.
+- Owner, on issue #192 (a libgit2 network call pins the virtual-thread
+  carrier): "Is this fixable now?" (the manager: yes, in the api alone).
+  Asked whether to start the fix: "Document it only". #202 documents it
+  and is in review; #192 stays open. Recorded in the master plan and
+  [network operations](concepts/network-operations.md).
