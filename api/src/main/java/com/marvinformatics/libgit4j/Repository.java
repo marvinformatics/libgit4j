@@ -1544,7 +1544,8 @@ public final class Repository extends NativeHandle {
   /**
    * {@code git status --porcelain}: every path that differs between {@code HEAD}, the index and the
    * working tree, sorted by path, ignoring case when the repository does ({@code core.ignorecase},
-   * as on Windows and macOS).
+   * as on Windows and macOS). Like {@code git status}, it saves the file stats it reads into the
+   * index when it can lock the index at once, so the next status reads less.
    *
    * @throws GitException {@link ErrorCode#BARE_REPO} in a bare repository
    */

@@ -17,6 +17,8 @@ import com.marvinformatics.libgit4j.StatusOptions;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
@@ -49,6 +51,21 @@ class StatusIT {
       index.write();
       repository.commit("HEAD", AUTHOR, AUTHOR, "files", index.writeTree(), List.of());
     }
+  }
+
+  @Test
+  void savesTheStatsOfAnUnchangedFileIntoTheIndexLikeGitStatus() throws IOException {
+    Path file = workTree.resolve("modified.txt");
+    Path indexFile = workTree.resolve(".git/index");
+    Files.setLastModifiedTime(file, FileTime.from(Instant.parse("2020-01-01T00:00:00Z")));
+    byte[] before = Files.readAllBytes(indexFile);
+
+    try (Repository repository = Repository.open(workTree)) {
+      assertThat(repository.statuses()).isEmpty();
+    }
+
+    assertThat(Files.readAllBytes(indexFile)).isNotEqualTo(before);
+    assertThat(git(workTree, "status", "--porcelain")).isEmpty();
   }
 
   @Test
