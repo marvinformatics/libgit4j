@@ -75,7 +75,7 @@
     <dependency-plugin.version>3.11.0</dependency-plugin.version>
     <deploy-plugin.version>3.2.0</deploy-plugin.version>
     <download-plugin.version>1.13.0</download-plugin.version>
-    <enforcer-plugin.version>3.7.0</enforcer-plugin.version>
+    <enforcer-plugin.version>3.8.0</enforcer-plugin.version>
     <exec-plugin.version>3.8.0</exec-plugin.version>
     <failsafe-plugin.version>3.7.0</failsafe-plugin.version>
     <install-plugin.version>3.2.0</install-plugin.version>
